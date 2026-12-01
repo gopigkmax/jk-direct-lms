@@ -1,0 +1,924 @@
+import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
+import type { LlmFile } from '@/modules/ai/domain/files'
+import {
+  MentorshipConflictError,
+  MentorshipNotFoundError,
+  MentorshipValidationError,
+  normalizeAnswers,
+  normalizeDay,
+  normalizeEnrolment,
+  normalizeFileMeta,
+  normalizeNewProgramme,
+  type AttemptRow,
+  type DayFileEntity,
+  type EnrolmentEntity,
+  type ProgrammeEntity,
+} from '../domain/programme'
+import { cleanActiveSeconds, dayPoints, hasPassed, leaderboard, notesOpen, passMark, speedBonuses, speedBonusForRank, speedKey, streakOf, totalPoints, weeklyPoints } from '../domain/gamification'
+import { pickQuiz, quizSizeFor } from '../domain/quiz'
+import { analyse, analysisInputFor, type Analysis } from '../domain/analysis'
+import {
+  PROGRAMME_DAYS,
+  addDays,
+  firstUnfinishedDay,
+  unlockLimit,
+  dateOfDay,
+  dayNumberOn,
+  dayState,
+  examSlots,
+  examState,
+  nextExam,
+  slotForDay,
+  startDateFor,
+  windowDaysLeft,
+  type ExamSlot,
+  type ExamState,
+} from '../domain/schedule'
+import type { DayContentReader, ProgrammeRepository, StoredFile } from './ports'
+
+// ── director: programme, days, questions, enrolment ─────────────────────────
+
+export function listProgrammes(repo: ProgrammeRepository, opts: { canManage: boolean }) {
+  return repo.listProgrammes({ includeDrafts: opts.canManage })
+}
+
+export function createProgramme(repo: ProgrammeRepository, input: Parameters<typeof normalizeNewProgramme>[0]) {
+  return repo.createProgramme(normalizeNewProgramme(input))
+}
+
+export async function publishProgramme(repo: ProgrammeRepository, id: string, published: boolean) {
+  if (!(await repo.findProgramme(id))) throw new MentorshipNotFoundError('programme')
+  await repo.setPublished(id, published)
+}
+
+/** Rename a programme or change its target exam and description. */
+export async function updateProgramme(repo: ProgrammeRepository, id: string, input: Parameters<typeof normalizeNewProgramme>[0]) {
+  if (!(await repo.findProgramme(id))) throw new MentorshipNotFoundError('programme')
+  return repo.updateProgramme(id, normalizeNewProgramme(input))
+}
+
+/**
+ * Delete a programme for good: its days, notes, exams, students' places and results go with it.
+ * The caller must type the programme's name, so it can't happen by a stray click. The files are
+ * removed from storage afterwards (best effort: a storage hiccup never blocks the delete).
+ */
+export async function deleteProgramme(
+  repo: ProgrammeRepository,
+  id: string,
+  confirmTitle: string | null | undefined,
+  removeObject: (key: string) => Promise<void>,
+): Promise<{ title: string; filesRemoved: number }> {
+  const programme = await repo.findProgramme(id)
+  if (!programme) throw new MentorshipNotFoundError('programme')
+  if ((confirmTitle ?? '').trim().toLowerCase() !== programme.title.trim().toLowerCase()) {
+    throw new MentorshipValidationError('type the programme name exactly to confirm the delete')
+  }
+  const keys = await repo.listProgrammeFileKeys(id)
+  await repo.deleteProgramme(id)
+  let removed = 0
+  for (const key of keys) {
+    try {
+      await removeObject(key)
+      removed += 1
+    } catch (err) {
+      console.error('[mentorship] could not remove a stored file', key, err)
+    }
+  }
+  return { title: programme.title, filesRemoved: removed }
+}
+
+/** Take a student off the programme. They lose access; their results are kept. */
+export async function removeStudent(repo: ProgrammeRepository, programmeId: string, enrolmentId: string) {
+  if (!(await repo.endEnrolment(programmeId, enrolmentId))) throw new MentorshipNotFoundError('student on this programme')
+}
+
+export async function saveDay(repo: ProgrammeRepository, programmeId: string, input: Parameters<typeof normalizeDay>[0]) {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  return repo.upsertDay(programmeId, normalizeDay(input))
+}
+
+export async function addExamQuestion(repo: ProgrammeRepository, examId: string, input: Parameters<typeof normalizeNewQuestion>[0]) {
+  if (!(await repo.findExam(examId))) throw new MentorshipNotFoundError('exam')
+  return repo.addQuestion(examId, normalizeNewQuestion(input))
+}
+
+/**
+ * The director types a quick-check question for a day by hand. The day is created if it does not exist yet. Students
+ * get five of a day's questions at random each time they press Save, so more than five makes each try different.
+ */
+export async function addDayQuestion(repo: ProgrammeRepository, programmeId: string, dayNumber: number, input: Parameters<typeof normalizeNewQuestion>[0]) {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) throw new MentorshipNotFoundError('day')
+  const question = normalizeNewQuestion(input)
+  const day = (await repo.findDay(programmeId, dayNumber)) ?? (await repo.upsertDay(programmeId, { dayNumber, title: `Day ${dayNumber}`, titleMl: null, notes: null }))
+  return repo.addDayQuestion(day.id, question)
+}
+
+export async function deleteDayQuestion(repo: ProgrammeRepository, programmeId: string, questionId: string) {
+  if (!(await repo.deleteDayQuestion(programmeId, questionId))) throw new MentorshipNotFoundError('question')
+}
+
+/** Enrol a student. Their Day 1 is the day AFTER `joinedOn` (default: today). */
+export async function enrolStudent(
+  repo: ProgrammeRepository,
+  programmeId: string,
+  input: { email?: string | null; joinedOn?: string | null },
+  today: string,
+): Promise<EnrolmentEntity> {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  const { email, joinedOn } = normalizeEnrolment(input, today)
+  const person = await repo.findPersonByEmail(email)
+  if (!person) throw new MentorshipNotFoundError(`a person with email ${email} (add them under Admin → People first); they`)
+  if (await repo.findActiveEnrolment(person.id)) {
+    throw new MentorshipConflictError('That student is already in a programme')
+  }
+  return repo.createEnrolment({ programmeId, appUserId: person.id, startsOn: startDateFor(joinedOn) })
+}
+
+// ── AI: the notes become the day's topic, key facts and quick check ─────────
+
+const PLACEHOLDER_TITLE = /^Day \d+$/
+
+/**
+ * Reads the day's handwritten notes and drafts its topic, 5–7 key facts and a
+ * 5-question quick check, so the director only uploads notes. A topic the
+ * director typed is never overwritten; only the "Day N" placeholder is.
+ */
+export async function generateDayContent(
+  repo: ProgrammeRepository,
+  reader: DayContentReader,
+  loadFile: (file: StoredFile) => Promise<LlmFile | null>,
+  programmeId: string,
+  dayNumber: number,
+  actorId: string | null,
+): Promise<{ title: string; keyFacts: number; questions: number; source: 'ai' | 'offline' }> {
+  const day = await repo.findDay(programmeId, dayNumber)
+  if (!day) throw new MentorshipNotFoundError('day')
+  const file = await repo.firstTeacherFile(day.id)
+  if (!file) throw new MentorshipValidationError('upload the handwritten notes for this day first')
+  const llmFile = await loadFile(file)
+  if (!llmFile) throw new MentorshipValidationError('the notes file could not be opened for reading (use a PDF, JPG or PNG)')
+  const content = await reader.read(llmFile, actorId)
+  if (!content.title && content.keyFacts.length === 0 && content.questions.length === 0) {
+    throw new MentorshipValidationError('nothing could be read from these notes. Is the file clear and upright?')
+  }
+  const retitle = content.title && (!day.title || PLACEHOLDER_TITLE.test(day.title)) ? { title: content.title, titleMl: content.titleMl } : null
+  if (content.keyFacts.length === 0 && content.questions.length === 0) {
+    // Only a topic came back (the offline reader): rename the day, and leave any typed key facts alone.
+    if (retitle) await repo.upsertDay(programmeId, { dayNumber, title: retitle.title, titleMl: retitle.titleMl ?? day.titleMl, notes: day.notes })
+    return { title: retitle?.title ?? day.title, keyFacts: 0, questions: 0, source: content.source ?? 'ai' }
+  }
+  await repo.saveGeneratedContent(day.id, { keyFacts: content.keyFacts, questions: content.questions, title: retitle })
+  return { title: retitle?.title ?? day.title, keyFacts: content.keyFacts.length, questions: content.questions.length, source: content.source ?? 'ai' }
+}
+
+// ── student: the journey ────────────────────────────────────────────────────
+
+export interface JourneyDay {
+  dayNumber: number
+  state: 'locked' | 'today' | 'read' | 'behind'
+  /** Titles show only once a day has opened (no peeking ahead). */
+  title: string | null
+  hasNotes: boolean
+}
+
+export interface JourneyExam {
+  examId: string
+  slot: ExamSlot
+  state: ExamState
+  questionCount: number
+  /** Whole days left while open, counting today. */
+  daysLeft: number
+  /** Calendar date it opens, `YYYY-MM-DD`. */
+  opensOn: string
+  /** Whole days until it opens (0 once open or past). */
+  daysUntil: number
+  attempt: { score: number; total: number; correct: number; wrong: number } | null
+}
+
+export interface DayLogEntry {
+  dayNumber: number
+  title: string | null
+  /** Passed the quick check (the day is finished). */
+  done: boolean
+  /** Best quick-check score, e.g. 4 of 5; null if not attempted. */
+  score: number | null
+  total: number | null
+  /** Seconds from opening the day to the first pass. */
+  studySeconds: number | null
+  /** The student uploaded their own handwritten notes for this day. */
+  notesSaved: boolean
+}
+
+export interface Journey {
+  programme: ProgrammeEntity
+  enrolment: EnrolmentEntity
+  currentDay: number
+  days: JourneyDay[]
+  exams: JourneyExam[]
+  readCount: number
+  today: JourneyDay | null
+  next: JourneyExam | null
+  streak: number
+  /** Passed today's quick check already (the streak is safe for today). */
+  doneToday: boolean
+  /** Days finished in the last 7 days (today and the 6 before): drives the weekly challenge. */
+  weekDone: number
+  /** Questions missed earlier that the revision card will bring back. */
+  revisionCount: number
+  ranking: ReturnType<typeof leaderboard>
+  /** Points since day 1 (finished days with speed bonus + shared notes): the player's level. */
+  totalPoints: number
+  /**
+   * Where the day and exam links go. A student's go to the student pages; a director looking at the
+   * same board is sent to the editors instead.
+   */
+  links: { dayBase: string; examBase: string }
+  /** The student's own record, newest day first: finished, how they scored, how long it took, notes saved. */
+  dayLog: DayLogEntry[]
+  /** True for a director's view of the board: the same screen with no personal progress of their own. */
+  director: boolean
+  /** The current topic as a race: the fastest students and your own time. */
+  speedRun: { dayNumber: number; title: string | null; top: { name: string; seconds: number; mine: boolean }[]; mineSeconds: number | null } | null
+}
+
+const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'Student'
+
+/** Everything the programme screen needs, or null if this person is not in this programme. */
+export async function getJourney(repo: ProgrammeRepository, appUserId: string, today: string, programmeId?: string): Promise<Journey | null> {
+  const enrolment = await repo.findActiveEnrolment(appUserId)
+  if (!enrolment || (programmeId && enrolment.programmeId !== programmeId)) return null
+  const programme = await repo.findProgramme(enrolment.programmeId)
+  if (!programme) return null
+  return buildJourney(repo, programme, enrolment, appUserId, today, false)
+}
+
+/**
+ * The SAME board a student sees, for a director: real league and speed run for the programme, the real
+ * exam list, but no personal progress (a director is not on the programme). "Today" is the latest day
+ * with notes, and every day is open so the director can click into any of them to edit.
+ */
+export async function getDirectorJourney(repo: ProgrammeRepository, programmeId: string, directorId: string, today: string): Promise<Journey | null> {
+  const programme = await repo.findProgramme(programmeId)
+  if (!programme) return null
+  const written = await repo.listDays(programme.id)
+  const latest = Math.max(1, ...written.map((d) => d.dayNumber))
+  const enrolment: EnrolmentEntity = { id: 'director-view', programmeId: programme.id, appUserId: directorId, startsOn: addDays(today, -(latest - 1)), status: 'active' }
+  return buildJourney(repo, programme, enrolment, directorId, today, true)
+}
+
+async function buildJourney(
+  repo: ProgrammeRepository,
+  programme: ProgrammeEntity,
+  enrolment: EnrolmentEntity,
+  appUserId: string,
+  today: string,
+  director: boolean,
+): Promise<Journey> {
+  const none = <T,>(): Promise<T[]> => Promise.resolve([])
+  const [dayRows, examRows, read, attempts, checks, passes, uploads] = await Promise.all([
+    repo.listDays(programme.id),
+    repo.listExams(programme.id),
+    director ? none<number>() : repo.listReadDays(enrolment.id),
+    director ? none<Awaited<ReturnType<ProgrammeRepository['listAttempts']>>[number]>() : repo.listAttempts(enrolment.id),
+    director ? none<Awaited<ReturnType<ProgrammeRepository['listDayChecks']>>[number]>() : repo.listDayChecks(enrolment.id),
+    repo.listPassesForProgramme(programme.id),
+    repo.listUploadsForProgramme(programme.id),
+  ])
+  const currentDay = dayNumberOn(enrolment.startsOn, today)
+  const readSet = new Set([...read, ...checks.filter((c) => c.passed).map((c) => c.dayNumber)])
+  const byDay = new Map(dayRows.map((d) => [d.dayNumber, d]))
+  const days: JourneyDay[] = Array.from({ length: PROGRAMME_DAYS }, (_, i) => {
+    const n = i + 1
+    const raw = dayState(n, currentDay, readSet)
+    const state = director && raw === 'locked' ? 'behind' : raw
+    const row = byDay.get(n)
+    return { dayNumber: n, state, title: state === 'locked' ? null : (row?.title ?? null), hasNotes: Boolean(row) }
+  })
+  const attemptByDay = new Map(attempts.map((a) => [a.dayNumber, a]))
+  const examByDay = new Map(examRows.map((e) => [e.dayNumber, e]))
+  const exams: JourneyExam[] = examSlots().flatMap((slot) => {
+    const row = examByDay.get(slot.dayNumber)
+    if (!row) return []
+    const a = attemptByDay.get(slot.dayNumber)
+    return [
+      {
+        examId: row.id,
+        slot,
+        state: examState(slot, currentDay, Boolean(a)),
+        questionCount: row.questionCount,
+        daysLeft: windowDaysLeft(slot, currentDay),
+        opensOn: dateOfDay(enrolment.startsOn, slot.dayNumber),
+        daysUntil: Math.max(0, slot.dayNumber - currentDay),
+        attempt: a ? { score: a.score, total: a.total, correct: a.correct, wrong: a.wrong } : null,
+      },
+    ]
+  })
+  const nx = nextExam(currentDay, new Set(attempts.map((a) => a.dayNumber)))
+
+  const passDates = checks.filter((c) => c.passedOn).map((c) => c.passedOn as string)
+  const byPerson = new Map<string, { id: string; name: string; rows: { passedOn: string | null; score: number; speedBonus: number }[]; uploads: { on: string }[] }>()
+  const person = (id: string, name: string) => {
+    const entry = byPerson.get(id) ?? { id, name: firstName(name), rows: [], uploads: [] }
+    byPerson.set(id, entry)
+    return entry
+  }
+  // The speed bonus is relative: how early you finished each day compared with the rest of the batch.
+  const bonuses = speedBonuses(passes.map((p) => ({ appUserId: p.appUserId, dayNumber: p.dayNumber, studySeconds: p.studySeconds })))
+  for (const p of passes) person(p.appUserId, p.name).rows.push({ passedOn: p.passedOn, score: p.score, speedBonus: bonuses.get(speedKey(p.dayNumber, p.appUserId)) ?? 0 })
+  for (const u of uploads) {
+    const owner = byPerson.get(u.appUserId)
+    if (owner) owner.uploads.push({ on: u.on })
+    else person(u.appUserId, 'Student').uploads.push({ on: u.on })
+  }
+  const rows = [...byPerson.values()].map((p) => ({ id: p.id, name: p.name, points: weeklyPoints(p.rows, p.uploads, today) }))
+  if (!byPerson.has(appUserId)) rows.push({ id: appUserId, name: 'You', points: 0 })
+  const me = byPerson.get(appUserId)
+
+  // The current topic as a race: the quickest first-pass times, and yours.
+  const focus = days.find((d) => d.state === 'today') ?? (currentDay >= 1 ? days[Math.min(currentDay, PROGRAMME_DAYS) - 1] : null)
+  const fastest = focus ? await repo.listFastest(programme.id, focus.dayNumber, 3) : []
+  const myCheck = focus ? checks.find((c) => c.dayNumber === focus.dayNumber) : undefined
+
+  // The per-day record: the point of the programme. Newest day first.
+  const myUploadDays = new Set(uploads.filter((u) => u.appUserId === appUserId).map((u) => u.dayNumber))
+  const checkByDay = new Map(checks.map((c) => [c.dayNumber, c]))
+  const dayLog: DayLogEntry[] = director
+    ? []
+    : days
+        .filter((d) => d.dayNumber <= Math.min(currentDay, PROGRAMME_DAYS))
+        .map((d) => {
+          const c = checkByDay.get(d.dayNumber)
+          return {
+            dayNumber: d.dayNumber,
+            title: d.title,
+            done: d.state === 'read',
+            score: c ? c.score : null,
+            total: c ? c.total : null,
+            studySeconds: c?.studySeconds ?? null,
+            notesSaved: myUploadDays.has(d.dayNumber),
+          }
+        })
+        .reverse()
+
+  return {
+    programme,
+    enrolment,
+    currentDay,
+    days,
+    exams,
+    readCount: readSet.size,
+    today: days.find((d) => d.state === 'today') ?? null,
+    next: nx ? (exams.find((e) => e.slot.dayNumber === nx.slot.dayNumber) ?? null) : null,
+    streak: streakOf(passDates, today),
+    doneToday: passDates.includes(today),
+    weekDone: passDates.filter((d) => d >= addDays(today, -6) && d <= today).length,
+    revisionCount: checks.reduce((n, c) => n + c.missedQuestionIds.length, 0),
+    ranking: leaderboard(rows.filter((r) => r.points > 0 || r.id === appUserId), appUserId, 5),
+    totalPoints: totalPoints(me?.rows ?? [], me?.uploads ?? []),
+    dayLog,
+    links: director
+      ? { dayBase: `/smart-topics/${programme.id}/day`, examBase: `/smart-topics/${programme.id}/exam` }
+      : { dayBase: '/smart-topics/day', examBase: '/smart-topics/exam' },
+    director,
+    speedRun: focus ? { dayNumber: focus.dayNumber, title: focus.title, top: fastest.map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: f.appUserId === appUserId })), mineSeconds: myCheck?.studySeconds ?? null } : null,
+  }
+}
+
+export interface DayView {
+  programmeId: string
+  day: { dayNumber: number; title: string; titleMl: string | null; notes: string | null; keyFacts: string[] } | null
+  dayNumber: number
+  isRead: boolean
+  date: string
+  teacherFiles: DayFileEntity[]
+  myFiles: DayFileEntity[]
+  currentDay: number
+  /** The furthest day this student can open right now (the next-day links stop here). */
+  unlockedThrough: number
+  /** How many questions the quiz will ask (5, or fewer if the day has fewer). The questions come when Save is pressed. */
+  quizSize: number
+  check: { score: number; total: number; passed: boolean; attempts: number; studySeconds: number | null } | null
+  passMark: number
+  /** Active reading seconds already on the clock for this student (so it resumes where it stopped). */
+  activeSeconds: number
+  /** The quickest students on this topic (first names), fastest first. */
+  fastest: { name: string; seconds: number; mine: boolean }[]
+  /** Only in a director's view: the whole question bank WITH answers, so they can look it over. */
+  review?: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]
+}
+
+/** Which days this student has saved: finished quick checks plus days marked read. */
+async function finishedDays(repo: ProgrammeRepository, enrolment: EnrolmentEntity): Promise<Set<number>> {
+  const [read, checks] = await Promise.all([repo.listReadDays(enrolment.id), repo.listDayChecks(enrolment.id)])
+  return new Set([...read, ...checks.filter((c) => c.passed).map((c) => c.dayNumber)])
+}
+
+/**
+ * May this student open this day right now? A day opens only when its DATE has come AND the day before it is
+ * saved. Throws a message a student can act on ("Save Day 3 first"). Returns the day numbers it computed.
+ */
+async function assertDayOpen(repo: ProgrammeRepository, enrolment: EnrolmentEntity, dayNumber: number, today: string): Promise<{ currentDay: number; limit: number }> {
+  if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) throw new MentorshipNotFoundError('day')
+  const finished = await finishedDays(repo, enrolment)
+  const currentDay = dayNumberOn(enrolment.startsOn, today)
+  const limit = unlockLimit(currentDay, finished)
+  if (dayNumber > currentDay) throw new MentorshipValidationError(`Day ${dayNumber} opens on ${dateOfDay(enrolment.startsOn, dayNumber)}`)
+  if (dayNumber > limit) {
+    const first = firstUnfinishedDay(finished)
+    throw new MentorshipValidationError(`Finish and save Day ${first} first, then Day ${dayNumber} opens`)
+  }
+  if (!notesOpen(currentDay)) throw new MentorshipValidationError('Your access to the notes has ended')
+  return { currentDay, limit }
+}
+
+async function enrolmentOrThrow(repo: ProgrammeRepository, appUserId: string): Promise<EnrolmentEntity> {
+  const enrolment = await repo.findActiveEnrolment(appUserId)
+  if (!enrolment) throw new MentorshipNotFoundError('your Smart Topics programme')
+  return enrolment
+}
+
+/**
+ * A day as a director sees it: the same screen a student studies from (notes, key facts, the quick check),
+ * with no personal progress and every day open. The quick check also carries its answers for review.
+ */
+export async function getDirectorDayView(repo: ProgrammeRepository, programmeId: string, dayNumber: number): Promise<DayView> {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) throw new MentorshipNotFoundError('day')
+  const day = await repo.findDay(programmeId, dayNumber)
+  const [files, questions, fastest] = await Promise.all([
+    day ? repo.listFiles(day.id) : Promise.resolve([]),
+    day ? repo.listDayQuestions(day.id) : Promise.resolve([]),
+    repo.listFastest(programmeId, dayNumber, 3),
+  ])
+  const quizSize = quizSizeFor(questions.length)
+  return {
+    programmeId,
+    day: day ? { dayNumber, title: day.title, titleMl: day.titleMl, notes: day.notes, keyFacts: day.keyFacts } : null,
+    dayNumber,
+    isRead: false,
+    date: '',
+    teacherFiles: files.filter((f) => f.appUserId === null),
+    myFiles: [],
+    currentDay: PROGRAMME_DAYS,
+    unlockedThrough: PROGRAMME_DAYS,
+    quizSize,
+    check: null,
+    passMark: passMark(quizSize),
+    activeSeconds: 0,
+    fastest: fastest.map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: false })),
+    review: questions.map((q) => ({ text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation })),
+  }
+}
+
+/** A day opens on its date and stays open (until the grace period after the programme): no peeking ahead. */
+export async function getDayView(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string): Promise<DayView> {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  const { currentDay, limit } = await assertDayOpen(repo, enrolment, dayNumber, today)
+  const [day, read, check, activeSeconds] = await Promise.all([
+    repo.findDay(enrolment.programmeId, dayNumber),
+    repo.listReadDays(enrolment.id),
+    repo.findDayCheck(enrolment.id, dayNumber),
+    repo.getActiveSeconds(enrolment.id, dayNumber),
+  ])
+  const [files, questions] = day ? await Promise.all([repo.listFiles(day.id), repo.listDayQuestions(day.id)]) : [[], []]
+  const fastest = await repo.listFastest(enrolment.programmeId, dayNumber, 3)
+  const quizSize = quizSizeFor(questions.length)
+  return {
+    programmeId: enrolment.programmeId,
+    day: day ? { dayNumber, title: day.title, titleMl: day.titleMl, notes: day.notes, keyFacts: day.keyFacts } : null,
+    dayNumber,
+    isRead: read.includes(dayNumber) || Boolean(check?.passed),
+    date: dateOfDay(enrolment.startsOn, dayNumber),
+    teacherFiles: files.filter((f) => f.appUserId === null),
+    myFiles: files.filter((f) => f.appUserId === appUserId),
+    currentDay,
+    unlockedThrough: limit,
+    quizSize,
+    check: check ? { score: check.score, total: check.total, passed: check.passed, attempts: check.attempts, studySeconds: check.studySeconds } : null,
+    passMark: passMark(quizSize),
+    activeSeconds,
+    fastest: fastest.map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: f.appUserId === appUserId })),
+  }
+}
+
+/** The student opened a day's notes: remember when, once, so the study time can be measured. */
+export async function startDay(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string) {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  await assertDayOpen(repo, enrolment, dayNumber, today)
+  await repo.recordDayStart(enrolment.id, dayNumber)
+}
+
+/**
+ * A heartbeat from the day screen: the student has been actively reading for about this many seconds.
+ * Only counts while the notes are on screen (the browser stops sending when the tab is hidden), never more
+ * than was really asked or really elapsed, and not after the day is finished. Returns the running total.
+ */
+export async function tickDay(repo: ProgrammeRepository, appUserId: string, dayNumber: number, seconds: number, today: string, now: Date = new Date()): Promise<number> {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  await assertDayOpen(repo, enrolment, dayNumber, today)
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) throw new MentorshipValidationError('seconds must be a number')
+  const check = await repo.findDayCheck(enrolment.id, dayNumber)
+  if (check?.passed) return check.studySeconds ?? 0 // the clock stopped when the day was saved
+  return repo.addActiveSeconds(enrolment.id, dayNumber, seconds, now)
+}
+
+export interface DayQuiz {
+  questions: { id: string; text: string; options: string[] }[]
+  passMark: number
+}
+
+/** The pop-up quiz: FIVE random questions from the day's bank (a fresh draw every time), without answers. */
+export async function getDayQuiz(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string, random: () => number = Math.random): Promise<DayQuiz> {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  await assertDayOpen(repo, enrolment, dayNumber, today)
+  const day = await repo.findDay(enrolment.programmeId, dayNumber)
+  const bank = day ? await repo.listDayQuestions(day.id) : []
+  if (bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
+  const picked = pickQuiz(bank, undefined, random)
+  return { questions: picked.map((q) => ({ id: q.id, text: q.text, options: q.options })), passMark: passMark(picked.length) }
+}
+
+/** For a day with no quick check yet (nothing drafted): finish it by marking it read. */
+export async function markDayRead(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string) {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  await assertDayOpen(repo, enrolment, dayNumber, today)
+  const day = await repo.findDay(enrolment.programmeId, dayNumber)
+  if (day && (await repo.listDayQuestions(day.id)).length > 0) {
+    throw new MentorshipValidationError('pass the quick check to finish this day')
+  }
+  await repo.markRead(enrolment.id, dayNumber)
+}
+
+// ── the daily quick check ───────────────────────────────────────────────────
+
+export interface DayCheckResult {
+  correct: number
+  total: number
+  passMark: number
+  passed: boolean
+  /** True only the first time this day is passed. */
+  justPassed: boolean
+  /** Active reading seconds to this first pass (only on the first pass). */
+  studySeconds: number | null
+  /** Points this day earned (only on the first pass): 10 + right answers + the speed bonus for your rank. */
+  pointsEarned: number
+  speedBonus: number
+  /** Where this time stands among everyone who has passed the day (1 = quickest). */
+  fastestRank: number | null
+  streak: number
+  review: { text: string; options: string[]; chosen: number | null; correctIndex: number; explanation: string | null }[]
+}
+
+/**
+ * Score the pop-up quiz. `answers` maps question id to the chosen option. The quiz must be exactly the
+ * questions asked (5, or the whole bank when it is smaller). Passing (3 of 5) SAVES the day and stops the clock:
+ * the first pass is timed by active reading seconds, ranked against the batch, and earns the points.
+ */
+export async function submitDayCheck(
+  repo: ProgrammeRepository,
+  appUserId: string,
+  dayNumber: number,
+  answers: unknown,
+  today: string,
+): Promise<DayCheckResult> {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  await assertDayOpen(repo, enrolment, dayNumber, today)
+  const day = await repo.findDay(enrolment.programmeId, dayNumber)
+  const bank = day ? await repo.listDayQuestions(day.id) : []
+  if (bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
+  if (!answers || typeof answers !== 'object' || Array.isArray(answers)) throw new MentorshipValidationError('answers are required')
+  const given = answers as Record<string, unknown>
+  const ids = Object.keys(given)
+  const byId = new Map(bank.map((q) => [q.id, q]))
+  if (ids.length !== quizSizeFor(bank.length) || ids.some((id) => !byId.has(id))) {
+    throw new MentorshipValidationError('these are not the questions that were asked')
+  }
+  const quiz = ids.map((id) => byId.get(id)!)
+  const chosen = quiz.map((q) => (typeof given[q.id] === 'number' && Number.isInteger(given[q.id]) ? (given[q.id] as number) : null))
+  const marks = scoreAttempt(quiz, chosen)
+  const passedNow = hasPassed(marks.correct, marks.total)
+  const prev = await repo.findDayCheck(enrolment.id, dayNumber)
+  const justPassed = passedNow && !prev?.passed
+  const studySeconds = prev?.studySeconds ?? (justPassed ? cleanActiveSeconds(await repo.getActiveSeconds(enrolment.id, dayNumber)) : null)
+  const missedNow = quiz.filter((_, i) => chosen[i] !== quiz[i].correctIndex).map((q) => q.id)
+  await repo.saveDayCheck({
+    enrolmentId: enrolment.id,
+    dayNumber,
+    score: Math.max(prev?.score ?? 0, marks.correct),
+    total: marks.total,
+    attempts: (prev?.attempts ?? 0) + 1,
+    passed: Boolean(prev?.passed) || passedNow,
+    passedOn: prev?.passedOn ?? (passedNow ? today : null),
+    studySeconds,
+    // questions from this quiz are re-judged; ones from other draws keep their status
+    missedQuestionIds: [...(prev?.missedQuestionIds ?? []).filter((id) => !byId.has(id) || !ids.includes(id)), ...missedNow],
+  })
+  if (passedNow) await repo.markRead(enrolment.id, dayNumber)
+  const checks = await repo.listDayChecks(enrolment.id)
+  let fastestRank: number | null = null
+  if (justPassed && studySeconds !== null) {
+    const board = await repo.listFastest(enrolment.programmeId, dayNumber, 100)
+    const mine = board.find((b) => b.appUserId === appUserId)
+    // Ties share a rank: the rank is one more than the number of strictly quicker students.
+    fastestRank = mine ? board.filter((b) => b.seconds < mine.seconds).length + 1 : null
+  }
+  const bonus = speedBonusForRank(fastestRank)
+  return {
+    correct: marks.correct,
+    total: marks.total,
+    passMark: passMark(marks.total),
+    passed: passedNow,
+    justPassed,
+    studySeconds: justPassed ? studySeconds : null,
+    pointsEarned: justPassed ? dayPoints(marks.correct, bonus) : 0,
+    speedBonus: justPassed ? bonus : 0,
+    fastestRank,
+    streak: streakOf(checks.filter((c) => c.passedOn).map((c) => c.passedOn as string), today),
+    review: quiz.map((q, i) => ({ text: q.text, options: q.options, chosen: chosen[i], correctIndex: q.correctIndex, explanation: q.explanation })),
+  }
+}
+
+// ── revision: yesterday's misses come back, automatically ───────────────────
+
+export interface RevisionQuestion {
+  id: string
+  dayNumber: number
+  text: string
+  options: string[]
+  correctIndex: number
+  explanation: string | null
+}
+
+/** Up to 5 questions the student missed in earlier days, oldest first. */
+export async function getRevision(repo: ProgrammeRepository, appUserId: string, limit = 5): Promise<RevisionQuestion[]> {
+  const enrolment = await repo.findActiveEnrolment(appUserId)
+  if (!enrolment) return []
+  const checks = (await repo.listDayChecks(enrolment.id)).filter((c) => c.missedQuestionIds.length > 0).sort((a, b) => a.dayNumber - b.dayNumber)
+  const ids = checks.flatMap((c) => c.missedQuestionIds).slice(0, limit)
+  if (ids.length === 0) return []
+  const rows = await repo.findDayQuestions(ids)
+  const byId = new Map(rows.map((r) => [r.id, r]))
+  return ids.flatMap((id) => {
+    const q = byId.get(id)
+    return q ? [{ id, dayNumber: q.dayNumber, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }] : []
+  })
+}
+
+/** Clears the questions answered right from the person's "missed" lists. */
+export async function submitRevision(repo: ProgrammeRepository, appUserId: string, answers: Record<string, number | null>): Promise<{ cleared: number }> {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  const ids = Object.keys(answers).slice(0, 20)
+  if (ids.length === 0) return { cleared: 0 }
+  const rows = await repo.findDayQuestions(ids)
+  const right = new Set(rows.filter((q) => answers[q.id] === q.correctIndex).map((q) => q.id))
+  let cleared = 0
+  for (const c of await repo.listDayChecks(enrolment.id)) {
+    const keep = c.missedQuestionIds.filter((id) => !right.has(id))
+    if (keep.length !== c.missedQuestionIds.length) {
+      cleared += c.missedQuestionIds.length - keep.length
+      await repo.saveDayCheck({ ...c, missedQuestionIds: keep })
+    }
+  }
+  return { cleared }
+}
+
+// ── files: handwritten notes ────────────────────────────────────────────────
+
+export type FileOwner = { kind: 'teacher' } | { kind: 'student'; appUserId: string }
+
+/**
+ * Resolve where an upload goes, validating that the programme exists (teacher)
+ * or the day has opened (student). Returns the folder for the storage key,
+ * built from ids WE trust, never from the request body.
+ */
+export async function prepareUpload(
+  repo: ProgrammeRepository,
+  owner: FileOwner,
+  input: { programmeId?: string; dayNumber: number },
+  today: string,
+): Promise<{ folder: string; programmeId: string }> {
+  let programmeId: string
+  if (owner.kind === 'student') {
+    const enrolment = await enrolmentOrThrow(repo, owner.appUserId)
+    await assertDayOpen(repo, enrolment, input.dayNumber, today)
+    programmeId = enrolment.programmeId
+  } else {
+    if (!input.programmeId || !(await repo.findProgramme(input.programmeId))) throw new MentorshipNotFoundError('programme')
+    if (!Number.isInteger(input.dayNumber) || input.dayNumber < 1 || input.dayNumber > PROGRAMME_DAYS) {
+      throw new MentorshipValidationError(`day must be a number from 1 to ${PROGRAMME_DAYS}`)
+    }
+    programmeId = input.programmeId
+  }
+  const who = owner.kind === 'student' ? `student-${owner.appUserId}` : 'teacher'
+  return { programmeId, folder: `smart-topics/${programmeId}/day-${input.dayNumber}/${who}` }
+}
+
+export async function registerFile(
+  repo: ProgrammeRepository,
+  owner: FileOwner,
+  input: { programmeId: string; dayNumber: number; storageKey: string; filename?: string; contentType?: string; bytes?: number; pageCount?: number },
+  expectedFolder: string,
+): Promise<DayFileEntity> {
+  if (!input.storageKey.startsWith(expectedFolder + '/')) throw new MentorshipValidationError('that upload does not belong here')
+  const meta = normalizeFileMeta(input)
+  let day = await repo.findDay(input.programmeId, input.dayNumber)
+  if (!day) {
+    // The teacher can upload notes for a day before typing anything: the day is created
+    // with a placeholder topic that the AI (or the teacher) replaces.
+    if (owner.kind !== 'teacher') throw new MentorshipNotFoundError('day')
+    day = await repo.upsertDay(input.programmeId, { dayNumber: input.dayNumber, title: `Day ${input.dayNumber}`, titleMl: null, notes: null })
+  }
+  const pageCount = Math.max(1, Math.min(300, Math.round(input.pageCount ?? 1)))
+  return repo.addFile({ dayId: day.id, appUserId: owner.kind === 'student' ? owner.appUserId : null, storageKey: input.storageKey, ...meta, pageCount })
+}
+
+/**
+ * May this person VIEW this file? Managers: any. Students: the teacher's files and
+ * their own, on days that opened, while access hasn't expired.
+ */
+export async function authoriseFile(
+  repo: ProgrammeRepository,
+  fileId: string,
+  who: { appUserId: string | null; canManage: boolean },
+  today: string,
+): Promise<StoredFile> {
+  const file = await repo.findFile(fileId)
+  if (!file) throw new MentorshipNotFoundError('file')
+  if (who.canManage) return file
+  if (!who.appUserId) throw new MentorshipNotFoundError('file')
+  const enrolment = await repo.findActiveEnrolment(who.appUserId)
+  if (!enrolment || enrolment.programmeId !== file.programmeId) throw new MentorshipNotFoundError('file')
+  const currentDay = dayNumberOn(enrolment.startsOn, today)
+  const limit = unlockLimit(currentDay, await finishedDays(repo, enrolment))
+  const mine = file.appUserId === who.appUserId
+  if (!(mine || file.appUserId === null) || file.dayNumber > limit || !notesOpen(currentDay)) {
+    throw new MentorshipNotFoundError('file')
+  }
+  return file
+}
+
+// ── exams ───────────────────────────────────────────────────────────────────
+
+export interface TakeableExam {
+  programmeId: string
+  examId: string
+  slot: ExamSlot
+  daysLeft: number
+  questions: { id: string; text: string; options: string[] }[]
+}
+
+async function openExam(repo: ProgrammeRepository, appUserId: string, examId: string, today: string) {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  const exam = await repo.findExam(examId)
+  if (!exam || exam.programmeId !== enrolment.programmeId) throw new MentorshipNotFoundError('exam')
+  const slot = slotForDay(exam.dayNumber)
+  if (!slot) throw new MentorshipNotFoundError('exam')
+  const attempt = await repo.findAttempt(examId, enrolment.id)
+  const currentDay = dayNumberOn(enrolment.startsOn, today)
+  return { enrolment, exam, slot, attempt, currentDay, state: examState(slot, currentDay, Boolean(attempt)) }
+}
+
+/** Questions WITHOUT answers; only while the window is open and not yet taken. */
+export async function getExamForTaking(repo: ProgrammeRepository, appUserId: string, examId: string, today: string): Promise<TakeableExam> {
+  const { exam, slot, state, currentDay } = await openExam(repo, appUserId, examId, today)
+  if (state === 'locked') throw new MentorshipValidationError(`This exam opens on day ${slot.dayNumber}`)
+  if (state === 'missed') throw new MentorshipValidationError('This exam window has closed')
+  if (state === 'taken') throw new MentorshipConflictError('You have already taken this exam')
+  const questions = await repo.listQuestions(examId)
+  if (questions.length === 0) throw new MentorshipValidationError('Your teacher is still preparing this exam')
+  return {
+    programmeId: exam.programmeId,
+    examId,
+    slot,
+    daysLeft: windowDaysLeft(slot, currentDay),
+    questions: questions.map((q) => ({ id: q.id, text: q.text, options: q.options })),
+  }
+}
+
+export interface ExamResult {
+  programmeId: string
+  slot: ExamSlot
+  score: number
+  total: number
+  correct: number
+  wrong: number
+  unanswered: number
+  /** Revealed only because the exam is over for this student. */
+  review: { text: string; options: string[]; chosen: number | null; correctIndex: number; explanation: string | null }[]
+}
+
+async function buildResult(repo: ProgrammeRepository, programmeId: string, examId: string, slot: ExamSlot, attempt: AttemptRow): Promise<ExamResult> {
+  const questions = await repo.listQuestions(examId)
+  return {
+    programmeId,
+    slot,
+    score: attempt.score,
+    total: attempt.total,
+    correct: attempt.correct,
+    wrong: attempt.wrong,
+    unanswered: attempt.total - attempt.correct - attempt.wrong,
+    review: questions.map((q, i) => ({
+      text: q.text,
+      options: q.options,
+      chosen: attempt.answers[i] ?? null,
+      correctIndex: q.correctIndex,
+      explanation: q.explanation,
+    })),
+  }
+}
+
+export async function submitExam(
+  repo: ProgrammeRepository,
+  appUserId: string,
+  examId: string,
+  answers: unknown,
+  today: string,
+): Promise<ExamResult> {
+  const { enrolment, exam, slot, state } = await openExam(repo, appUserId, examId, today)
+  if (state === 'locked') throw new MentorshipValidationError(`This exam opens on day ${slot.dayNumber}`)
+  if (state === 'missed') throw new MentorshipValidationError('This exam window has closed')
+  if (state === 'taken') throw new MentorshipConflictError('You have already taken this exam')
+  const questions = await repo.listQuestions(examId)
+  const clean = normalizeAnswers(answers, questions.length)
+  const marks = scoreAttempt(questions, clean)
+  const attempt = await repo.saveAttempt({
+    examId,
+    enrolmentId: enrolment.id,
+    score: marks.score,
+    total: marks.total,
+    correct: marks.correct,
+    wrong: marks.wrong,
+    answers: clean,
+  })
+  return buildResult(repo, exam.programmeId, examId, slot, attempt)
+}
+
+/** Results exist only AFTER the exam was taken. */
+export async function getExamResult(repo: ProgrammeRepository, appUserId: string, examId: string, today: string): Promise<ExamResult> {
+  const { exam, slot, attempt } = await openExam(repo, appUserId, examId, today)
+  if (!attempt) throw new MentorshipNotFoundError('result (take the exam first)')
+  return buildResult(repo, exam.programmeId, examId, slot, attempt)
+}
+
+/** Where a student stands, for the director's list. */
+export interface StudentTrack {
+  enrolmentId: string
+  name: string
+  /** Where they are on the calendar (1–90, or beyond/before). */
+  currentDay: number
+  /** Per finished day: best score and study time. */
+  done: { dayNumber: number; score: number; studySeconds: number | null }[]
+  /** Days where they uploaded their own notes. */
+  notesDays: number[]
+}
+
+/** Every student's per-day record on a programme, for the director to track. */
+export async function listStudentTracks(repo: ProgrammeRepository, programmeId: string, today: string): Promise<StudentTrack[]> {
+  const [enrolments, passes, uploads] = await Promise.all([
+    repo.listEnrolments(programmeId),
+    repo.listPassesForProgramme(programmeId),
+    repo.listUploadsForProgramme(programmeId),
+  ])
+  return enrolments.map((e) => ({
+    enrolmentId: e.id,
+    name: e.person?.name?.trim() || e.person?.email || 'Student',
+    currentDay: dayNumberOn(e.startsOn, today),
+    done: passes.filter((p) => p.appUserId === e.appUserId).map((p) => ({ dayNumber: p.dayNumber, score: p.score, studySeconds: p.studySeconds })).sort((a, b) => a.dayNumber - b.dayNumber),
+    notesDays: uploads.filter((u) => u.appUserId === e.appUserId).map((u) => u.dayNumber).sort((a, b) => a - b),
+  }))
+}
+
+export function percent(score: number, total: number): number {
+  return total > 0 ? Math.round((score / total) * 100) : 0
+}
+
+/** One student's analysis, for the director to pick from — the same reading the student sees. */
+export interface StudentAnalysis {
+  enrolmentId: string
+  name: string
+  analysis: Analysis
+}
+
+/** Every active student's record on a programme, read as analyses (see domain/analysis), by name. */
+export async function listStudentAnalyses(repo: ProgrammeRepository, programmeId: string, today: string): Promise<StudentAnalysis[]> {
+  const [enrolments, examRows, uploads] = await Promise.all([repo.listEnrolments(programmeId), repo.listExams(programmeId), repo.listUploadsForProgramme(programmeId)])
+  const examDays = examRows.map((e) => e.dayNumber)
+  const active = enrolments.filter((e) => e.status === 'active')
+  const inputs = await Promise.all(
+    active.map(async (e) => {
+      const [readDays, checks, attempts] = await Promise.all([repo.listReadDays(e.id), repo.listDayChecks(e.id), repo.listAttempts(e.id)])
+      return analysisInputFor({
+        currentDay: dayNumberOn(e.startsOn, today),
+        readDays,
+        checks,
+        attempts,
+        uploadDays: uploads.filter((u) => u.appUserId === e.appUserId).map((u) => u.dayNumber),
+        examDays,
+      })
+    }),
+  )
+  return active
+    .map((e, i) => ({ enrolmentId: e.id, name: e.person?.name?.trim() || e.person?.email || 'Student', analysis: analyse(inputs[i]) }))
+    .sort((a, b) => a.name.localeCompare(b.name))
+}

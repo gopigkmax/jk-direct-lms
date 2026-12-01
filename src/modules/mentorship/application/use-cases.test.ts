@@ -1,0 +1,528 @@
+import { describe, expect, it, vi } from 'vitest'
+import type { DayContentReader, ProgrammeRepository } from './ports'
+import type { DayCheckRow } from '../domain/programme'
+import { tickIncrement } from '../domain/gamification'
+import {
+  authoriseFile,
+  enrolStudent,
+  generateDayContent,
+  addDayQuestion,
+  deleteDayQuestion,
+  getDayQuiz,
+  getDayView,
+  getDirectorDayView,
+  getDirectorJourney,
+  getExamForTaking,
+  getExamResult,
+  getJourney,
+  prepareUpload,
+  getRevision,
+  listStudentTracks,
+  markDayRead,
+  submitDayCheck,
+  submitExam,
+  submitRevision,
+  tickDay,
+} from './use-cases'
+
+interface Options {
+  /** How many days exist (each with the same kind of bank). Default 1. */
+  days?: number
+  /** How many questions the day's bank has (the quiz asks 5 of them). */
+  bank?: number
+}
+
+/**
+ * A tiny in-memory repo: programme p1, student "u1", day 1 with a question bank (every correct answer is option 0),
+ * an exam on day 5. A second and third student can be added to the batch with `others`.
+ */
+function fakeRepo(options: Options = {}) {
+  const enrolments: { id: string; programmeId: string; appUserId: string; startsOn: string; status: string }[] = []
+  const attempts: { examId: string; enrolmentId: string; score: number; total: number; correct: number; wrong: number; answers: (number | null)[]; id: string; createdAt: Date }[] = []
+  const checks: (DayCheckRow & { appUserId?: string })[] = []
+  const reads = new Set<number>()
+  const examQs = [
+    { id: 'q1', examId: 'e5', position: 1, text: 'Q1', options: ['a', 'b'], correctIndex: 0, explanation: 'because' },
+    { id: 'q2', examId: 'e5', position: 2, text: 'Q2', options: ['a', 'b'], correctIndex: 1, explanation: null },
+  ]
+  const dayQs = Array.from({ length: options.bank ?? 5 }, (_, i) => ({ id: `d1q${i}`, dayId: 'day1', position: i, text: `DQ${i}`, options: ['a', 'b'], correctIndex: 0, explanation: null as string | null }))
+  const dayRows = Array.from({ length: options.days ?? 1 }, (_, i) => ({ id: `day${i + 1}`, programmeId: 'p1', dayNumber: i + 1, title: `Day ${i + 1}`, titleMl: null, notes: null, keyFacts: [], aiGeneratedAt: null }))
+  const generated: unknown[] = []
+  const active = new Map<number, { seconds: number; lastTick: Date | null }>()
+  const uploads: { appUserId: string; dayNumber: number; on: string }[] = []
+  const others: { appUserId: string; name: string; dayNumber: number; passedOn: string; score: number; studySeconds: number | null }[] = []
+  const repo = {
+    findProgramme: async (id: string) => (id === 'p1' ? { id: 'p1', title: 'LDC', targetExam: null, description: null, published: true, createdAt: new Date(0) } : null),
+    findPersonByEmail: async (email: string) => (email === 'a@b.com' ? { id: 'u1', email, name: 'A' } : null),
+    findActiveEnrolment: async (id: string) => enrolments.find((e) => e.appUserId === id) ?? null,
+    createEnrolment: async (d: { programmeId: string; appUserId: string; startsOn: string }) => {
+      const e = { id: 'en1', status: 'active', ...d }
+      enrolments.push(e)
+      return e
+    },
+    listDays: async () => dayRows,
+    findDay: async (_p: string, n: number) => dayRows.find((d) => d.dayNumber === n) ?? null,
+    listFiles: async () => [],
+    // every day shares the same bank, so a student can take the quiz on any day they have opened
+    addDayQuestion: async (_d: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }) => {
+      const q = { id: `d1q${dayQs.length}`, dayId: 'day1', position: dayQs.length, ...data }
+      dayQs.push(q)
+      return q
+    },
+    deleteDayQuestion: async (_p: string, id: string) => {
+      const i = dayQs.findIndex((q) => q.id === id)
+      if (i >= 0) dayQs.splice(i, 1)
+      return i >= 0
+    },
+    listDayQuestions: async () => dayQs,
+    findDayQuestions: async (ids: string[]) => dayQs.filter((q) => ids.includes(q.id)).map((q) => ({ ...q, dayNumber: 1 })),
+    firstTeacherFile: async () => ({ id: 'f1', dayId: 'day1', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k', programmeId: 'p1', dayNumber: 1 }),
+    findFile: async (id: string) =>
+      id === 'teacher-file'
+        ? { id, dayId: 'day1', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k', programmeId: 'p1', dayNumber: 1 }
+        : id === 'day2-file'
+          ? { id, dayId: 'day2', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k2', programmeId: 'p1', dayNumber: 2 }
+        : id === 'day9-file'
+          ? { id, dayId: 'd9', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k9', programmeId: 'p1', dayNumber: 9 }
+          : null,
+    saveGeneratedContent: async (_d: string, data: unknown) => void generated.push(data),
+    listExams: async () => [{ id: 'e5', programmeId: 'p1', dayNumber: 5, questionCount: 2 }],
+    findExam: async (id: string) => (id === 'e5' ? { id: 'e5', programmeId: 'p1', dayNumber: 5 } : null),
+    listQuestions: async () => examQs,
+    listReadDays: async () => [...reads],
+    markRead: async (_e: string, n: number) => void reads.add(n),
+    listDayChecks: async () => checks,
+    findDayCheck: async (_e: string, n: number) => checks.find((c) => c.dayNumber === n) ?? null,
+    saveDayCheck: async (row: Omit<DayCheckRow, 'updatedAt'>) => {
+      const i = checks.findIndex((c) => c.dayNumber === row.dayNumber)
+      const full = { ...row, updatedAt: new Date(0) }
+      if (i >= 0) checks[i] = full
+      else checks.push(full)
+    },
+    listPassesForProgramme: async () => [
+      ...checks.filter((c) => c.passed).map((c) => ({ appUserId: 'u1', name: 'Anu Menon', dayNumber: c.dayNumber, passedOn: c.passedOn, score: c.score, studySeconds: c.studySeconds })),
+      ...others,
+    ],
+    recordDayStart: async (_e: string, n: number) => void (active.has(n) || active.set(n, { seconds: 0, lastTick: null })),
+    getActiveSeconds: async (_e: string, n: number) => active.get(n)?.seconds ?? 0,
+    addActiveSeconds: async (_e: string, n: number, requested: number, now: Date) => {
+      const row = active.get(n) ?? { seconds: 0, lastTick: null }
+      row.seconds += tickIncrement(requested, row.lastTick ? now.getTime() - row.lastTick.getTime() : null)
+      row.lastTick = now
+      active.set(n, row)
+      return row.seconds
+    },
+    listUploadsForProgramme: async () => uploads,
+    listFastest: async (_p: string, n: number) =>
+      [
+        ...checks.filter((c) => c.dayNumber === n && c.passed && c.studySeconds !== null).map((c) => ({ appUserId: 'u1', name: 'Anu Menon', seconds: c.studySeconds as number })),
+        ...others.filter((o) => o.dayNumber === n && o.studySeconds !== null).map((o) => ({ appUserId: o.appUserId, name: o.name, seconds: o.studySeconds as number })),
+      ].sort((a, b) => a.seconds - b.seconds),
+    listEnrolments: async () => enrolments.map((e) => ({ ...e, person: { id: e.appUserId, email: 'a@b.com', name: 'Anu Menon' }, daysRead: reads.size, examsTaken: attempts.length })),
+    listAttempts: async () => attempts.map((a) => ({ ...a, dayNumber: 5 })),
+    findAttempt: async (examId: string, enrolmentId: string) => attempts.find((a) => a.examId === examId && a.enrolmentId === enrolmentId) ?? null,
+    saveAttempt: async (d: Omit<(typeof attempts)[number], 'id' | 'createdAt'>) => {
+      const a = { ...d, id: 'a1', createdAt: new Date(0) }
+      attempts.push(a)
+      return a
+    },
+  }
+  return { repo: repo as unknown as ProgrammeRepository, generated, active, uploads, others, checks }
+}
+
+async function enrolled(options: Options = {}) {
+  const f = fakeRepo(options)
+  await enrolStudent(f.repo, 'p1', { email: 'a@b.com', joinedOn: '2026-11-23' }, '2026-11-23') // Day 1 = 24 Nov
+  return f
+}
+
+/** Opens the pop-up quiz and answers it: the first `right` questions correctly (option 0), the rest wrongly. */
+async function takeQuiz(repo: ProgrammeRepository, right: number, today = '2026-11-24', day = 1) {
+  const quiz = await getDayQuiz(repo, 'u1', day, today)
+  const answers = Object.fromEntries(quiz.questions.map((q, i) => [q.id, i < right ? 0 : 1]))
+  return submitDayCheck(repo, 'u1', day, answers, today)
+}
+
+describe('enrolment and days', () => {
+  it('starts Day 1 the day after joining, and refuses a second programme', async () => {
+    const { repo } = fakeRepo()
+    const e = await enrolStudent(repo, 'p1', { email: 'A@B.com', joinedOn: '2026-11-23' }, '2026-11-23')
+    expect(e.startsOn).toBe('2026-11-24')
+    await expect(enrolStudent(repo, 'p1', { email: 'a@b.com' }, '2026-11-23')).rejects.toThrow(/already/)
+    await expect(enrolStudent(fakeRepo().repo, 'p1', { email: 'nobody@x.com' }, '2026-11-23')).rejects.toThrow(/not found/)
+  })
+
+  it('locks days that have not opened, and expires access 14 days after day 90', async () => {
+    const { repo } = await enrolled()
+    await expect(getDayView(repo, 'u1', 1, '2026-11-23')).rejects.toThrow(/opens on 2026-11-24/)
+    expect((await getDayView(repo, 'u1', 1, '2026-11-24')).dayNumber).toBe(1)
+    await expect(getDayView(repo, 'u1', 1, '2027-03-15')).rejects.toThrow(/access to the notes has ended/)
+  })
+
+  it('does not send questions with the page: only how many the quiz will ask', async () => {
+    const { repo } = await enrolled({ bank: 12 })
+    const v = await getDayView(repo, 'u1', 1, '2026-11-24')
+    expect(v.quizSize).toBe(5)
+    expect(v.passMark).toBe(3)
+    expect(JSON.stringify(v)).not.toContain('DQ')
+  })
+})
+
+describe('opening the next day', () => {
+  it('opens a day only when its date has come AND the day before is saved', async () => {
+    const { repo } = await enrolled({ days: 3 })
+    // 25 Nov: day 2's date has come, but day 1 is not saved yet
+    await expect(getDayView(repo, 'u1', 2, '2026-11-25')).rejects.toThrow(/Finish and save Day 1 first/)
+    expect((await getDayView(repo, 'u1', 1, '2026-11-25')).unlockedThrough).toBe(1)
+
+    await takeQuiz(repo, 4, '2026-11-25') // save day 1
+    expect((await getDayView(repo, 'u1', 2, '2026-11-25')).dayNumber).toBe(2)
+    // saving early never skips ahead: day 3's date is still a day away
+    await expect(getDayView(repo, 'u1', 3, '2026-11-25')).rejects.toThrow(/Day 3 opens on 2026-11-26/)
+  })
+
+  it('shuts every action on a day that is not open: reading, the clock, the quiz, saving and uploads', async () => {
+    const { repo } = await enrolled({ days: 3 })
+    const closed = /Finish and save Day 1 first/
+    await expect(tickDay(repo, 'u1', 2, 10, '2026-11-25')).rejects.toThrow(closed)
+    await expect(getDayQuiz(repo, 'u1', 2, '2026-11-25')).rejects.toThrow(closed)
+    await expect(submitDayCheck(repo, 'u1', 2, { x: 0 }, '2026-11-25')).rejects.toThrow(closed)
+    await expect(markDayRead(repo, 'u1', 2, '2026-11-25')).rejects.toThrow(closed)
+    await expect(prepareUpload(repo, { kind: 'student', appUserId: 'u1' }, { dayNumber: 2 }, '2026-11-25')).rejects.toThrow(closed)
+    // and the handwritten notes of day 2 stay hidden too
+    await expect(authoriseFile(repo, 'day2-file', { appUserId: 'u1', canManage: false }, '2026-11-25')).rejects.toThrow(/not found/)
+  })
+
+  it('shows a student who has fallen behind the oldest unsaved day as the one to do, with the rest locked', async () => {
+    const { repo } = await enrolled({ days: 3 })
+    const j = await getJourney(repo, 'u1', '2026-11-27') // day 4 by the calendar, nothing saved
+    expect(j?.currentDay).toBe(4)
+    expect(j?.days.slice(0, 5).map((d) => d.state)).toEqual(['today', 'locked', 'locked', 'locked', 'locked'])
+    expect(j?.today?.dayNumber).toBe(1)
+    await takeQuiz(repo, 5, '2026-11-27') // saving day 1 opens day 2, one at a time
+    const after = await getJourney(repo, 'u1', '2026-11-27')
+    expect(after?.days.slice(0, 4).map((d) => d.state)).toEqual(['read', 'today', 'locked', 'locked'])
+  })
+
+  it("lets a director open any day: they are not on the programme", async () => {
+    const { repo } = fakeRepo({ days: 3 })
+    expect((await getDirectorDayView(repo, 'p1', 3)).unlockedThrough).toBe(90)
+  })
+})
+
+describe('the reading clock', () => {
+  it('adds heartbeat seconds, never more than 20 at once or more than really elapsed', async () => {
+    const { repo } = await enrolled()
+    const t0 = new Date('2026-11-24T05:00:00Z')
+    expect(await tickDay(repo, 'u1', 1, 10, '2026-11-24', t0)).toBe(10)
+    expect(await tickDay(repo, 'u1', 1, 10, '2026-11-24', new Date(t0.getTime() + 10_000))).toBe(20)
+    expect(await tickDay(repo, 'u1', 1, 500, '2026-11-24', new Date(t0.getTime() + 60_000))).toBe(40) // capped at 20
+    expect(await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date(t0.getTime() + 62_000))).toBe(42) // only 2 s really elapsed
+  })
+
+  it('resumes where it stopped when the student comes back', async () => {
+    const { repo } = await enrolled()
+    await tickDay(repo, 'u1', 1, 15, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
+    expect((await getDayView(repo, 'u1', 1, '2026-11-24')).activeSeconds).toBe(15)
+  })
+
+  it('refuses ticks for days that have not opened, and stops counting once the day is saved', async () => {
+    const { repo } = await enrolled()
+    await expect(tickDay(repo, 'u1', 2, 10, '2026-11-24')).rejects.toThrow(/Day 2 opens on/)
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
+    await takeQuiz(repo, 5)
+    expect(await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:05:00Z'))).toBe(30) // the saved time, unchanged
+  })
+})
+
+describe('typing quick-check questions by hand', () => {
+  it('adds a valid question, and the quiz then draws from the bigger bank', async () => {
+    const { repo } = await enrolled({ bank: 5 })
+    await addDayQuestion(repo, 'p1', 1, { text: 'Who founded SNDP?', options: ['Sree Narayana Guru', 'Ayyankali'], correctIndex: 0, explanation: 'In 1903.' })
+    const v = await getDayView(repo, 'u1', 1, '2026-11-24')
+    expect(v.quizSize).toBe(5) // still five asked, from a bank of six
+    const seen = new Set<string>()
+    for (let i = 0; i < 12; i += 1) (await getDayQuiz(repo, 'u1', 1, '2026-11-24', () => (i + 1) / 13)).questions.forEach((q) => seen.add(q.id))
+    expect(seen.size).toBe(6) // across draws every question gets its turn
+  })
+
+  it('refuses a bad question with a message the director can fix', async () => {
+    const { repo } = fakeRepo()
+    await expect(addDayQuestion(repo, 'p1', 1, { text: '', options: ['a', 'b'], correctIndex: 0 })).rejects.toThrow(/question is required/)
+    await expect(addDayQuestion(repo, 'p1', 1, { text: 'Q?', options: ['only one'], correctIndex: 0 })).rejects.toThrow(/between 2 and 6/)
+    await expect(addDayQuestion(repo, 'p1', 1, { text: 'Q?', options: ['a', 'b'], correctIndex: 5 })).rejects.toThrow(/correct/)
+    await expect(addDayQuestion(repo, 'nope', 1, { text: 'Q?', options: ['a', 'b'], correctIndex: 0 })).rejects.toThrow(/not found/)
+  })
+
+  it('removes a question, and says so when it is not there', async () => {
+    const { repo } = fakeRepo({ bank: 3 })
+    await expect(deleteDayQuestion(repo, 'p1', 'd1q0')).resolves.toBeUndefined()
+    await expect(deleteDayQuestion(repo, 'p1', 'd1q0')).rejects.toThrow(/not found/)
+  })
+})
+
+describe('the pop-up quiz', () => {
+  it('draws five random questions from a bigger bank, without answers, and a fresh draw each time', async () => {
+    const { repo } = await enrolled({ bank: 12 })
+    const a = await getDayQuiz(repo, 'u1', 1, '2026-11-24', () => 0.1)
+    const b = await getDayQuiz(repo, 'u1', 1, '2026-11-24', () => 0.9)
+    expect(a.questions).toHaveLength(5)
+    expect(new Set(a.questions.map((q) => q.id)).size).toBe(5)
+    expect(JSON.stringify(a)).not.toContain('correctIndex')
+    expect(a.questions.map((q) => q.id)).not.toEqual(b.questions.map((q) => q.id))
+    expect(a.passMark).toBe(3)
+  })
+
+  it('asks every question when the bank is small, and rejects a day with none', async () => {
+    const small = await enrolled({ bank: 3 })
+    expect((await getDayQuiz(small.repo, 'u1', 1, '2026-11-24')).questions).toHaveLength(3)
+    const none = await enrolled({ bank: 0 })
+    await expect(getDayQuiz(none.repo, 'u1', 1, '2026-11-24')).rejects.toThrow(/no quick check/)
+  })
+
+  it('needs 3 of 5: a fail saves nothing, a pass saves the day and starts the streak', async () => {
+    const { repo } = await enrolled()
+    const fail = await takeQuiz(repo, 2)
+    expect(fail).toMatchObject({ correct: 2, passed: false, justPassed: false, pointsEarned: 0 })
+    expect((await getJourney(repo, 'u1', '2026-11-24'))?.days[0].state).toBe('today')
+
+    const pass = await takeQuiz(repo, 3)
+    expect(pass).toMatchObject({ correct: 3, passed: true, justPassed: true, streak: 1 })
+    const j = await getJourney(repo, 'u1', '2026-11-24')
+    expect(j?.days[0].state).toBe('read')
+    expect(j?.doneToday).toBe(true)
+    // a later retake keeps the pass
+    expect((await takeQuiz(repo, 0)).passed).toBe(false)
+    expect((await getJourney(repo, 'u1', '2026-11-24'))?.days[0].state).toBe('read')
+  })
+
+  it('refuses answers that are not the questions that were asked', async () => {
+    const { repo } = await enrolled({ bank: 12 })
+    await expect(submitDayCheck(repo, 'u1', 1, { d1q0: 0, d1q1: 0, d1q2: 0 }, '2026-11-24')).rejects.toThrow(/not the questions/) // too few
+    await expect(submitDayCheck(repo, 'u1', 1, { d1q0: 0, d1q1: 0, d1q2: 0, d1q3: 0, nope: 0 }, '2026-11-24')).rejects.toThrow(/not the questions/)
+    await expect(submitDayCheck(repo, 'u1', 1, [0, 0, 0, 0, 0], '2026-11-24')).rejects.toThrow(/answers are required/)
+  })
+
+  it('a day with a quick check cannot be finished by just marking it read', async () => {
+    const { repo } = await enrolled()
+    await expect(markDayRead(repo, 'u1', 1, '2026-11-24')).rejects.toThrow(/quick check/)
+  })
+
+  it('brings misses back as revision and clears the ones answered right', async () => {
+    const { repo } = await enrolled()
+    const quiz = await getDayQuiz(repo, 'u1', 1, '2026-11-24', () => 0.5)
+    const answers = Object.fromEntries(quiz.questions.map((q, i) => [q.id, i < 3 ? 0 : 1])) // misses the last two asked
+    await submitDayCheck(repo, 'u1', 1, answers, '2026-11-24')
+    const missed = quiz.questions.slice(3).map((q) => q.id).sort()
+    const rev = await getRevision(repo, 'u1')
+    expect(rev.map((q) => q.id).sort()).toEqual(missed)
+    expect(await submitRevision(repo, 'u1', { [missed[0]]: 0, [missed[1]]: 1 })).toEqual({ cleared: 1 })
+    expect(await getRevision(repo, 'u1')).toHaveLength(1)
+  })
+})
+
+describe('speed against the batch', () => {
+  it('times the first pass by ACTIVE reading seconds, never the wall clock', async () => {
+    const { repo } = await enrolled()
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s of reading, then the student wandered off for hours
+    const r = await takeQuiz(repo, 5)
+    expect(r).toMatchObject({ justPassed: true, studySeconds: 60, fastestRank: 1, speedBonus: 10, pointsEarned: 10 + 5 + 10 })
+  })
+
+  it('ranks you against the others: earlier finishers get the bigger bonus', async () => {
+    const { repo, others } = await enrolled()
+    others.push({ appUserId: 'u2', name: 'Rahul', dayNumber: 1, passedOn: '2026-11-24', score: 5, studySeconds: 40 })
+    others.push({ appUserId: 'u3', name: 'Seena', dayNumber: 1, passedOn: '2026-11-24', score: 5, studySeconds: 70 })
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s: between Rahul (40) and Seena (70)
+    const r = await takeQuiz(repo, 4)
+    expect(r).toMatchObject({ fastestRank: 2, speedBonus: 7, pointsEarned: 10 + 4 + 7 })
+  })
+
+  it('gives no speed bonus when no reading time was counted', async () => {
+    const { repo } = await enrolled()
+    const r = await takeQuiz(repo, 5)
+    expect(r).toMatchObject({ studySeconds: null, speedBonus: 0, fastestRank: null, pointsEarned: 15 })
+  })
+
+  it('puts the batch-relative bonus into the weekly league, so the quicker student ranks higher', async () => {
+    const { repo, others } = await enrolled()
+    others.push({ appUserId: 'u2', name: 'Rahul Nair', dayNumber: 1, passedOn: '2026-11-24', score: 5, studySeconds: 40 })
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s: slower than Rahul
+    await takeQuiz(repo, 5)
+    const j = await getJourney(repo, 'u1', '2026-11-24')
+    // Rahul: 10 + 5 + 10 (quickest) = 25. You: 10 + 5 + 7 (second quickest) = 22.
+    expect(j?.ranking.top.map((r) => [r.name, r.points])).toEqual([['Rahul', 25], ['Anu', 22]])
+    expect(j?.ranking.mine).toMatchObject({ rank: 2 })
+    expect(j?.ranking.rival).toEqual({ name: 'Rahul', gap: 4 })
+  })
+
+  it('counts shared notes toward the weekly points and the level, once per day', async () => {
+    const { repo, uploads } = await enrolled()
+    uploads.push({ appUserId: 'u1', dayNumber: 1, on: '2026-11-24' })
+    const j = await getJourney(repo, 'u1', '2026-11-25')
+    expect(j?.ranking.mine?.points).toBe(5)
+    expect(j?.totalPoints).toBe(5)
+  })
+
+  it("shows the speed run for the day with your own time", async () => {
+    const { repo } = await enrolled()
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
+    await takeQuiz(repo, 5)
+    const j = await getJourney(repo, 'u1', '2026-11-24')
+    expect(j?.speedRun).toMatchObject({ dayNumber: 1, mineSeconds: 30 }) // 20 s counted, clamped up to the 30 s minimum
+    expect(j?.speedRun?.top[0]).toMatchObject({ name: 'Anu', seconds: 30, mine: true })
+  })
+})
+
+describe('AI-drafted day content', () => {
+  const reader = (title: string | null): DayContentReader => ({
+    read: vi.fn(async () => ({ title, titleMl: null, keyFacts: ['f1', 'f2'], questions: [{ text: 'Q', options: ['a', 'b'], correctIndex: 0, explanation: null }] })),
+  })
+  const load = async () => ({ bytes: new Uint8Array([1]), contentType: 'application/pdf', fileName: 'n.pdf' })
+
+  it('replaces the Day N placeholder with the heading it read', async () => {
+    const { repo, generated } = fakeRepo()
+    const r = await generateDayContent(repo, reader('Kerala Renaissance'), load, 'p1', 1, 'u9')
+    expect(r).toEqual({ title: 'Kerala Renaissance', keyFacts: 2, questions: 1, source: 'ai' })
+    expect(generated[0]).toMatchObject({ title: { title: 'Kerala Renaissance' }, keyFacts: ['f1', 'f2'] })
+  })
+
+  it('never overwrites a title the director typed', async () => {
+    const { repo, generated } = fakeRepo()
+    ;(repo as unknown as { findDay: () => Promise<unknown> }).findDay = async () => ({ id: 'day1', title: 'My own title', titleMl: null, notes: null, keyFacts: [], aiGeneratedAt: null })
+    const r = await generateDayContent(repo, reader('Something else'), load, 'p1', 1, null)
+    expect(r.title).toBe('My own title')
+    expect((generated[0] as { title: unknown }).title).toBeNull()
+  })
+
+  it('a title-only draft (offline reader) renames the day but never touches facts or the quick check', async () => {
+    const { repo, generated } = fakeRepo()
+    const upserts: unknown[] = []
+    ;(repo as unknown as { upsertDay: (p: string, d: unknown) => Promise<unknown> }).upsertDay = async (_p, d) => void upserts.push(d)
+    const offline: DayContentReader = { read: async () => ({ title: 'Water metro', titleMl: null, keyFacts: [], questions: [], source: 'offline' }) }
+    const r = await generateDayContent(repo, offline, load, 'p1', 1, null)
+    expect(r).toMatchObject({ title: 'Water metro', keyFacts: 0, questions: 0, source: 'offline' })
+    expect(generated).toHaveLength(0)
+    expect(upserts[0]).toMatchObject({ dayNumber: 1, title: 'Water metro' })
+  })
+
+  it('fails clearly when nothing could be read', async () => {
+    const { repo } = fakeRepo()
+    const empty: DayContentReader = { read: async () => ({ title: null, titleMl: null, keyFacts: [], questions: [] }) }
+    await expect(generateDayContent(repo, empty, load, 'p1', 1, null)).rejects.toThrow(/nothing could be read/)
+  })
+})
+
+describe('viewing notes', () => {
+  it('lets a student view teacher files on days that opened, never future days', async () => {
+    const { repo } = await enrolled()
+    expect((await authoriseFile(repo, 'teacher-file', { appUserId: 'u1', canManage: false }, '2026-11-24')).id).toBe('teacher-file')
+    await expect(authoriseFile(repo, 'day9-file', { appUserId: 'u1', canManage: false }, '2026-11-24')).rejects.toThrow(/not found/)
+    await expect(authoriseFile(repo, 'teacher-file', { appUserId: 'stranger', canManage: false }, '2026-11-24')).rejects.toThrow(/not found/)
+    expect((await authoriseFile(repo, 'day9-file', { appUserId: null, canManage: true }, '2026-11-24')).id).toBe('day9-file')
+  })
+})
+
+describe('exams', () => {
+  it('opens on day 5, takes one attempt, and only then shows the result', async () => {
+    const { repo } = await enrolled()
+    await expect(getExamForTaking(repo, 'u1', 'e5', '2026-11-27')).rejects.toThrow(/opens on day 5/)
+    const exam = await getExamForTaking(repo, 'u1', 'e5', '2026-11-28')
+    expect(JSON.stringify(exam)).not.toContain('correctIndex')
+    await expect(getExamResult(repo, 'u1', 'e5', '2026-11-28')).rejects.toThrow(/take the exam first/)
+    const result = await submitExam(repo, 'u1', 'e5', [0, 0], '2026-11-28')
+    expect(result).toMatchObject({ correct: 1, wrong: 1, unanswered: 0, programmeId: 'p1' })
+    await expect(submitExam(repo, 'u1', 'e5', [0, 1], '2026-11-28')).rejects.toThrow(/already taken/)
+    expect((await getExamResult(repo, 'u1', 'e5', '2026-11-30')).correct).toBe(1)
+  })
+
+  it('closes the window after 3 days', async () => {
+    const { repo } = await enrolled()
+    await expect(submitExam(repo, 'u1', 'e5', [0, 1], '2026-12-01')).rejects.toThrow(/closed/)
+  })
+})
+
+describe("the director's view of the same board", () => {
+  it('shows the programme with no personal progress, every day open to edit, and links to the editors', async () => {
+    const { repo } = await enrolled()
+    await takeQuiz(repo, 5)
+    const j = await getDirectorJourney(repo, 'p1', 'director-id', '2026-11-25')
+    expect(j).toMatchObject({ director: true, readCount: 0, streak: 0, revisionCount: 0, doneToday: false })
+    expect(j?.links).toEqual({ dayBase: '/smart-topics/p1/day', examBase: '/smart-topics/p1/exam' })
+    expect(j?.days).toHaveLength(90)
+    expect(j?.days.every((d) => d.state !== 'locked')).toBe(true)
+    expect(j?.exams.every((e) => e.attempt === null)).toBe(true)
+    expect(j?.ranking.top[0]).toMatchObject({ name: 'Anu', rank: 1 })
+    expect(await getDirectorJourney(repo, 'nope', 'd', '2026-11-25')).toBeNull()
+  })
+
+  it('gives a student the study links', async () => {
+    const { repo } = await enrolled()
+    const j = await getJourney(repo, 'u1', '2026-11-24')
+    expect(j).toMatchObject({ director: false })
+    expect(j?.links).toEqual({ dayBase: '/smart-topics/day', examBase: '/smart-topics/exam' })
+  })
+})
+
+describe("the director's view of a day", () => {
+  it('is the same study screen, open on any day, with the whole question bank and its answers for review', async () => {
+    const { repo } = fakeRepo({ bank: 12 }) // no enrolment: a director is not on the programme
+    const v = await getDirectorDayView(repo, 'p1', 1)
+    expect(v).toMatchObject({ programmeId: 'p1', dayNumber: 1, isRead: false, check: null, quizSize: 5, activeSeconds: 0 })
+    expect(v.review).toHaveLength(12)
+    expect(v.review?.[0]).toMatchObject({ correctIndex: 0 })
+  })
+
+  it('shows an empty day instead of failing, and refuses a missing programme or a bad day', async () => {
+    const { repo } = fakeRepo()
+    expect((await getDirectorDayView(repo, 'p1', 9)).day).toBeNull()
+    await expect(getDirectorDayView(repo, 'nope', 1)).rejects.toThrow(/not found/)
+    await expect(getDirectorDayView(repo, 'p1', 91)).rejects.toThrow(/not found/)
+  })
+})
+
+describe('the per-day record', () => {
+  it('logs each day the student has reached, newest first, with score, time and saved notes', async () => {
+    const { repo, uploads } = await enrolled()
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
+    await takeQuiz(repo, 4)
+    uploads.push({ appUserId: 'u1', dayNumber: 1, on: '2026-11-24' })
+    const j = await getJourney(repo, 'u1', '2026-11-25')
+    expect(j?.dayLog.map((d) => d.dayNumber)).toEqual([2, 1])
+    expect(j?.dayLog[0]).toMatchObject({ dayNumber: 2, done: false, score: null, notesSaved: false })
+    expect(j?.dayLog[1]).toMatchObject({ dayNumber: 1, done: true, score: 4, total: 5, studySeconds: 40, notesSaved: true })
+  })
+
+  it("gives the director every student's days to track", async () => {
+    const { repo, uploads } = await enrolled()
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
+    await takeQuiz(repo, 5)
+    uploads.push({ appUserId: 'u1', dayNumber: 1, on: '2026-11-24' })
+    const tracks = await listStudentTracks(repo, 'p1', '2026-11-26')
+    expect(tracks).toHaveLength(1)
+    expect(tracks[0]).toMatchObject({ name: 'Anu Menon', currentDay: 3, notesDays: [1] })
+    expect(tracks[0].done).toEqual([{ dayNumber: 1, score: 5, studySeconds: 30 }])
+  })
+})
+
+describe('the journey', () => {
+  it('builds 90 days, hides future titles, and shows the batch ranking by first name', async () => {
+    const { repo } = await enrolled()
+    await takeQuiz(repo, 5)
+    const j = await getJourney(repo, 'u1', '2026-11-26') // day 3
+    expect(j?.currentDay).toBe(3)
+    expect(j?.days).toHaveLength(90)
+    expect(j?.days[3].title).toBeNull()
+    expect(j?.next?.slot.dayNumber).toBe(5)
+    expect(j?.ranking.top[0]).toMatchObject({ name: 'Anu', rank: 1 })
+    expect(j?.weekDone).toBe(1)
+    expect(await getJourney(repo, 'u1', '2026-11-26', 'other-programme')).toBeNull()
+  })
+})

@@ -1,0 +1,49 @@
+name: Template sync
+
+# Ships IN the template, RUNS IN each client repo (clients are generated from
+# this template). On a schedule or manual trigger it pulls this template's
+# changes and opens a PR in the client — you review/merge. Paths listed in
+# `.templatesyncignore` (app-owned code) are never touched.
+#
+# In the template repo itself this is a no-op (source == self); it does its real
+# work in the generated clients.
+#
+# IMPORTANT — the template repo is PRIVATE. The default GITHUB_TOKEN is scoped to
+# the client repo only and CANNOT read another private repo, so the sync fails
+# with "Repository not found" unless you provide a cross-repo token. Set a repo
+# secret TEMPLATE_SYNC_TOKEN = a (fine-grained) PAT with read access to
+# Gulpanzer/client-app-template. Using a PAT for github_token too means the
+# opened PR also triggers this client's CI (PRs opened by the default
+# GITHUB_TOKEN do not). If the template is ever made public, the secret can be
+# dropped and the action falls back to GITHUB_TOKEN.
+
+on:
+  schedule:
+    - cron: '0 6 * * 1' # Mondays 06:00 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    # Don't run in the template repo itself — only in generated clients.
+    if: github.repository != 'Gulpanzer/client-app-template'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: AndreasAugustin/actions-template-sync@v2
+        with:
+          source_repo_path: Gulpanzer/client-app-template
+          upstream_branch: main
+          # Read the PRIVATE source + open a CI-triggering PR. Falls back to the
+          # default GITHUB_TOKEN only if the secret is unset (works if the
+          # template is public; fails on a private template — see header note).
+          source_gh_token: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          github_token: ${{ secrets.TEMPLATE_SYNC_TOKEN || secrets.GITHUB_TOKEN }}
+          pr_branch_name_prefix: 'chore/template-sync'
+          pr_title: 'chore: sync updates from client-app-template'
+          pr_labels: template-sync

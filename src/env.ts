@@ -1,0 +1,123 @@
+import { createEnv } from '@t3-oss/env-nextjs'
+import { z } from 'zod'
+
+/**
+ * Typed, validated environment. Importing this module validates `process.env`
+ * and throws a clear, aggregated error if anything required is missing or
+ * malformed — at boot, not deep inside a request. Add new vars here so they're
+ * type-safe everywhere (`env.MY_VAR`) instead of reaching into `process.env`.
+ *
+ * `server` vars are never exposed to the client. `client` vars MUST be prefixed
+ * `NEXT_PUBLIC_` and are inlined into the browser bundle.
+ *
+ * Empty strings count as UNSET (`emptyStringAsUndefined`): MetaBuilder and
+ * Railway blank a variable rather than delete it, and `FOO=""` must behave like
+ * no FOO — never as an invalid URL or as a "configured" optional feature.
+ *
+ * Optional features (storage, push, AI) are OFF until their vars are set; each
+ * exposes a `…Configured()` check and the landing page's status panel shows it.
+ */
+export const env = createEnv({
+  server: {
+    DATABASE_URL: z.string().url(),
+    // Optional on purpose. A MetaBuilder preview database overrides only ONE env
+    // key (DATABASE_URL) with the session's Neon branch, so build sandboxes run
+    // with DIRECT_URL unset — requiring it here kills `next dev` in the
+    // instrumentation hook before the app ever boots. Every reader already falls
+    // back to DATABASE_URL (prisma.config.ts). Production (Railway) still sets it
+    // and wins.
+    DIRECT_URL: z.string().url().optional(),
+    CLERK_SECRET_KEY: z.string().min(1),
+    // 'domain' admission mode only (src/modules/access/config.ts): first sign-in
+    // from one of these comma-separated domains auto-creates a member.
+    ALLOWED_EMAIL_DOMAINS: z.string().optional().default(''),
+    // Access control (src/modules/access): comma-separated break-glass super
+    // admins. These emails are ALWAYS admitted as super_admin and can never be
+    // locked out in-app — the bootstrap floor. Empty = no floor (rely on invites).
+    SUPER_ADMIN_EMAILS: z.string().optional().default(''),
+    // Optional Control Plane — absent = use in-code defaults.
+    CP_PROJECT_ID: z.string().optional(),
+    CP_API_KEY: z.string().optional(),
+    CONTROL_PLANE_URL: z.string().url().optional(),
+
+    // ── File storage (src/modules/storage) — any S3-compatible bucket. The four
+    // required ones go together; S3_ENDPOINT only for non-AWS (R2, Railway, MinIO).
+    S3_BUCKET: z.string().optional(),
+    S3_REGION: z.string().optional(),
+    S3_ACCESS_KEY_ID: z.string().optional(),
+    S3_SECRET_ACCESS_KEY: z.string().optional(),
+    S3_ENDPOINT: z.string().url().optional(),
+
+    // ── AI (src/modules/ai) — OpenAI. No key = AI features answer 503.
+    OPENAI_API_KEY: z.string().optional(),
+    OPENAI_MODEL: z.string().default('gpt-5.5'),
+
+    // ── Web push (src/modules/push). Generate the pair once per app with
+    // `npx web-push generate-vapid-keys`; rotating it orphans every device's
+    // subscription. SUBJECT is a contact the push services can reach.
+    VAPID_PUBLIC_KEY: z.string().optional(),
+    VAPID_PRIVATE_KEY: z.string().optional(),
+    VAPID_SUBJECT: z.string().default('mailto:admin@example.com'),
+    // Shared secret MetaBuilder signs its notifications with (minted by the owner
+    // tool `set_app_notifications`). Unset = the notify endpoint refuses all (401).
+    METABUILDER_NOTIFY_SECRET: z.string().optional(),
+    METABUILDER_API_URL: z.string().url().default('https://api.metabuilder.dev'),
+
+    // ── Purchases (src/modules/purchases). Razorpay = online checkout (both
+    // keys together). UPI id = the manual "pay, then send us the reference" path.
+    RAZORPAY_KEY_ID: z.string().optional(),
+    RAZORPAY_KEY_SECRET: z.string().optional(),
+    PAYMENT_UPI_ID: z.string().optional(),
+    PAYMENT_PAYEE_NAME: z.string().optional(),
+
+    // ── News gathering (src/modules/updates). The timer that checks the PSC and
+    // news feeds calls /api/integrations/news-gather with this as a Bearer token.
+    // Unset = that endpoint answers 503; staff can still "Check now" on /updates.
+    NEWS_GATHER_SECRET: z.string().min(24).optional(),
+  },
+  client: {
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().min(1),
+    // The MetaBuilder chat widget loads only when the builder id is set (the
+    // widget throws without one). The script URL rarely needs changing.
+    NEXT_PUBLIC_METABUILDER_BUILDER_ID: z.string().optional(),
+    NEXT_PUBLIC_METABUILDER_CHAT_SRC: z
+      .string()
+      .url()
+      .default('https://app.metabuilder.dev/metabuilder-chat-widget.js'),
+  },
+  // Next.js inlines `NEXT_PUBLIC_*` at build; they must be referenced explicitly.
+  runtimeEnv: {
+    DATABASE_URL: process.env.DATABASE_URL,
+    DIRECT_URL: process.env.DIRECT_URL,
+    CLERK_SECRET_KEY: process.env.CLERK_SECRET_KEY,
+    ALLOWED_EMAIL_DOMAINS: process.env.ALLOWED_EMAIL_DOMAINS,
+    SUPER_ADMIN_EMAILS: process.env.SUPER_ADMIN_EMAILS,
+    CP_PROJECT_ID: process.env.CP_PROJECT_ID,
+    CP_API_KEY: process.env.CP_API_KEY,
+    CONTROL_PLANE_URL: process.env.CONTROL_PLANE_URL,
+    S3_BUCKET: process.env.S3_BUCKET,
+    S3_REGION: process.env.S3_REGION,
+    S3_ACCESS_KEY_ID: process.env.S3_ACCESS_KEY_ID,
+    S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
+    S3_ENDPOINT: process.env.S3_ENDPOINT,
+    OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+    OPENAI_MODEL: process.env.OPENAI_MODEL,
+    VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
+    VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,
+    VAPID_SUBJECT: process.env.VAPID_SUBJECT,
+    METABUILDER_NOTIFY_SECRET: process.env.METABUILDER_NOTIFY_SECRET,
+    METABUILDER_API_URL: process.env.METABUILDER_API_URL,
+    RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID,
+    RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET,
+    PAYMENT_UPI_ID: process.env.PAYMENT_UPI_ID,
+    PAYMENT_PAYEE_NAME: process.env.PAYMENT_PAYEE_NAME,
+    NEWS_GATHER_SECRET: process.env.NEWS_GATHER_SECRET,
+    NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
+    NEXT_PUBLIC_METABUILDER_BUILDER_ID: process.env.NEXT_PUBLIC_METABUILDER_BUILDER_ID,
+    NEXT_PUBLIC_METABUILDER_CHAT_SRC: process.env.NEXT_PUBLIC_METABUILDER_CHAT_SRC,
+  },
+  // Let CI typecheck/build/lint run without a full env (they never connect).
+  skipValidation:
+    !!process.env.SKIP_ENV_VALIDATION || process.env.npm_lifecycle_event === 'lint',
+  emptyStringAsUndefined: true,
+})

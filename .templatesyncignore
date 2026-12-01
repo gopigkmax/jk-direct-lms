@@ -1,0 +1,46 @@
+# Paths the template sync must NOT overwrite in a client repo — your app-owned
+# code. Everything NOT listed here is "template-owned" and flows down as a PR
+# when the template changes. This file is the boundary; tune it per app.
+#
+# In practice the template is birth-state: features live in src/modules/**
+# (never synced) and client apps diverge fast, so sync PRs are suggestions to
+# review, not how features reach existing apps. See README → Staying in sync.
+#
+# Syntax = .gitignore globs.
+
+# ── App-owned: your domain ───────────────────────────────────────────────────
+src/modules/**
+prisma/schema.prisma
+prisma/migrations/**
+
+# ── App-owned: RBAC contract guardrails (birth-state, NOT synced) ────────────
+# The access-guards ESLint rules and their wiring assume this app's access module.
+# New apps inherit them at `gh repo create --template`; existing/diverged clients
+# (which may not use this access module) must NOT have them force-synced, or the
+# require-route-guard rule would red every one of their unrelated API routes.
+eslint.config.mjs
+eslint-rules/**
+
+# ── App-owned: your pages, routes, and domain UI ─────────────────────────────
+# The template ships an `example` slice as a reference; once you replace it, your
+# real domain pages/routes live here and should not be clobbered.
+src/app/(dashboard)/**
+src/app/api/example/**
+
+# ── App-owned: identity / metadata / deps ────────────────────────────────────
+# Deps and project metadata diverge per app — merge template bumps by hand.
+package.json
+package-lock.json
+README.md
+.env*
+
+# ── App-owned: identity/brand + the shell the app grows into ────────────────
+src/app-config.ts
+public/**
+src/app/layout.tsx
+src/app/globals.css
+src/proxy.ts
+
+# ── Template-owned (synced): src/lib, src/env.ts, config files,
+#    AGENTS.md, src/components/ui, .github/workflows — NOT listed above, so they
+#    flow down automatically.

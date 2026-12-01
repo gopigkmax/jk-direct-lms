@@ -1,0 +1,798 @@
+// Prisma 7 schema. The `prisma-client` generator emits an ESM client to a fixed
+// path (gitignored, regenerated via `postinstall`); Prisma 7 runs queries
+// through a driver adapter (@prisma/adapter-pg) wired up in src/lib/db.ts.
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  runtime      = "nodejs"
+  moduleFormat = "esm"
+}
+
+// Connection URLs live in prisma.config.ts, not here. The migrate/CLI path uses
+// the unpooled DIRECT_URL; the app runtime uses the pooled DATABASE_URL through
+// the driver adapter in src/lib/db.ts.
+datasource db {
+  provider = "postgresql"
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ACCESS CONTROL — KEEP THIS. Unlike the example model below, app_user is
+// template foundation, not a throwaway. It is the local mirror of who may use
+// the app and with what role, enforced server-side by src/modules/access/.
+//
+// Identity lives in Clerk; AUTHORIZATION lives here. A person is admitted only
+// if they have an active row (invite-only, deny-by-default) — except emails in
+// SUPER_ADMIN_EMAILS, which are a permanent break-glass floor and can never be
+// locked out. `clerkUserId` is null while an invite is pending and is bound on
+// the person's first sign-in (email is the stable natural key across that).
+// Removal is a status flip to `deactivated`, never a delete, so rows that other
+// tables reference (reports, approvals, audit) are never orphaned.
+// ─────────────────────────────────────────────────────────────────────────────
+model AppUser {
+  id             String   @id @default(cuid())
+  email          String   @unique // lower-cased natural key; the invite is created against this
+  clerkUserId    String?  @unique // null until first sign-in binds the Clerk identity
+  name           String?
+  role           String   @default("member") // a Role.key (see the Role model) — NOT an enum; clients define roles
+  status         String   @default("active") // active | deactivated
+  invitedByEmail String? // email of the super admin who added the person (audit)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  pushSubscriptions PushSubscription[]
+
+  @@map("app_user")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ROLE — KEEP THIS. Client-defined roles as data (see src/modules/access). A role
+// is a named bundle of permission KEYS; the permissions themselves are defined in
+// CODE (src/modules/access/permissions.ts) and enforced there — a role only
+// composes them. `app_user.role` references `Role.key`. There is intentionally no
+// FK: role deletion is guarded in the application layer (a role in use can't be
+// deleted), keeping the reference soft and an unknown key fail-safe (⇒ no perms).
+//
+// Two rows are seeded and reserved: `super_admin` (implicit all-permissions floor,
+// locked) and `member` (the default a newly-added person gets; its permissions are
+// editable — deny-by-default, so it starts empty).
+// ─────────────────────────────────────────────────────────────────────────────
+model Role {
+  id             String   @id @default(cuid())
+  key            String   @unique // stable slug; immutable; referenced by app_user.role
+  name           String
+  description    String?
+  permissionKeys String[] @default([]) // references permissions.ts keys; unknown keys ignored at read
+  isSystem       Boolean  @default(false) // super_admin & member — undeletable
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@map("role")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// ACTIVITY LOG — KEEP THIS. Append-only audit trail: who did what to which
+// record, and when (src/modules/activity). Written EXPLICITLY by features via
+// `recordActivity` — nothing in the app updates or deletes a row. `actorId` is
+// an app_user.id (soft reference, no FK, so the log outlives anything it names).
+// ─────────────────────────────────────────────────────────────────────────────
+model ActivityLog {
+  id          String   @id @default(cuid())
+  actorId     String? // AppUser.id, or null when the system acted
+  asUserId    String? // AppUser.id of the person the actor was VIEWING AS (a super admin testing someone's screens), else null
+  action      String // `subject.verb`, e.g. 'record.created', 'user.role_changed'
+  subjectKind String // 'record' | 'app_user' | 'role' | …
+  subjectId   String
+  summary     String? // one human-readable line, safe to show in a UI
+  detail      Json? // structured before/after where it matters
+  createdAt   DateTime @default(now())
+
+  @@index([subjectKind, subjectId])
+  @@index([actorId, createdAt])
+  @@index([createdAt])
+  @@map("activity_log")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// PUSH SUBSCRIPTION — KEEP THIS. One row per browser/device that turned
+// notifications on, bound to the person signed in on it (src/modules/push).
+// The browser owns the subscription itself; this only records whose it is.
+// ─────────────────────────────────────────────────────────────────────────────
+model PushSubscription {
+  id        String   @id @default(cuid())
+  appUserId String
+  endpoint  String   @unique
+  p256dh    String
+  auth      String
+  userAgent String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  appUser AppUser @relation(fields: [appUserId], references: [id], onDelete: Cascade)
+
+  @@index([appUserId])
+  @@map("push_subscription")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// AI USAGE — KEEP THIS. One row per model call (src/modules/ai), so "what is AI
+// costing us, and for which feature" is a query, not a guess from the bill.
+// ─────────────────────────────────────────────────────────────────────────────
+model AiUsage {
+  id           String   @id @default(cuid())
+  feature      String // stable snake_case key, e.g. 'invoice_extract'
+  actorId      String? // AppUser.id of who asked; null for system work
+  model        String
+  inputTokens  Int
+  outputTokens Int
+  latencyMs    Int
+  createdAt    DateTime @default(now())
+
+  @@index([feature, createdAt])
+  @@index([createdAt])
+  @@map("ai_usage")
+}
+
+// ─────────────────────────────────────────────────────────────────────────────
+// EXAMPLE MODEL — delete this and replace it with your domain.
+//
+// It exists only to make the reference vertical slice in src/modules/example/
+// runnable end-to-end (domain → application → infrastructure → API → UI). When
+// you start a real app: rename/remove this model, create your own, and run
+// `npm run db:migrate`.
+// ─────────────────────────────────────────────────────────────────────────────
+model Record {
+  id        String   @id @default(cuid())
+  title     String
+  notes     String?
+  status    String   @default("open") // open | done — see src/modules/example/domain
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("record")
+}
+
+// ─── MetaBuilder Intelligence ────────────────────────────────────────────────
+// Notes the MetaBuilder team agent leaves in this app, mirrored from MetaBuilder
+// (which pushes every change to /api/integrations/metabuilder/notify, event
+// "intel.note"). `data` is the note as sent; the columns beside it are only what
+// the app filters on. Module: src/modules/intel.
+model AgentNote {
+  id            Int      @id
+  version       Int
+  // MetaBuilder's updated_at for this copy: a newer one replaces it.
+  sourceUpdated DateTime
+  ownerEmail    String?
+  visibility    String
+  place         String
+  // The permission key that sees the place's page (e.g. "record:view").
+  placeResource String?
+  recordId      String?
+  state         String
+  data          Json
+  // "<version>:<state>:<email>" last buzzed for, so a redelivery never buzzes twice.
+  notifiedKey   String?
+  receivedAt    DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  reads AgentNoteRead[]
+
+  @@index([place, recordId])
+  @@index([sourceUpdated])
+  @@map("agent_note")
+}
+
+model AgentNoteRead {
+  noteId  Int
+  note    AgentNote @relation(fields: [noteId], references: [id], onDelete: Cascade)
+  email   String
+  // The note's version when they opened it: a newer one is unread again.
+  version Int
+  readAt  DateTime  @default(now())
+
+  @@id([noteId, email])
+  @@map("agent_note_read")
+}
+
+// ─── JK Direct LMS: courses & lessons ────────────────────────────────────────
+// A course holds ordered lessons (classes). A lesson carries its written notes
+// and an optional video link. Module: src/modules/courses.
+model Course {
+  id          String   @id @default(cuid())
+  title       String
+  description String?
+  published   Boolean  @default(false) // drafts are visible to managers only
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  lessons Lesson[]
+  tests   MockTest[]
+
+  @@map("course")
+}
+
+model Lesson {
+  id        String   @id @default(cuid())
+  courseId  String
+  title     String
+  notes     String? // written class notes
+  videoUrl  String? // optional link to the recorded class
+  position  Int      @default(0)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  course Course @relation(fields: [courseId], references: [id], onDelete: Cascade)
+
+  @@index([courseId, position])
+  @@map("lesson")
+}
+
+// ─── JK Direct LMS: mock tests ───────────────────────────────────────────────
+// PSC-style multiple-choice practice papers belonging to a course. Marking
+// (1 per right answer, 1/3 off per wrong one) lives in src/modules/tests/domain.
+// Attempts reference app_user by id without a foreign key (soft reference, like
+// the rest of the app: people are deactivated, never deleted).
+model MockTest {
+  id              String   @id @default(cuid())
+  courseId        String
+  title           String
+  durationMinutes Int? // optional time limit shown to the student
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  course    Course     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions Question[]
+  attempts  Attempt[]
+
+  @@index([courseId])
+  @@map("mock_test")
+}
+
+model Question {
+  id           String   @id @default(cuid())
+  testId       String
+  position     Int      @default(0)
+  text         String
+  options      String[] // 2–6 choices
+  correctIndex Int
+  explanation  String?
+  createdAt    DateTime @default(now())
+
+  test MockTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@index([testId, position])
+  @@map("question")
+}
+
+model Attempt {
+  id        String   @id @default(cuid())
+  testId    String
+  appUserId String
+  score     Float
+  total     Int // number of questions
+  correct   Int
+  wrong     Int
+  answers   Json // (chosen index | null)[] in question order
+  createdAt DateTime @default(now())
+
+  test MockTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+
+  @@index([testId, appUserId])
+  @@map("attempt")
+}
+
+// ─── JK Direct LMS: Smart Topics mentorship (90 days) ────────────────────────
+// A programme (e.g. "LDC 2026") has up to 90 daily topics with handwritten
+// notes, and 18 exams (every 5th day; 25/50/75 are mega, 90 is the final).
+// A student's enrolment records the day their 90 days start (the day after they
+// join, as 'YYYY-MM-DD' in IST). Schedule rules: src/modules/mentorship/domain.
+// People are referenced by app_user.id with no foreign key (soft reference).
+model Programme {
+  id          String   @id @default(cuid())
+  title       String
+  targetExam  String? // the PSC exam this batch prepares for
+  description String?
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  days       ProgrammeDay[]
+  exams      ProgrammeExam[]
+  enrolments Enrolment[]
+
+  @@map("programme")
+}
+
+model ProgrammeDay {
+  id            String    @id @default(cuid())
+  programmeId   String
+  dayNumber     Int // 1..90
+  title         String
+  titleMl       String? // Malayalam title
+  notes         String? // the teacher's written notes (markdown)
+  keyFacts      String[]  @default([]) // 5–7 must-remember facts (AI-drafted from the notes)
+  aiGeneratedAt DateTime? // when the AI last read the notes into facts + quiz
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  programme Programme       @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  files     ProgrammeFile[]
+  questions DayQuestion[]
+
+  @@unique([programmeId, dayNumber])
+  @@map("programme_day")
+}
+
+// A file on a day: the teacher's handwritten notes (appUserId null) or a
+// student's own upload. `storageKey` is the private bucket key.
+model ProgrammeFile {
+  id          String   @id @default(cuid())
+  dayId       String
+  appUserId   String? // null = the teacher's; else the student who uploaded it
+  storageKey  String   @unique
+  filename    String
+  contentType String
+  bytes       Int
+  pageCount   Int      @default(1) // pages the viewer shows (1 for a photo)
+  createdAt   DateTime @default(now())
+
+  day ProgrammeDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@index([dayId, appUserId])
+  @@map("programme_file")
+}
+
+model ProgrammeExam {
+  id          String   @id @default(cuid())
+  programmeId String
+  dayNumber   Int // opens when the student reaches this day (5, 10 … 90)
+  createdAt   DateTime @default(now())
+
+  programme Programme           @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  questions ProgrammeQuestion[]
+  attempts  ExamAttempt[]
+
+  @@unique([programmeId, dayNumber])
+  @@map("programme_exam")
+}
+
+model ProgrammeQuestion {
+  id           String   @id @default(cuid())
+  examId       String
+  position     Int      @default(0)
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  createdAt    DateTime @default(now())
+
+  exam ProgrammeExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, position])
+  @@map("programme_question")
+}
+
+model Enrolment {
+  id          String   @id @default(cuid())
+  programmeId String
+  appUserId   String
+  startsOn    String // 'YYYY-MM-DD' (IST): the date of Day 1
+  status      String   @default("active") // active | ended
+  createdAt   DateTime @default(now())
+
+  programme Programme     @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  reads     DayRead[]
+  attempts  ExamAttempt[]
+  dayChecks DayCheck[]
+  dayStarts DayStart[]
+
+  @@unique([programmeId, appUserId])
+  @@index([appUserId])
+  @@map("enrolment")
+}
+
+model DayRead {
+  enrolmentId String
+  dayNumber   Int
+  readAt      DateTime @default(now())
+
+  enrolment Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+
+  @@id([enrolmentId, dayNumber])
+  @@map("day_read")
+}
+
+// One attempt per exam per student: results are revealed after submitting.
+model ExamAttempt {
+  id          String   @id @default(cuid())
+  examId      String
+  enrolmentId String
+  score       Float
+  total       Int
+  correct     Int
+  wrong       Int
+  answers     Json // (chosen index | null)[] in question order
+  createdAt   DateTime @default(now())
+
+  exam      ProgrammeExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  enrolment Enrolment     @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, enrolmentId])
+  @@map("exam_attempt")
+}
+
+// The daily quick check: ~5 multiple-choice questions per day, drafted by the AI
+// from the day's handwritten notes. Passing it (3 of 5) completes the day.
+model DayQuestion {
+  id           String   @id @default(cuid())
+  dayId        String
+  position     Int      @default(0)
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  createdAt    DateTime @default(now())
+
+  day ProgrammeDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
+
+  @@index([dayId, position])
+  @@map("day_question")
+}
+
+// A student's quick-check result for a day (best score kept). passedOn is the
+// IST date of the first pass: it drives the streak and the weekly ranking.
+// missedQuestionIds feed the revision card until they are answered right.
+model DayCheck {
+  enrolmentId       String
+  dayNumber         Int
+  score             Int
+  total             Int
+  attempts          Int      @default(1)
+  passed            Boolean  @default(false)
+  passedOn          String?
+  // Seconds from first opening the day to first passing its quick check: the speed bonus and "fastest" boards.
+  studySeconds      Int?
+  missedQuestionIds String[] @default([])
+  updatedAt         DateTime @updatedAt
+
+  enrolment Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+
+  @@id([enrolmentId, dayNumber])
+  @@map("day_check")
+}
+
+// When a student first opened a day's notes. The time to the first pass is their study time.
+model DayStart {
+  enrolmentId   String
+  dayNumber     Int
+  startedAt     DateTime  @default(now())
+  // Active reading time: counted only while the notes are on screen and the tab is in front (a heartbeat adds to it).
+  activeSeconds Int       @default(0)
+  lastTickAt    DateTime?
+
+  enrolment Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+
+  @@id([enrolmentId, dayNumber])
+  @@map("day_start")
+}
+
+// ─── JK Direct LMS: purchases ────────────────────────────────────────────────
+// Admin-defined products students (and, for Smart Topics only, outside
+// customers) can buy. Orders snapshot the product's title/price so later edits
+// never rewrite history. Money is stored in paise (integer). People are soft
+// references (no foreign key), like the rest of the app. Module: src/modules/purchases.
+model Product {
+  id          String   @id @default(cuid())
+  kind        String // material | test_series | smart_topics
+  title       String
+  description String?
+  pricePaise  Int
+  programmeId String? // the Smart Topics programme this unlocks (smart_topics only)
+  published   Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  orders    PurchaseOrder[]
+  enquiries Enquiry[]
+
+  @@index([kind, published])
+  @@map("product")
+}
+
+model PurchaseOrder {
+  id              String    @id @default(cuid())
+  productId       String
+  productTitle    String // snapshot
+  productKind     String // snapshot
+  amountPaise     Int // snapshot of the price at purchase time
+  status          String    @default("pending") // pending | paid | cancelled
+  buyerType       String // student | outside
+  appUserId       String? // set for students
+  buyerName       String
+  buyerEmail      String
+  buyerPhone      String?
+  paymentMethod   String // razorpay | manual
+  paymentRef      String? // UPI/UTR reference (manual) or Razorpay payment id
+  razorpayOrderId String?   @unique
+  note            String?
+  paidAt          DateTime?
+  createdAt       DateTime  @default(now())
+
+  product Product @relation(fields: [productId], references: [id])
+
+  @@index([status, createdAt])
+  @@index([appUserId])
+  @@map("purchase_order")
+}
+
+model Enquiry {
+  id        String   @id @default(cuid())
+  productId String?
+  name      String
+  email     String?
+  phone     String
+  message   String?
+  status    String   @default("new") // new | contacted | closed
+  appUserId String?
+  createdAt DateTime @default(now())
+
+  product Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+
+  @@index([status, createdAt])
+  @@map("enquiry")
+}
+
+// ─── JK Direct LMS: weekly tasks ─────────────────────────────────────────────
+// Every week students hand in three papers (current affairs, maths, English +
+// Malayalam vocabulary) as photos or PDFs, and sit one weekly exam on the
+// portions covered in class. A week starts on Monday ('YYYY-MM-DD', IST) and
+// holds one task of each kind. People are soft references (no foreign key).
+// Module: src/modules/tasks.
+model TaskWeek {
+  id        String   @id @default(cuid())
+  startsOn  String   @unique // the Monday, 'YYYY-MM-DD' (IST)
+  published Boolean  @default(false) // drafts are seen by staff only
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  tasks WeeklyTask[]
+
+  @@map("task_week")
+}
+
+model WeeklyTask {
+  id              String   @id @default(cuid())
+  weekId          String
+  kind            String // current_affairs | maths | vocabulary | exam
+  title           String
+  note            String? // what to write, or the portions an exam covers
+  opensOn         String // 'YYYY-MM-DD' (IST): first day students can do it
+  dueOn           String // 'YYYY-MM-DD' (IST): due by the end of this day
+  target          Int? // questions expected on the paper (50, 30 …)
+  durationMinutes Int? // exam time limit
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  week      TaskWeek       @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  files     TaskFile[]
+  reviews   TaskReview[]
+  questions TaskQuestion[]
+  starts    TaskExamStart[]
+  attempts  TaskAttempt[]
+
+  @@unique([weekId, kind])
+  @@map("weekly_task")
+}
+
+// A page a student handed in for a task (a photo or a PDF in the private bucket).
+model TaskFile {
+  id          String   @id @default(cuid())
+  taskId      String
+  appUserId   String
+  storageKey  String   @unique
+  filename    String
+  contentType String
+  bytes       Int
+  pageCount   Int      @default(1)
+  createdAt   DateTime @default(now())
+
+  task WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, appUserId])
+  @@map("task_file")
+}
+
+// A teacher's check of one student's paper: "checked" (done) or "redo" (upload again).
+model TaskReview {
+  taskId       String
+  appUserId    String
+  status       String // checked | redo
+  remark       String?
+  reviewedById String?
+  reviewedAt   DateTime @default(now())
+
+  task WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, appUserId])
+  @@map("task_review")
+}
+
+model TaskQuestion {
+  id           String   @id @default(cuid())
+  taskId       String
+  position     Int      @default(0)
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  createdAt    DateTime @default(now())
+
+  task WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@index([taskId, position])
+  @@map("task_question")
+}
+
+// When a student started the weekly exam: the timer runs from here, even across a reload.
+model TaskExamStart {
+  taskId    String
+  appUserId String
+  startedAt DateTime @default(now())
+
+  task WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@id([taskId, appUserId])
+  @@map("task_exam_start")
+}
+
+// One attempt per student per weekly exam.
+model TaskAttempt {
+  id        String   @id @default(cuid())
+  taskId    String
+  appUserId String
+  score     Float
+  total     Int
+  correct   Int
+  wrong     Int
+  answers   Json // (chosen index | null)[] in question order
+  createdAt DateTime @default(now())
+
+  task WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+
+  @@unique([taskId, appUserId])
+  @@map("task_attempt")
+}
+
+// ─── JK Direct LMS: updates on the home screen ───────────────────────────────
+// What staff post for everyone to see on Home: PSC news (in Malayalam, for the
+// "പി.എസ്.സി വാർത്തകൾ" box) and current affairs (for the live desk), plus the
+// exam calendar that drives the "next exam" countdown. Module: src/modules/updates.
+model NewsItem {
+  id          String   @id @default(cuid())
+  kind        String // psc | affairs
+  category    String // a label from src/modules/updates/domain (Kerala, Notification …)
+  title       String
+  summary     String? // a line or two of detail, shown on wider screens
+  link        String? // the source, if any
+  publishedAt DateTime @default(now())
+  createdById String? // app_user.id of who posted it (soft reference)
+  createdAt   DateTime @default(now())
+  // published | pending. Gathered stories wait as `pending` until a staff
+  // member approves them; only published ones reach anyone's home screen.
+  status      String   @default("published")
+  source      String? // where a gathered story came from ("Kerala PSC", "The Hindu · Kerala"); null when typed in
+
+  @@index([kind, publishedAt])
+  @@index([status, kind])
+  @@map("news_item")
+}
+
+/** Every story link the gatherer has already looked at, kept or not — so it is never offered twice. */
+model NewsSeen {
+  url    String   @id
+  seenAt DateTime @default(now())
+
+  @@map("news_seen")
+}
+
+/** When each news source was last checked, and how it went. */
+model NewsSource {
+  id        String    @id // a key from src/modules/updates/domain/gather.ts (SOURCES)
+  checkedAt DateTime?
+  found     Int       @default(0) // new stories offered for review on the last check
+  error     String? // a short, safe message when the last check failed
+
+  @@map("news_source")
+}
+
+model ExamDate {
+  id          String   @id @default(cuid())
+  title       String // "LDC"
+  place       String? // "Thrissur"
+  examOn      String // 'YYYY-MM-DD' (IST)
+  note        String?
+  createdById String?
+  createdAt   DateTime @default(now())
+
+  @@index([examOn])
+  @@map("exam_date")
+}
+
+// ─── JK Direct LMS: subjects (notes + quizzes) ───────────────────────────────
+// The PSC syllabus subjects are fixed in code (src/modules/subjects/domain);
+// rows here refer to them by `subjectKey`. Each subject has important notes
+// (a PDF/photo in the private bucket, or typed text) and practice quizzes.
+// People are soft references (app_user.id, no foreign key).
+model SubjectNote {
+  id          String   @id @default(cuid())
+  subjectKey  String
+  title       String
+  body        String? // typed notes (markdown), when there is no file
+  storageKey  String?  @unique
+  filename    String?
+  contentType String?
+  bytes       Int?
+  pageCount   Int      @default(0)
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([subjectKey, createdAt])
+  @@map("subject_note")
+}
+
+model SubjectQuiz {
+  id         String   @id @default(cuid())
+  subjectKey String
+  title      String
+  published  Boolean  @default(false) // drafts are seen by staff only
+  // 'staff' (the subject's quizzes) or 'practice' (an AI quiz one student made for themself, seen only by them)
+  kind         String   @default("staff")
+  ownerId      String? // app_user id; set on practice quizzes
+  generated    Boolean  @default(false) // drafted by AI from a note
+  sourceNoteId String? // the note it was generated from (no FK: the quiz outlives a deleted note)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  questions SubjectQuizQuestion[]
+  attempts  SubjectQuizAttempt[]
+
+  @@index([subjectKey])
+  @@index([ownerId, createdAt])
+  @@index([sourceNoteId])
+  @@map("subject_quiz")
+}
+
+model SubjectQuizQuestion {
+  id           String   @id @default(cuid())
+  quizId       String
+  position     Int      @default(0)
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  createdAt    DateTime @default(now())
+
+  quiz SubjectQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, position])
+  @@map("subject_quiz_question")
+}
+
+// Practice: a student may take a quiz as often as they like; every attempt is kept.
+model SubjectQuizAttempt {
+  id        String   @id @default(cuid())
+  quizId    String
+  appUserId String
+  score     Float
+  total     Int
+  correct   Int
+  wrong     Int
+  answers   Json // (chosen index | null)[] in question order
+  createdAt DateTime @default(now())
+
+  quiz SubjectQuiz @relation(fields: [quizId], references: [id], onDelete: Cascade)
+
+  @@index([quizId, appUserId])
+  @@index([appUserId])
+  @@map("subject_quiz_attempt")
+}

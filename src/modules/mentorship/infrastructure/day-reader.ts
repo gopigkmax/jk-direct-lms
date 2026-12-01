@@ -1,0 +1,17 @@
+import 'server-only'
+import { aiConfigured } from '@/modules/ai/infrastructure/openai-llm'
+import type { DayContentReader } from '../application/ports'
+import { offlineDayContent } from '../domain/local-day-content'
+import { aiDayReader } from './ai-day-reader'
+
+/** Without a key nothing can read handwriting, so this only names the day from the file name. */
+export const offlineDayReader: DayContentReader = {
+  async read(file) {
+    return offlineDayContent(file.fileName)
+  },
+}
+
+/** The AI reads the notes when OPENAI_API_KEY is set; until then the offline reader names the day. */
+export const dayReader: DayContentReader = {
+  read: (file, actorId) => (aiConfigured() ? aiDayReader.read(file, actorId) : offlineDayReader.read(file, actorId)),
+}

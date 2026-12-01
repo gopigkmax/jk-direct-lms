@@ -1,0 +1,383 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>JK Direct · Home screen mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manjari:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<style>
+  :root { --ink:#14153b; --ink2:#1d1f52; --gold:#f2b705; --blue:#2757b8; --cream:#fbf6e9; --paper:#fff; --line:#ece6d6; --muted:#6b6d85; --green:#16825d; --red:#e0533d; --violet:#6a46c8; --amber:#d98a00; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'DM Sans',system-ui,sans-serif; background:#efe9da; color:var(--ink); padding:40px 24px 80px; }
+  .ml { font-family:'Manjari','DM Sans',sans-serif; }
+  .serif { font-family:'Fraunces',Georgia,serif; }
+  .page-head { max-width:1900px; margin:0 auto 32px; display:flex; align-items:flex-end; justify-content:space-between; gap:24px; flex-wrap:wrap; }
+  .page-head h1 { font-size:30px; letter-spacing:-.02em; }
+  .page-head p { color:var(--muted); font-size:14px; margin-top:4px; }
+  .legend { display:flex; gap:8px; flex-wrap:wrap; }
+  .legend span { font-size:12px; font-weight:600; background:#fff; border:1px solid var(--line); border-radius:99px; padding:6px 12px; }
+  .row { max-width:1900px; margin:0 auto; display:flex; gap:36px; flex-wrap:wrap; justify-content:center; }
+  .col { width:372px; }
+  .tag { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .tag b { display:flex; width:30px; height:30px; border-radius:10px; background:var(--ink); color:var(--gold); align-items:center; justify-content:center; font-size:14px; }
+  .tag h2 { font-size:17px; letter-spacing:-.01em; }
+  .tag p { font-size:12px; color:var(--muted); }
+  .phone { width:372px; border-radius:46px; background:#0b0c24; padding:10px; box-shadow:0 30px 60px -30px rgba(20,21,59,.55); }
+  .screen { border-radius:37px; overflow:hidden; background:var(--cream); position:relative; }
+  .status { height:30px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; font-size:12px; font-weight:700; color:#fff; background:var(--ink); }
+  .appbar { height:54px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; color:#fff; background:var(--ink) radial-gradient(120% 120% at 0% 0%, rgba(242,183,5,.14), transparent 55%); }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .brand img { width:34px; height:34px; border-radius:50%; padding:2px; background:linear-gradient(135deg,#ffd75a,#f2b705,#b8860b); }
+  .brand .wm { font-weight:800; font-size:15px; letter-spacing:-.01em; line-height:1; }
+  .brand .wm i { font-style:normal; color:var(--gold); }
+  .brand small { display:block; font-size:8px; letter-spacing:.2em; color:rgba(255,255,255,.5); margin-top:4px; font-weight:600; }
+  .iconbtn { width:38px; height:38px; border-radius:12px; background:rgba(255,255,255,.1); display:flex; align-items:center; justify-content:center; font-size:19px; color:#fff; position:relative; }
+  .iconbtn .n { position:absolute; top:7px; right:8px; width:8px; height:8px; border-radius:50%; background:var(--gold); border:2px solid var(--ink); }
+  .body { padding:16px; display:flex; flex-direction:column; gap:14px; }
+  .card { background:#fff; border:1px solid var(--line); border-radius:20px; padding:14px; }
+  .eyebrow { font-size:10.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+  .chip { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; border-radius:99px; padding:3px 9px; }
+  .live { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:800; letter-spacing:.12em; color:var(--red); }
+  .live::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--red); box-shadow:0 0 0 0 rgba(224,83,61,.6); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(224,83,61,.55)} 70%{box-shadow:0 0 0 8px rgba(224,83,61,0)} 100%{box-shadow:0 0 0 0 rgba(224,83,61,0)} }
+  .ticker { height:96px; overflow:hidden; position:relative; mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent); }
+  .ticker ul { list-style:none; animation:up 14s linear infinite; }
+  @keyframes up { from{transform:translateY(0)} to{transform:translateY(-50%)} }
+  .ticker li { display:flex; gap:10px; align-items:flex-start; padding:7px 0; font-size:14px; line-height:1.35; }
+  .ticker li em { font-style:normal; font-size:10px; font-weight:700; color:var(--muted); white-space:nowrap; padding-top:3px; font-family:'DM Sans'; }
+  .dots { display:flex; justify-content:space-between; }
+  .dot { width:40px; height:40px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:18px; }
+  .d-done { background:var(--green); color:#fff; }
+  .d-miss { background:var(--red); color:#fff; }
+  .d-open { border:2px dashed currentColor; }
+  .d-up { background:#f0eee7; color:#b9b6aa; }
+  .lbl { font-size:10.5px; font-weight:600; color:var(--muted); text-align:center; margin-top:5px; }
+  .btn { display:flex; align-items:center; justify-content:center; gap:6px; height:42px; border-radius:14px; font-weight:700; font-size:14px; }
+  .bar { height:6px; border-radius:99px; background:#efece3; overflow:hidden; }
+  .bar i { display:block; height:100%; border-radius:99px; }
+  .tabbar { display:flex; justify-content:space-around; border-top:1px solid var(--line); background:#fff; padding:10px 6px 18px; }
+  .tabbar div { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:10px; font-weight:600; color:#9a9cb0; }
+  .tabbar div i { font-size:21px; }
+  .tabbar .on { color:var(--ink); }
+  .tabbar .on i { color:var(--ink); background:var(--gold); border-radius:10px; padding:2px 10px; }
+  .hscroll { display:flex; gap:10px; overflow:hidden; }
+  .marquee { display:flex; gap:10px; animation:side 26s linear infinite; width:max-content; }
+  @keyframes side { from{transform:translateX(0)} to{transform:translateX(-50%)} }
+  .heat { display:grid; grid-template-columns:repeat(15,1fr); gap:3px; }
+  .heat span { aspect-ratio:1; border-radius:3px; background:rgba(255,255,255,.12); }
+  .heat .h1 { background:var(--gold); } .heat .h2 { background:#e0705f; } .heat .h3 { background:#fff; box-shadow:0 0 0 2px var(--gold); }
+  .note { max-width:1900px; margin:36px auto 0; font-size:13px; color:var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <div>
+    <h1>Home screen · five directions</h1>
+    <p>Student view on a phone. Sample content only — headlines, numbers and dates are placeholders.</p>
+  </div>
+  <div class="legend"><span>Smart Topics insights</span><span>Weekly tasks</span><span>Live PSC updates</span><span>Live current affairs</span><span>Next exam</span></div>
+</div>
+
+<div class="row">
+
+<!-- ═══════════════ 1 · COMMAND CENTRE ═══════════════ -->
+<div class="col">
+  <div class="tag"><b>1</b><div><h2>Command centre</h2><p>Smart Topics on top, everything else in calm stacked boxes</p></div></div>
+  <div class="phone"><div class="screen">
+    <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-battery-3"></i></span></div>
+    <div class="appbar"><div class="brand"><img src="/brand/logo.png" alt=""><div><div class="wm">JK DI<i>RE</i>CT</div><small>SINCE 2019</small></div></div><div class="iconbtn"><i class="ti ti-bell"></i><span class="n"></span></div></div>
+    <div class="body">
+      <div style="display:flex;align-items:center;justify-content:space-between">
+        <div><p style="font-size:13px;color:var(--muted)">Good morning</p><p style="font-size:22px;font-weight:800;letter-spacing:-.02em">Anjali</p></div>
+        <span class="chip" style="background:#fff3cf;color:#7a5a00;font-size:12px;padding:6px 11px"><i class="ti ti-flame"></i> 6-day streak</span>
+      </div>
+
+      <div style="border-radius:24px;padding:18px;color:#fff;background:var(--ink) radial-gradient(130% 120% at 100% 0%, rgba(39,87,184,.55), transparent 60%);">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div>
+            <p class="eyebrow" style="color:var(--gold)">Smart Topics · Day 34</p>
+            <p class="serif" style="font-size:22px;line-height:1.15;margin-top:6px;max-width:200px">Kerala Renaissance, part 2</p>
+          </div>
+          <svg width="74" height="74" viewBox="0 0 74 74"><circle cx="37" cy="37" r="31" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="7"/><circle cx="37" cy="37" r="31" fill="none" stroke="#f2b705" stroke-width="7" stroke-linecap="round" stroke-dasharray="194.8" stroke-dashoffset="130" transform="rotate(-90 37 37)"/><text x="37" y="36" text-anchor="middle" fill="#fff" font-size="16" font-weight="800" font-family="DM Sans">30</text><text x="37" y="50" text-anchor="middle" fill="rgba(255,255,255,.55)" font-size="9" font-family="DM Sans">of 90</text></svg>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px">
+          <div style="background:rgba(255,255,255,.08);border-radius:14px;padding:9px"><p style="font-size:18px;font-weight:800">3</p><p style="font-size:10.5px;color:rgba(255,255,255,.6)">missed</p></div>
+          <div style="background:rgba(255,255,255,.08);border-radius:14px;padding:9px"><p style="font-size:18px;font-weight:800">#4</p><p style="font-size:10.5px;color:rgba(255,255,255,.6)">this week</p></div>
+          <div style="background:rgba(255,255,255,.08);border-radius:14px;padding:9px"><p style="font-size:18px;font-weight:800">78%</p><p style="font-size:10.5px;color:rgba(255,255,255,.6)">last exam</p></div>
+        </div>
+        <div class="btn" style="background:var(--gold);color:var(--ink);margin-top:14px">Start Day 34 <i class="ti ti-arrow-right"></i></div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+          <p style="font-weight:800;font-size:15px">Weekly tasks</p><span class="chip" style="background:#e8eefb;color:var(--blue)">2 / 4</span>
+        </div>
+        <div class="dots">
+          <div><div class="dot d-done"><i class="ti ti-check"></i></div><p class="lbl">Current aff.</p></div>
+          <div><div class="dot d-open" style="color:var(--amber)"><i class="ti ti-calculator"></i></div><p class="lbl">Maths</p></div>
+          <div><div class="dot d-done"><i class="ti ti-check"></i></div><p class="lbl">Vocabulary</p></div>
+          <div><div class="dot d-up"><i class="ti ti-clipboard-check"></i></div><p class="lbl">Exam</p></div>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px;border-radius:14px;background:#fff2d4">
+          <i class="ti ti-calculator" style="font-size:20px;color:var(--amber)"></i>
+          <div style="flex:1"><p style="font-size:13px;font-weight:700">Maths paper due today</p><p style="font-size:11px;color:var(--muted)">30 questions with answers</p></div>
+          <span style="width:36px;height:36px;border-radius:50%;background:var(--amber);color:#fff;display:flex;align-items:center;justify-content:center"><i class="ti ti-upload"></i></span>
+        </div>
+      </div>
+
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+          <p class="ml" style="font-weight:700;font-size:16px">പി.എസ്.സി വാർത്തകൾ</p><span class="live">LIVE</span>
+        </div>
+        <div class="ticker ml"><ul>
+          <li><em>2m</em>എൽ.ഡി.സി 2026 വിജ്ഞാപനം ഉടൻ</li>
+          <li><em>18m</em>ഡിസംബർ പരീക്ഷാ കലണ്ടർ പുറത്തിറങ്ങി</li>
+          <li><em>1h</em>ലാസ്റ്റ് ഗ്രേഡ് റാങ്ക് ലിസ്റ്റ് പ്രസിദ്ധീകരിച്ചു</li>
+          <li><em>3h</em>പ്രൊഫൈൽ അപ്ഡേറ്റ്: അവസാന തീയതി നീട്ടി</li>
+          <li><em>2m</em>എൽ.ഡി.സി 2026 വിജ്ഞാപനം ഉടൻ</li>
+          <li><em>18m</em>ഡിസംബർ പരീക്ഷാ കലണ്ടർ പുറത്തിറങ്ങി</li>
+          <li><em>1h</em>ലാസ്റ്റ് ഗ്രേഡ് റാങ്ക് ലിസ്റ്റ് പ്രസിദ്ധീകരിച്ചു</li>
+          <li><em>3h</em>പ്രൊഫൈൽ അപ്ഡേറ്റ്: അവസാന തീയതി നീട്ടി</li>
+        </ul></div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:18px;background:#fff;border:1px dashed #d8cfb6">
+        <div style="text-align:center;min-width:52px"><p style="font-size:24px;font-weight:800;line-height:1">17</p><p style="font-size:10px;color:var(--muted);font-weight:700">DAYS</p></div>
+        <div style="flex:1"><p style="font-size:13px;font-weight:800">LDC · Thrissur</p><p style="font-size:11px;color:var(--muted)">Sat 14 Dec · next exam</p></div>
+        <i class="ti ti-calendar-event" style="font-size:22px;color:var(--blue)"></i>
+      </div>
+    </div>
+    <div class="tabbar"><div class="on"><i class="ti ti-home"></i>Home</div><div><i class="ti ti-sparkles"></i>Topics</div><div><i class="ti ti-list-check"></i>Tasks</div><div><i class="ti ti-chart-line"></i>Progress</div></div>
+  </div></div>
+</div>
+
+<!-- ═══════════════ 2 · STORIES ═══════════════ -->
+<div class="col">
+  <div class="tag"><b>2</b><div><h2>Stories and swipes</h2><p>Live updates as tap-through stories, tasks as swipe cards</p></div></div>
+  <div class="phone"><div class="screen" style="background:#fff">
+    <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-battery-3"></i></span></div>
+    <div class="appbar"><div class="brand"><img src="/brand/logo.png" alt=""><div><div class="wm">JK DI<i>RE</i>CT</div><small>SINCE 2019</small></div></div><div class="iconbtn"><i class="ti ti-search"></i></div></div>
+    <div class="body" style="gap:16px">
+      <div style="display:flex;gap:12px;overflow:hidden;padding:2px 0">
+        <div style="text-align:center;width:64px;flex-shrink:0"><div style="width:62px;height:62px;border-radius:50%;padding:3px;background:conic-gradient(var(--red),#ff9b6a,var(--red));animation:spin 4s linear infinite"><div style="width:100%;height:100%;border-radius:50%;background:var(--ink);border:3px solid #fff;display:flex;align-items:center;justify-content:center;color:#fff;font-size:10px;font-weight:800;letter-spacing:.1em">LIVE</div></div><p style="font-size:10.5px;font-weight:700;margin-top:5px">PSC now</p></div>
+        <div style="text-align:center;width:64px;flex-shrink:0"><div style="width:62px;height:62px;border-radius:50%;padding:3px;background:linear-gradient(135deg,var(--gold),#ff8a00)"><div style="width:100%;height:100%;border-radius:50%;background:#fff3cf;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--amber)"><i class="ti ti-news"></i></div></div><p style="font-size:10.5px;font-weight:700;margin-top:5px">Today's CA</p></div>
+        <div style="text-align:center;width:64px;flex-shrink:0"><div style="width:62px;height:62px;border-radius:50%;padding:3px;background:linear-gradient(135deg,var(--blue),#6d9cff)"><div style="width:100%;height:100%;border-radius:50%;background:#e8eefb;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--blue)"><i class="ti ti-calendar"></i></div></div><p style="font-size:10.5px;font-weight:700;margin-top:5px">Exam dates</p></div>
+        <div style="text-align:center;width:64px;flex-shrink:0"><div style="width:62px;height:62px;border-radius:50%;padding:3px;background:linear-gradient(135deg,var(--green),#4cc79a)"><div style="width:100%;height:100%;border-radius:50%;background:#e2f4ec;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--green)"><i class="ti ti-trophy"></i></div></div><p style="font-size:10.5px;font-weight:700;margin-top:5px">Rank lists</p></div>
+        <div style="text-align:center;width:64px;flex-shrink:0"><div style="width:62px;height:62px;border-radius:50%;padding:3px;background:#e4e1d6"><div style="width:100%;height:100%;border-radius:50%;background:#f6f3ea;border:3px solid #fff;display:flex;align-items:center;justify-content:center;font-size:22px;color:var(--muted)"><i class="ti ti-bulb"></i></div></div><p style="font-size:10.5px;font-weight:700;margin-top:5px">Tips</p></div>
+      </div>
+      <style>@keyframes spin{to{filter:hue-rotate(40deg)}}</style>
+
+      <div style="border-radius:24px;padding:16px;color:#fff;background:var(--ink)">
+        <div style="display:flex;justify-content:space-between;align-items:baseline">
+          <p style="font-weight:800;font-size:16px">My 90 days</p><p style="font-size:12px;color:rgba(255,255,255,.6)">Day 34</p>
+        </div>
+        <div class="heat" style="margin-top:12px" id="heat2"></div>
+        <div style="display:flex;gap:14px;margin-top:12px;font-size:11.5px;color:rgba(255,255,255,.75)">
+          <span><b style="color:var(--gold);font-size:15px">30</b> done</span><span><b style="color:#ff9b8a;font-size:15px">3</b> missed</span><span><b style="color:#fff;font-size:15px">56</b> to go</span>
+        </div>
+        <div style="display:flex;align-items:center;gap:10px;margin-top:12px;padding:10px 12px;border-radius:14px;background:rgba(255,255,255,.08)">
+          <span style="width:34px;height:34px;border-radius:10px;background:var(--gold);color:var(--ink);display:flex;align-items:center;justify-content:center;font-weight:800">34</span>
+          <div style="flex:1"><p style="font-size:13px;font-weight:700">Kerala Renaissance, part 2</p><p style="font-size:11px;color:rgba(255,255,255,.55)">Notes + 5 quick questions</p></div>
+          <i class="ti ti-player-play" style="font-size:20px;color:var(--gold)"></i>
+        </div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><p style="font-weight:800;font-size:15px">This week</p><p style="font-size:12px;color:var(--muted)">Swipe <i class="ti ti-arrow-narrow-right"></i></p></div>
+        <div class="hscroll">
+          <div style="min-width:150px;border-radius:18px;padding:12px;background:#fff2d4"><i class="ti ti-calculator" style="font-size:22px;color:var(--amber)"></i><p style="font-weight:800;font-size:14px;margin-top:8px">Maths</p><p style="font-size:11px;color:#7a5a00">Due today · 30 Qs</p><div class="btn" style="height:34px;margin-top:10px;background:var(--amber);color:#fff;font-size:12.5px"><i class="ti ti-upload"></i> Upload</div></div>
+          <div style="min-width:150px;border-radius:18px;padding:12px;background:#eee8fb"><i class="ti ti-clipboard-check" style="font-size:22px;color:var(--violet)"></i><p style="font-weight:800;font-size:14px;margin-top:8px">Weekly exam</p><p style="font-size:11px;color:#4b2f9a">Sunday · 30 min</p><div class="btn" style="height:34px;margin-top:10px;background:#fff;color:var(--violet);font-size:12.5px"><i class="ti ti-lock"></i> Opens Sun</div></div>
+          <div style="min-width:80px;border-radius:18px;padding:12px;background:#e2f4ec"></div>
+        </div>
+      </div>
+
+      <div style="display:flex;align-items:center;gap:12px;padding:14px;border-radius:18px;background:linear-gradient(110deg,#2757b8,#14153b);color:#fff">
+        <i class="ti ti-hourglass-high" style="font-size:26px;color:var(--gold)"></i>
+        <div style="flex:1"><p style="font-size:11px;color:rgba(255,255,255,.65);font-weight:700;letter-spacing:.1em">NEXT EXAM</p><p style="font-size:15px;font-weight:800">LDC Thrissur</p></div>
+        <div style="text-align:right"><p style="font-size:26px;font-weight:800;line-height:1">17</p><p style="font-size:10px;color:rgba(255,255,255,.65)">days left</p></div>
+      </div>
+    </div>
+    <div class="tabbar"><div class="on"><i class="ti ti-home"></i>Home</div><div><i class="ti ti-sparkles"></i>Topics</div><div><i class="ti ti-list-check"></i>Tasks</div><div><i class="ti ti-user"></i>Me</div></div>
+  </div></div>
+</div>
+
+<!-- ═══════════════ 3 · BENTO ═══════════════ -->
+<div class="col">
+  <div class="tag"><b>3</b><div><h2>Bento grid</h2><p>Everything at a glance, one screen, tiles of different sizes</p></div></div>
+  <div class="phone"><div class="screen" style="background:#f4f1e8">
+    <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-battery-3"></i></span></div>
+    <div class="appbar"><div class="brand"><img src="/brand/logo.png" alt=""><div><div class="wm">JK DI<i>RE</i>CT</div><small>SINCE 2019</small></div></div><div class="iconbtn"><i class="ti ti-menu-2"></i></div></div>
+    <div class="body" style="gap:10px">
+      <p style="font-size:20px;font-weight:800;letter-spacing:-.02em;margin:2px 2px 2px">Hi Anjali <span style="font-weight:500;color:var(--muted);font-size:14px">· Thu 27 Nov</span></p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <div style="grid-column:span 2;border-radius:22px;padding:16px;background:var(--ink);color:#fff;position:relative;overflow:hidden">
+          <span style="position:absolute;right:-18px;top:-28px;font-family:Fraunces;font-size:120px;font-weight:700;color:rgba(255,255,255,.06);line-height:1">34</span>
+          <p class="eyebrow" style="color:var(--gold)">Smart Topics</p>
+          <p class="serif" style="font-size:20px;margin-top:4px">Kerala Renaissance, part 2</p>
+          <div style="display:flex;gap:3px;margin-top:12px">
+            <i style="flex:30;height:8px;border-radius:99px;background:var(--gold)"></i><i style="flex:3;height:8px;border-radius:99px;background:#e0705f"></i><i style="flex:56;height:8px;border-radius:99px;background:rgba(255,255,255,.15)"></i>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+            <p style="font-size:11.5px;color:rgba(255,255,255,.7)">30 done · 3 missed</p>
+            <span class="chip" style="background:var(--gold);color:var(--ink);padding:7px 12px;font-size:12px">Start <i class="ti ti-arrow-right"></i></span>
+          </div>
+        </div>
+        <div style="border-radius:22px;padding:14px;background:var(--gold)">
+          <i class="ti ti-hourglass-high" style="font-size:20px"></i>
+          <p style="font-size:34px;font-weight:800;line-height:1;margin-top:8px">17<span style="font-size:13px"> days</span></p>
+          <p style="font-size:11.5px;font-weight:700;margin-top:4px">to LDC Thrissur</p>
+        </div>
+        <div style="border-radius:22px;padding:14px;background:#fff">
+          <p style="font-size:11px;font-weight:700;color:var(--muted)">ACCURACY</p>
+          <svg viewBox="0 0 120 40" style="width:100%;height:40px;margin-top:6px"><polyline points="0,32 20,28 40,30 60,20 80,22 100,12 120,8" fill="none" stroke="#16825d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          <p style="font-size:22px;font-weight:800;line-height:1">78%<span style="font-size:11px;color:var(--green)"> +6</span></p>
+        </div>
+        <div style="grid-column:span 2;border-radius:22px;padding:14px;background:#fff">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px"><p style="font-weight:800;font-size:14px">Weekly tasks</p><p style="font-size:11px;color:var(--muted);font-weight:700">2 / 4</p></div>
+          <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:6px">
+            <div style="border-radius:14px;padding:8px 4px;text-align:center;background:#e2f4ec"><i class="ti ti-circle-check" style="font-size:20px;color:var(--green)"></i><p style="font-size:10px;font-weight:700;margin-top:2px">CA</p></div>
+            <div style="border-radius:14px;padding:8px 4px;text-align:center;background:#fff2d4;outline:2px solid var(--amber)"><i class="ti ti-upload" style="font-size:20px;color:var(--amber)"></i><p style="font-size:10px;font-weight:700;margin-top:2px">Maths</p></div>
+            <div style="border-radius:14px;padding:8px 4px;text-align:center;background:#e2f4ec"><i class="ti ti-circle-check" style="font-size:20px;color:var(--green)"></i><p style="font-size:10px;font-weight:700;margin-top:2px">Vocab</p></div>
+            <div style="border-radius:14px;padding:8px 4px;text-align:center;background:#f3f1ea"><i class="ti ti-lock" style="font-size:20px;color:#b9b6aa"></i><p style="font-size:10px;font-weight:700;margin-top:2px">Exam</p></div>
+          </div>
+        </div>
+        <div style="border-radius:22px;padding:14px;background:#fff"><i class="ti ti-flame" style="font-size:22px;color:#ff7a1a"></i><p style="font-size:26px;font-weight:800;line-height:1;margin-top:6px">6</p><p style="font-size:11px;color:var(--muted);font-weight:700">days in a row</p></div>
+        <div style="border-radius:22px;padding:14px;background:#e8eefb"><i class="ti ti-trophy" style="font-size:22px;color:var(--blue)"></i><p style="font-size:26px;font-weight:800;line-height:1;margin-top:6px;color:var(--blue)">#4</p><p style="font-size:11px;color:#1d3f87;font-weight:700">of 38 this week</p></div>
+        <div style="grid-column:span 2;border-radius:22px;padding:14px;background:#fff;overflow:hidden">
+          <div style="display:flex;justify-content:space-between;align-items:center"><p style="font-weight:800;font-size:14px">Current affairs</p><span class="live">LIVE</span></div>
+          <div style="overflow:hidden;margin-top:10px"><div class="marquee">
+            <div style="width:220px;border-radius:14px;padding:10px;background:#f6f3ea"><p style="font-size:10px;font-weight:700;color:var(--blue)">SCIENCE · 12m</p><p style="font-size:13px;font-weight:700;margin-top:3px;line-height:1.3">ISRO schedules next PSLV launch for December</p></div>
+            <div style="width:220px;border-radius:14px;padding:10px;background:#f6f3ea"><p style="font-size:10px;font-weight:700;color:var(--green)">KERALA · 40m</p><p style="font-size:13px;font-weight:700;margin-top:3px;line-height:1.3">State cabinet approves new coastal highway stretch</p></div>
+            <div style="width:220px;border-radius:14px;padding:10px;background:#f6f3ea"><p style="font-size:10px;font-weight:700;color:var(--violet)">SPORTS · 2h</p><p style="font-size:13px;font-weight:700;margin-top:3px;line-height:1.3">India top the medal table at the Asian meet</p></div>
+            <div style="width:220px;border-radius:14px;padding:10px;background:#f6f3ea"><p style="font-size:10px;font-weight:700;color:var(--blue)">SCIENCE · 12m</p><p style="font-size:13px;font-weight:700;margin-top:3px;line-height:1.3">ISRO schedules next PSLV launch for December</p></div>
+            <div style="width:220px;border-radius:14px;padding:10px;background:#f6f3ea"><p style="font-size:10px;font-weight:700;color:var(--green)">KERALA · 40m</p><p style="font-size:13px;font-weight:700;margin-top:3px;line-height:1.3">State cabinet approves new coastal highway stretch</p></div>
+            <div style="width:220px;border-radius:14px;padding:10px;background:#f6f3ea"><p style="font-size:10px;font-weight:700;color:var(--violet)">SPORTS · 2h</p><p style="font-size:13px;font-weight:700;margin-top:3px;line-height:1.3">India top the medal table at the Asian meet</p></div>
+          </div></div>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar"><div class="on"><i class="ti ti-home"></i>Home</div><div><i class="ti ti-sparkles"></i>Topics</div><div><i class="ti ti-list-check"></i>Tasks</div><div><i class="ti ti-chart-line"></i>Progress</div></div>
+  </div></div>
+</div>
+
+<!-- ═══════════════ 4 · TODAY'S PLAN ═══════════════ -->
+<div class="col">
+  <div class="tag"><b>4</b><div><h2>Today's plan</h2><p>A to-do timeline for today, insights underneath</p></div></div>
+  <div class="phone"><div class="screen" style="background:#fff">
+    <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-battery-3"></i></span></div>
+    <div class="appbar"><div class="brand"><img src="/brand/logo.png" alt=""><div><div class="wm">JK DI<i>RE</i>CT</div><small>SINCE 2019</small></div></div><div class="iconbtn"><i class="ti ti-bell"></i><span class="n"></span></div></div>
+    <div style="background:var(--ink);padding:4px 16px 16px;color:#fff">
+      <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:5px">
+        <div style="text-align:center;padding:6px 0;border-radius:12px;background:rgba(255,255,255,.07)"><p style="font-size:10px;opacity:.6">M</p><p style="font-weight:800;font-size:14px">24</p><i class="ti ti-check" style="font-size:11px;color:#4cd39b"></i></div>
+        <div style="text-align:center;padding:6px 0;border-radius:12px;background:rgba(255,255,255,.07)"><p style="font-size:10px;opacity:.6">T</p><p style="font-weight:800;font-size:14px">25</p><i class="ti ti-check" style="font-size:11px;color:#4cd39b"></i></div>
+        <div style="text-align:center;padding:6px 0;border-radius:12px;background:rgba(255,255,255,.07)"><p style="font-size:10px;opacity:.6">W</p><p style="font-weight:800;font-size:14px">26</p><i class="ti ti-x" style="font-size:11px;color:#ff8a7a"></i></div>
+        <div style="text-align:center;padding:6px 0;border-radius:12px;background:var(--gold);color:var(--ink)"><p style="font-size:10px;font-weight:700">T</p><p style="font-weight:800;font-size:14px">27</p><i class="ti ti-point-filled" style="font-size:11px"></i></div>
+        <div style="text-align:center;padding:6px 0;border-radius:12px;background:rgba(255,255,255,.07);opacity:.55"><p style="font-size:10px">F</p><p style="font-weight:800;font-size:14px">28</p><i class="ti ti-point" style="font-size:11px"></i></div>
+        <div style="text-align:center;padding:6px 0;border-radius:12px;background:rgba(255,255,255,.07);opacity:.55"><p style="font-size:10px">S</p><p style="font-weight:800;font-size:14px">29</p><i class="ti ti-point" style="font-size:11px"></i></div>
+        <div style="text-align:center;padding:6px 0;border-radius:12px;background:rgba(255,255,255,.07);opacity:.55"><p style="font-size:10px">S</p><p style="font-weight:800;font-size:14px">30</p><i class="ti ti-clipboard-check" style="font-size:11px;color:var(--gold)"></i></div>
+      </div>
+    </div>
+    <div class="body" style="gap:16px;margin-top:-6px;background:#fff;border-radius:22px 22px 0 0;position:relative">
+      <div style="display:flex;justify-content:space-between;align-items:baseline"><p style="font-size:19px;font-weight:800;letter-spacing:-.02em">Today's plan</p><p style="font-size:12px;color:var(--muted);font-weight:600">1 of 3 done</p></div>
+      <div style="position:relative;padding-left:26px">
+        <span style="position:absolute;left:9px;top:8px;bottom:8px;width:2px;background:#ece8dc"></span>
+        <div style="position:relative;margin-bottom:12px"><span style="position:absolute;left:-26px;top:12px;width:20px;height:20px;border-radius:50%;background:var(--green);color:#fff;display:flex;align-items:center;justify-content:center;font-size:12px"><i class="ti ti-check"></i></span>
+          <div style="border-radius:16px;padding:11px 12px;background:#f6f3ea;opacity:.7"><p style="font-size:13.5px;font-weight:700;text-decoration:line-through">Revise 8 missed questions</p><p style="font-size:11px;color:var(--muted)">Done at 7:20 AM</p></div></div>
+        <div style="position:relative;margin-bottom:12px"><span style="position:absolute;left:-26px;top:14px;width:20px;height:20px;border-radius:50%;background:var(--gold);box-shadow:0 0 0 5px rgba(242,183,5,.25)"></span>
+          <div style="border-radius:16px;padding:12px;background:var(--ink);color:#fff"><p class="eyebrow" style="color:var(--gold)">Smart Topics · Day 34</p><p style="font-size:15px;font-weight:800;margin-top:3px">Kerala Renaissance, part 2</p><div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px"><p style="font-size:11px;color:rgba(255,255,255,.6)"><i class="ti ti-clock"></i> about 25 min</p><span class="chip" style="background:var(--gold);color:var(--ink);padding:6px 12px">Start</span></div></div></div>
+        <div style="position:relative"><span style="position:absolute;left:-26px;top:12px;width:20px;height:20px;border-radius:50%;border:2px solid var(--amber);background:#fff"></span>
+          <div style="border-radius:16px;padding:11px 12px;border:1px solid #f3dca2;background:#fffaf0;display:flex;align-items:center;gap:10px"><div style="flex:1"><p style="font-size:13.5px;font-weight:700">Upload maths paper</p><p style="font-size:11px;color:#7a5a00">Due by 11:59 PM · 30 Qs</p></div><span style="width:34px;height:34px;border-radius:50%;background:var(--amber);color:#fff;display:flex;align-items:center;justify-content:center"><i class="ti ti-upload"></i></span></div></div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:8px">
+        <div style="border-radius:16px;padding:10px;background:#f6f3ea"><p style="font-size:20px;font-weight:800">30<span style="font-size:11px;color:var(--muted)">/90</span></p><p style="font-size:10.5px;color:var(--muted);font-weight:600">days done</p></div>
+        <div style="border-radius:16px;padding:10px;background:#fdecea"><p style="font-size:20px;font-weight:800;color:var(--red)">3</p><p style="font-size:10.5px;color:#9b2c1d;font-weight:600">missed</p></div>
+        <div style="border-radius:16px;padding:10px;background:#e2f4ec"><p style="font-size:20px;font-weight:800;color:var(--green)">78%</p><p style="font-size:10.5px;color:#0f5a40;font-weight:600">last exam</p></div>
+      </div>
+      <div style="border-radius:16px;padding:11px 12px;background:#e8eefb;display:flex;gap:10px;align-items:center"><i class="ti ti-target-arrow" style="font-size:20px;color:var(--blue)"></i><p style="font-size:12.5px;color:#1d3f87"><b>Weakest area:</b> Indian Constitution · 52%</p></div>
+
+      <div style="border-radius:18px;padding:14px;background:#fffaf0;border:1px solid var(--line)">
+        <p class="ml" style="font-size:11px;font-weight:700;color:var(--amber);letter-spacing:.04em">ഇന്നത്തെ വാക്ക്</p>
+        <p class="ml" style="font-size:24px;font-weight:700;margin-top:4px">അനുകമ്പ</p>
+        <p style="font-size:12.5px;color:var(--muted)">Compassion · <span class="ml">ദയ, കരുണ</span></p>
+      </div>
+    </div>
+    <div class="tabbar"><div class="on"><i class="ti ti-home"></i>Today</div><div><i class="ti ti-sparkles"></i>Topics</div><div><i class="ti ti-list-check"></i>Tasks</div><div><i class="ti ti-news"></i>News</div></div>
+  </div></div>
+</div>
+
+<!-- ═══════════════ 5 · EDITORIAL ═══════════════ -->
+<div class="col">
+  <div class="tag"><b>5</b><div><h2>Morning paper</h2><p>A newspaper front page: big type, a live news desk</p></div></div>
+  <div class="phone"><div class="screen" style="background:#fbf8f1">
+    <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-battery-3"></i></span></div>
+    <div class="appbar"><div class="brand"><img src="/brand/logo.png" alt=""><div><div class="wm">JK DI<i>RE</i>CT</div><small>SINCE 2019</small></div></div><div class="iconbtn"><i class="ti ti-bell"></i></div></div>
+    <div class="body" style="gap:16px">
+      <div style="border-bottom:2px solid var(--ink);padding-bottom:12px">
+        <p style="font-size:11px;font-weight:700;letter-spacing:.14em;color:var(--muted)">THURSDAY · 27 NOVEMBER</p>
+        <p class="serif" style="font-size:44px;line-height:.95;margin-top:6px;letter-spacing:-.03em">Day 34<span style="color:var(--gold)">.</span></p>
+        <p class="serif" style="font-style:italic;font-size:17px;color:#3b3d63;margin-top:6px">Kerala Renaissance, part 2</p>
+        <div style="display:flex;gap:3px;margin-top:12px" title="90 days in blocks of ten">
+          <i style="flex:1;height:10px;border-radius:2px;background:var(--gold)"></i><i style="flex:1;height:10px;border-radius:2px;background:var(--gold)"></i><i style="flex:1;height:10px;border-radius:2px;background:var(--gold)"></i><i style="flex:1;height:10px;border-radius:2px;background:linear-gradient(90deg,var(--gold) 40%,#e6e1d2 40%)"></i><i style="flex:1;height:10px;border-radius:2px;background:#e6e1d2"></i><i style="flex:1;height:10px;border-radius:2px;background:#e6e1d2"></i><i style="flex:1;height:10px;border-radius:2px;background:#e6e1d2"></i><i style="flex:1;height:10px;border-radius:2px;background:#e6e1d2"></i><i style="flex:1;height:10px;border-radius:2px;background:#e6e1d2"></i>
+        </div>
+        <div style="display:flex;justify-content:space-between;margin-top:10px;font-size:12px;color:var(--muted)"><span><b style="color:var(--ink)">30</b> read · <b style="color:var(--red)">3</b> missed · <b style="color:var(--ink)">#4</b> rank</span><span style="font-weight:800;color:var(--ink)">Read today →</span></div>
+      </div>
+
+      <div>
+        <div style="display:flex;justify-content:space-between;align-items:center"><p class="serif" style="font-size:20px">The live desk</p><span class="live">LIVE</span></div>
+        <div style="margin-top:8px;border-radius:18px;overflow:hidden;background:var(--ink);color:#fff">
+          <div style="height:96px;background:linear-gradient(135deg,#2757b8,#14153b);position:relative;display:flex;align-items:flex-end;padding:10px 12px"><span class="chip" style="background:var(--gold);color:var(--ink)">SCIENCE</span><i class="ti ti-rocket" style="position:absolute;right:14px;top:12px;font-size:48px;color:rgba(255,255,255,.18)"></i></div>
+          <div style="padding:12px"><p class="serif" style="font-size:17px;line-height:1.25">ISRO schedules its next PSLV launch for December</p><p style="font-size:11px;color:rgba(255,255,255,.55);margin-top:6px">12 minutes ago · Current affairs</p></div>
+        </div>
+        <div style="display:flex;gap:6px;justify-content:center;margin-top:8px"><i style="width:18px;height:5px;border-radius:9px;background:var(--ink)"></i><i style="width:5px;height:5px;border-radius:9px;background:#cfc8b4"></i><i style="width:5px;height:5px;border-radius:9px;background:#cfc8b4"></i><i style="width:5px;height:5px;border-radius:9px;background:#cfc8b4"></i></div>
+      </div>
+
+      <div style="border-top:1px solid #ddd6c4;padding-top:12px">
+        <p class="ml" style="font-size:16px;font-weight:700">പി.എസ്.സി വിജ്ഞാപനങ്ങൾ</p>
+        <ol class="ml" style="list-style:none;margin-top:6px">
+          <li style="display:flex;gap:12px;padding:8px 0;border-bottom:1px dashed #ddd6c4"><span class="serif" style="font-size:20px;color:var(--gold);font-weight:700;line-height:1">1</span><span style="font-size:14px">എൽ.ഡി.സി 2026 വിജ്ഞാപനം ഉടൻ</span></li>
+          <li style="display:flex;gap:12px;padding:8px 0;border-bottom:1px dashed #ddd6c4"><span class="serif" style="font-size:20px;color:var(--gold);font-weight:700;line-height:1">2</span><span style="font-size:14px">ഡിസംബർ പരീക്ഷാ കലണ്ടർ പുറത്തിറങ്ങി</span></li>
+          <li style="display:flex;gap:12px;padding:8px 0"><span class="serif" style="font-size:20px;color:var(--gold);font-weight:700;line-height:1">3</span><span style="font-size:14px">ലാസ്റ്റ് ഗ്രേഡ് റാങ്ക് ലിസ്റ്റ് പ്രസിദ്ധീകരിച്ചു</span></li>
+        </ol>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:10px">
+        <div style="border-radius:18px;padding:12px;background:#fff;border:1px solid var(--line)">
+          <p style="font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--muted)">THIS WEEK</p>
+          <div style="margin-top:6px;font-size:12.5px;line-height:1.9">
+            <p><i class="ti ti-square-check" style="color:var(--green)"></i> Current affairs</p>
+            <p style="font-weight:700"><i class="ti ti-square" style="color:var(--amber)"></i> Maths · today</p>
+            <p><i class="ti ti-square-check" style="color:var(--green)"></i> Vocabulary</p>
+            <p style="color:var(--muted)"><i class="ti ti-square"></i> Exam · Sun</p>
+          </div>
+        </div>
+        <div style="border-radius:18px;padding:12px;background:var(--gold);display:flex;flex-direction:column;justify-content:space-between">
+          <p style="font-size:11px;font-weight:800;letter-spacing:.1em">NEXT EXAM</p>
+          <p class="serif" style="font-size:46px;line-height:1">17</p>
+          <p style="font-size:12px;font-weight:700">days · LDC Thrissur</p>
+        </div>
+      </div>
+    </div>
+    <div class="tabbar"><div class="on"><i class="ti ti-home"></i>Home</div><div><i class="ti ti-sparkles"></i>Topics</div><div><i class="ti ti-list-check"></i>Tasks</div><div><i class="ti ti-news"></i>Desk</div></div>
+  </div></div>
+</div>
+
+</div>
+
+<p class="note">The moving parts are live: the red dot pulses, the Malayalam PSC box scrolls on its own, and the current-affairs cards slide across.</p>
+
+<script>
+  const heat = document.getElementById('heat2')
+  const missed = new Set([9, 17, 26])
+  for (let d = 1; d <= 90; d++) {
+    const s = document.createElement('span')
+    if (d < 34) s.className = missed.has(d) ? 'h2' : 'h1'
+    else if (d === 34) s.className = 'h3'
+    heat.appendChild(s)
+  }
+</script>
+</body>
+</html>

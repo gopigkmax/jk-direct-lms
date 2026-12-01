@@ -1,0 +1,59 @@
+import type { z } from 'zod'
+import type { LlmFile } from '../domain/files'
+
+/**
+ * AI ports. The model sits behind `Llm` so use-cases can be tested with a fake
+ * and the provider swapped without touching features. OpenAI is the default
+ * adapter (infrastructure/openai-llm.ts).
+ */
+
+export interface LlmUsage {
+  model: string
+  inputTokens: number
+  outputTokens: number
+  latencyMs: number
+}
+
+export interface LlmRequest {
+  /** What the model is and how it should behave. */
+  system: string
+  /** The person's input, or the text to work on. */
+  user: string
+  /** Optional PDFs/images for the model to read alongside `user`. */
+  files?: LlmFile[]
+  /** Override the default model for one call. */
+  model?: string
+}
+
+export interface Llm {
+  /** Free-form text back. */
+  text(request: LlmRequest): Promise<{ text: string; usage: LlmUsage }>
+  /**
+   * A typed, schema-validated object back. Schema rules (OpenAI strict mode):
+   * every field is required — use `.nullable()` for "may be missing", never
+   * `.optional()`. Tell the model to return null rather than guess.
+   */
+  object<S extends z.ZodType>(
+    request: LlmRequest & { schema: S; /** snake_case, e.g. 'invoice' */ name: string },
+  ): Promise<{ data: z.infer<S>; usage: LlmUsage }>
+}
+
+export interface AiUsageEntry {
+  /** Which feature made the call — a stable snake_case key, e.g. 'invoice_extract'. */
+  feature: string
+  /** `app_user.id` of who asked; null for system work. */
+  actorId: string | null
+  usage: LlmUsage
+}
+
+export interface AiUsageWriter {
+  record(entry: AiUsageEntry): Promise<void>
+}
+
+/** No OPENAI_API_KEY in this environment → `jsonError` answers 503. */
+export class AiNotConfiguredError extends Error {
+  constructor(message = 'AI is not configured (OPENAI_API_KEY is not set)') {
+    super(message)
+    this.name = 'AiNotConfiguredError'
+  }
+}

@@ -1,0 +1,22 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "jk-direct-lms-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev"],
+      "port": 3000
+    },
+    {
+      "name": "jk-direct-lms-3001",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "-p", "3001"],
+      "port": 3001
+    },
+    {
+      "name": "hosteloop-3001",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "C:/Users/gopik/Documents/dev/hosteloop", "run", "dev", "--", "-p", "3001"],      "port": 3001
+    }
+  ]
+}

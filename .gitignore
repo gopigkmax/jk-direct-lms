@@ -1,0 +1,38 @@
+# dependencies
+/node_modules
+/.pnp
+.pnp.*
+
+# next.js
+/.next/
+/out/
+next-env.d.ts
+
+# production
+/build
+
+# prisma — the client is generated, never committed
+/src/generated
+
+# env — never commit secrets
+.env
+.env*.local
+.env.development
+.env.production
+
+# misc
+.DS_Store
+*.pem
+/coverage
+
+# typescript
+*.tsbuildinfo
+
+# vercel / railway local
+.vercel
+
+# local dev file storage (src/modules/storage/infrastructure/local-storage.ts)
+/.local-storage
+
+# local dev file storage
+/.local-storage

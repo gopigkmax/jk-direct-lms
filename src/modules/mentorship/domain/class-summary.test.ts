@@ -1,0 +1,47 @@
+import { describe, expect, it } from 'vitest'
+import type { Analysis, ConsistencyMark, PerformanceBand } from './analysis'
+import { CHART_DAYS, classSummary } from './class-summary'
+
+/** A student whose last days read like `marks` ("d" done, "m" missed, "t" today not yet done), oldest first. */
+function student(name: string, marks: string, score: number | null, band: PerformanceBand | null, attendancePct: number | null = 80) {
+  const map: Record<string, ConsistencyMark> = { d: 'done', m: 'missed', t: 'today' }
+  const recent = [...marks].map((c, i) => ({ dayNumber: i + 1, mark: map[c] }))
+  const analysis = { elapsed: marks.length, recent, score, band, attendancePct } as unknown as Analysis
+  return { name, analysis }
+}
+
+describe('class summary', () => {
+  const anu = student('Anu', 'ddddddddddd', 92, 'excellent', 100)
+  const binu = student('Binu', 'ddmdddt', 74, 'on-track', 83)
+  const chitra = student('Chitra', 'dmmdmmm', 38, 'falling-behind', 29)
+  const dev = student('Dev', '', null, null, null) // not started
+
+  it('counts today, regulars and who needs attention', () => {
+    const s = classSummary([anu, binu, chitra, dev])
+    expect(s.started).toBe(3)
+    expect(s.doneToday).toBe(1) // Anu; Binu has not finished today yet, Chitra missed it
+    expect(s.regular).toBe(2) // Anu 7/7, Binu 5/7 (today not counted against)
+    expect(s.needsAttention).toBe(1)
+    expect(s.slipping.map((p) => p.name)).toEqual(['Chitra'])
+  })
+
+  it('averages and ranks', () => {
+    const s = classSummary([anu, binu, chitra, dev])
+    expect(s.avgAttendance).toBe(71)
+    expect(s.avgScore).toBe(68)
+    expect(s.top.map((p) => p.name)).toEqual(['Anu', 'Binu', 'Chitra'])
+    expect(s.bands).toEqual({ excellent: 1, 'on-track': 1, 'needs-attention': 0, 'falling-behind': 1 })
+  })
+
+  it('lines the activity chart up by date, today last', () => {
+    const s = classSummary([anu, binu, chitra])
+    expect(s.activity).toHaveLength(CHART_DAYS)
+    expect(s.activity.at(-1)).toBe(1) // only Anu done today
+    expect(s.activity.at(-2)).toBe(2) // yesterday: Anu, Binu (Chitra missed)
+    expect(s.activity[0]).toBe(0) // nobody's record reaches 14 days back
+  })
+
+  it('is calm with nobody enrolled', () => {
+    expect(classSummary([])).toMatchObject({ started: 0, doneToday: 0, avgScore: null, top: [] })
+  })
+})

@@ -1,0 +1,81 @@
+name: CI
+
+on:
+  # Keep `push` only if changes land on `main` WITHOUT a PR. When everything goes
+  # through PRs, the PR run already checked the change and this second run after
+  # the merge just burns Actions minutes — drop it (and list this file in
+  # `.templatesyncignore` so the sync doesn't bring it back).
+  push:
+    branches: [main]
+  pull_request:
+
+# A new commit on a PR cancels that PR's older, now-pointless run. Pushes to
+# `main` get a unique group (run_id), so they are never cancelled.
+concurrency:
+  group: ci-${{ github.head_ref || github.run_id }}
+  cancel-in-progress: true
+
+# Deployment is Railway-native: a push to `main` triggers Railway, which runs
+# `prisma migrate deploy` in its pre-deploy step (see railway.toml). This
+# workflow is the gate that runs BEFORE that — typecheck, lint, test, and a
+# migration drift guard.
+
+jobs:
+  # ONE job, not two: every job pays for its own runner boot + `npm ci` and is
+  # billed rounded up to the minute, so a separate migrations job roughly
+  # doubled the cost of each run.
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready --health-interval 10s
+          --health-timeout 5s --health-retries 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .node-version
+          cache: npm
+      # `npm ci` runs `postinstall` → `prisma generate`, so the client exists for
+      # typecheck/build/test.
+      - run: npm ci
+
+      # These steps only check that the app compiles/tests/builds — the
+      # prerendered output is discarded. They get no database and no secrets, so
+      # skip the runtime env validation (src/env.ts) that would otherwise throw
+      # during `next build`'s prerender. Railway's build does NOT set this, so a
+      # real deploy still validates env.
+      - run: npm run typecheck
+        env: { SKIP_ENV_VALIDATION: '1' }
+      - run: npm run lint
+        env: { SKIP_ENV_VALIDATION: '1' }
+
+      # Apply every committed migration to the throwaway Postgres above...
+      - run: npx prisma migrate deploy
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_test
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/app_test
+      # ...then assert schema.prisma matches the migrated DB (exit 2 on drift).
+      # Compares the just-migrated datasource to the schema — no shadow DB needed.
+      - name: Migration drift guard
+        run: npx prisma migrate diff --from-config-datasource --to-schema prisma/schema.prisma --exit-code
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_test
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/app_test
+      # The WHOLE vitest suite with the Postgres-backed tests switched on. This
+      # replaces a separate `npm test` step: `test:db` is the same `vitest run`
+      # plus RUN_DB_TESTS=1, so running both ran every unit test twice.
+      - run: npm run test:db
+        env:
+          DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_test
+          DIRECT_URL: postgresql://postgres:postgres@localhost:5432/app_test
+
+      # Slowest step last, so a cheap failure above stops the run early.
+      - run: npm run build
+        env: { SKIP_ENV_VALIDATION: '1' }

@@ -1,0 +1,79 @@
+name: E2E smoke
+
+# Proves the app BOOTS (not just compiles) against an isolated, ephemeral Neon
+# branch — created fresh per run, migrated, smoke-tested, then deleted. This is
+# the per-run DB isolation primitive: no shared mutable database.
+#
+# Dormant by default. Runs only where the repo variable RUN_E2E == 'true' and the
+# required secrets are set (the canary, and any client that opts in):
+#   secrets: NEON_API_KEY, NEON_PROJECT_ID,
+#            NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY, CLERK_SECRET_KEY
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  e2e:
+    if: vars.RUN_E2E == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      # Fresh, isolated DB for this run only.
+      - name: Create ephemeral Neon branch
+        id: neon
+        uses: neondatabase/create-branch-action@v6
+        with:
+          project_id: ${{ secrets.NEON_PROJECT_ID }}
+          api_key: ${{ secrets.NEON_API_KEY }}
+          branch_name: ci-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - run: npm ci
+
+      - name: Migrate the branch
+        env:
+          DIRECT_URL: ${{ steps.neon.outputs.db_url }}
+        run: npx prisma migrate deploy
+
+      - name: Build
+        env:
+          # NEXT_PUBLIC_* is inlined at build — Clerk needs the publishable key here.
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          DATABASE_URL: ${{ steps.neon.outputs.db_url_with_pooler }}
+          DIRECT_URL: ${{ steps.neon.outputs.db_url }}
+        run: npm run build
+
+      - name: Boot + probe
+        env:
+          NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: ${{ secrets.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY }}
+          CLERK_SECRET_KEY: ${{ secrets.CLERK_SECRET_KEY }}
+          DATABASE_URL: ${{ steps.neon.outputs.db_url_with_pooler }}
+          DIRECT_URL: ${{ steps.neon.outputs.db_url }}
+        run: |
+          npm run start &
+          SERVER_PID=$!
+          # Wait for the server to accept connections (max ~30s).
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:3000/api/health >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          echo "health: $(curl -fsS http://localhost:3000/api/health)"
+          curl -fsS http://localhost:3000/api/health | grep -q '"status":"ok"'
+          kill $SERVER_PID 2>/dev/null || true
+
+      # Always tear the branch down, even if the smoke test failed.
+      - name: Delete ephemeral Neon branch
+        if: always()
+        uses: neondatabase/delete-branch-action@v3
+        with:
+          project_id: ${{ secrets.NEON_PROJECT_ID }}
+          branch: ci-${{ github.run_id }}-${{ github.run_attempt }}
+          api_key: ${{ secrets.NEON_API_KEY }}

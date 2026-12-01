@@ -1,0 +1,18 @@
+# Railway deployment config. One service: the Next.js app.
+#
+# Migrations run in the pre-deploy step against Neon's UNPOOLED connection
+# (DIRECT_URL) BEFORE the new container takes traffic, so schema and code ship
+# atomically. Because this is a single deployable, there's no separate migrate
+# job to orchestrate — Railway runs it for us.
+
+[build]
+builder = "nixpacks"
+buildCommand = "npm run build"
+
+[deploy]
+# `prisma migrate deploy` is non-interactive and idempotent: it applies any
+# pending committed migrations and no-ops when the DB is already up to date.
+preDeployCommand = "npx prisma migrate deploy"
+startCommand = "npm run start"
+restartPolicyType = "on_failure"
+restartPolicyMaxRetries = 3

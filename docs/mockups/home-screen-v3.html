@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>JK Direct · Home screen, round 2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Manjari:wght@400;700&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css" />
+<style>
+  :root { --ink:#14153b; --gold:#f2b705; --blue:#2757b8; --cream:#fbf6e9; --line:#ece6d6; --muted:#6b6d85; --green:#16825d; --red:#e0533d; --violet:#6a46c8; --amber:#d98a00; }
+  * { box-sizing:border-box; margin:0; padding:0; }
+  body { font-family:'DM Sans',system-ui,sans-serif; background:#efe9da; color:var(--ink); padding:40px 24px 80px; }
+  .ml { font-family:'Manjari','DM Sans',sans-serif; }
+  .serif { font-family:'Fraunces',Georgia,serif; }
+  .page-head { max-width:1300px; margin:0 auto 32px; }
+  .page-head h1 { font-size:30px; letter-spacing:-.02em; }
+  .page-head p { color:var(--muted); font-size:14px; margin-top:4px; }
+  .picks { display:flex; gap:8px; flex-wrap:wrap; margin-top:14px; }
+  .picks span { font-size:12px; font-weight:600; background:#fff; border:1px solid var(--line); border-radius:99px; padding:6px 12px; }
+  .picks b { color:var(--muted); font-weight:600; }
+  .row { max-width:1300px; margin:0 auto; display:flex; gap:40px; flex-wrap:wrap; justify-content:center; }
+  .col { width:372px; }
+  .tag { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+  .tag > b { display:flex; width:30px; height:30px; border-radius:10px; background:var(--ink); color:var(--gold); align-items:center; justify-content:center; font-size:14px; flex-shrink:0; }
+  .tag h2 { font-size:17px; letter-spacing:-.01em; }
+  .tag p { font-size:12px; color:var(--muted); }
+  .phone { width:372px; border-radius:46px; background:#0b0c24; padding:10px; box-shadow:0 30px 60px -30px rgba(20,21,59,.55); }
+  .screen { border-radius:37px; overflow:hidden; background:var(--cream); }
+  .status { height:30px; display:flex; align-items:center; justify-content:space-between; padding:0 24px; font-size:12px; font-weight:700; color:#fff; background:var(--ink); }
+  .appbar { height:56px; display:flex; align-items:center; justify-content:space-between; padding:0 16px; color:#fff; background:var(--ink) radial-gradient(120% 120% at 0% 0%, rgba(242,183,5,.14), transparent 55%); }
+  .brand { display:flex; align-items:center; gap:10px; }
+  .brand img { width:34px; height:34px; border-radius:50%; padding:2px; background:linear-gradient(135deg,#ffd75a,#f2b705,#b8860b); }
+  .brand .wm { font-weight:800; font-size:15px; letter-spacing:-.01em; line-height:1; }
+  .brand .wm i { font-style:normal; color:var(--gold); }
+  .brand small { display:block; font-size:8px; letter-spacing:.2em; color:rgba(255,255,255,.5); margin-top:4px; font-weight:600; }
+  .iconbtn { width:38px; height:38px; border-radius:12px; background:rgba(255,255,255,.1); display:flex; align-items:center; justify-content:center; font-size:19px; color:#fff; position:relative; }
+  .iconbtn .n { position:absolute; top:7px; right:8px; width:8px; height:8px; border-radius:50%; background:var(--gold); border:2px solid var(--ink); }
+  .body { padding:18px 16px 22px; display:flex; flex-direction:column; gap:22px; }
+  .sec-h { display:flex; align-items:center; justify-content:space-between; margin-bottom:10px; }
+  .sec-h p { font-size:15px; font-weight:800; letter-spacing:-.01em; }
+  .sec-h span.r { font-size:12px; font-weight:700; color:var(--muted); }
+  .eyebrow { font-size:10.5px; font-weight:700; letter-spacing:.14em; text-transform:uppercase; }
+  .chip { display:inline-flex; align-items:center; gap:4px; font-size:11px; font-weight:700; border-radius:99px; padding:3px 9px; }
+  .tile { border-radius:22px; padding:14px; background:#fff; }
+  .live { display:inline-flex; align-items:center; gap:6px; font-size:10px; font-weight:800; letter-spacing:.12em; color:var(--red); }
+  .live::before { content:''; width:7px; height:7px; border-radius:50%; background:var(--red); animation:pulse 1.6s infinite; }
+  @keyframes pulse { 0%{box-shadow:0 0 0 0 rgba(224,83,61,.55)} 70%{box-shadow:0 0 0 8px rgba(224,83,61,0)} 100%{box-shadow:0 0 0 0 rgba(224,83,61,0)} }
+  .ticker { height:92px; overflow:hidden; mask-image:linear-gradient(transparent,#000 18%,#000 82%,transparent); }
+  .ticker ul { list-style:none; animation:up 16s linear infinite; }
+  @keyframes up { from{transform:translateY(0)} to{transform:translateY(-50%)} }
+  .ticker li { display:flex; gap:10px; align-items:flex-start; padding:7px 0; font-size:14px; line-height:1.35; }
+  .ticker li em { font-style:normal; font-size:10px; font-weight:700; color:var(--muted); white-space:nowrap; padding-top:3px; font-family:'DM Sans'; min-width:26px; }
+  .desk { position:relative; border-radius:20px; overflow:hidden; background:var(--ink); color:#fff; }
+  .desk .slide { position:absolute; inset:0; opacity:0; transition:opacity .6s; }
+  .desk .slide.on { opacity:1; position:relative; }
+  .desk .art { height:104px; position:relative; display:flex; align-items:flex-end; padding:10px 12px; }
+  .desk .art i.big { position:absolute; right:14px; top:12px; font-size:52px; color:rgba(255,255,255,.18); }
+  .pips { display:flex; gap:6px; justify-content:center; margin-top:10px; }
+  .pips i { width:5px; height:5px; border-radius:9px; background:#cfc8b4; transition:all .3s; }
+  .pips i.on { width:18px; background:var(--ink); }
+  .tabbar { display:flex; justify-content:space-around; border-top:1px solid var(--line); background:#fff; padding:10px 6px 18px; }
+  .tabbar div { display:flex; flex-direction:column; align-items:center; gap:2px; font-size:10px; font-weight:600; color:#9a9cb0; }
+  .tabbar div i { font-size:21px; }
+  .tabbar .on { color:var(--ink); }
+  .tabbar .on i { background:var(--gold); border-radius:10px; padding:2px 10px; }
+  .pill-row { display:flex; gap:6px; margin-bottom:10px; }
+  .pill-row span { font-size:11.5px; font-weight:700; padding:6px 11px; border-radius:99px; background:#fff; border:1px solid var(--line); color:var(--muted); }
+  .pill-row span.on { background:var(--ink); color:#fff; border-color:var(--ink); }
+  .note { max-width:1300px; margin:36px auto 0; font-size:13px; color:var(--muted); text-align:center; }
+</style>
+</head>
+<body>
+
+<div class="page-head">
+  <h1>Home screen · round 3</h1>
+  <p>Mockup A with a reworked greeting and next-exam section. Sample content only.</p>
+  <div class="picks">
+    <span>Smart Topics tiles <b>· from 3</b></span><span>Weekly tasks tile <b>· from 3</b></span><span>Live desk + current affairs <b>· from 5</b></span><span>PSC വാർത്തകൾ + next exam <b>· from 1</b></span>
+  </div>
+</div>
+
+<div class="row" id="row"></div>
+
+<p class="note">Live parts move: the desk changes story, the PSC box scrolls, and the clock option counts down.</p>
+
+<script>
+const appbar = `
+  <div class="status"><span>9:41</span><span><i class="ti ti-antenna-bars-5"></i> <i class="ti ti-battery-3"></i></span></div>
+  <div class="appbar"><div class="brand"><img src="/brand/logo.png" alt=""><div><div class="wm">JK DI<i>RE</i>CT</div><small>SINCE 2019</small></div></div><div class="iconbtn"><i class="ti ti-bell"></i><span class="n"></span></div></div>`
+const tabbar = `<div class="tabbar"><div class="on"><i class="ti ti-home"></i>Home</div><div><i class="ti ti-sparkles"></i>Topics</div><div><i class="ti ti-list-check"></i>Tasks</div><div><i class="ti ti-chart-line"></i>Progress</div></div>`
+
+const spark = (w = 120) => `<svg viewBox="0 0 120 36" style="width:100%;height:34px;margin-top:4px"><polyline points="0,30 20,26 40,28 60,18 80,20 100,10 120,6" fill="none" stroke="#16825d" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+
+/* Smart Topics, from mockup 3: the big ink tile + accuracy, streak, rank */
+const smartTopics = (sideBySide = false) => `
+  <div>
+    <div class="sec-h"><p>Smart Topics</p><span class="r">Day 34 of 90</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px">
+      <div style="grid-column:span 3;border-radius:22px;padding:16px;background:var(--ink);color:#fff;position:relative;overflow:hidden">
+        <span class="serif" style="position:absolute;right:-14px;top:-30px;font-size:124px;font-weight:700;color:rgba(255,255,255,.06);line-height:1">34</span>
+        <p class="eyebrow" style="color:var(--gold)">Today</p>
+        <p class="serif" style="font-size:21px;margin-top:4px;line-height:1.15">Kerala Renaissance, part 2</p>
+        <div style="display:flex;gap:3px;margin-top:14px">
+          <i style="flex:30;height:8px;border-radius:99px;background:var(--gold)"></i><i style="flex:3;height:8px;border-radius:99px;background:#e0705f"></i><i style="flex:57;height:8px;border-radius:99px;background:rgba(255,255,255,.15)"></i>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px">
+          <p style="font-size:12px;color:rgba(255,255,255,.72)"><b style="color:#fff">30</b> done · <b style="color:#ff9b8a">3</b> missed</p>
+          <span class="chip" style="background:var(--gold);color:var(--ink);padding:8px 14px;font-size:12.5px">Start <i class="ti ti-arrow-right"></i></span>
+        </div>
+      </div>
+      <div class="tile" style="grid-column:span ${sideBySide ? 1 : 3};${sideBySide ? '' : 'display:flex;align-items:center;gap:14px'}">
+        ${sideBySide
+          ? `<p style="font-size:10.5px;font-weight:700;color:var(--muted)">ACCURACY</p><p style="font-size:22px;font-weight:800;margin-top:6px">78%</p><p style="font-size:11px;font-weight:700;color:var(--green)">+6 this week</p>`
+          : `<div style="min-width:86px"><p style="font-size:10.5px;font-weight:700;color:var(--muted)">ACCURACY</p><p style="font-size:24px;font-weight:800;line-height:1.1">78%</p><p style="font-size:11px;font-weight:700;color:var(--green)">+6 this week</p></div><div style="flex:1">${spark()}</div>`}
+      </div>
+      ${sideBySide ? '' : ''}
+      <div class="tile" style="${sideBySide ? '' : 'grid-column:span 1'};"><i class="ti ti-flame" style="font-size:20px;color:#ff7a1a"></i><p style="font-size:22px;font-weight:800;line-height:1;margin-top:6px">6</p><p style="font-size:10.5px;color:var(--muted);font-weight:700">day streak</p></div>
+      <div class="tile" style="background:#e8eefb"><i class="ti ti-trophy" style="font-size:20px;color:var(--blue)"></i><p style="font-size:22px;font-weight:800;line-height:1;margin-top:6px;color:var(--blue)">#4</p><p style="font-size:10.5px;color:#1d3f87;font-weight:700">this week</p></div>
+      ${sideBySide ? '' : `<div class="tile" style="background:#fdecea"><i class="ti ti-target-arrow" style="font-size:20px;color:var(--red)"></i><p style="font-size:13px;font-weight:800;line-height:1.15;margin-top:6px;color:#9b2c1d">Constitution</p><p style="font-size:10.5px;color:#9b2c1d;font-weight:700">weakest · 52%</p></div>`}
+    </div>
+  </div>`
+
+/* Weekly tasks, from mockup 3 */
+const tasks = `
+  <div>
+    <div class="sec-h"><p>Weekly tasks</p><span class="r">2 of 4 · 23–29 Nov</span></div>
+    <div class="tile" style="padding:12px">
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+        <div style="border-radius:16px;padding:10px 4px;text-align:center;background:#e2f4ec"><i class="ti ti-circle-check" style="font-size:22px;color:var(--green)"></i><p style="font-size:10.5px;font-weight:700;margin-top:3px">Current affairs</p></div>
+        <div style="border-radius:16px;padding:10px 4px;text-align:center;background:#fff2d4;box-shadow:inset 0 0 0 2px var(--amber)"><i class="ti ti-upload" style="font-size:22px;color:var(--amber)"></i><p style="font-size:10.5px;font-weight:700;margin-top:3px">Maths</p><p style="font-size:9.5px;font-weight:700;color:#7a5a00">due today</p></div>
+        <div style="border-radius:16px;padding:10px 4px;text-align:center;background:#e2f4ec"><i class="ti ti-circle-check" style="font-size:22px;color:var(--green)"></i><p style="font-size:10.5px;font-weight:700;margin-top:3px">Vocabulary</p></div>
+        <div style="border-radius:16px;padding:10px 4px;text-align:center;background:#eee8fb"><i class="ti ti-clipboard-check" style="font-size:22px;color:var(--violet)"></i><p style="font-size:10.5px;font-weight:700;margin-top:3px">Exam</p><p style="font-size:9.5px;font-weight:700;color:#4b2f9a">Sunday</p></div>
+      </div>
+    </div>
+  </div>`
+
+/* Live desk, from mockup 5, now carrying current affairs */
+const stories = [
+  { cat:'CURRENT AFFAIRS', icon:'ti-rocket', bg:'linear-gradient(135deg,#2757b8,#14153b)', h:'ISRO schedules its next PSLV launch for December', t:'12 min ago' },
+  { cat:'KERALA', icon:'ti-map-pin', bg:'linear-gradient(135deg,#16825d,#14153b)', h:'Cabinet clears a new stretch of the coastal highway', t:'40 min ago' },
+  { cat:'NATIONAL', icon:'ti-building-bank', bg:'linear-gradient(135deg,#6a46c8,#14153b)', h:'RBI keeps the repo rate unchanged this quarter', t:'1 h ago' },
+  { cat:'SPORTS', icon:'ti-trophy', bg:'linear-gradient(135deg,#d98a00,#14153b)', h:'India top the medal table at the Asian athletics meet', t:'2 h ago' },
+]
+let deskN = 0
+const desk = (withPills = false) => {
+  const id = 'desk' + (deskN++)
+  return `
+  <div>
+    <div class="sec-h"><p class="serif" style="font-size:19px;font-weight:600">The live desk</p><span class="live">LIVE</span></div>
+    ${withPills ? `<div class="pill-row"><span class="on">All</span><span>Current affairs</span><span>Kerala</span><span>Sports</span></div>` : ''}
+    <div class="desk" id="${id}">
+      ${stories.map((s, i) => `
+        <div class="slide ${i === 0 ? 'on' : ''}">
+          <div class="art" style="background:${s.bg}"><span class="chip" style="background:var(--gold);color:var(--ink)">${s.cat}</span><i class="ti ${s.icon} big"></i></div>
+          <div style="padding:12px 14px 14px"><p class="serif" style="font-size:17px;line-height:1.25">${s.h}</p><p style="font-size:11px;color:rgba(255,255,255,.55);margin-top:6px">${s.t}</p></div>
+        </div>`).join('')}
+    </div>
+    <div class="pips" data-for="${id}">${stories.map((_, i) => `<i class="${i === 0 ? 'on' : ''}"></i>`).join('')}</div>
+  </div>`
+}
+
+/* PSC news + next exam, from mockup 1, joined into one block (three framings) */
+const ticker = `
+  <div class="ticker ml"><ul>
+    <li><em>2m</em>എൽ.ഡി.സി 2026 വിജ്ഞാപനം ഉടൻ</li>
+    <li><em>18m</em>ഡിസംബർ പരീക്ഷാ കലണ്ടർ പുറത്തിറങ്ങി</li>
+    <li><em>1h</em>ലാസ്റ്റ് ഗ്രേഡ് റാങ്ക് ലിസ്റ്റ് പ്രസിദ്ധീകരിച്ചു</li>
+    <li><em>3h</em>പ്രൊഫൈൽ അപ്ഡേറ്റ്: അവസാന തീയതി നീട്ടി</li>
+    <li><em>2m</em>എൽ.ഡി.സി 2026 വിജ്ഞാപനം ഉടൻ</li>
+    <li><em>18m</em>ഡിസംബർ പരീക്ഷാ കലണ്ടർ പുറത്തിറങ്ങി</li>
+    <li><em>1h</em>ലാസ്റ്റ് ഗ്രേഡ് റാങ്ക് ലിസ്റ്റ് പ്രസിദ്ധീകരിച്ചു</li>
+    <li><em>3h</em>പ്രൊഫൈൽ അപ്ഡേറ്റ്: അവസാന തീയതി നീട്ടി</li>
+  </ul></div>`
+const pscFooter = `
+  <div class="tile" style="padding:0;overflow:hidden">
+    <div style="padding:14px 14px 6px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><p class="ml" style="font-weight:700;font-size:16px">പി.എസ്.സി വാർത്തകൾ</p><span class="live">LIVE</span></div>
+      ${ticker}
+    </div>
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border-top:1px dashed #e2dac4;background:#fffaf0">
+      <div style="text-align:center;min-width:46px"><p style="font-size:24px;font-weight:800;line-height:1">17</p><p style="font-size:9.5px;color:var(--muted);font-weight:800;letter-spacing:.08em">DAYS</p></div>
+      <div style="flex:1"><p style="font-size:13.5px;font-weight:800">LDC · Thrissur</p><p style="font-size:11px;color:var(--muted)">Sat 14 Dec · your next exam</p></div>
+      <i class="ti ti-calendar-event" style="font-size:22px;color:var(--blue)"></i>
+    </div>
+  </div>`
+const pscHeader = `
+  <div class="tile" style="padding:0;overflow:hidden">
+    <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--gold)">
+      <i class="ti ti-hourglass-high" style="font-size:22px"></i>
+      <div style="flex:1"><p style="font-size:10px;font-weight:800;letter-spacing:.12em">NEXT EXAM</p><p style="font-size:14px;font-weight:800">LDC · Thrissur · Sat 14 Dec</p></div>
+      <p style="font-size:24px;font-weight:800;line-height:1">17<span style="font-size:11px">d</span></p>
+    </div>
+    <div style="padding:12px 14px 6px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><p class="ml" style="font-weight:700;font-size:16px">പി.എസ്.സി വാർത്തകൾ</p><span class="live">LIVE</span></div>
+      ${ticker}
+    </div>
+  </div>`
+const pscSide = `
+  <div style="display:grid;grid-template-columns:96px 1fr;gap:10px">
+    <div style="border-radius:22px;padding:14px 10px;background:var(--ink);color:#fff;text-align:center;display:flex;flex-direction:column;justify-content:center">
+      <p style="font-size:9.5px;font-weight:800;letter-spacing:.12em;color:var(--gold)">NEXT EXAM</p>
+      <p class="serif" style="font-size:40px;line-height:1;margin-top:6px">17</p>
+      <p style="font-size:10.5px;color:rgba(255,255,255,.65)">days</p>
+      <p style="font-size:11.5px;font-weight:800;margin-top:8px;line-height:1.2">LDC<br>Thrissur</p>
+    </div>
+    <div class="tile" style="padding:12px 12px 4px">
+      <div style="display:flex;justify-content:space-between;align-items:center"><p class="ml" style="font-weight:700;font-size:15px">പി.എസ്.സി വാർത്തകൾ</p><span class="live"></span></div>
+      ${ticker}
+    </div>
+  </div>`
+
+/* ── the two sections being reworked ─────────────────────────────────────── */
+
+const greetBefore = `<div style="display:flex;align-items:center;justify-content:space-between"><div><p style="font-size:13px;color:var(--muted)">Good morning</p><p style="font-size:23px;font-weight:800;letter-spacing:-.02em">Anjali</p></div><span style="width:44px;height:44px;border-radius:50%;background:#fff;border:1px solid var(--line);display:flex;align-items:center;justify-content:center;font-weight:800;color:var(--blue)">A</span></div>`
+
+/* New: date line, a serif greeting with the name in blue italic, an avatar in a gold ring carrying the streak. */
+const greetNew = `
+  <div style="display:flex;align-items:center;gap:14px">
+    <div style="flex:1;min-width:0">
+      <p class="eyebrow" style="color:var(--amber);display:flex;align-items:center;gap:6px;letter-spacing:.12em"><i class="ti ti-sun" style="font-size:14px"></i>Thursday · 27 Nov</p>
+      <p class="serif" style="font-size:27px;line-height:1.08;margin-top:7px;letter-spacing:-.02em;font-weight:600">Good morning,<br><span style="font-style:italic;color:var(--blue)">Anjali</span></p>
+    </div>
+    <div style="position:relative;flex-shrink:0">
+      <span style="display:block;width:56px;height:56px;border-radius:50%;padding:3px;background:conic-gradient(from 200deg,#ffd75a,#f2b705,#b8860b,#ffd75a)">
+        <span style="display:flex;width:100%;height:100%;border-radius:50%;background:var(--ink);border:2px solid var(--cream);align-items:center;justify-content:center;color:var(--gold);font-weight:800;font-size:20px">A</span>
+      </span>
+      <span style="position:absolute;right:-6px;bottom:-4px;display:flex;align-items:center;gap:2px;border-radius:99px;background:#fff;padding:2px 7px 2px 5px;font-size:11px;font-weight:800;box-shadow:0 2px 6px rgba(20,21,59,.15)"><i class="ti ti-flame" style="color:#ff7a1a;font-size:13px"></i>6</span>
+    </div>
+  </div>`
+
+/* Option: a soft morning card — a sun on the right, streak as a quiet line. */
+const greetAlt = `
+  <div style="position:relative;overflow:hidden;border-radius:22px;padding:16px 18px;background:linear-gradient(120deg,#fff3cf 0%,#fffaf0 60%,#ffffff 100%);border:1px solid #f1e2b4">
+    <span style="position:absolute;right:-26px;top:-26px;width:110px;height:110px;border-radius:50%;background:radial-gradient(circle,#ffd75a 0%,#f2b705 45%,rgba(242,183,5,0) 70%);opacity:.75"></span>
+    <p style="position:relative;font-size:11px;font-weight:800;letter-spacing:.14em;color:#8a6400">GOOD MORNING</p>
+    <p class="serif" style="position:relative;font-size:32px;line-height:1.05;margin-top:4px;letter-spacing:-.02em">Anjali</p>
+    <p style="position:relative;display:flex;align-items:center;gap:6px;margin-top:8px;font-size:12.5px;color:#6b5a2a"><i class="ti ti-flame" style="color:#ff7a1a"></i>6 days in a row · Thu 27 Nov</p>
+  </div>`
+
+const examBefore = `
+  <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px dashed #e2dac4;border-radius:16px;background:#fffaf0">
+    <div style="text-align:center;min-width:46px"><p style="font-size:24px;font-weight:800;line-height:1">17</p><p style="font-size:9.5px;color:var(--muted);font-weight:800;letter-spacing:.08em">DAYS</p></div>
+    <div style="flex:1"><p style="font-size:13.5px;font-weight:800">LDC · Thrissur</p><p style="font-size:11px;color:var(--muted)">Sat 14 Dec · your next exam</p></div>
+    <i class="ti ti-calendar-event" style="font-size:22px;color:var(--blue)"></i>
+  </div>`
+
+/* New: a navy band at the foot of the PSC card — a tear-off calendar date, the exam, and how close it is. */
+const examBand = `
+  <div style="display:flex;align-items:center;gap:14px;padding:14px;background:var(--ink) radial-gradient(120% 140% at 100% 0%, rgba(39,87,184,.5), transparent 60%);color:#fff">
+    <div style="width:56px;flex-shrink:0;border-radius:14px;overflow:hidden;background:#fff;text-align:center;box-shadow:0 6px 14px -6px rgba(0,0,0,.5)">
+      <p style="background:var(--gold);color:var(--ink);font-size:10px;font-weight:800;letter-spacing:.12em;padding:3px 0">DEC</p>
+      <p style="color:var(--ink);font-size:24px;font-weight:800;line-height:1;padding-top:5px">14</p>
+      <p style="color:var(--muted);font-size:9.5px;font-weight:700;padding:2px 0 5px">SAT</p>
+    </div>
+    <div style="flex:1;min-width:0">
+      <p style="font-size:10px;font-weight:800;letter-spacing:.14em;color:var(--gold)">YOUR NEXT EXAM</p>
+      <p style="font-size:17px;font-weight:800;margin-top:2px;letter-spacing:-.01em">LDC <span style="font-weight:500;color:rgba(255,255,255,.65)">· Thrissur</span></p>
+      <div style="display:flex;gap:2px;margin-top:8px">${Array.from({ length: 24 }, (_, i) => `<i style="flex:1;height:5px;border-radius:2px;background:${i < 7 ? 'rgba(255,255,255,.18)' : 'var(--gold)'}"></i>`).join('')}</div>
+    </div>
+    <div style="text-align:center;flex-shrink:0">
+      <p class="serif" style="font-size:34px;line-height:.9;font-weight:700">17</p>
+      <p style="font-size:10px;font-weight:700;color:rgba(255,255,255,.65);margin-top:3px">days left</p>
+    </div>
+  </div>`
+
+/* Option: a live countdown clock — days, hours, minutes ticking. */
+const examClock = `
+  <div style="padding:14px;background:#fffaf0;border-top:1px solid #f0e6cc">
+    <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <p style="font-size:13.5px;font-weight:800">LDC · Thrissur</p>
+      <p style="font-size:11.5px;font-weight:700;color:var(--muted)">Sat 14 Dec · 1:30 PM</p>
+    </div>
+    <div class="clock" style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px">
+      ${['Days', 'Hours', 'Mins', 'Secs'].map((u, i) => `<div style="border-radius:14px;background:var(--ink);color:#fff;text-align:center;padding:8px 0 6px"><p class="serif" data-u="${i}" style="font-size:24px;font-weight:700;line-height:1">--</p><p style="font-size:9.5px;font-weight:700;color:var(--gold);margin-top:3px;letter-spacing:.08em">${u.toUpperCase()}</p></div>`).join('')}
+    </div>
+  </div>`
+
+const pscWith = (footer) => `
+  <div>
+    <div class="sec-h"><p>Exam updates</p><span class="live">LIVE</span></div>
+    <div class="tile" style="padding:0;overflow:hidden">
+      <div style="padding:14px 14px 6px">
+        <p class="ml" style="font-weight:700;font-size:16px">പി.എസ്.സി വാർത്തകൾ</p>
+        ${ticker}
+      </div>
+      ${footer}
+    </div>
+  </div>`
+
+const closeup = (label, tone, html) => `
+  <div style="margin-bottom:14px">
+    <p style="font-size:11px;font-weight:800;letter-spacing:.12em;color:${tone};margin:0 0 6px 4px">${label}</p>
+    <div style="border-radius:24px;background:var(--cream);padding:16px;border:1px solid var(--line)">${html}</div>
+  </div>`
+
+document.getElementById('row').innerHTML = `
+  <div class="col">
+    <div class="tag"><b>A</b><div><h2>Study first, refined</h2><p>New greeting and next-exam band in place</p></div></div>
+    <div class="phone"><div class="screen">${appbar}<div class="body">${greetNew + smartTopics() + tasks + desk() + pscWith(examBand)}</div>${tabbar}</div></div>
+  </div>
+  <div class="col" style="width:380px">
+    <div class="tag"><b><i class="ti ti-zoom-in"></i></b><div><h2>Greeting · close-up</h2><p>Before, the new one, and an option</p></div></div>
+    ${closeup('BEFORE', 'var(--muted)', greetBefore)}
+    ${closeup('NEW · IN THE PHONE', 'var(--green)', greetNew)}
+    ${closeup('OPTION', 'var(--blue)', greetAlt)}
+  </div>
+  <div class="col" style="width:380px">
+    <div class="tag"><b><i class="ti ti-zoom-in"></i></b><div><h2>Next exam · close-up</h2><p>Joined to the PSC news card</p></div></div>
+    ${closeup('BEFORE', 'var(--muted)', examBefore)}
+    ${closeup('NEW · IN THE PHONE', 'var(--green)', `<div class="tile" style="padding:0;overflow:hidden">${examBand}</div>`)}
+    ${closeup('OPTION · LIVE CLOCK', 'var(--blue)', `<div class="tile" style="padding:0;overflow:hidden">${examClock}</div>`)}
+  </div>`
+
+const examAt = new Date(Date.now() + ((17 * 24 + 6) * 60 + 42) * 60000)
+const tickClock = () => {
+  let s = Math.max(0, Math.floor((examAt - Date.now()) / 1000))
+  const parts = [Math.floor(s / 86400), Math.floor((s % 86400) / 3600), Math.floor((s % 3600) / 60), s % 60]
+  document.querySelectorAll('.clock [data-u]').forEach((el) => (el.textContent = String(parts[+el.dataset.u]).padStart(2, '0')))
+}
+tickClock()
+setInterval(tickClock, 1000)
+
+setInterval(() => {
+  document.querySelectorAll('.desk').forEach((d) => {
+    const slides = [...d.querySelectorAll('.slide')]
+    const i = slides.findIndex((s) => s.classList.contains('on'))
+    slides[i].classList.remove('on')
+    slides[(i + 1) % slides.length].classList.add('on')
+    const pips = document.querySelector(`.pips[data-for="${d.id}"]`).children
+    ;[...pips].forEach((p, k) => p.classList.toggle('on', k === (i + 1) % slides.length))
+  })
+}, 3500)
+</script>
+</body>
+</html>

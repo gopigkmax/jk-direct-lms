@@ -1,0 +1,42 @@
+import { describe, expect, it } from 'vitest'
+import { QUIZ_SIZE, pickQuiz, quizSizeFor, shuffle } from './quiz'
+
+/** A deterministic "random" source so the tests are repeatable. */
+function seeded(seed: number) {
+  let s = seed
+  return () => {
+    s = (s * 1664525 + 1013904223) % 4294967296
+    return s / 4294967296
+  }
+}
+
+describe('daily quiz', () => {
+  const bank = Array.from({ length: 12 }, (_, i) => `q${i + 1}`)
+
+  it('picks five different questions from a bigger bank', () => {
+    const quiz = pickQuiz(bank, QUIZ_SIZE, seeded(7))
+    expect(quiz).toHaveLength(5)
+    expect(new Set(quiz).size).toBe(5)
+    expect(quiz.every((q) => bank.includes(q))).toBe(true)
+  })
+
+  it('gives different questions on different tries', () => {
+    const a = pickQuiz(bank, 5, seeded(1))
+    const b = pickQuiz(bank, 5, seeded(99))
+    expect(a).not.toEqual(b)
+  })
+
+  it('gives every question when the bank is small, and never invents any', () => {
+    expect(pickQuiz(['a', 'b', 'c'], 5, seeded(3)).sort()).toEqual(['a', 'b', 'c'])
+    expect(pickQuiz([], 5)).toEqual([])
+    expect(quizSizeFor(12)).toBe(5)
+    expect(quizSizeFor(3)).toBe(3)
+    expect(quizSizeFor(0)).toBe(0)
+  })
+
+  it('does not change the original bank', () => {
+    const copy = [...bank]
+    shuffle(bank, seeded(5))
+    expect(bank).toEqual(copy)
+  })
+})

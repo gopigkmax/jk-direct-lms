@@ -1,0 +1,263 @@
+import { describe, expect, it } from 'vitest'
+import type { PersonRef, StoredTaskFile, TaskQuestionRow, TaskRepository, WeekWithTasks } from './ports'
+import {
+  BOARD_PAST_WEEKS,
+  addExamQuestion,
+  authoriseTaskFile,
+  ensureWeeks,
+  getStaffBoard,
+  getStudentBoard,
+  getStudentExam,
+  prepareTaskUpload,
+  registerTaskFile,
+  removeMyFile,
+  reviewSubmission,
+  startTaskExam,
+  submitTaskExam,
+} from './use-cases'
+import { TaskConflictError, TaskNotFoundError, TaskValidationError, type TaskAttemptEntity, type TaskReviewEntity, type WeeklyTaskEntity } from '../domain/task'
+
+function fakeRepo(students: PersonRef[]) {
+  const weeks: WeekWithTasks[] = []
+  const files: StoredTaskFile[] = []
+  const reviews: TaskReviewEntity[] = []
+  const questions: TaskQuestionRow[] = []
+  const starts: { taskId: string; appUserId: string; startedAt: Date }[] = []
+  const attempts: TaskAttemptEntity[] = []
+  let n = 0
+  const id = () => `id${++n}`
+  const allTasks = () => weeks.flatMap((w) => w.tasks)
+  const repo: TaskRepository = {
+    async listWeeks({ includeDrafts }) {
+      return weeks.filter((w) => includeDrafts || w.published).sort((a, b) => b.startsOn.localeCompare(a.startsOn))
+    },
+    async createWeek(startsOn, tasks) {
+      if (weeks.some((w) => w.startsOn === startsOn)) throw new TaskConflictError('exists')
+      const wid = id()
+      const w = { id: wid, startsOn, published: true, tasks: tasks.map((t) => ({ ...t, id: id(), weekId: wid })) }
+      weeks.push(w)
+      return w
+    },
+    async findTask(tid) {
+      const w = weeks.find((x) => x.tasks.some((t) => t.id === tid))
+      const t = w?.tasks.find((x) => x.id === tid)
+      return w && t ? { ...t, week: { id: w.id, startsOn: w.startsOn, published: w.published } } : null
+    },
+    async updateTask(tid, data) {
+      Object.assign(allTasks().find((t) => t.id === tid)!, data)
+    },
+    async listStudents() {
+      return students
+    },
+    async findPerson(pid) {
+      return students.find((s) => s.id === pid) ?? null
+    },
+    async personSince() {
+      return null
+    },
+    async listFiles(ids, uid) {
+      return files.filter((f) => ids.includes(f.taskId) && (!uid || f.appUserId === uid))
+    },
+    async findFile(fid) {
+      return files.find((f) => f.id === fid) ?? null
+    },
+    async addFile(data) {
+      const f = { ...data, id: id(), createdAt: clock.now }
+      files.push(f)
+      return f
+    },
+    async deleteFile(fid) {
+      files.splice(files.findIndex((f) => f.id === fid), 1)
+    },
+    async listReviews(ids, uid) {
+      return reviews.filter((r) => ids.includes(r.taskId) && (!uid || r.appUserId === uid))
+    },
+    async saveReview(d) {
+      const i = reviews.findIndex((r) => r.taskId === d.taskId && r.appUserId === d.appUserId)
+      const row = { taskId: d.taskId, appUserId: d.appUserId, status: d.status, remark: d.remark, reviewedAt: clock.now }
+      if (i >= 0) reviews[i] = row
+      else reviews.push(row)
+    },
+    async listQuestions(tid) {
+      return questions.filter((q) => q.taskId === tid)
+    },
+    async countQuestions(ids) {
+      return new Map(ids.map((i) => [i, questions.filter((q) => q.taskId === i).length]))
+    },
+    async addQuestion(tid, d) {
+      const q = { ...d, id: id(), taskId: tid, position: questions.length }
+      questions.push(q)
+      return q
+    },
+    async deleteQuestion(tid, qid) {
+      const i = questions.findIndex((q) => q.id === qid && q.taskId === tid)
+      if (i < 0) return false
+      questions.splice(i, 1)
+      return true
+    },
+    async startExam(tid, uid) {
+      const s = starts.find((x) => x.taskId === tid && x.appUserId === uid)
+      if (s) return s.startedAt
+      starts.push({ taskId: tid, appUserId: uid, startedAt: clock.now })
+      return clock.now
+    },
+    async listStarts(ids, uid) {
+      return starts.filter((s) => ids.includes(s.taskId) && (!uid || s.appUserId === uid))
+    },
+    async listAttempts(ids, uid) {
+      return attempts.filter((a) => ids.includes(a.taskId) && (!uid || a.appUserId === uid))
+    },
+    async saveAttempt(d) {
+      if (attempts.some((a) => a.taskId === d.taskId && a.appUserId === d.appUserId)) throw new TaskConflictError('again')
+      const a = { ...d, id: id(), createdAt: clock.now }
+      attempts.push(a)
+      return a
+    },
+  }
+  const clock = { now: new Date('2026-11-24T06:00:00Z') }
+  return { repo, clock, weeks }
+}
+
+const anu = { id: 'anu', email: 'anu@x.in', name: 'Anu' }
+const binu = { id: 'binu', email: 'binu@x.in', name: 'Binu' }
+const kind = (w: WeekWithTasks, k: WeeklyTaskEntity['kind']) => w.tasks.find((t) => t.kind === k)!
+
+/** The week of Mon 23 Nov 2026, created by the board on Tue 24 Nov. */
+async function setup() {
+  const f = fakeRepo([anu, binu])
+  const weeks = await ensureWeeks(f.repo, '2026-11-24')
+  return { ...f, week: weeks.find((w) => w.startsOn === '2026-11-23')! }
+}
+
+describe('weeks run by themselves', () => {
+  it('creates this week and next week on the first visit, live, with four tasks each', async () => {
+    const { repo } = fakeRepo([anu])
+    const weeks = await ensureWeeks(repo, '2026-11-26')
+    expect(weeks.map((w) => w.startsOn)).toEqual(['2026-11-23', '2026-11-30'])
+    expect(weeks.every((w) => w.published && w.tasks.length === 4)).toBe(true)
+    expect((await ensureWeeks(repo, '2026-11-26')).length).toBe(2) // idempotent
+  })
+
+  it('keeps every week since the first, and adds the new one as time moves on', async () => {
+    const { repo } = fakeRepo([anu])
+    await ensureWeeks(repo, '2026-11-26')
+    const later = await ensureWeeks(repo, '2026-12-16')
+    expect(later.map((w) => w.startsOn)).toEqual(['2026-11-23', '2026-11-30', '2026-12-07', '2026-12-14', '2026-12-21'])
+  })
+
+  it('shows at most a few past weeks on the board', async () => {
+    const { repo } = fakeRepo([anu])
+    await ensureWeeks(repo, '2026-01-07')
+    const weeks = await ensureWeeks(repo, '2026-11-26')
+    expect(weeks).toHaveLength(BOARD_PAST_WEEKS + 2)
+  })
+})
+
+describe('the board', () => {
+  it('ticks done tasks, crosses missed ones, and tags this and next week', async () => {
+    const { repo, week, clock } = await setup()
+    const ca = kind(week, 'current_affairs')
+    await registerTaskFile(repo, ca.id, 'anu', { storageKey: `tasks/${ca.id}/anu/a.jpg`, bytes: 10 }, '2026-11-24')
+    clock.now = new Date('2026-11-27T06:00:00Z')
+    const board = await getStudentBoard(repo, 'anu', '2026-11-27', null)
+    expect(board.map((w) => w.tag)).toEqual(['this', 'next'])
+    expect(board[0].cards.map((c) => c.mark)).toEqual(['done', 'missed', 'open', 'upcoming'])
+    expect(board[0].done).toBe(1)
+    expect(board[1].cards.every((c) => c.mark === 'upcoming')).toBe(true)
+  })
+
+  it('starts a student’s board at the week they joined', async () => {
+    const { repo } = fakeRepo([anu])
+    await ensureWeeks(repo, '2026-11-10')
+    const board = await getStudentBoard(repo, 'anu', '2026-11-26', '2026-11-25')
+    expect(board.map((w) => w.week.startsOn)).toEqual(['2026-11-23', '2026-11-30'])
+  })
+
+  it('counts hand-ins for staff', async () => {
+    const { repo, week } = await setup()
+    const maths = kind(week, 'maths')
+    await registerTaskFile(repo, maths.id, 'anu', { storageKey: `tasks/${maths.id}/anu/a.jpg`, bytes: 10 }, '2026-11-24')
+    const board = await getStaffBoard(repo, '2026-11-24')
+    const thisWeek = board.weeks.find((w) => w.tag === 'this')!
+    expect(thisWeek.summaries.find((s) => s.task.kind === 'maths')).toMatchObject({ students: 2, handedIn: 1, toCheck: 1 })
+  })
+})
+
+describe('papers', () => {
+  it('takes an upload into the student’s own folder only', async () => {
+    const { repo, week } = await setup()
+    const maths = kind(week, 'maths')
+    const { folder } = await prepareTaskUpload(repo, maths.id, 'anu', '2026-11-24')
+    expect(folder).toBe(`tasks/${maths.id}/anu`)
+    await expect(registerTaskFile(repo, maths.id, 'anu', { storageKey: `tasks/${maths.id}/binu/x.jpg`, bytes: 10 }, '2026-11-24')).rejects.toThrow(TaskValidationError)
+    const file = await registerTaskFile(repo, maths.id, 'anu', { storageKey: `${folder}/x.jpg`, bytes: 10, filename: 'x.jpg', contentType: 'image/jpeg' }, '2026-11-24')
+    await expect(authoriseTaskFile(repo, file.id, { appUserId: 'binu', canManage: false })).rejects.toThrow(TaskNotFoundError)
+    await expect(authoriseTaskFile(repo, file.id, { appUserId: 'anu', canManage: false })).resolves.toMatchObject({ id: file.id })
+  })
+
+  it('does not take uploads before a paper opens', async () => {
+    const { repo, weeks } = await setup()
+    const next = weeks.find((w) => w.startsOn === '2026-11-30')!
+    await expect(prepareTaskUpload(repo, kind(next, 'maths').id, 'anu', '2026-11-24')).rejects.toThrow(TaskValidationError)
+  })
+
+  it('lets the teacher check or ask for a redo, and locks a checked paper', async () => {
+    const { repo, week, clock } = await setup()
+    const ca = kind(week, 'current_affairs')
+    await expect(reviewSubmission(repo, ca.id, { appUserId: 'anu', status: 'checked' }, 't')).rejects.toThrow(TaskValidationError)
+    const file = await registerTaskFile(repo, ca.id, 'anu', { storageKey: `tasks/${ca.id}/anu/a.pdf`, bytes: 10 }, '2026-11-24')
+    await reviewSubmission(repo, ca.id, { appUserId: 'anu', status: 'redo', remark: 'Answers missing' }, 't')
+    const card = async () => (await getStudentBoard(repo, 'anu', '2026-11-25', null))[0].cards[0]
+    expect((await card()).progress).toMatchObject({ status: 'redo', review: { remark: 'Answers missing' } })
+
+    clock.now = new Date('2026-11-25T06:00:00Z')
+    await registerTaskFile(repo, ca.id, 'anu', { storageKey: `tasks/${ca.id}/anu/b.pdf`, bytes: 10 }, '2026-11-25')
+    expect((await card()).progress.status).toBe('submitted')
+
+    await reviewSubmission(repo, ca.id, { appUserId: 'anu', status: 'checked' }, 't')
+    await expect(removeMyFile(repo, file.id, 'anu')).rejects.toThrow(TaskValidationError)
+    await expect(prepareTaskUpload(repo, ca.id, 'anu', '2026-11-25')).rejects.toThrow(TaskValidationError)
+  })
+})
+
+describe('weekly exam', () => {
+  async function examSetup() {
+    const s = await setup()
+    const exam = kind(s.week, 'exam')
+    await addExamQuestion(s.repo, exam.id, { text: '2 + 2?', options: ['3', '4'], correctIndex: 1 })
+    await addExamQuestion(s.repo, exam.id, { text: 'Capital of Kerala?', options: ['Kochi', 'Thiruvananthapuram'], correctIndex: 1 })
+    return { ...s, exam }
+  }
+
+  it('opens on its day, times the attempt and marks it once', async () => {
+    const { repo, clock, exam } = await examSetup()
+    clock.now = new Date('2026-11-28T06:00:00Z')
+    expect((await getStudentExam(repo, exam.id, 'anu', clock.now)).state).toBe('upcoming')
+    await expect(startTaskExam(repo, exam.id, 'anu', clock.now)).rejects.toThrow(TaskValidationError)
+
+    clock.now = new Date('2026-11-29T06:00:00Z')
+    expect((await getStudentExam(repo, exam.id, 'anu', clock.now)).state).toBe('ready')
+    await startTaskExam(repo, exam.id, 'anu', clock.now)
+    const running = await getStudentExam(repo, exam.id, 'anu', new Date('2026-11-29T06:10:00Z'))
+    expect(running).toMatchObject({ state: 'running', secondsLeft: 20 * 60 })
+    expect(JSON.stringify(running)).not.toContain('correctIndex')
+
+    const result = await submitTaskExam(repo, exam.id, 'anu', [1, 0], new Date('2026-11-29T06:15:00Z'))
+    expect(result).toMatchObject({ correct: 1, wrong: 1, score: 0.67 })
+    await expect(submitTaskExam(repo, exam.id, 'anu', [1, 1], clock.now)).rejects.toThrow(TaskConflictError)
+    await expect(addExamQuestion(repo, exam.id, { text: 'More?', options: ['a', 'b'], correctIndex: 0 })).rejects.toThrow(TaskConflictError)
+  })
+
+  it('does not count answers sent long after the time ran out', async () => {
+    const { repo, clock, exam } = await examSetup()
+    clock.now = new Date('2026-11-29T06:00:00Z')
+    await startTaskExam(repo, exam.id, 'binu', clock.now)
+    const result = await submitTaskExam(repo, exam.id, 'binu', [1, 1], new Date('2026-11-29T07:00:00Z'))
+    expect(result).toMatchObject({ correct: 0, unanswered: 2, score: 0 })
+  })
+
+  it('is missed after its day', async () => {
+    const { repo, exam } = await examSetup()
+    expect((await getStudentExam(repo, exam.id, 'anu', new Date('2026-11-30T06:00:00Z'))).state).toBe('missed')
+  })
+})
