@@ -1,4 +1,4 @@
-import { MAX_PER_SOURCE, RECHECK_AFTER_MS, SOURCES, parseRss, type Draft, type FeedItem, type NewsSourceDef } from '../domain/gather'
+import { RECHECK_AFTER_MS, SOURCES, freshItems, parseRss, type Draft, type FeedItem, type NewsSourceDef } from '../domain/gather'
 import { UpdateNotFoundError, normalizeNews, type NewsItemEntity } from '../domain/updates'
 
 /** Fetches a feed's XML. Throws `FeedFetchError` with a message safe to show staff. */
@@ -34,7 +34,8 @@ export interface GatherRepository {
   /** Of these links, the ones never looked at before. */
   unseen(urls: string[]): Promise<string[]>
   markSeen(urls: string[]): Promise<void>
-  addDrafts(drafts: Draft[]): Promise<void>
+  /** Puts gathered stories straight on the home screen (status 'published', dated now). */
+  publishStories(drafts: Draft[]): Promise<void>
   listPending(limit: number): Promise<PendingNews[]>
   findPending(id: string): Promise<PendingNews | null>
   /** Publishes a pending draft with its final wording. False when there is no such pending draft. */
@@ -59,7 +60,7 @@ export interface GatherDeps {
 export interface GatherResult {
   /** Sources actually checked this time (the rest were checked recently). */
   checked: number
-  /** New drafts waiting for review. */
+  /** New stories published to the home screen. */
   found: number
   failed: string[]
 }
@@ -68,9 +69,9 @@ export interface GatherResult {
 export const MANUAL_MIN_AGE_MS = 60_000
 
 /**
- * Check every due source and file new stories as pending drafts.
+ * Check every due source and publish its new stories straight to the home screen (no approval step).
  * One source failing never stops the others; its error is kept for staff to see.
- * A story is marked seen only once its draft is saved, so a failed check retries it.
+ * A story is marked seen only once it is saved, so a failed check retries it.
  */
 export async function gatherNews(deps: GatherDeps, now: Date, { manual = false } = {}): Promise<GatherResult> {
   const minAge = manual ? MANUAL_MIN_AGE_MS : RECHECK_AFTER_MS
@@ -78,11 +79,11 @@ export async function gatherNews(deps: GatherDeps, now: Date, { manual = false }
     SOURCES.map(async (source) => {
       if (!(await deps.repo.claimSource(source.id, now, minAge))) return null
       try {
-        const items = parseRss(await deps.feeds.read(source.url)).slice(0, MAX_PER_SOURCE)
+        const items = freshItems(parseRss(await deps.feeds.read(source.url)), now)
         const fresh = new Set(await deps.repo.unseen(items.map((i) => i.link)))
         const todo = items.filter((i) => fresh.has(i.link))
         const drafts = todo.length ? await deps.triager.triage(source, todo) : []
-        if (drafts.length) await deps.repo.addDrafts(drafts)
+        if (drafts.length) await deps.repo.publishStories(drafts)
         if (todo.length) await deps.repo.markSeen(todo.map((i) => i.link))
         await deps.repo.finishSource(source.id, { found: drafts.length, error: null })
         return { found: drafts.length, failed: null }

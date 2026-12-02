@@ -710,6 +710,8 @@ model ExamDate {
   place       String? // "Thrissur"
   examOn      String // 'YYYY-MM-DD' (IST)
   note        String?
+  /// Who filled it in automatically ("Kerala PSC" = the examination programme); null when staff typed it in.
+  source      String?
   createdById String?
   createdAt   DateTime @default(now())
 
@@ -795,4 +797,82 @@ model SubjectQuizAttempt {
   @@index([quizId, appUserId])
   @@index([appUserId])
   @@map("subject_quiz_attempt")
+}
+
+// ─── JK Direct LMS: previous year question papers ────────────────────────────
+// Papers hang off an EXAM NAME ("LDC"), not one dated exam_date row: the same
+// exam comes round every cycle, so its papers carry over to the next date.
+// exam_date rows find their exam by the slug of their title (src/modules/exam-papers/domain).
+// A paper's questions are drafts until staff publish the paper.
+// People are soft references (app_user.id, no foreign key).
+model PscExam {
+  id        String   @id @default(cuid())
+  key       String   @unique // slug of the name, the address: /exams/<key>
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  papers   ExamPaper[]
+  attempts ExamPaperAttempt[]
+
+  @@map("psc_exam")
+}
+
+model ExamPaper {
+  id          String   @id @default(cuid())
+  examId      String
+  year        Int
+  title       String
+  published   Boolean  @default(false)
+  storageKey  String?  @unique // the paper as a PDF/photo in the private bucket
+  filename    String?
+  contentType String?
+  bytes       Int?
+  source      String? // where the paper came from, shown as its credit
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  exam      PscExam             @relation(fields: [examId], references: [id], onDelete: Cascade)
+  questions ExamPaperQuestion[]
+
+  @@index([examId, year])
+  @@map("exam_paper")
+}
+
+model ExamPaperQuestion {
+  id           String   @id @default(cuid())
+  paperId      String
+  position     Int      @default(0)
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  createdAt    DateTime @default(now())
+
+  paper ExamPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@index([paperId, position])
+  @@map("exam_paper_question")
+}
+
+// One go at a quiz: one paper, or a mix from all of the exam's papers (paperId null).
+model ExamPaperAttempt {
+  id          String   @id @default(cuid())
+  examId      String
+  paperId     String? // null = mixed from all years (no FK: the attempt outlives a deleted paper)
+  appUserId   String
+  questionIds String[] // the questions asked, in order
+  score       Float
+  total       Int
+  correct     Int
+  wrong       Int
+  answers     Json // (chosen index | null)[] in question order
+  createdAt   DateTime @default(now())
+
+  exam PscExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, appUserId])
+  @@index([appUserId])
+  @@map("exam_paper_attempt")
 }

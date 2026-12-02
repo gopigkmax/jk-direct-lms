@@ -5,13 +5,16 @@ import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { QuestionForm } from '@/components/smart-topics/manage-forms'
+import { QuestionPaperImport } from '@/components/exam-papers/question-paper-import'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { slotForDay } from '@/modules/mentorship/domain/schedule'
 
-export default async function EditExamPage({ params }: { params: Promise<{ id: string; examId: string }> }) {
+/** An exam's questions. Back goes where the director came from: Configure's Exams tab (`?from=configure`), or else the Smart Topics board. */
+export default async function EditExamPage({ params, searchParams }: { params: Promise<{ id: string; examId: string }>; searchParams: Promise<{ from?: string }> }) {
   const session = await getAccessSession()
   if (!session || !sessionCan(session, 'smart-topic:manage')) return <NotInYourRole what="managing Smart Topics" />
   const { id, examId } = await params
+  const fromConfigure = (await searchParams).from === 'configure'
   const exam = await programmeRepository.findExam(examId)
   if (!exam || exam.programmeId !== id) notFound()
   const slot = slotForDay(exam.dayNumber)
@@ -20,13 +23,14 @@ export default async function EditExamPage({ params }: { params: Promise<{ id: s
 
   return (
     <div className="mx-auto max-w-2xl">
-      <BackBar href={`/smart-topics/${id}/configure?tab=exams`} label="Exams" />
+      <BackBar href={fromConfigure ? `/smart-topics/${id}/configure?tab=exams` : `/smart-topics?p=${id}`} label={fromConfigure ? 'Exams' : 'Smart Topics'} />
       <h1 className="mt-2 text-3xl font-bold tracking-tight">{slot.title}</h1>
       <p className="mb-6 text-sm text-muted-foreground">
         Opens on day {slot.dayNumber} and stays open {slot.windowDays} days. Covers days {slot.coversFrom} to {slot.coversTo}. {questions.length} questions so far.
       </p>
 
-      <div className="mb-6">
+      <div className="mb-6 space-y-3">
+        <QuestionPaperImport endpoint={`/api/smart-topics/programmes/${id}/exams/${examId}/question-paper`} />
         <QuestionForm examId={examId} />
       </div>
 

@@ -2,7 +2,7 @@ import { askForObject } from '@/modules/ai/application/use-cases'
 import { aiConfigured, llm } from '@/modules/ai/infrastructure/openai-llm'
 import { aiUsageWriter } from '@/modules/ai/infrastructure/prisma-ai-usage'
 import { FeedFetchError, type FeedReader, type GatherDeps, type NewsTriager } from '../application/gather'
-import { TriageSchema, draftsFromTriage, draftsWithoutAi, triagePrompt } from '../domain/gather'
+import { TriageSchema, affairsWithoutAi, draftsFromTriage, draftsWithoutAi, triagePrompt } from '../domain/gather'
 import { gatherRepository } from './prisma-gather-repository'
 
 const MAX_FEED_BYTES = 2_000_000
@@ -28,17 +28,14 @@ export const httpFeedReader: FeedReader = {
 }
 
 /**
- * AI keeps what matters and rewrites it in our words. With no AI key, PSC
- * updates (a handful a day) are offered as-is; general news feeds are far too
- * broad to review unsorted, so they wait — nothing is marked seen, and they are
- * sorted on the first check after the key is set.
+ * AI keeps what matters and rewrites it in our words. With no AI key, stories
+ * go to Home with their own headlines: PSC updates as-is, current affairs minus
+ * the obvious noise (courtesies, condolences, routine meetings) — so the box is
+ * never empty while the key is missing.
  */
 export const newsTriager: NewsTriager = {
   async triage(source, items) {
-    if (!aiConfigured()) {
-      if (source.kind === 'psc') return draftsWithoutAi(source, items)
-      throw new FeedFetchError('Waiting for the AI key (OPENAI_API_KEY) to pick stories')
-    }
+    if (!aiConfigured()) return source.kind === 'psc' ? draftsWithoutAi(source, items) : affairsWithoutAi(source, items)
     const { system, user } = triagePrompt(source.kind, source.name, items)
     const { data } = await askForObject({ llm, usage: aiUsageWriter }, { feature: 'news_gather', actorId: null }, { system, user, schema: TriageSchema, name: 'news_triage' })
     return draftsFromTriage(source, items, data)

@@ -20,7 +20,7 @@ import { analyse, analysisInputFor, type Analysis } from '../domain/analysis'
 import {
   PROGRAMME_DAYS,
   addDays,
-  firstUnfinishedDay,
+  missedDays,
   unlockLimit,
   dateOfDay,
   dayNumberOn,
@@ -415,21 +415,34 @@ async function finishedDays(repo: ProgrammeRepository, enrolment: EnrolmentEntit
 }
 
 /**
- * May this student open this day right now? A day opens only when its DATE has come AND the day before it is
- * saved. Throws a message a student can act on ("Save Day 3 first"). Returns the day numbers it computed.
+ * May this student open this day right now? A day opens when its DATE has come, whether or not earlier days
+ * were saved: missed days stay open to catch up on, and tomorrow always brings tomorrow's chapter.
  */
 async function assertDayOpen(repo: ProgrammeRepository, enrolment: EnrolmentEntity, dayNumber: number, today: string): Promise<{ currentDay: number; limit: number }> {
   if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) throw new MentorshipNotFoundError('day')
-  const finished = await finishedDays(repo, enrolment)
   const currentDay = dayNumberOn(enrolment.startsOn, today)
-  const limit = unlockLimit(currentDay, finished)
-  if (dayNumber > currentDay) throw new MentorshipValidationError(`Day ${dayNumber} opens on ${dateOfDay(enrolment.startsOn, dayNumber)}`)
-  if (dayNumber > limit) {
-    const first = firstUnfinishedDay(finished)
-    throw new MentorshipValidationError(`Finish and save Day ${first} first, then Day ${dayNumber} opens`)
-  }
+  const limit = unlockLimit(currentDay)
+  if (dayNumber > limit) throw new MentorshipValidationError(`Day ${dayNumber} opens on ${dateOfDay(enrolment.startsOn, dayNumber)}`)
   if (!notesOpen(currentDay)) throw new MentorshipValidationError('Your access to the notes has ended')
   return { currentDay, limit }
+}
+
+/** A student's missed Smart Topics days (date passed, never saved), for the Tasks page. */
+export interface MissedSummary {
+  programmeTitle: string
+  currentDay: number
+  missed: { dayNumber: number; title: string | null }[]
+}
+
+/** The missed days of one person's active programme, or null if they are not on one. */
+export async function getMissedDays(repo: ProgrammeRepository, appUserId: string, today: string): Promise<MissedSummary | null> {
+  const enrolment = await repo.findActiveEnrolment(appUserId)
+  if (!enrolment) return null
+  const [programme, finished, dayRows] = await Promise.all([repo.findProgramme(enrolment.programmeId), finishedDays(repo, enrolment), repo.listDays(enrolment.programmeId)])
+  if (!programme) return null
+  const currentDay = dayNumberOn(enrolment.startsOn, today)
+  const titles = new Map(dayRows.map((d) => [d.dayNumber, d.title]))
+  return { programmeTitle: programme.title, currentDay, missed: missedDays(currentDay, finished).map((n) => ({ dayNumber: n, title: titles.get(n) ?? null })) }
 }
 
 async function enrolmentOrThrow(repo: ProgrammeRepository, appUserId: string): Promise<EnrolmentEntity> {
@@ -750,7 +763,7 @@ export async function authoriseFile(
   const enrolment = await repo.findActiveEnrolment(who.appUserId)
   if (!enrolment || enrolment.programmeId !== file.programmeId) throw new MentorshipNotFoundError('file')
   const currentDay = dayNumberOn(enrolment.startsOn, today)
-  const limit = unlockLimit(currentDay, await finishedDays(repo, enrolment))
+  const limit = unlockLimit(currentDay)
   const mine = file.appUserId === who.appUserId
   if (!(mine || file.appUserId === null) || file.dayNumber > limit || !notesOpen(currentDay)) {
     throw new MentorshipNotFoundError('file')
@@ -896,6 +909,7 @@ export function percent(score: number, total: number): number {
 /** One student's analysis, for the director to pick from — the same reading the student sees. */
 export interface StudentAnalysis {
   enrolmentId: string
+  appUserId: string
   name: string
   analysis: Analysis
 }
@@ -919,6 +933,35 @@ export async function listStudentAnalyses(repo: ProgrammeRepository, programmeId
     }),
   )
   return active
-    .map((e, i) => ({ enrolmentId: e.id, name: e.person?.name?.trim() || e.person?.email || 'Student', analysis: analyse(inputs[i]) }))
+    .map((e, i) => ({ enrolmentId: e.id, appUserId: e.appUserId, name: e.person?.name?.trim() || e.person?.email || 'Student', analysis: analyse(inputs[i]) }))
     .sort((a, b) => a.name.localeCompare(b.name))
+}
+
+/** Most questions one Smart Topics exam takes from uploaded papers. */
+export const MAX_EXAM_QUESTIONS = 150
+
+/** Where a Smart Topics exam's uploaded question papers live in the bucket. */
+export const examPaperFolder = (programmeId: string, examId: string) => `smart-topics/${programmeId}/exams/${examId}/question-paper`
+
+/**
+ * The director uploaded a question paper for a Smart Topics exam: `read` turns it into MCQs (the AI,
+ * behind a port) and they are added after the exam's existing questions.
+ */
+export async function importExamQuestions(
+  repo: ProgrammeRepository,
+  programmeId: string,
+  examId: string,
+  storageKey: string,
+  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number }>,
+): Promise<{ added: number; skipped: number; title: string }> {
+  const exam = await repo.findExam(examId)
+  if (!exam || exam.programmeId !== programmeId) throw new MentorshipNotFoundError('exam')
+  if (!storageKey.startsWith(examPaperFolder(programmeId, examId) + '/')) throw new MentorshipValidationError('that upload does not belong to this exam')
+  // Results pair each student's answers with the questions by position: adding more after anyone sat it would skew them.
+  if ((await repo.countExamAttempts(examId)) > 0) throw new MentorshipConflictError('students have already sat this exam, so its questions are locked')
+  const title = slotForDay(exam.dayNumber)?.title ?? `Exam · day ${exam.dayNumber}`
+  const existing = await repo.listQuestions(examId)
+  const { questions, skipped } = await read({ label: title, existingTexts: existing.map((q) => q.text), room: MAX_EXAM_QUESTIONS - existing.length })
+  for (const q of questions) await repo.addQuestion(examId, q)
+  return { added: questions.length, skipped, title }
 }

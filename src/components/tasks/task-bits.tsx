@@ -68,7 +68,7 @@ export function whenLabel(t: { opensOn: string; dueOn: string; kind: TaskKind },
   return `${d < 0 ? 'Was due' : 'Due'} ${shortDate(t.dueOn)}`
 }
 
-const card = 'rounded-2xl border border-border bg-white shadow-[0_1px_2px_rgba(20,21,59,0.05)]'
+const card = 'rounded-2xl bg-white shadow-[0_0_0_1px_#e6e8f0,0_10px_28px_-20px_rgba(20,21,59,0.35)]'
 
 /** A white card. */
 export function Panel({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -79,13 +79,9 @@ export function Panel({ className, children }: { className?: string; children: R
 export function Window({ title, right, className, bodyClassName, children }: { title: React.ReactNode; right?: React.ReactNode; className?: string; bodyClassName?: string; children: React.ReactNode }) {
   return (
     <section className={cn(card, 'overflow-hidden', className)}>
-      <header className="flex items-center gap-3 border-b border-border bg-[#faf7ee] px-4 py-2.5 sm:px-5">
-        <span className="flex gap-1" aria-hidden>
-          <span className="size-2 rounded-full bg-[#14153b]/15" />
-          <span className="size-2 rounded-full bg-[#14153b]/15" />
-          <span className="size-2 rounded-full bg-[#14153b]/15" />
-        </span>
-        <h2 className="flex-1 truncate text-sm font-semibold">{title}</h2>
+      <header className="flex items-center gap-3 border-b border-[#EEF0F5] px-4 py-3 sm:px-5">
+        <span className="h-4 w-1 shrink-0 rounded-full bg-[#6a46c8]" aria-hidden />
+        <h2 className="flex-1 truncate text-[15px] font-extrabold">{title}</h2>
         {right !== undefined && <div className="shrink-0 text-sm text-muted-foreground">{right}</div>}
       </header>
       <div className={cn('p-4 sm:p-5', bodyClassName)}>{children}</div>
@@ -108,8 +104,8 @@ export function MarkDot({ kind, mark }: { kind: TaskKind; mark: TaskMark }) {
         'flex size-7 items-center justify-center rounded-full',
         mark === 'done' && 'bg-emerald-500 text-white',
         mark === 'missed' && 'bg-red-500 text-white',
-        mark === 'open' && `border-2 border-dashed border-current ${ACCENT[kind].text}`,
-        mark === 'upcoming' && 'bg-muted text-muted-foreground/50',
+        mark === 'open' && `border-2 border-dashed border-current bg-white ${ACCENT[kind].text}`,
+        mark === 'upcoming' && 'bg-[#EEF0F5] text-[#9a9db0]',
       )}
     >
       {mark === 'done' ? <Check className="size-4" strokeWidth={3} aria-hidden /> : mark === 'missed' ? <X className="size-4" strokeWidth={3} aria-hidden /> : <Icon className="size-3.5" aria-hidden />}
@@ -164,14 +160,13 @@ export function WeekCard({ href, startsOn, tag, selected, summary, children }: {
       scroll={false}
       aria-current={selected ? 'true' : undefined}
       className={cn(
-        card,
-        'flex w-40 shrink-0 snap-start flex-col gap-2 px-3 py-2.5 transition hover:-translate-y-0.5 hover:shadow-md',
-        selected ? 'border-[#14153b] ring-2 ring-[#14153b]/15' : tag === 'past' && 'bg-white/70',
+        'flex w-40 shrink-0 snap-start flex-col gap-2 rounded-2xl px-3 py-2.5 transition',
+        selected ? 'bg-[#14153b] text-white shadow-[0_10px_20px_-12px_rgba(20,21,59,.7)]' : cn(card, 'hover:-translate-y-0.5', tag === 'past' && 'opacity-80'),
       )}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-sm leading-tight font-bold">{weekLabel(startsOn)}</span>
-        {t ? <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold', t.className)}>{t.text}</span> : <span className="shrink-0 text-[11px] font-semibold text-muted-foreground">{summary}</span>}
+        {t ? <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold', t.className)}>{t.text}</span> : <span className={cn('shrink-0 text-[11px] font-semibold', selected ? 'text-white/70' : 'text-muted-foreground')}>{summary}</span>}
       </div>
       <div className="flex justify-between">{children}</div>
     </Link>

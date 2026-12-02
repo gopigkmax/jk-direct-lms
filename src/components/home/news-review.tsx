@@ -33,7 +33,7 @@ async function send(method: string, url: string, body?: unknown): Promise<{ ok: 
   return { ok: res.ok, data: (await res.json().catch(() => ({}))) as Record<string, unknown> }
 }
 
-/** Gathered stories waiting for a person to approve them, plus the feeds' last check. */
+/** The feeds' last check ("Check now" publishes new stories straight to Home), plus any older drafts still waiting from before auto-publishing. */
 export function NewsReview({ drafts, sources }: { drafts: ReviewDraft[]; sources: ReviewSource[] }) {
   const router = useRouter()
   const [checking, setChecking] = useState(false)

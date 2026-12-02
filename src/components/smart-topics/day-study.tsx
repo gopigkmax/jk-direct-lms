@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, Flame, Loader2, PauseCircle, Timer, X, Zap } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Flame, Loader2, PauseCircle, Timer, X, Zap } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
 import { pickQuiz } from '@/modules/mentorship/domain/quiz'
@@ -94,6 +94,114 @@ function useReadingClock({ dayNumber, enabled, initialSeconds }: { dayNumber: nu
   return { seconds, paused, flush }
 }
 
+/**
+ * The chapter quick check as slides: one question at a time with dots for progress. Tapping an answer
+ * moves on to the next slide by itself; the dots, Back and Next let the student go back and change one.
+ * Submit appears on the last slide once every question is answered.
+ */
+function SlideQuiz({
+  questions,
+  answers,
+  onAnswer,
+  onSubmit,
+  busy,
+  hint,
+}: {
+  questions: QuizQuestion[]
+  answers: Record<string, number>
+  onAnswer: (id: string, option: number) => void
+  onSubmit: () => void
+  busy: boolean
+  hint: string
+}) {
+  const [at, setAt] = useState(0)
+  const advance = useRef<number | null>(null)
+  useEffect(() => () => {
+    if (advance.current) window.clearTimeout(advance.current)
+  }, [])
+  const total = questions.length
+  const q = questions[at]
+  const answered = questions.filter((x) => answers[x.id] !== undefined).length
+  const last = at === total - 1
+  const go = (i: number) => {
+    if (advance.current) window.clearTimeout(advance.current)
+    setAt(Math.max(0, Math.min(total - 1, i)))
+  }
+  const pick = (oi: number) => {
+    onAnswer(q.id, oi)
+    if (!last) {
+      if (advance.current) window.clearTimeout(advance.current)
+      advance.current = window.setTimeout(() => setAt((i) => Math.min(total - 1, i + 1)), 350)
+    }
+  }
+  if (!q) return null
+
+  return (
+    <div>
+      <p className="text-sm text-muted-foreground">{hint}</p>
+
+      {/* progress dots */}
+      <div className="mt-4 flex items-center gap-2" role="tablist" aria-label="Questions">
+        {questions.map((x, i) => (
+          <button
+            key={x.id}
+            type="button"
+            role="tab"
+            aria-selected={i === at}
+            aria-label={`Question ${i + 1}${answers[x.id] !== undefined ? ', answered' : ''}`}
+            onClick={() => go(i)}
+            className={cn(
+              'h-2.5 flex-1 rounded-full transition-all',
+              i === at ? 'bg-[#2757b8]' : answers[x.id] !== undefined ? 'bg-[#2757b8]/40' : 'bg-muted',
+            )}
+          />
+        ))}
+      </div>
+
+      {/* the slide */}
+      <div key={q.id} className="mt-5 animate-in fade-in slide-in-from-right-4 duration-300">
+        <p className="st-num text-[11px] font-bold tracking-[0.12em] text-[#2757b8] uppercase">
+          Question {at + 1} of {total}
+        </p>
+        <p className="mt-2 text-lg font-bold leading-snug">{q.text}</p>
+        <div className="mt-4 space-y-2" role="radiogroup" aria-label={`Question ${at + 1}`}>
+          {q.options.map((o, oi) => {
+            const chosen = answers[q.id] === oi
+            return (
+              <button
+                key={oi}
+                type="button"
+                role="radio"
+                aria-checked={chosen}
+                onClick={() => pick(oi)}
+                className={cn('flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm transition-colors', chosen ? 'border-[#2757b8] bg-[#2757b8]/8' : 'border-border bg-muted/60 hover:border-foreground/30')}
+              >
+                <span className={cn('st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', chosen ? 'bg-[#2757b8] text-white' : 'bg-white')}>{LETTERS[oi]}</span>
+                <span>{o}</span>
+              </button>
+            )
+          })}
+        </div>
+      </div>
+
+      <div className="mt-5 flex items-center gap-3">
+        <button type="button" onClick={() => go(at - 1)} disabled={at === 0 || busy} className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-border hover:bg-muted disabled:opacity-30" aria-label="Previous question">
+          <ChevronLeft className="size-5" aria-hidden />
+        </button>
+        {last ? (
+          <button type="button" onClick={onSubmit} disabled={busy || answered < total} className="st-start flex-1 disabled:opacity-50">
+            {busy ? 'Checking…' : answered < total ? `${answered} of ${total} answered` : 'Submit'}
+          </button>
+        ) : (
+          <button type="button" onClick={() => go(at + 1)} className="inline-flex h-12 flex-1 items-center justify-center gap-1 rounded-full bg-[#14153b] text-sm font-bold text-white hover:bg-[#25275e]">
+            Next <ChevronRight className="size-4" aria-hidden />
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /** The five-question pop-up. Opens when the student presses Save; passing saves the day. */
 function QuizModal({ dayNumber, open, onClose, onSaved, onPassed }: { dayNumber: number; open: boolean; onClose: () => void; onSaved: () => void; onPassed: () => void }) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -142,7 +250,6 @@ function QuizModal({ dayNumber, open, onClose, onSaved, onPassed }: { dayNumber:
     if (r.passed) onPassed() // the day is saved: stop the clock
   }
 
-  const answered = Object.keys(answers).length
   const total = questions?.length ?? 0
 
   return (
@@ -177,40 +284,14 @@ function QuizModal({ dayNumber, open, onClose, onSaved, onPassed }: { dayNumber:
         )}
 
         {!result && questions && (
-          <div className="space-y-5">
-            <p className="text-sm text-muted-foreground">Get {Math.max(1, Math.ceil(total * 0.6))} of {total} right to save today. The clock stops when you pass.</p>
-            <ol className="space-y-5">
-              {questions.map((q, qi) => (
-                <li key={q.id}>
-                  <p className="font-bold leading-snug">
-                    <span className="st-num mr-2 text-[#2757b8]">{qi + 1}.</span>
-                    {q.text}
-                  </p>
-                  <div className="mt-3 space-y-2" role="radiogroup" aria-label={`Question ${qi + 1}`}>
-                    {q.options.map((o, oi) => {
-                      const chosen = answers[q.id] === oi
-                      return (
-                        <button
-                          key={oi}
-                          type="button"
-                          role="radio"
-                          aria-checked={chosen}
-                          onClick={() => setAnswers((a) => ({ ...a, [q.id]: oi }))}
-                          className={cn('flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm transition-colors', chosen ? 'border-[#2757b8] bg-[#2757b8]/8' : 'border-border bg-muted/60 hover:border-foreground/30')}
-                        >
-                          <span className={cn('st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', chosen ? 'bg-foreground text-background' : 'bg-muted')}>{LETTERS[oi]}</span>
-                          <span>{o}</span>
-                        </button>
-                      )
-                    })}
-                  </div>
-                </li>
-              ))}
-            </ol>
-            <button type="button" onClick={submit} disabled={busy || answered < total} className="st-start w-full disabled:opacity-50">
-              {busy ? 'Checking…' : answered < total ? `${answered} of ${total} answered` : 'Submit'}
-            </button>
-          </div>
+          <SlideQuiz
+            questions={questions}
+            answers={answers}
+            onAnswer={(id, oi) => setAnswers((a) => ({ ...a, [id]: oi }))}
+            onSubmit={submit}
+            busy={busy}
+            hint={`Get ${Math.max(1, Math.ceil(total * 0.6))} of ${total} right to save today. The clock stops when you pass.`}
+          />
         )}
 
         {result && (

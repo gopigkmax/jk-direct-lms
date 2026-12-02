@@ -56,7 +56,7 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
   }
   if (!exam) return <Message title="This exam isn't available" body={`${problem}.`} />
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="mx-auto max-w-5xl">
       {back}
       <header className="mt-3 mb-5">
         <span className="eyebrow">Exam</span>

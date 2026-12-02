@@ -1,3 +1,4 @@
+import { ModuleHeader } from '@/components/app-shell/module-ui'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
@@ -21,9 +22,9 @@ export default async function UpdatesPage() {
 
   return (
     <div className="space-y-5">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Updates</h1>
+      <ModuleHeader href="/settings" eyebrow="Configure · Home" title="Updates" back={{ href: '/settings', label: 'Configure' }} />
       <AgentNotes place="updates" label="Updates" permission="update:manage" />
-      <Window title="To review" right={review.pending.length}>
+      <Window title="Live feeds" right={review.pending.length || undefined}>
         <NewsReview
           drafts={review.pending.map((d) => ({ id: d.id, kind: d.kind, category: d.category, title: d.title, summary: d.summary, link: d.link, source: d.source, at: d.publishedAt.toISOString() }))}
           sources={review.sources.map((s) => ({ id: s.id, name: s.name, checkedAt: s.checkedAt?.toISOString() ?? null, error: s.error }))}

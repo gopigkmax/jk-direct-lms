@@ -9,6 +9,7 @@ import { FilePages } from '@/components/tasks/file-pages'
 import { TaskUploader } from '@/components/tasks/task-uploader'
 import { ExamResult, ExamRunner, StartExam } from '@/components/tasks/task-exam'
 import { DeleteQuestionButton, QuestionForm, ReviewForm, TaskSettingsForm } from '@/components/tasks/staff-forms'
+import { QuestionPaperImport } from '@/components/exam-papers/question-paper-import'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview } from '@/modules/tasks/application/use-cases'
 import type { TaskWithWeek } from '@/modules/tasks/application/ports'
@@ -52,16 +53,16 @@ function TaskHead({ task, back, backLabel, today, status, facts }: { task: TaskW
   const a = ACCENT[task.kind]
   return (
     <>
-      <Link href={back} className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-sm font-semibold text-muted-foreground hover:text-foreground">
+      <Link href={back} className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-muted-foreground shadow-[0_0_0_1px_#e6e8f0] hover:text-foreground">
         <ArrowLeft className="size-4" aria-hidden /> {backLabel}
       </Link>
-      <section className="overflow-hidden rounded-3xl border border-border bg-white shadow-[0_1px_2px_rgba(20,21,59,0.05)]">
+      <section className="overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_#e6e8f0,0_10px_28px_-20px_rgba(20,21,59,0.35)]">
         <div className={cn('relative flex items-center gap-3.5 p-4 sm:gap-4 sm:p-6', a.soft)}>
           <span className={cn('pointer-events-none absolute -top-10 -right-8 size-32 rounded-full opacity-15', a.solid)} aria-hidden />
           <KindIcon kind={task.kind} solid className="size-12 rounded-2xl sm:size-14 [&_svg]:size-6 sm:[&_svg]:size-7" />
           <div className="relative min-w-0 flex-1">
-            <p className={cn('text-xs font-semibold tracking-[0.12em] uppercase', a.text)}>{weekLabel(task.week.startsOn)}</p>
-            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">{task.title}</h1>
+            <p className={cn('text-[11px] font-bold tracking-[0.16em] uppercase', a.text)}>Weekly tasks · {weekLabel(task.week.startsOn)}</p>
+            <h1 className="mt-0.5 text-[24px] leading-tight font-black tracking-[-0.03em] sm:text-[30px]">{task.title}</h1>
             <p className="text-sm text-[#14153b]/70">{whenLabel(task, today)}</p>
           </div>
           {status && <StatusChip status={status} className="relative hidden sm:inline-flex" />}
@@ -69,7 +70,7 @@ function TaskHead({ task, back, backLabel, today, status, facts }: { task: TaskW
         <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 sm:gap-2 sm:px-6 sm:py-3">
           {status && <StatusChip status={status} className="sm:hidden" />}
           {facts.map((f) => (
-            <span key={f} className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold text-[#14153b]/80">
+            <span key={f} className="rounded-full bg-[#EEF0F8] px-2.5 py-1 text-xs font-bold text-[#14153b]/80">
               {f}
             </span>
           ))}
@@ -95,7 +96,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
   if (TASK_KIND_INFO[task.kind].mode === 'exam') {
     const exam = await getStudentExam(taskRepository, taskId, me, new Date())
     return (
-      <div className="mx-auto max-w-2xl space-y-4">
+      <div className={cn('mx-auto space-y-4', exam.state === 'running' ? 'max-w-5xl' : 'max-w-2xl')}>
         {head}
         {task.note && exam.state !== 'running' && (
           <Window title="Portions covered">
@@ -103,7 +104,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
           </Window>
         )}
         {exam.state === 'done' && <ExamResult result={exam.result} />}
-        {exam.state === 'running' && <ExamRunner taskId={task.id} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
+        {exam.state === 'running' && <ExamRunner taskId={task.id} title={task.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
         {exam.state === 'ready' && (
           <Window title="Ready when you are">
             <StartExam taskId={task.id} questionCount={exam.questionCount} minutes={task.durationMinutes ?? 30} />
@@ -224,12 +225,15 @@ async function StaffTask({ taskId, today }: { taskId: string; today: string }) {
             </ol>
           )}
           {handedIn === 0 ? (
-            <details className="rounded-xl border border-dashed border-border" open={questions.length === 0}>
-              <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#2757b8] [&::-webkit-details-marker]:hidden">+ Add a question</summary>
-              <div className="p-3 pt-0">
-                <QuestionForm taskId={task.id} />
-              </div>
-            </details>
+            <div className="space-y-3">
+              <QuestionPaperImport endpoint={`/api/tasks/${task.id}/question-paper`} />
+              <details className="rounded-xl border border-dashed border-border">
+                <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#2757b8] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
+                <div className="p-3 pt-0">
+                  <QuestionForm taskId={task.id} />
+                </div>
+              </details>
+            </div>
           ) : (
             <p className="flex items-center gap-2 text-xs text-muted-foreground">
               <Lock className="size-3.5" aria-hidden /> Locked: students have sat this exam.

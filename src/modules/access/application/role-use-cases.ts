@@ -101,7 +101,10 @@ export async function updateRole(
   if (input.name !== undefined) data.name = normalizeRoleName(input.name)
   if (input.description !== undefined) data.description = input.description?.trim() || null
   if (input.permissionKeys !== undefined) {
-    data.permissionKeys = validatePermissionKeys(input.permissionKeys)
+    // A permission since removed from the code but still stored on this role is dropped, not refused:
+    // otherwise a stale key sent back by an older page would block every save of the role.
+    const stale = new Set(existing.permissionKeys.filter((k) => !isPermissionKey(k)))
+    data.permissionKeys = validatePermissionKeys(input.permissionKeys.filter((k) => !stale.has(k.trim())))
   }
   return roles.update(key, data)
 }

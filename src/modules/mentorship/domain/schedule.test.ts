@@ -4,7 +4,7 @@ import {
   dateOfDay,
   dayNumberOn,
   dayState,
-  firstUnfinishedDay,
+  missedDays,
   unlockLimit,
   examSlots,
   examState,
@@ -67,20 +67,23 @@ describe('schedule', () => {
     expect(dayState(3, 3, read)).toBe('today')
     expect(dayState(2, 3, read)).toBe('read')
     expect(dayState(9, 3, read)).toBe('locked')
-    // behind: the oldest unsaved day is the one to do; later days stay locked until it is saved
-    expect(dayState(1, 4, new Set())).toBe('today')
-    expect(dayState(2, 4, new Set())).toBe('locked')
-    expect(dayState(4, 4, new Set([1, 2]))).toBe('locked') // day 3 is not saved yet
+    // missed days don't hold anything back: today is still today's chapter, earlier unsaved ones are behind
+    expect(dayState(4, 4, new Set())).toBe('today')
+    expect(dayState(1, 4, new Set())).toBe('behind')
+    expect(dayState(5, 4, new Set())).toBe('locked')
+    expect(dayState(90, 95, new Set())).toBe('behind') // after the 90 days, nothing is "today"
   })
 
-  it('opens a day only when its date has come AND the day before is saved', () => {
-    expect(firstUnfinishedDay(new Set())).toBe(1)
-    expect(firstUnfinishedDay(new Set([1, 2, 3]))).toBe(4)
-    expect(firstUnfinishedDay(new Set(Array.from({ length: 90 }, (_, i) => i + 1)))).toBe(91)
-    expect(unlockLimit(7, new Set([1, 2, 3, 4, 5, 6]))).toBe(7) // up to date: today's day
-    expect(unlockLimit(7, new Set([1, 2, 3]))).toBe(4) // behind: catch up on day 4 first
-    expect(unlockLimit(3, new Set([1, 2, 3, 4, 5]))).toBe(3) // saved ahead is impossible, but the date still caps it
-    expect(unlockLimit(120, new Set(Array.from({ length: 90 }, (_, i) => i + 1)))).toBe(90)
+  it('opens every day whose date has come, saved or not', () => {
+    expect(unlockLimit(7)).toBe(7)
+    expect(unlockLimit(0)).toBe(0)
+    expect(unlockLimit(120)).toBe(90)
+  })
+
+  it('counts missed days: date passed and never saved, today excluded', () => {
+    expect(missedDays(1, new Set())).toEqual([])
+    expect(missedDays(5, new Set([1, 3]))).toEqual([2, 4])
+    expect(missedDays(95, new Set(Array.from({ length: 89 }, (_, i) => i + 1)))).toEqual([90])
   })
 
   it('words the headline', () => {

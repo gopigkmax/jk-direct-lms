@@ -1,4 +1,5 @@
 import { redirect } from 'next/navigation'
+import { ModuleHeader } from '@/components/app-shell/module-ui'
 import { requireSuperAdmin, ForbiddenError } from '@/modules/access/session'
 import { accessUserRepository } from '@/modules/access/infrastructure/prisma-access-user-repository'
 import { listUsers } from '@/modules/access/application/use-cases'
@@ -28,12 +29,8 @@ export default async function ActivityPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Access</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          The latest changes across the app, newest first.
-        </p>
-      </div>
+      <ModuleHeader href="/settings" eyebrow="Configure · Access" title="People &amp; roles" back={{ href: '/settings', label: 'Configure' }} />
+      <p className="-mt-3 text-sm text-muted-foreground">The latest changes across the app, newest first.</p>
 
       <AdminNav />
 

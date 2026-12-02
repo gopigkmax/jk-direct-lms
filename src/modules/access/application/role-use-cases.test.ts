@@ -149,6 +149,15 @@ describe('updateRole', () => {
       AccessValidationError,
     )
   })
+
+  it('drops a permission removed from the code that the role still carries, instead of blocking the save', async () => {
+    const r = await createRole(roles, { name: 'Student', permissionKeys: [somePerm] })
+    roles.rows.find((x) => x.key === r.key)!.permissionKeys.push('material:view') // removed from the registry since
+    const updated = await updateRole(roles, r.key, { permissionKeys: [somePerm, 'material:view'] })
+    expect(updated.permissionKeys).toEqual([somePerm])
+    // a key the role never had is still refused
+    await expect(updateRole(roles, r.key, { permissionKeys: ['nope:nope'] })).rejects.toThrow(AccessValidationError)
+  })
 })
 
 describe('deleteRole', () => {

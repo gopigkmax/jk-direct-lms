@@ -24,7 +24,7 @@ type Tab = (typeof TABS)[number]['key']
 
 /**
  * Configure a session: four short tabs instead of one long page. Only directors reach it.
- * Back goes to the Smart Topics home for this session.
+ * Back goes to Settings, where sessions are configured.
  */
 export default async function ConfigurePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
   const session = await getAccessSession()
@@ -58,7 +58,8 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
               currentDay={journey.currentDay}
               startsOn={journey.enrolment.startsOn}
               dayBase={`/smart-topics/${id}/day`}
-              daySuffix="/edit"
+              daySuffix="/edit?from=configure"
+              examSuffix="?from=configure"
               examBase={`/smart-topics/${id}/exam`}
               director
             />
@@ -91,7 +92,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <BackBar href={`/smart-topics?p=${id}`} label="Smart Topics">
+      <BackBar href="/settings" label="Configure">
         <div className="flex items-center gap-3">
           <span className={cn('rounded-full px-3 py-1 text-xs font-bold', programme.published ? 'bg-foreground text-background' : 'bg-muted')}>{programme.published ? 'Live' : 'Draft'}</span>
           <PublishToggle programmeId={id} published={programme.published} />

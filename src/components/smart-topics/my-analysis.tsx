@@ -92,6 +92,22 @@ export function MyAnalysis({ analysis: a, title = 'My analysis', control }: { an
             <Figure icon={NotebookPen} label="My notes" value={`${a.notesSaved}`} sub={a.avgStudySeconds !== null ? `days · ${formatStudyTime(a.avgStudySeconds)} avg/day` : 'days with notes'} bar={a.notesPct} tone="#f2b705" />
           </div>
 
+          {/* Exactly which days are missed (still open to catch up) */}
+          {a.missedDays.length > 0 && (
+            <div>
+              <p className="mb-2 text-xs font-semibold">
+                Missed days <span className="font-normal text-muted-foreground">· {a.missedDays.length} not saved yet</span>
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {a.missedDays.map((n) => (
+                  <span key={n} className="st-num rounded-md bg-[#c2412d]/12 px-2 py-1 text-[11px] font-semibold text-[#c2412d]">
+                    Day {n}
+                  </span>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Consistency */}
           {a.recent.length > 0 && (
             <div>

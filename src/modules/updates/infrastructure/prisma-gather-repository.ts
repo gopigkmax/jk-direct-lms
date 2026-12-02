@@ -5,19 +5,16 @@ import type { Draft } from '../domain/gather'
 const pendingSelect = { id: true, kind: true, category: true, title: true, summary: true, link: true, publishedAt: true, source: true } as const
 const toPending = (r: Omit<PendingNews, 'kind'> & { kind: string }): PendingNews => ({ ...r, kind: r.kind === 'psc' ? 'psc' : 'affairs' })
 
-/** News gathering's Prisma side: drafts in `news_item` (status 'pending'), `news_seen`, `news_source`. */
+/** News gathering's Prisma side: gathered stories in `news_item` (published at once; old 'pending' drafts still reviewable), `news_seen`, `news_source`. */
 export class PrismaGatherRepository implements GatherRepository {
   sourceStates() {
     return prisma.newsSource.findMany()
   }
 
   async claimSource(id: string, now: Date, minAgeMs: number) {
-    try {
-      await prisma.newsSource.create({ data: { id, checkedAt: now } })
-      return true
-    } catch (e) {
-      if ((e as { code?: string }).code !== 'P2002') throw e
-    }
+    // First check ever: create the row (skipDuplicates, so a row someone else just made is no error).
+    const { count: created } = await prisma.newsSource.createMany({ data: [{ id, checkedAt: now }], skipDuplicates: true })
+    if (created > 0) return true
     // The row exists: take it only if its last check is old enough. One UPDATE, so two callers can't both win.
     const { count } = await prisma.newsSource.updateMany({
       where: { id, OR: [{ checkedAt: null }, { checkedAt: { lte: new Date(now.getTime() - minAgeMs) } }] },
@@ -41,8 +38,8 @@ export class PrismaGatherRepository implements GatherRepository {
     await prisma.newsSeen.createMany({ data: urls.map((url) => ({ url })), skipDuplicates: true })
   }
 
-  async addDrafts(drafts: Draft[]) {
-    await prisma.newsItem.createMany({ data: drafts.map((d) => ({ ...d, status: 'pending' })) })
+  async publishStories(drafts: Draft[]) {
+    await prisma.newsItem.createMany({ data: drafts.map((d) => ({ ...d, status: 'published', publishedAt: new Date() })) })
   }
 
   async listPending(limit: number) {

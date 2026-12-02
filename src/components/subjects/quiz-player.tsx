@@ -18,6 +18,7 @@ export function QuizPlayer({
   best,
   tries,
   accent,
+  extraBody,
 }: {
   endpoint: string
   questions: { id: string; text: string; options: string[] }[]
@@ -25,6 +26,8 @@ export function QuizPlayer({
   tries: number
   /** The subject's colour class for buttons and the chosen answer. */
   accent: string
+  /** Sent with the answers (e.g. which paper, or a mixed quiz's question ids). */
+  extraBody?: Record<string, unknown>
 }) {
   const [stage, setStage] = useState<'start' | 'taking' | 'done'>('start')
   const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null))
@@ -36,7 +39,7 @@ export function QuizPlayer({
   async function submit() {
     setBusy(true)
     setError(null)
-    const res = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ answers }) })
+    const res = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...extraBody, answers }) })
     setBusy(false)
     if (!res.ok) {
       const b = (await res.json().catch(() => ({}))) as { error?: string }
