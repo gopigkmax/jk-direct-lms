@@ -4,8 +4,10 @@ import { ListNumbers, UploadSimple } from '@phosphor-icons/react/dist/ssr'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
+import { Board, Figure } from '@/components/app-shell/module-ui'
+import { SideBlock, Steps } from '@/components/app-shell/detail-ui'
 import { DeleteQuestionButton, QuestionForm } from '@/components/tasks/staff-forms'
-import { Chip, ExamHead, Panel } from '@/components/exam-papers/look'
+import { Chip, EXAM_HEX, ExamHead, Panel } from '@/components/exam-papers/look'
 import { PaperControls, PaperFileTools } from '@/components/exam-papers/staff-forms'
 import { examPaperRepository } from '@/modules/exam-papers/infrastructure/prisma-exam-paper-repository'
 import { getPaperToEdit } from '@/modules/exam-papers/application/use-cases'
@@ -30,76 +32,110 @@ export default async function ConfigurePaperPage({ params }: { params: Promise<{
   const key = decodeURIComponent(raw)
   const back = '/settings/papers'
   const { exam, paper, questions } = await orNotFound(getPaperToEdit(examPaperRepository, key, paperId))
+  const explained = questions.filter((q) => q.explanation).length
+
+  const side = (
+    <>
+      <SideBlock title="Before publishing">
+        <Steps
+          hex={EXAM_HEX}
+          steps={[
+            { label: 'Upload the paper', sub: paper.storageKey ? (paper.filename ?? 'Uploaded') : 'So students can read it', state: paper.storageKey ? 'done' : 'now' },
+            { label: 'Add its questions', sub: questions.length ? `${questions.length} added` : 'Read them with AI, or type them', state: questions.length ? 'done' : paper.storageKey ? 'now' : 'todo' },
+            { label: 'Check every answer', sub: 'Against the official answer key', state: paper.published ? 'done' : questions.length ? 'now' : 'todo' },
+            { label: 'Publish', sub: paper.published ? 'Students can see it' : 'Students see it once live', state: paper.published ? 'done' : 'todo' },
+          ]}
+        />
+      </SideBlock>
+      <SideBlock title="This paper">
+        <div className="grid grid-cols-3 gap-1.5">
+          <Figure value={questions.length} label="Questions" tone="coral" />
+          <Figure value={explained} label="Explained" tone="green" />
+          <Figure value={paper.year} label="Year" tone="slate" />
+        </div>
+      </SideBlock>
+    </>
+  )
 
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <ExamHead back={back} backLabel="Previous year papers" kicker={`${exam.name} · ${paper.year}`} title={paper.title}>
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-1.5">
+    <div>
+      <ExamHead
+        back={back}
+        backLabel="Previous year papers"
+        kicker={`${exam.name} · ${paper.year}`}
+        title={paper.title}
+        right={<PaperControls paperId={paper.id} published={paper.published} backHref={back} />}
+        chips={
+          <>
             <Chip tone={paper.published ? 'live' : 'draft'}>{paper.published ? 'Live' : 'Draft'}</Chip>
             <Chip>{questions.length} questions</Chip>
             {paper.source && <Chip>Source: {paper.source}</Chip>}
-          </div>
-          <PaperControls paperId={paper.id} published={paper.published} backHref={back} />
-        </div>
-      </ExamHead>
+          </>
+        }
+      />
       <AgentNotes place="exam-paper" id={paper.id} label={paper.title} kindLabel="Paper" permission="exam-paper:view" />
 
-      <Panel title="The paper" icon={UploadSimple}>
-        <div className="space-y-3">
-          {paper.storageKey ? (
-            <a href={`/api/exam-papers/${paper.id}/file`} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-xl bg-muted/60 p-3 text-sm font-semibold hover:bg-muted">
-              <FileText className="size-5 shrink-0 text-[#14153b]" aria-hidden />
-              <span className="min-w-0 flex-1 truncate">{paper.filename ?? 'Paper'}</span>
-              <span className="text-xs text-[#2757b8]">Open</span>
-            </a>
-          ) : (
-            <p className="text-sm text-muted-foreground">Upload the question paper so students can read it, and so the AI can copy its questions.</p>
-          )}
-          <PaperFileTools paperId={paper.id} hasFile={!!paper.storageKey} />
-        </div>
-      </Panel>
-
-      {questions.length > 0 && !paper.published && (
-        <div className="flex items-start gap-3 rounded-[20px] bg-[#14153b] p-4 text-white">
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#f2b705] text-[#14153b]">
-            <Sparkles className="size-4" aria-hidden />
-          </span>
-          <p className="text-sm">
-            <span className="font-bold">Check before publishing.</span> Compare each answer with PSC’s official answer key, delete anything wrong, then publish.
-          </p>
-        </div>
-      )}
-
-      <Panel title="Questions" icon={ListNumbers} right={<span className="text-xs font-bold text-white/70">{questions.length}</span>}>
-        {questions.length > 0 && (
-          <ol className="mb-4 divide-y divide-border overflow-hidden rounded-xl border border-border">
-            {questions.map((q, i) => (
-              <li key={q.id} className="flex items-start gap-3 p-3">
-                <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#14153b] text-xs font-bold text-white">{i + 1}</span>
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-medium">{q.text}</p>
-                  <ul className="mt-1 grid gap-x-4 gap-y-0.5 text-xs text-muted-foreground sm:grid-cols-2">
-                    {q.options.map((o, oi) => (
-                      <li key={oi} className={oi === q.correctIndex ? 'font-semibold text-emerald-700' : undefined}>
-                        {LETTERS[oi]}. {o}
-                      </li>
-                    ))}
-                  </ul>
-                  {q.explanation && <p className="mt-1 text-xs text-muted-foreground">{q.explanation}</p>}
-                </div>
-                <DeleteQuestionButton questionId={q.id} endpoint={`/api/exam-papers/${paper.id}/questions`} />
-              </li>
-            ))}
-          </ol>
-        )}
-        <details className="rounded-xl border border-dashed border-border" open={questions.length === 0}>
-          <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#2757b8] [&::-webkit-details-marker]:hidden">+ Type a question</summary>
-          <div className="p-3 pt-0">
-            <QuestionForm endpoint={`/api/exam-papers/${paper.id}/questions`} />
+      <Board side={side}>
+        <Panel title="The paper" icon={UploadSimple}>
+          <div className="space-y-3">
+            {paper.storageKey ? (
+              <a href={`/api/exam-papers/${paper.id}/file`} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-xl bg-[#FDECEA] p-3 text-sm font-semibold transition hover:bg-[#fbe0dc]">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white shadow-sm" style={{ color: EXAM_HEX }}>
+                  <FileText className="size-5" aria-hidden />
+                </span>
+                <span className="min-w-0 flex-1 truncate">{paper.filename ?? 'Paper'}</span>
+                <span className="text-xs font-bold" style={{ color: EXAM_HEX }}>
+                  Open
+                </span>
+              </a>
+            ) : (
+              <p className="text-sm text-muted-foreground">Upload the question paper so students can read it, and so the AI can copy its questions.</p>
+            )}
+            <PaperFileTools paperId={paper.id} hasFile={!!paper.storageKey} />
           </div>
-        </details>
-      </Panel>
+        </Panel>
+
+        {questions.length > 0 && !paper.published && (
+          <div className="flex items-start gap-3 rounded-2xl bg-[#14153b] p-4 text-white">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#f2b705] text-[#14153b]">
+              <Sparkles className="size-4" aria-hidden />
+            </span>
+            <p className="text-sm">
+              <span className="font-bold">Check before publishing.</span> Compare each answer with PSC’s official answer key, delete anything wrong, then publish.
+            </p>
+          </div>
+        )}
+
+        <Panel title="Questions" icon={ListNumbers} right={questions.length}>
+          {questions.length > 0 && (
+            <ol className="mb-4 divide-y divide-[#EEF0F5] overflow-hidden rounded-xl ring-1 ring-[#EEF0F5]">
+              {questions.map((q, i) => (
+                <li key={q.id} className="flex items-start gap-3 p-3">
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#14153b] text-xs font-bold text-white">{i + 1}</span>
+                  <div className="min-w-0 flex-1 text-sm">
+                    <p className="font-medium">{q.text}</p>
+                    <ul className="mt-1.5 grid gap-1 text-xs sm:grid-cols-2">
+                      {q.options.map((o, oi) => (
+                        <li key={oi} className={oi === q.correctIndex ? 'rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-800' : 'rounded-md bg-[#FAFBFE] px-2 py-1 text-muted-foreground'}>
+                          {LETTERS[oi]}. {o}
+                        </li>
+                      ))}
+                    </ul>
+                    {q.explanation && <p className="mt-1.5 text-xs text-muted-foreground">{q.explanation}</p>}
+                  </div>
+                  <DeleteQuestionButton questionId={q.id} endpoint={`/api/exam-papers/${paper.id}/questions`} />
+                </li>
+              ))}
+            </ol>
+          )}
+          <details className="rounded-xl border border-dashed border-border" open={questions.length === 0}>
+            <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#2757b8] [&::-webkit-details-marker]:hidden">+ Type a question</summary>
+            <div className="p-3 pt-0">
+              <QuestionForm endpoint={`/api/exam-papers/${paper.id}/questions`} />
+            </div>
+          </details>
+        </Panel>
+      </Board>
     </div>
   )
 }

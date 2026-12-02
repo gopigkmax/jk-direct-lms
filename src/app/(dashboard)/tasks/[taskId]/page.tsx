@@ -1,32 +1,57 @@
 import Link from 'next/link'
-import { ArrowLeft, CheckCircle2, ChevronRight, Clock, FileText, Lock, RotateCcw } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronRight, Clock, FileText, Hourglass, Inbox, ListChecks, Lock, PenLine, RotateCcw, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
-import { ACCENT, KindIcon, Panel, StatusChip, Window, whenLabel } from '@/components/tasks/task-bits'
+import { Board, card } from '@/components/app-shell/module-ui'
+import {
+  Avatar,
+  Countdown,
+  DateTrack,
+  DetailHero,
+  EmptyState,
+  FilterTabs,
+  HeroChip,
+  MiniBars,
+  RingCard,
+  ScorePill,
+  SideBlock,
+  SplitBar,
+  StatTile,
+  Steps,
+  Window,
+  type StepState,
+} from '@/components/app-shell/detail-ui'
+import { ACCENT, KindIcon, StatusChip, whenLabel } from '@/components/tasks/task-bits'
 import { FilePages } from '@/components/tasks/file-pages'
 import { TaskUploader } from '@/components/tasks/task-uploader'
 import { ExamResult, ExamRunner, StartExam } from '@/components/tasks/task-exam'
 import { DeleteQuestionButton, QuestionForm, ReviewForm, TaskSettingsForm } from '@/components/tasks/staff-forms'
 import { QuestionPaperImport } from '@/components/exam-papers/question-paper-import'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
-import { getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview } from '@/modules/tasks/application/use-cases'
+import { getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview, type TaskProgress } from '@/modules/tasks/application/use-cases'
 import type { TaskWithWeek } from '@/modules/tasks/application/ports'
-import { TASK_KIND_INFO, TaskNotFoundError, dateInIst, isHandedIn, shortDate, weekLabel, type TaskStatus } from '@/modules/tasks/domain/task'
+import { TASK_KIND_INFO, TaskNotFoundError, dateInIst, daysBetween, isHandedIn, shortDate, weekLabel } from '@/modules/tasks/domain/task'
+import { bucketOf, classCounts, dateProgress, matchesFilter, nextToCheck, parseClassFilter, scoreBands, type ClassFilter } from '@/modules/tasks/domain/class-view'
 
-export default async function TaskPage({ params, searchParams }: { params: Promise<{ taskId: string }>; searchParams: Promise<{ student?: string }> }) {
+const GREEN = '#16a34a'
+const GOLD = '#e9a514'
+const RED = '#e0533d'
+const GREY = '#c9ccd9'
+
+export default async function TaskPage({ params, searchParams }: { params: Promise<{ taskId: string }>; searchParams: Promise<{ student?: string; show?: string }> }) {
   const session = await getAccessSession()
   if (!session || !sessionCan(session, 'task:view')) return <NotInYourRole what="weekly tasks" />
   const { taskId } = await params
-  const { student } = await searchParams
+  const { student, show } = await searchParams
   const today = dateInIst(new Date())
 
   const me = session.user?.id
   const view = sessionCan(session, 'task:manage')
     ? student
       ? StaffReview({ taskId, studentId: student, today })
-      : StaffTask({ taskId, today })
+      : StaffTask({ taskId, today, filter: parseClassFilter(show) })
     : me
       ? StudentTask({ taskId, me, today })
       : Promise.resolve(null)
@@ -39,85 +64,113 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
 
 function Gone() {
   return (
-    <Panel className="mx-auto max-w-md text-center">
-      <p className="font-semibold">This task is not available</p>
-      <Link href="/tasks" className="mt-3 inline-block text-sm font-semibold text-[#2757b8]">
-        Back to tasks
+    <div className={cn(card, 'mx-auto max-w-md p-6 text-center')}>
+      <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#EEF0F5] text-[#5f6178]">
+        <Lock className="size-6" aria-hidden />
+      </span>
+      <p className="mt-3 font-extrabold">This task is not available</p>
+      <Link href="/tasks" className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-[#14153b] px-4 text-sm font-bold text-white">
+        <ArrowLeft className="size-4" aria-hidden /> Back to tasks
       </Link>
-    </Panel>
+    </div>
   )
 }
 
-/** The task's coloured header card: big icon, title, week and due day, status, and a few fact chips. */
-function TaskHead({ task, back, backLabel, today, status, facts }: { task: TaskWithWeek; back: string; backLabel: string; today: string; status?: TaskStatus; facts: string[] }) {
-  const a = ACCENT[task.kind]
+// ── shared ───────────────────────────────────────────────────────────────────
+
+const isExamTask = (task: TaskWithWeek) => TASK_KIND_INFO[task.kind].mode === 'exam'
+
+/** The task's hero: its sticker, week, title, due day, and a few facts along the bottom. */
+function TaskHero({ task, back, today, right }: { task: TaskWithWeek; back: { href: string; label: string }; today: string; right?: React.ReactNode }) {
+  const exam = isExamTask(task)
+  const facts = exam
+    ? [
+        { icon: Clock, text: `${task.durationMinutes ?? 30} minutes` },
+        { icon: Lock, text: 'One attempt' },
+        { icon: ListChecks, text: 'Multiple choice' },
+      ]
+    : [
+        { icon: ListChecks, text: task.target ? `${task.target} questions + answers` : 'Any number of questions' },
+        { icon: PenLine, text: 'Handwritten' },
+        { icon: FileText, text: 'Photo or PDF' },
+      ]
   return (
     <>
-      <Link href={back} className="mb-3 inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-muted-foreground shadow-[0_0_0_1px_#e6e8f0] hover:text-foreground">
-        <ArrowLeft className="size-4" aria-hidden /> {backLabel}
-      </Link>
-      <section className="overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_#e6e8f0,0_10px_28px_-20px_rgba(20,21,59,0.35)]">
-        <div className={cn('relative flex items-center gap-3.5 p-4 sm:gap-4 sm:p-6', a.soft)}>
-          <span className={cn('pointer-events-none absolute -top-10 -right-8 size-32 rounded-full opacity-15', a.solid)} aria-hidden />
-          <KindIcon kind={task.kind} solid className="size-12 rounded-2xl sm:size-14 [&_svg]:size-6 sm:[&_svg]:size-7" />
-          <div className="relative min-w-0 flex-1">
-            <p className={cn('text-[11px] font-bold tracking-[0.16em] uppercase', a.text)}>Weekly tasks · {weekLabel(task.week.startsOn)}</p>
-            <h1 className="mt-0.5 text-[24px] leading-tight font-black tracking-[-0.03em] sm:text-[30px]">{task.title}</h1>
-            <p className="text-sm text-[#14153b]/70">{whenLabel(task, today)}</p>
-          </div>
-          {status && <StatusChip status={status} className="relative hidden sm:inline-flex" />}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5 px-4 py-2.5 sm:gap-2 sm:px-6 sm:py-3">
-          {status && <StatusChip status={status} className="sm:hidden" />}
-          {facts.map((f) => (
-            <span key={f} className="rounded-full bg-[#EEF0F8] px-2.5 py-1 text-xs font-bold text-[#14153b]/80">
-              {f}
-            </span>
-          ))}
-        </div>
-      </section>
+      <DetailHero
+        back={back}
+        hex={ACCENT[task.kind].ring}
+        art={<KindIcon kind={task.kind} className="size-14 sm:size-16" />}
+        eyebrow={`Weekly tasks · ${weekLabel(task.week.startsOn)}`}
+        title={task.title}
+        sub={
+          <span className="inline-flex items-center gap-1.5">
+            <CalendarDays className="size-3.5" aria-hidden /> {whenLabel(task, today)}
+          </span>
+        }
+        right={right}
+        chips={facts.map((f) => (
+          <HeroChip key={f.text} icon={f.icon}>
+            {f.text}
+          </HeroChip>
+        ))}
+      />
       <AgentNotes place="task" id={task.id} label={`${task.title} · ${weekLabel(task.week.startsOn)}`} kindLabel="Task" permission="task:view" />
     </>
   )
 }
 
-function factsFor(task: TaskWithWeek): string[] {
-  if (TASK_KIND_INFO[task.kind].mode === 'exam') return [`${task.durationMinutes ?? 30} minutes`, 'One attempt', 'Multiple choice']
-  return [task.target ? `${task.target} questions + answers` : 'Any number of questions', 'Handwritten', 'Photo or PDF']
+/** Opens → due, with today on the track and the days left above it. */
+function TaskDates({ task, today }: { task: TaskWithWeek; today: string }) {
+  const { fraction, daysLeft } = dateProgress(task.opensOn, task.dueOn, today)
+  const before = daysBetween(today, task.opensOn) > 0
+  const label = before ? 'Not open yet' : daysLeft > 1 ? `${daysLeft} days left` : daysLeft === 1 ? '1 day left' : daysLeft === 0 ? 'Due today' : 'Closed'
+  return (
+    <DateTrack
+      hex={daysLeft < 0 ? '#9a9db0' : ACCENT[task.kind].ring}
+      fraction={fraction}
+      todayLabel={label}
+      start={{ label: 'Opens', date: shortDate(task.opensOn) }}
+      end={{ label: isExamTask(task) ? 'Exam day' : 'Due', date: shortDate(task.dueOn) }}
+    />
+  )
 }
 
 // ── student ──────────────────────────────────────────────────────────────────
 
 async function StudentTask({ taskId, me, today }: { taskId: string; me: string; today: string }) {
   const { task, progress, files } = await getStudentTask(taskRepository, taskId, me, today)
-  const back = `/tasks?week=${task.week.id}`
-  const head = <TaskHead task={task} back={back} backLabel="Tasks" today={today} status={progress.status} facts={factsFor(task)} />
+  const back = { href: `/tasks?week=${task.week.id}`, label: 'Tasks' }
+  const hex = ACCENT[task.kind].ring
+  const daysLeft = daysBetween(today, task.dueOn)
+  const waiting = !isHandedIn(progress.status) && progress.status !== 'upcoming' && progress.status !== 'missed' && progress.status !== 'overdue'
+  const right = waiting && daysLeft >= 0 ? <Countdown days={daysLeft} hex={hex} label={`Due ${shortDate(task.dueOn)}`} /> : <StatusChip status={progress.status} className="px-3 py-1.5 text-sm" />
 
-  if (TASK_KIND_INFO[task.kind].mode === 'exam') {
+  if (isExamTask(task)) {
     const exam = await getStudentExam(taskRepository, taskId, me, new Date())
     return (
-      <div className={cn('mx-auto space-y-4', exam.state === 'running' ? 'max-w-5xl' : 'max-w-2xl')}>
-        {head}
-        {task.note && exam.state !== 'running' && (
-          <Window title="Portions covered">
-            <p className="text-sm whitespace-pre-line">{task.note}</p>
-          </Window>
-        )}
-        {exam.state === 'done' && <ExamResult result={exam.result} />}
-        {exam.state === 'running' && <ExamRunner taskId={task.id} title={task.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
-        {exam.state === 'ready' && (
-          <Window title="Ready when you are">
-            <StartExam taskId={task.id} questionCount={exam.questionCount} minutes={task.durationMinutes ?? 30} />
-          </Window>
-        )}
-        {(exam.state === 'upcoming' || exam.state === 'missed' || exam.state === 'not_ready') && (
-          <Window title="Exam">
-            <div className="flex flex-col items-center py-4 text-center">
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-muted text-muted-foreground">{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Clock className="size-6" aria-hidden />}</span>
-              <p className="mt-3 font-semibold">{exam.state === 'upcoming' ? `Opens on ${shortDate(task.opensOn)}` : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}</p>
-            </div>
-          </Window>
-        )}
+      <div className={cn('mx-auto', exam.state === 'running' ? 'max-w-5xl' : 'max-w-3xl')}>
+        <TaskHero task={task} back={back} today={today} right={exam.state === 'running' ? undefined : right} />
+        <div className="space-y-4">
+          {task.note && exam.state !== 'running' && (
+            <Window title="Portions covered" hex={hex}>
+              <p className="text-sm whitespace-pre-line">{task.note}</p>
+            </Window>
+          )}
+          {exam.state === 'done' && <ExamResult result={exam.result} />}
+          {exam.state === 'running' && <ExamRunner taskId={task.id} title={task.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
+          {exam.state === 'ready' && (
+            <Window title="Ready when you are" hex={hex}>
+              <StartExam taskId={task.id} questionCount={exam.questionCount} minutes={task.durationMinutes ?? 30} />
+            </Window>
+          )}
+          {(exam.state === 'upcoming' || exam.state === 'missed' || exam.state === 'not_ready') && (
+            <EmptyState
+              art={<span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#9a9db0' : hex }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
+              title={exam.state === 'upcoming' ? `Opens on ${shortDate(task.opensOn)}` : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}
+              sub={exam.state === 'upcoming' ? `${task.durationMinutes ?? 30} minutes, one attempt` : undefined}
+            />
+          )}
+        </div>
       </div>
     )
   }
@@ -125,194 +178,403 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
   const locked = progress.review?.status === 'checked'
   const opened = progress.status !== 'upcoming'
   const pages = files.reduce((n, f) => n + f.pageCount, 0)
+  const side = (
+    <>
+      <SideBlock title="Your progress">
+        <Steps hex={hex} steps={journey(task, progress, files.length, today)} />
+      </SideBlock>
+      <SideBlock title="Dates">
+        <TaskDates task={task} today={today} />
+      </SideBlock>
+    </>
+  )
   return (
-    <div className="mx-auto max-w-2xl space-y-4">
-      {head}
-
-      {progress.review && (
-        <div className={cn('flex gap-3 rounded-2xl border p-4', progress.review.status === 'redo' ? 'border-red-200 bg-red-50' : 'border-emerald-200 bg-emerald-50')}>
-          {progress.review.status === 'redo' ? <RotateCcw className="mt-0.5 size-5 shrink-0 text-red-600" aria-hidden /> : <CheckCircle2 className="mt-0.5 size-5 shrink-0 text-emerald-600" aria-hidden />}
-          <div>
-            <p className="text-sm font-semibold">{progress.review.status === 'redo' ? 'Redo asked by your teacher' : 'Checked by your teacher'}</p>
-            {progress.review.remark && <p className="mt-0.5 text-sm">{progress.review.remark}</p>}
-          </div>
-        </div>
-      )}
-
-      {task.note && (
-        <Window title="From your teacher">
-          <p className="text-sm whitespace-pre-line">{task.note}</p>
-        </Window>
-      )}
-
-      <Window title="Your pages" right={pages ? `${pages} ${pages === 1 ? 'page' : 'pages'}` : undefined}>
-        {files.length > 0 ? (
-          <FilePages files={files} removable={!locked} />
-        ) : (
-          <div className="flex flex-col items-center rounded-xl border-2 border-dashed border-border py-8 text-center">
-            <span className={cn('flex size-12 items-center justify-center rounded-2xl', ACCENT[task.kind].soft, ACCENT[task.kind].text)}>
-              <FileText className="size-6" aria-hidden />
+    <div>
+      <TaskHero task={task} back={back} today={today} right={right} />
+      <Board side={side}>
+        {progress.review && (
+          <div className={cn('flex gap-3 rounded-2xl p-4 ring-1', progress.review.status === 'redo' ? 'bg-red-50 ring-red-200' : 'bg-emerald-50 ring-emerald-200')}>
+            <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-white', progress.review.status === 'redo' ? 'bg-red-500' : 'bg-emerald-600')}>
+              {progress.review.status === 'redo' ? <RotateCcw className="size-5" aria-hidden /> : <CheckCircle2 className="size-5" aria-hidden />}
             </span>
-            <p className="mt-3 text-sm font-semibold">{opened ? 'Nothing uploaded yet' : `Opens ${shortDate(task.opensOn)}`}</p>
+            <div className="min-w-0">
+              <p className="font-extrabold">{progress.review.status === 'redo' ? 'Your teacher asked for a redo' : 'Checked by your teacher'}</p>
+              {progress.review.remark && <p className="mt-0.5 text-sm">“{progress.review.remark}”</p>}
+            </div>
           </div>
         )}
-        {opened && !locked && (
-          <div className="mt-4">
-            <TaskUploader taskId={task.id} label={files.length ? 'Add more pages' : 'Upload pages'} />
-          </div>
+
+        {task.note && (
+          <Window title="From your teacher" hex={hex}>
+            <p className="text-sm whitespace-pre-line">{task.note}</p>
+          </Window>
         )}
-      </Window>
+
+        <Window title="Your pages" hex={hex} right={pages ? `${pages} ${pages === 1 ? 'page' : 'pages'}` : undefined}>
+          {files.length > 0 ? (
+            <FilePages files={files} removable={!locked} />
+          ) : (
+            <EmptyState
+              art={
+                <span className={cn('flex size-12 items-center justify-center rounded-2xl', ACCENT[task.kind].soft, ACCENT[task.kind].text)}>
+                  <FileText className="size-6" aria-hidden />
+                </span>
+              }
+              title={opened ? 'Nothing uploaded yet' : `Opens ${shortDate(task.opensOn)}`}
+              sub={opened ? 'Write it on paper, then photograph each page or send one PDF.' : undefined}
+            />
+          )}
+          {opened && !locked && (
+            <div className="mt-4">
+              <TaskUploader taskId={task.id} label={files.length ? 'Add more pages' : 'Upload pages'} />
+            </div>
+          )}
+        </Window>
+      </Board>
     </div>
   )
+}
+
+/** A student's way through an upload task, as steps. */
+function journey(task: TaskWithWeek, p: TaskProgress, fileCount: number, today: string): { label: string; sub?: React.ReactNode; state: StepState }[] {
+  const opened = p.status !== 'upcoming'
+  const handed = isHandedIn(p.status)
+  return [
+    { label: 'Task opens', sub: shortDate(task.opensOn), state: opened ? 'done' : 'now' },
+    {
+      label: 'Upload your pages',
+      sub: fileCount ? `${fileCount} ${fileCount === 1 ? 'file' : 'files'} sent` : p.status === 'overdue' ? 'Overdue: you can still send it late' : whenLabel(task, today),
+      state: !opened ? 'todo' : fileCount > 0 && p.status !== 'redo' ? 'done' : p.status === 'overdue' ? 'bad' : 'now',
+    },
+    { label: 'Handed in', sub: p.status === 'late' ? 'After the due day' : undefined, state: handed ? 'done' : 'todo' },
+    {
+      label: 'Checked by your teacher',
+      sub: p.status === 'redo' ? 'Redo asked' : p.status === 'done' ? 'All done' : undefined,
+      state: p.status === 'done' ? 'done' : p.status === 'redo' ? 'bad' : handed ? 'now' : 'todo',
+    },
+  ]
 }
 
 // ── staff ────────────────────────────────────────────────────────────────────
 
-async function StaffTask({ taskId, today }: { taskId: string; today: string }) {
+async function StaffTask({ taskId, today, filter }: { taskId: string; today: string; filter: ClassFilter }) {
   const { task, rows, questions } = await getStaffTask(taskRepository, taskId, today)
-  const isExam = TASK_KIND_INFO[task.kind].mode === 'exam'
-  const handedIn = rows.filter((r) => isHandedIn(r.progress.status)).length
-  const toCheck = rows.filter((r) => r.progress.status === 'submitted' || r.progress.status === 'late').length
+  const exam = isExamTask(task)
+  const hex = ACCENT[task.kind].ring
   const a = ACCENT[task.kind]
-  return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <TaskHead task={task} back={`/tasks?week=${task.week.id}`} backLabel={weekLabel(task.week.startsOn)} today={today} facts={factsFor(task)} />
+  const counts = classCounts(rows.map((r) => r.progress.status))
+  const handedIn = rows.filter((r) => isHandedIn(r.progress.status)).length
+  const percents = rows.flatMap((r) => (r.progress.score && r.progress.score.total > 0 ? [Math.round((r.progress.score.score / r.progress.score.total) * 100)] : []))
+  const average = percents.length ? Math.round(percents.reduce((n, p) => n + p, 0) / percents.length) : null
+  const next = nextToCheck(
+    rows.map((r) => ({ id: r.person.id, status: r.progress.status })),
+    null,
+  )
+  const base = `/tasks/${task.id}`
 
-      <div className="grid grid-cols-3 gap-2 sm:gap-3">
-        {[
-          { k: isExam ? 'Sat' : 'Handed in', v: `${handedIn}/${rows.length}` },
-          { k: isExam ? 'Questions' : 'To check', v: String(isExam ? questions.length : toCheck) },
-          { k: 'Not yet', v: String(rows.length - handedIn) },
-        ].map((s) => (
-          <div key={s.k} className={cn('rounded-2xl p-3 sm:p-4', a.soft)}>
-            <p className="text-[11px] font-semibold text-muted-foreground uppercase">{s.k}</p>
-            <p className="text-xl font-bold sm:text-2xl">{s.v}</p>
-          </div>
-        ))}
-      </div>
+  const shown = rows
+    .filter((r) => matchesFilter(r.progress.status, filter))
+    .sort((x, y) => (exam ? pctOf(y.progress) - pctOf(x.progress) : 0))
+  const tabs = (exam ? (['all', 'checked', 'not_yet'] as const) : (['all', 'to_check', 'checked', 'redo', 'not_yet'] as const)).map((f) => ({
+    href: f === 'all' ? base : `${base}?show=${f}`,
+    label: FILTER_LABEL[f](exam),
+    count: counts[f],
+    active: f === filter,
+  }))
 
-      <details className="group overflow-hidden rounded-2xl border border-border bg-white">
-        <summary className="flex cursor-pointer list-none items-center gap-3 bg-[#faf7ee] px-4 py-2.5 text-sm font-semibold sm:px-5 [&::-webkit-details-marker]:hidden">
-          <span className="flex gap-1" aria-hidden>
-            <span className="size-2 rounded-full bg-[#14153b]/15" />
-            <span className="size-2 rounded-full bg-[#14153b]/15" />
-            <span className="size-2 rounded-full bg-[#14153b]/15" />
+  const ranked = exam ? [...rows].filter((r) => r.progress.score).sort((x, y) => pctOf(y.progress) - pctOf(x.progress)).slice(0, 3) : []
+  const side = (
+    <>
+      {next && (
+        <Link
+          href={`${base}?student=${next.id}`}
+          className="group flex items-center gap-3 rounded-2xl p-3.5 text-white shadow-[0_12px_24px_-14px_rgba(20,21,59,.8)] transition hover:brightness-110"
+          style={{ background: `linear-gradient(135deg, #14153b, ${hex})` }}
+        >
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
+            <Inbox className="size-5" aria-hidden />
           </span>
-          <span className="flex-1">Dates & note</span>
-          <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
-        </summary>
-        <div className="border-t border-border p-4 sm:p-5">
-          <TaskSettingsForm taskId={task.id} isExam={isExam} initial={task} />
-        </div>
-      </details>
-
-      {isExam && (
-        <Window title="Questions" right={questions.length}>
-          {questions.length > 0 && (
-            <ol className="mb-4 divide-y divide-border overflow-hidden rounded-xl border border-border">
-              {questions.map((q, i) => (
-                <li key={q.id} className="flex items-start gap-3 p-3">
-                  <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white', a.solid)}>{i + 1}</span>
-                  <div className="min-w-0 flex-1 text-sm">
-                    <p className="font-medium">{q.text}</p>
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Answer: <span className="font-semibold text-emerald-700">{q.options[q.correctIndex]}</span>
-                    </p>
-                  </div>
-                  {handedIn === 0 && <DeleteQuestionButton taskId={task.id} questionId={q.id} />}
-                </li>
-              ))}
-            </ol>
+          <span className="min-w-0 flex-1">
+            <span className="block text-sm font-extrabold">Check next paper</span>
+            <span className="block text-xs text-white/75">
+              {counts.to_check} waiting · {rows.find((r) => r.person.id === next.id)?.person.name ?? 'next student'}
+            </span>
+          </span>
+          <ArrowRight className="size-4 transition group-hover:translate-x-0.5" aria-hidden />
+        </Link>
+      )}
+      {exam ? (
+        <SideBlock title="Scores" right={average !== null ? `avg ${average}%` : undefined}>
+          {percents.length ? (
+            <>
+              <MiniBars hex={hex} values={scoreBands(percents)} labels={['0–19', '20–39', '40–59', '60–79', '80+']} ariaLabel="How the class scored, in bands of 20%" />
+              {ranked.length > 0 && (
+                <ul className="mt-3 space-y-1.5">
+                  {ranked.map((r, i) => (
+                    <li key={r.person.id} className="flex items-center gap-2.5 text-sm">
+                      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black', i === 0 ? 'bg-[#f2b705] text-[#14153b]' : i === 1 ? 'bg-[#d9dce6] text-[#14153b]' : 'bg-[#e8c39e] text-[#5a3410]')}>{i + 1}</span>
+                      <span className="min-w-0 flex-1 truncate font-semibold">{r.person.name ?? r.person.email}</span>
+                      <ScorePill pct={pctOf(r.progress)} />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </>
+          ) : (
+            <p className="text-sm text-[#5f6178]">No one has sat it yet.</p>
           )}
-          {handedIn === 0 ? (
-            <div className="space-y-3">
-              <QuestionPaperImport endpoint={`/api/tasks/${task.id}/question-paper`} />
-              <details className="rounded-xl border border-dashed border-border">
-                <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#2757b8] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
-                <div className="p-3 pt-0">
-                  <QuestionForm taskId={task.id} />
-                </div>
-              </details>
+        </SideBlock>
+      ) : (
+        <SideBlock title="Where the class is" right={`${rows.length} students`}>
+          <SplitBar
+            parts={[
+              { label: 'Checked', value: counts.checked, hex: GREEN },
+              { label: 'To check', value: counts.to_check, hex: GOLD },
+              { label: 'Redo', value: counts.redo, hex: RED },
+              { label: 'Not yet', value: counts.not_yet, hex: GREY },
+            ]}
+          />
+        </SideBlock>
+      )}
+      <SideBlock title="Dates">
+        <TaskDates task={task} today={today} />
+      </SideBlock>
+    </>
+  )
+
+  return (
+    <div>
+      <TaskHero
+        task={task}
+        back={{ href: `/tasks?week=${task.week.id}`, label: weekLabel(task.week.startsOn) }}
+        today={today}
+        right={<RingCard hex={hex} fraction={rows.length ? handedIn / rows.length : 0} center={`${rows.length ? Math.round((handedIn / rows.length) * 100) : 0}%`} title={`${handedIn} of ${rows.length}`} sub={exam ? 'have sat it' : 'handed in'} />}
+      />
+      <Board side={side}>
+        <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
+          <StatTile hex={hex} icon={Users} label={exam ? 'Sat' : 'Handed in'} value={`${handedIn}/${rows.length}`} fraction={rows.length ? handedIn / rows.length : 0} />
+          {exam ? (
+            <>
+              <StatTile hex={hex} icon={ListChecks} label="Questions" value={questions.length} sub={questions.length ? 'ready' : 'add some below'} />
+              <StatTile hex={GREEN} icon={Trophy} label="Average" value={average !== null ? `${average}%` : '—'} sub={percents.length ? `top ${Math.max(...percents)}%` : undefined} />
+            </>
+          ) : (
+            <>
+              <StatTile hex={GOLD} icon={Inbox} label="To check" value={counts.to_check} sub={counts.to_check ? 'waiting for you' : 'all caught up'} />
+              <StatTile hex={GREEN} icon={CheckCircle2} label="Checked" value={counts.checked} sub={counts.redo ? `${counts.redo} sent back` : undefined} />
+            </>
+          )}
+          <StatTile hex={RED} icon={Hourglass} label="Not yet" value={counts.not_yet} sub={daysBetween(task.dueOn, today) > 0 ? 'past the due day' : whenLabel(task, today)} />
+        </div>
+
+        <details className={cn(card, 'group overflow-hidden')}>
+          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `${hex}1a`, color: hex }}>
+              <CalendarDays className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-extrabold">Dates & note</span>
+              <span className="block truncate text-xs font-semibold text-[#5f6178]">
+                {shortDate(task.opensOn)} → {shortDate(task.dueOn)}
+                {task.note ? ` · ${task.note}` : ' · no note'}
+              </span>
+            </span>
+            <span className="hidden rounded-full bg-[#EEF0F8] px-3 py-1 text-xs font-bold text-[#5f6178] sm:inline group-open:hidden">Edit</span>
+            <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+          </summary>
+          <div className="border-t border-[#EEF0F5] p-4 sm:p-5">
+            <TaskSettingsForm taskId={task.id} isExam={exam} initial={task} />
+          </div>
+        </details>
+
+        {exam && (
+          <Window title="Questions" hex={hex} right={questions.length}>
+            {questions.length > 0 && (
+              <ol className="mb-4 divide-y divide-[#EEF0F5] overflow-hidden rounded-xl ring-1 ring-[#EEF0F5]">
+                {questions.map((q, i) => (
+                  <li key={q.id} className="flex items-start gap-3 p-3">
+                    <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white', a.solid)}>{i + 1}</span>
+                    <div className="min-w-0 flex-1 text-sm">
+                      <p className="font-medium">{q.text}</p>
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        Answer: <span className="font-semibold text-emerald-700">{q.options[q.correctIndex]}</span>
+                      </p>
+                    </div>
+                    {handedIn === 0 && <DeleteQuestionButton taskId={task.id} questionId={q.id} />}
+                  </li>
+                ))}
+              </ol>
+            )}
+            {handedIn === 0 ? (
+              <div className="space-y-3">
+                <QuestionPaperImport endpoint={`/api/tasks/${task.id}/question-paper`} />
+                <details className="rounded-xl border border-dashed border-border">
+                  <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#2757b8] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
+                  <div className="p-3 pt-0">
+                    <QuestionForm taskId={task.id} />
+                  </div>
+                </details>
+              </div>
+            ) : (
+              <p className="flex items-center gap-2 text-xs text-muted-foreground">
+                <Lock className="size-3.5" aria-hidden /> Locked: students have sat this exam.
+              </p>
+            )}
+          </Window>
+        )}
+
+        <Window title="Students" hex={hex} right={`${handedIn}/${rows.length}`} bodyClassName="p-0 sm:p-0">
+          {rows.length === 0 ? (
+            <div className="p-4 sm:p-5">
+              <EmptyState
+                art={
+                  <span className="flex size-12 items-center justify-center rounded-2xl" style={{ background: `${hex}1a`, color: hex }}>
+                    <Users className="size-6" aria-hidden />
+                  </span>
+                }
+                title="No students yet"
+                sub="Give people a role that can see weekly tasks, and they show up here."
+              />
             </div>
           ) : (
-            <p className="flex items-center gap-2 text-xs text-muted-foreground">
-              <Lock className="size-3.5" aria-hidden /> Locked: students have sat this exam.
-            </p>
+            <>
+              <div className="border-b border-[#EEF0F5] px-4 pt-3 pb-2 sm:px-5">
+                <FilterTabs hex={hex} items={tabs} />
+              </div>
+              {shown.length === 0 ? (
+                <p className="p-6 text-center text-sm font-semibold text-[#5f6178]">No one here.</p>
+              ) : (
+                <ul className="divide-y divide-[#EEF0F5]">
+                  {shown.map(({ person, progress }) => {
+                    const name = person.name ?? person.email
+                    const detail = progress.fileCount ? `${progress.fileCount} ${progress.fileCount === 1 ? 'file' : 'files'}` : progress.score ? `${progress.score.score}/${progress.score.total} marks` : person.name ? person.email : ''
+                    const toCheck = bucketOf(progress.status) === 'to_check'
+                    const inner = (
+                      <>
+                        <Avatar name={name} hex={hex} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold">{name}</span>
+                          {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+                        </span>
+                        {progress.score && <ScorePill pct={pctOf(progress)} />}
+                        {toCheck ? (
+                          <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-extrabold text-white" style={{ background: hex }}>
+                            Check <ArrowRight className="size-3.5" aria-hidden />
+                          </span>
+                        ) : (
+                          <StatusChip status={progress.status} />
+                        )}
+                      </>
+                    )
+                    return (
+                      <li key={person.id}>
+                        {!exam && progress.fileCount > 0 ? (
+                          <Link href={`${base}?student=${person.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-[#F7F8FC] sm:px-5">
+                            {inner}
+                          </Link>
+                        ) : (
+                          <div className="flex items-center gap-3 px-4 py-3 sm:px-5">{inner}</div>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </>
           )}
         </Window>
-      )}
-
-      <Window title="Students" right={`${handedIn}/${rows.length}`} bodyClassName="p-0 sm:p-0">
-        {rows.length === 0 ? (
-          <p className="p-4 text-sm text-muted-foreground sm:px-5">No students yet. Give people a role that can see weekly tasks.</p>
-        ) : (
-          <ul className="divide-y divide-border">
-            {rows.map(({ person, progress }) => {
-              const name = person.name ?? person.email
-              const detail = progress.score ? `${progress.score.score}/${progress.score.total} marks` : progress.fileCount ? `${progress.fileCount} ${progress.fileCount === 1 ? 'file' : 'files'}` : ''
-              const inner = (
-                <>
-                  <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold', a.soft, a.text)} aria-hidden>
-                    {name[0]?.toUpperCase()}
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block truncate text-sm font-medium">{name}</span>
-                    {detail && <span className="block text-xs text-muted-foreground">{detail}</span>}
-                  </span>
-                  <StatusChip status={progress.status} />
-                </>
-              )
-              return (
-                <li key={person.id}>
-                  {!isExam && progress.fileCount > 0 ? (
-                    <Link href={`/tasks/${task.id}?student=${person.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-muted/40 sm:px-5">
-                      {inner}
-                      <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden />
-                    </Link>
-                  ) : (
-                    <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
-                      {inner}
-                      {!isExam && <span className="size-4 shrink-0" aria-hidden />}
-                    </div>
-                  )}
-                </li>
-              )
-            })}
-          </ul>
-        )}
-      </Window>
+      </Board>
     </div>
   )
+}
+
+const FILTER_LABEL: Record<ClassFilter, (exam: boolean) => string> = {
+  all: () => 'All',
+  to_check: () => 'To check',
+  checked: (exam) => (exam ? 'Sat' : 'Checked'),
+  redo: () => 'Redo',
+  not_yet: () => 'Not yet',
+}
+
+function pctOf(p: TaskProgress): number {
+  return p.score && p.score.total > 0 ? Math.round((p.score.score / p.score.total) * 100) : -1
 }
 
 async function StaffReview({ taskId, studentId, today }: { taskId: string; studentId: string; today: string }) {
-  const { task, person, files, progress } = await getSubmissionForReview(taskRepository, taskId, studentId, today)
+  const [{ task, person, files, progress }, { rows }] = await Promise.all([getSubmissionForReview(taskRepository, taskId, studentId, today), getStaffTask(taskRepository, taskId, today)])
   const name = person.name ?? person.email
-  const a = ACCENT[task.kind]
+  const hex = ACCENT[task.kind].ring
+  const base = `/tasks/${task.id}`
+  const sent = rows.filter((r) => r.progress.fileCount > 0)
+  const at = sent.findIndex((r) => r.person.id === person.id)
+  const prev = at > 0 ? sent[at - 1] : null
+  const next = nextToCheck(
+    rows.map((r) => ({ id: r.person.id, status: r.progress.status })),
+    person.id,
+  )
+  const waiting = rows.filter((r) => bucketOf(r.progress.status) === 'to_check' && r.person.id !== person.id).length
+  const pageCount = files.reduce((n, f) => n + f.pageCount, 0)
+  const navBtn = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition'
+
   return (
-    <div className="mx-auto max-w-3xl space-y-4">
-      <TaskHead task={task} back={`/tasks/${task.id}`} backLabel="All students" today={today} facts={factsFor(task)} />
-      <Panel className="flex items-center gap-3">
-        <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-full font-bold text-white', a.solid)} aria-hidden>
-          {name[0]?.toUpperCase()}
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate font-semibold">{name}</p>
-          <p className="text-xs text-muted-foreground">
-            {files.length} {files.length === 1 ? 'file' : 'files'}
-            {files[0] && ` · sent ${shortDate(dateInIst(files[0].createdAt))}`}
+    <div className="mx-auto max-w-4xl">
+      <TaskHero task={task} back={{ href: base, label: 'All students' }} today={today} />
+      <div className="space-y-4">
+        <section className={cn(card, 'flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5')}>
+          <div className="flex min-w-0 flex-1 items-center gap-3">
+            <Avatar name={name} hex={hex} size="lg" />
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-lg font-extrabold">{name}</p>
+              <p className="text-xs font-semibold text-muted-foreground">
+                {files.length} {files.length === 1 ? 'file' : 'files'} · {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+                {files[0] && ` · sent ${shortDate(dateInIst(files[0].createdAt))}`}
+                {sent.length > 1 && at >= 0 && ` · paper ${at + 1} of ${sent.length}`}
+              </p>
+            </div>
+            <StatusChip status={progress.status} />
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:flex">
+            {prev ? (
+              <Link href={`${base}?student=${prev.person.id}`} className={cn(navBtn, 'bg-[#EEF0F8] text-[#14153b] hover:bg-[#E3E6F2]')}>
+                <ArrowLeft className="size-4" aria-hidden /> Previous
+              </Link>
+            ) : (
+              <span className={cn(navBtn, 'bg-[#F4F5F9] text-[#b8bbc9]')}>
+                <ArrowLeft className="size-4" aria-hidden /> Previous
+              </span>
+            )}
+            {next ? (
+              <Link href={`${base}?student=${next.id}`} className={cn(navBtn, 'text-white hover:brightness-110')} style={{ background: hex }}>
+                Next to check{waiting ? ` (${waiting})` : ''} <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            ) : (
+              <span className={cn(navBtn, 'bg-emerald-50 text-emerald-700')}>
+                <CheckCircle2 className="size-4" aria-hidden /> All checked
+              </span>
+            )}
+          </div>
+        </section>
+
+        {progress.review?.remark && (
+          <p className="rounded-2xl bg-[#FAFBFE] px-4 py-3 text-sm ring-1 ring-[#EEF0F5]">
+            <span className="font-bold">Your last remark: </span>“{progress.review.remark}”
           </p>
-        </div>
-        <StatusChip status={progress.status} />
-      </Panel>
-      <Window title="Pages" right={files.reduce((n, f) => n + f.pageCount, 0)}>
-        {files.length > 0 ? <FilePages files={files} large /> : <p className="text-sm text-muted-foreground">Nothing handed in yet.</p>}
-      </Window>
-      {files.length > 0 && (
-        <div className="sticky bottom-3 z-10 rounded-2xl border border-border bg-white p-3 shadow-xl sm:p-4">
-          <ReviewForm taskId={task.id} appUserId={person.id} current={progress.review} />
-        </div>
-      )}
+        )}
+
+        <Window title="Pages" hex={hex} right={pageCount}>
+          {files.length > 0 ? (
+            <FilePages files={files} large />
+          ) : (
+            <EmptyState art={<FileText className="size-8 text-[#9a9db0]" aria-hidden />} title="Nothing handed in yet" />
+          )}
+        </Window>
+        {files.length > 0 && (
+          <div className="sticky bottom-3 z-10 rounded-2xl bg-white p-3 shadow-[0_0_0_1px_#e6e8f0,0_18px_40px_-16px_rgba(20,21,59,0.45)] sm:p-4">
+            <ReviewForm taskId={task.id} appUserId={person.id} current={progress.review} />
+          </div>
+        )}
+      </div>
     </div>
   )
 }
+
