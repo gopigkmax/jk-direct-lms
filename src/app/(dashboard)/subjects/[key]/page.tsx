@@ -44,11 +44,11 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
   const attempts = quizzes.reduce((n, q) => n + q.tries, 0)
   const side = (
     <>
-      <SideBlock title={staff ? "This subject" : "My subject record"}>
+      <SideBlock title={staff ? 'This subject' : 'My subject record'}>
         <div className="grid grid-cols-3 gap-1.5">
           <Figure value={notes.length} label="Notes" tone="green" />
-          <Figure value={staff ? quizzes.filter((q) => q.published).length : `${tried.length}/${quizzes.length}`} label={staff ? "Live quizzes" : "Quizzes tried"} tone="blue" />
-          <Figure value={staff ? attempts : avg !== null ? `${avg}%` : "—"} label={staff ? "Attempts" : "Average"} tone="amber" />
+          <Figure value={staff ? quizzes.filter((q) => q.published).length : `${tried.length}/${quizzes.length}`} label={staff ? 'Live quizzes' : 'Quizzes tried'} tone="blue" />
+          <Figure value={staff ? attempts : avg !== null ? `${avg}%` : '—'} label={staff ? 'Attempts' : 'Average'} tone="amber" />
         </div>
         {!staff && quizzes.length > 0 && (
           <div className="mt-3">
@@ -100,8 +100,8 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
         backLabel="Subjects"
         chips={
           <>
-            <HeroChip icon={NotebookIcon}>{notes.length} {notes.length === 1 ? "note" : "notes"}</HeroChip>
-            <HeroChip icon={ListChecksIcon}>{quizzes.length} {quizzes.length === 1 ? "quiz" : "quizzes"}</HeroChip>
+            <HeroChip icon={NotebookIcon}>{notes.length} {notes.length === 1 ? 'note' : 'notes'}</HeroChip>
+            <HeroChip icon={ListChecksIcon}>{quizzes.length} {quizzes.length === 1 ? 'quiz' : 'quizzes'}</HeroChip>
             {!staff && tried.length > 0 && <HeroChip icon={TrophyIcon}>{tried.length} tried</HeroChip>}
           </>
         }

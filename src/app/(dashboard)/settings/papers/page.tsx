@@ -38,7 +38,7 @@ export default async function ConfigurePapersPage() {
         </div>
       ) : (
         pages.map((page, i) => (
-          <Panel key={exams[i].key} title={page.name} icon={Exam} right={<span className="text-xs font-bold text-white/70">{page.papers.length}</span>}>
+          <Panel key={exams[i].key} title={page.name} icon={Exam} right={page.papers.length}>
             {page.papers.length === 0 ? (
               <p className="text-sm text-muted-foreground">No papers for {page.name} yet.</p>
             ) : (
