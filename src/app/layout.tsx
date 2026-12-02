@@ -7,6 +7,7 @@ import { InstallPromptCapture } from '@/components/pwa/install-prompt-capture'
 import { ServiceWorkerRegistrar } from '@/components/pwa/service-worker'
 import { Splash } from '@/components/pwa/splash'
 import { Intro } from '@/components/pwa/intro'
+import { authLocalization } from '@/components/auth/auth-appearance'
 import { iosLaunchIcons } from '@/modules/pwa/ios-launch-screens'
 import './globals.css'
 
@@ -42,7 +43,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <ClerkProvider>
+    <ClerkProvider localization={authLocalization}>
       <html lang="en">
         <head>
           {/* The app's type: Satoshi for text and headings (Fontshare, free for commercial use), Fraunces italic accents, Manjari for Malayalam. */}
