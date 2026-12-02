@@ -9,7 +9,7 @@ import { isSuperAdminRole } from '@/modules/access/domain/access-role'
 import { ViewAsBar } from '@/components/view-as-bar'
 import { Sidebar, MobileBar } from '@/components/app-shell/app-nav'
 import { ArcMenu } from '@/components/app-shell/arc-menu'
-import { MODULES } from '@/components/app-shell/modules'
+import { INTELLIGENCE_IN_MENU, MODULES } from '@/components/app-shell/modules'
 import { PageContainer } from '@/components/page-container'
 import { UpdatePrompt } from '@/components/pwa/update-prompt'
 import { PushSync } from '@/components/pwa/notifications-toggle'
@@ -45,7 +45,8 @@ export default async function DashboardLayout({
     return <NoAccessScreen email={clerkUser?.primaryEmailAddress?.emailAddress ?? null} />
   }
   const isSuperAdmin = session.isSuperAdmin
-  const canSeeIntelligence = sessionCan(session, 'intelligence:view')
+  // Intelligence is off the menus for now (INTELLIGENCE_IN_MENU in modules.ts).
+  const canSeeIntelligence = INTELLIGENCE_IN_MENU && sessionCan(session, 'intelligence:view')
   const viewAs = await viewAsBarProps(session)
   const nav = {
     // The menus (sidebar and phone dial) show these; a module marked offMenu is left out of both.
