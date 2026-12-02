@@ -116,11 +116,12 @@ export function TopBar({ name, part, date, chips = [] }: { name: string; part: k
           {chips.length > 0 && (
             <ul className="mt-2.5 flex flex-wrap gap-1.5">
               {chips.map((c) => (
-                <li key={c.label} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/80 py-0.5 pr-2.5 pl-0.5 text-[11.5px] font-bold text-[#14153b] shadow-[0_1px_2px_rgba(20,21,59,0.06)] ring-1 ring-white backdrop-blur">
-                  <span className={cn('flex size-6 items-center justify-center rounded-full', CHIP_TONE[c.tone])}>
+                // One line per chip: a long label is cut with "…" (full text on hover) instead of spilling out of the pill.
+                <li key={c.label} title={c.label} className="inline-flex h-7 max-w-full min-w-0 items-center gap-1.5 rounded-full bg-white/80 py-0.5 pr-2.5 pl-0.5 text-[11.5px] font-bold text-[#14153b] shadow-[0_1px_2px_rgba(20,21,59,0.06)] ring-1 ring-white backdrop-blur">
+                  <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full', CHIP_TONE[c.tone])}>
                     <c.icon weight="fill" className="size-3.5" aria-hidden />
                   </span>
-                  {c.label}
+                  <span className="min-w-0 truncate">{c.label}</span>
                 </li>
               ))}
             </ul>
