@@ -22,7 +22,7 @@ export default async function UpdatesPage() {
 
   return (
     <div className="space-y-5">
-      <ModuleHeader href="/settings" eyebrow="Configure · Home" title="Updates" back={{ href: '/settings', label: 'Configure' }} />
+      <ModuleHeader href="/settings" eyebrow="Settings · Home" title="Updates" back={{ href: '/settings', label: 'Settings' }} />
       <AgentNotes place="updates" label="Updates" permission="update:manage" />
       <Window title="Live feeds" right={review.pending.length || undefined}>
         <NewsReview

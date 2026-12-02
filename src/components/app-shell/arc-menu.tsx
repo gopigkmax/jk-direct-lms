@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
-import { Receipt, ShieldCheck } from '@phosphor-icons/react/dist/ssr'
+import { Receipt } from '@phosphor-icons/react/dist/ssr'
 import { duo, type AppIcon } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
@@ -17,7 +17,6 @@ interface ArcItem {
   icon: AppIcon
 }
 
-const AdminIcon = duo(ShieldCheck)
 const OrdersIcon = duo(Receipt)
 
 /**
@@ -90,7 +89,6 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
 
   const items: ArcItem[] = [
     ...MODULES.filter((m) => allowed.includes(m.href)).map((m) => (m.href === '/purchases' && isSuperAdmin ? { ...m, href: '/purchases/admin', label: 'Orders', blurb: 'Orders received', icon: OrdersIcon } : m)),
-    ...(isSuperAdmin ? [{ href: '/admin', label: 'Admin', blurb: 'People and roles', icon: AdminIcon }] : []),
   ]
   const count = items.length
   const activeHref = activeModuleHref(pathname)

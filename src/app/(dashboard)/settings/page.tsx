@@ -19,13 +19,13 @@ interface Item {
 }
 
 /**
- * Configure: the app's control panel. Everything the director sets up lives here — people and roles,
+ * Settings: the app's control panel. Everything the director sets up lives here — people and roles,
  * Home's updates, previous year papers, Smart Topics sessions — each tile in the colour of the module
  * it changes. Students see only their own app settings.
  */
 export default async function SettingsPage() {
   const session = await getAccessSession()
-  if (!session || !sessionCan(session, 'settings:view')) return <NotInYourRole what="Configure" />
+  if (!session || !sessionCan(session, 'settings:view')) return <NotInYourRole what="Settings" />
   const content: Item[] = [
     ...(sessionCan(session, 'update:manage') ? [{ href: '/updates', icon: Megaphone, t: 'Updates', d: 'PSC news, current affairs and exam dates on Home.', tone: 'ink' as const }] : []),
   ]
@@ -38,8 +38,8 @@ export default async function SettingsPage() {
 
   return (
     <div>
-      <ModuleHeader href="/settings" title="Configure" />
-      <AgentNotes place="settings" label="Configure" permission="settings:view" />
+      <ModuleHeader href="/settings" title="Settings" />
+      <AgentNotes place="settings" label="Settings" permission="settings:view" />
       <div className="space-y-6">
         {programmes.length > 0 && (
           <section>

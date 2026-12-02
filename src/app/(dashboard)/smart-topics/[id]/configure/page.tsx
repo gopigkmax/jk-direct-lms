@@ -92,7 +92,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <BackBar href="/settings" label="Configure">
+      <BackBar href="/settings" label="Settings">
         <div className="flex items-center gap-3">
           <span className={cn('rounded-full px-3 py-1 text-xs font-bold', programme.published ? 'bg-foreground text-background' : 'bg-muted')}>{programme.published ? 'Live' : 'Draft'}</span>
           <PublishToggle programmeId={id} published={programme.published} />
