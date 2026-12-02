@@ -8,6 +8,7 @@ import { listRoles } from '@/modules/access/application/role-use-cases'
 import { isSuperAdminRole } from '@/modules/access/domain/access-role'
 import { ViewAsBar } from '@/components/view-as-bar'
 import { Sidebar, MobileBar } from '@/components/app-shell/app-nav'
+import { ArcMenu } from '@/components/app-shell/arc-menu'
 import { MODULES } from '@/components/app-shell/modules'
 import { PageContainer } from '@/components/page-container'
 import { UpdatePrompt } from '@/components/pwa/update-prompt'
@@ -47,7 +48,8 @@ export default async function DashboardLayout({
   const canSeeIntelligence = sessionCan(session, 'intelligence:view')
   const viewAs = await viewAsBarProps(session)
   const nav = {
-    allowed: MODULES.filter((m) => !m.permission || sessionCan(session, m.permission)).map((m) => m.href),
+    // The menus (sidebar and phone dial) show these; a module marked offMenu is left out of both.
+    allowed: MODULES.filter((m) => !m.offMenu && (!m.permission || sessionCan(session, m.permission))).map((m) => m.href),
     isSuperAdmin,
     canSeeIntelligence,
     account: <AccountRow name={session.user?.name ?? session.email ?? ''} />,
@@ -58,15 +60,18 @@ export default async function DashboardLayout({
     <div className="min-h-screen"style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
       {viewAs && <ViewAsBar {...viewAs} />}
       <Sidebar {...nav} />
-      <MobileBar {...nav} />
+      <MobileBar />
       <div className="lg:pl-64">
-        <main className="app-ui pt-6 pb-10 sm:pt-8">
+        {/* Below lg the arc menu sits at the bottom centre: leave room so it never covers the last thing on a page. */}
+        <main className="app-ui pt-6 pb-24 sm:pt-8 lg:pb-10">
           <PageContainer className="max-w-6xl">{children}</PageContainer>
         </main>
       </div>
       {/* The one bottom banner: "new version" when this page is behind the
           deployed build, else the install hint, else the notifications offer. */}
       <UpdatePrompt buildId={BUILD_ID} />
+      {/* Phones and tablets: the menu, a half-circle at the bottom that opens into a dial. */}
+      <ArcMenu allowed={nav.allowed} isSuperAdmin={isSuperAdmin} canSeeIntelligence={canSeeIntelligence} />
       {/* Re-binds this device's push subscription to whoever is signed in. */}
       <PushSync />
     </div>
