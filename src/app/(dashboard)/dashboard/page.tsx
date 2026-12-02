@@ -196,6 +196,9 @@ interface Board {
   students?: React.ReactNode
 }
 
+/** The week's task cards: one swipeable row on phones (instead of a tall 2×2 block), four across from md. */
+const taskRow = '-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pt-1 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pt-0 md:pb-0 [&::-webkit-scrollbar]:hidden'
+
 const minutes = (sec: number) => {
   const m = Math.round(sec / 60)
   return m >= 60 ? `${(m / 60).toFixed(1).replace(/\.0$/, '')}h` : `${m}m`
@@ -334,7 +337,7 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
         <MetaChip>{weekLabel(week.week.startsOn)}</MetaChip>
         <MoreLink href="/tasks">All tasks</MoreLink>
       </SectionHead>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{studentTaskCards(week, today)}</div>
+      <div className={taskRow}>{studentTaskCards(week, today)}</div>
     </section>
   )
 
@@ -542,7 +545,7 @@ async function staffBoard(today: string): Promise<Board> {
         <MetaChip>{weekLabel(week.week.startsOn)}</MetaChip>
         <MoreLink href="/tasks">All tasks</MoreLink>
       </SectionHead>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={taskRow}>
         {week.summaries.map((s) => (
           <TaskCard
             key={s.task.id}

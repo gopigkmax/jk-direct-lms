@@ -98,7 +98,8 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
 
   const title = locked ? 'Not open yet' : (day.title ?? 'Topic coming soon')
   const cls = cn(
-    'flex min-w-0 flex-col rounded-2xl px-3 py-2.5 transition sm:min-h-[6.75rem] sm:p-3.5',
+    // Phones: a fixed-width tile in a swipeable row. From sm: a cell of the grid.
+    'flex w-[8.25rem] shrink-0 snap-start flex-col rounded-2xl px-3 py-2.5 transition sm:w-auto sm:min-w-0 sm:shrink sm:min-h-[6.75rem] sm:p-3.5',
     day.state === 'read' && 'bg-white ring-1 ring-[#E6E8F0] hover:ring-[#5B6BC0]/50',
     isToday && 'bg-[#14153b] text-white shadow-[0_10px_20px_-12px_rgba(20,21,59,.6)]',
     behind && 'bg-white ring-[1.5px] ring-[#E88A9A]',
@@ -258,12 +259,17 @@ export function JourneyPlan({
         {rows.map((row, r) => {
           const ex = row.length ? examAfter.get(row[row.length - 1].dayNumber) : undefined
           return (
-            <div key={r} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.15fr)]">
+            // Phones: one swipeable line per five days (the exam at its end), so the sheet is two short
+            // rows instead of a long column. From sm it is a grid again.
+            <div
+              key={r}
+              className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pt-1 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pt-0 sm:pb-0 lg:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.15fr)] [&::-webkit-scrollbar]:hidden"
+            >
               {row.map((d) => (
                 <DayCard key={d.dayNumber} day={d} startsOn={startsOn} links={links} record={records[d.dayNumber]} />
               ))}
               {ex && (
-                <div className="col-span-2 sm:col-span-3 lg:col-span-1">
+                <div className="w-[9.5rem] shrink-0 snap-start px-[7px] sm:col-span-3 sm:w-auto sm:px-0 lg:col-span-1">
                   <ExamTicket exam={ex} startsOn={startsOn} links={links} />
                 </div>
               )}
