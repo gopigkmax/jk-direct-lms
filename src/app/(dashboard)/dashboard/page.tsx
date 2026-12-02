@@ -1,5 +1,5 @@
 import { ArrowRight } from 'lucide-react'
-import { CalendarCheck, CheckCircle, ClipboardText, Fire, Megaphone, Sparkle } from '@phosphor-icons/react/dist/ssr'
+import { CheckCircle, ClipboardText, Fire, Megaphone, Sparkle } from '@phosphor-icons/react/dist/ssr'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { Hero, HeroAction, MetaChip, MoreLink, RingFigures, SHORT_NAME, SectionHead, TaskCard, TopBar, card, partOfDay, type GreetChip, type RingFigure } from '@/components/home/home-blocks'
@@ -121,7 +121,7 @@ export default async function HomePage() {
         name={name}
         part={partOfDay(now)}
         date={dateParts}
-        chips={[...board.chips, ...(exam && exam.daysLeft <= 60 ? [{ icon: CalendarCheck, tone: 'red' as const, label: exam.daysLeft === 0 ? `${exam.title} is today` : `${exam.title} in ${exam.daysLeft} ${exam.daysLeft === 1 ? 'day' : 'days'}` }] : [])]}
+        chips={board.chips}
       />
       <AgentNotes place="dashboard" label="Home" />
 
@@ -186,7 +186,7 @@ const PHOTO_CREDITS = {
 interface Board {
   hero: React.ReactNode
   figures: RingFigure[]
-  /** Live facts in the welcome band (the next exam is added for everyone). */
+  /** Live facts in the welcome band. (The next exam has its own card, not a chip.) */
   chips: GreetChip[]
   chartTitle: string
   chart: ChartSeries[]
