@@ -30,7 +30,7 @@ export default async function AdminPage() {
 
   return (
     <div className="space-y-6">
-      <ModuleHeader href="/settings" eyebrow="Configure · Access" title="People &amp; roles" back={{ href: '/settings', label: 'Configure' }} />
+      <ModuleHeader href="/settings" eyebrow="Settings · Access" title="People &amp; roles" back={{ href: '/settings', label: 'Settings' }} />
       <p className="-mt-3 text-sm text-muted-foreground">Invite-only — nobody can sign in until they’re added here. A person’s role decides what they see and change. Use <span className="font-medium text-foreground">View as</span> to see the app exactly as someone else does.</p>
 
       <AdminNav />

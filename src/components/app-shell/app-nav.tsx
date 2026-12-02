@@ -2,7 +2,7 @@
 
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Receipt, ShieldCheck as PhShieldCheck } from '@phosphor-icons/react/dist/ssr'
+import { Receipt } from '@phosphor-icons/react/dist/ssr'
 import { duo, type AppIcon } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
@@ -97,7 +97,6 @@ function Item({
   )
 }
 
-const AdminIcon = duo(PhShieldCheck)
 const OrdersIcon = duo(Receipt)
 
 /** The MetaBuilder mark as a menu icon (it draws its own colours). */
@@ -145,15 +144,11 @@ function SidebarBody({ allowed, isSuperAdmin, canSeeIntelligence, account, onNav
           ))}
         </div>
 
-        {(isSuperAdmin || canSeeIntelligence) && (
+        {/* No Admin item: People & roles is reached from Settings. */}
+        {canSeeIntelligence && (
           <div className="mt-6">
             <SectionLabel>Manage</SectionLabel>
             <div className="space-y-1">
-              {isSuperAdmin && (
-                <Item href="/admin" active={isActive(pathname, '/admin')} onNavigate={onNavigate} icon={AdminIcon} index={modules.length}>
-                  Admin
-                </Item>
-              )}
               {canSeeIntelligence && (
                 <Item
                   href="/intelligence"

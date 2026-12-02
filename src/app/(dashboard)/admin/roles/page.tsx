@@ -33,7 +33,7 @@ export default async function RolesAdminPage() {
 
   return (
     <div className="space-y-6">
-      <ModuleHeader href="/settings" eyebrow="Configure · Access" title="People &amp; roles" back={{ href: '/settings', label: 'Configure' }} />
+      <ModuleHeader href="/settings" eyebrow="Settings · Access" title="People &amp; roles" back={{ href: '/settings', label: 'Settings' }} />
       <p className="-mt-3 text-sm text-muted-foreground">A role is a set of permissions; assign roles to people on the People tab.</p>
 
       <AdminNav />
