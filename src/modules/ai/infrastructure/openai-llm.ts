@@ -2,27 +2,60 @@ import 'server-only'
 import OpenAI from 'openai'
 import { zodTextFormat } from 'openai/helpers/zod'
 import type { z } from 'zod'
+import { getBearerTokenProvider } from '@azure/identity'
 import { env } from '@/env'
+import { azureCredential } from '@/lib/azure'
 import { AiNotConfiguredError, type Llm, type LlmRequest, type LlmUsage } from '../application/ports'
 import { fileInputKind, normalizeFileType, type LlmFile } from '../domain/files'
+import { azureOpenAiBaseUrl, pickAiProvider } from '../domain/provider'
 
 /**
  * OpenAI adapter — the Responses API, with strict structured output for
  * `object()`. One client per process, created lazily so this module imports
- * fine with no key set (a call then throws AiNotConfiguredError → 503).
+ * fine with nothing set (a call then throws AiNotConfiguredError → 503).
  *
- * `store: false`: client data is not retained on OpenAI's side for later
- * retrieval. The model is OPENAI_MODEL (per-call override via `request.model`).
+ * Two services speak this same API (domain/provider.ts picks):
+ *   - Azure OpenAI (AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_DEPLOYMENT): signed in
+ *     with Entra ID — the SDK asks for a fresh token as needed, no key. The
+ *     model is the DEPLOYMENT name.
+ *   - OpenAI (OPENAI_API_KEY): the model is OPENAI_MODEL.
+ * Per-call override via `request.model`.
+ *
+ * `store: false`: client data is not retained by the provider for later retrieval.
  */
+const provider = () =>
+  pickAiProvider({
+    azureEndpoint: env.AZURE_OPENAI_ENDPOINT,
+    azureDeployment: env.AZURE_OPENAI_DEPLOYMENT,
+    openAiKey: env.OPENAI_API_KEY,
+  })
+
+// Reading a multi-page scanned PDF can take a minute; allow more than the default.
+const CLIENT_OPTIONS = { timeout: 180_000, maxRetries: 1 } as const
+
 let client: OpenAI | null = null
 function getClient(): OpenAI {
-  if (!env.OPENAI_API_KEY) throw new AiNotConfiguredError()
-  // Reading a multi-page scanned PDF can take a minute; allow more than the default.
-  if (!client) client = new OpenAI({ apiKey: env.OPENAI_API_KEY, timeout: 180_000, maxRetries: 1 })
-  return client
+  if (client) return client
+  switch (provider()) {
+    case 'azure':
+      client = new OpenAI({
+        baseURL: azureOpenAiBaseUrl(env.AZURE_OPENAI_ENDPOINT!),
+        apiKey: getBearerTokenProvider(azureCredential(), 'https://cognitiveservices.azure.com/.default'),
+        ...CLIENT_OPTIONS,
+      })
+      return client
+    case 'openai':
+      client = new OpenAI({ apiKey: env.OPENAI_API_KEY, ...CLIENT_OPTIONS })
+      return client
+    case 'none':
+      throw new AiNotConfiguredError()
+  }
 }
 
-export const aiConfigured = (): boolean => Boolean(env.OPENAI_API_KEY)
+export const aiConfigured = (): boolean => provider() !== 'none'
+
+/** The model when a call names none: the Azure deployment, else OPENAI_MODEL. */
+const defaultModelName = (): string => (provider() === 'azure' ? env.AZURE_OPENAI_DEPLOYMENT! : env.OPENAI_MODEL)
 
 function fileContent(file: LlmFile) {
   const type = normalizeFileType(file.contentType, file.fileName)
@@ -60,7 +93,7 @@ export class OpenAiLlm implements Llm {
   constructor(private readonly defaultModel?: string) {}
 
   private model(request: LlmRequest): string {
-    return request.model ?? this.defaultModel ?? env.OPENAI_MODEL
+    return request.model ?? this.defaultModel ?? defaultModelName()
   }
 
   async text(request: LlmRequest) {

@@ -67,7 +67,7 @@ export function BulkNotesUploader({ programmeId, firstEmptyDay }: { programmeId:
       const gen = await api(`/api/smart-topics/programmes/${programmeId}/days/${r.day}/generate`, {})
       if (!gen.ok) {
         // The notes are saved; only the AI step failed. Say so, and keep going.
-        patch(r.id, { status: 'error', note: `Uploaded, but not read: ${gen.error === NOT_SET_UP ? 'AI is not set up yet (OPENAI_API_KEY is missing in .env).' : gen.error}` })
+        patch(r.id, { status: 'error', note: `Uploaded, but not read: ${gen.error === NOT_SET_UP ? 'AI is not set up yet (no Azure OpenAI or OpenAI key is configured).' : gen.error}` })
         return
       }
       const g = gen.data as { title: string; keyFacts: number; questions: number; source?: string }

@@ -52,6 +52,22 @@ export const env = createEnv({
     OPENAI_API_KEY: z.string().optional(),
     OPENAI_MODEL: z.string().default('gpt-5.5'),
 
+    // ── Azure (optional) — files in Blob Storage and AI on Azure OpenAI, signed in
+    // with Microsoft Entra ID (DefaultAzureCredential), never with account keys.
+    // When set, Azure is used instead of S3_* / OPENAI_API_KEY. Setup: docs/azure-setup.md.
+    // The app's identity outside Azure (Railway): an app registration. The Azure SDK
+    // reads these three itself; inside Azure a managed identity replaces them.
+    AZURE_TENANT_ID: z.string().optional(),
+    AZURE_CLIENT_ID: z.string().optional(),
+    AZURE_CLIENT_SECRET: z.string().optional(),
+    // Blob Storage: the account NAME (not a URL) and a private container.
+    AZURE_STORAGE_ACCOUNT: z.string().regex(/^[a-z0-9]{3,24}$/, 'a storage account name: 3–24 lowercase letters/digits').optional(),
+    AZURE_STORAGE_CONTAINER: z.string().default('uploads'),
+    // Azure OpenAI: the resource endpoint (https://<name>.openai.azure.com) and the
+    // DEPLOYMENT name, which stands in for the model name.
+    AZURE_OPENAI_ENDPOINT: z.string().url().optional(),
+    AZURE_OPENAI_DEPLOYMENT: z.string().optional(),
+
     // ── Web push (src/modules/push). Generate the pair once per app with
     // `npx web-push generate-vapid-keys`; rotating it orphans every device's
     // subscription. SUBJECT is a contact the push services can reach.
@@ -101,6 +117,13 @@ export const env = createEnv({
     S3_SECRET_ACCESS_KEY: process.env.S3_SECRET_ACCESS_KEY,
     S3_ENDPOINT: process.env.S3_ENDPOINT,
     OPENAI_API_KEY: process.env.OPENAI_API_KEY,
+    AZURE_TENANT_ID: process.env.AZURE_TENANT_ID,
+    AZURE_CLIENT_ID: process.env.AZURE_CLIENT_ID,
+    AZURE_CLIENT_SECRET: process.env.AZURE_CLIENT_SECRET,
+    AZURE_STORAGE_ACCOUNT: process.env.AZURE_STORAGE_ACCOUNT,
+    AZURE_STORAGE_CONTAINER: process.env.AZURE_STORAGE_CONTAINER,
+    AZURE_OPENAI_ENDPOINT: process.env.AZURE_OPENAI_ENDPOINT,
+    AZURE_OPENAI_DEPLOYMENT: process.env.AZURE_OPENAI_DEPLOYMENT,
     OPENAI_MODEL: process.env.OPENAI_MODEL,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,

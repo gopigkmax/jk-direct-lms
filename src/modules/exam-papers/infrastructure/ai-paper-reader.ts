@@ -7,7 +7,7 @@ import type { PaperFileLoader, PaperReader } from '../application/ports'
 import type { QuestionPaperReader } from '../application/question-paper'
 import { ReadPaperSchema, readPaperSystemPrompt, readQuestionPaperSystemPrompt } from '../domain/paper-reading'
 
-/** The AI copies a question paper's questions out of its file. Without OPENAI_API_KEY it throws AiNotConfiguredError (→ 503). */
+/** The AI copies a question paper's questions out of its file. With no AI configured it throws AiNotConfiguredError (→ 503). */
 export const aiPaperReader: PaperReader = {
   async read({ examName, year, file }, actorId) {
     const { data } = await askForObject(

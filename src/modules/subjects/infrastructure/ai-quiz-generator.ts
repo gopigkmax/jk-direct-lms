@@ -6,7 +6,7 @@ import { loadLlmFile } from '@/modules/mentorship/infrastructure/notes-files'
 import type { NoteFileLoader, QuizGenerator } from '../application/ports'
 import { GeneratedQuizSchema, normalizeGeneratedQuestions, quizSystemPrompt, quizUserPrompt } from '../domain/quiz-generation'
 
-/** The AI writes quiz questions from a note. Without OPENAI_API_KEY it throws AiNotConfiguredError (→ 503). */
+/** The AI writes quiz questions from a note. With no AI configured it throws AiNotConfiguredError (→ 503). */
 export const aiQuizGenerator: QuizGenerator = {
   async generate({ subjectName, noteTitle, body, file, request, avoid }, actorId) {
     const { data } = await askForObject(

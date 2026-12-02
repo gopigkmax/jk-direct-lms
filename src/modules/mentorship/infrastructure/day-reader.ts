@@ -11,7 +11,7 @@ export const offlineDayReader: DayContentReader = {
   },
 }
 
-/** The AI reads the notes when OPENAI_API_KEY is set; until then the offline reader names the day. */
+/** The AI reads the notes when AI is configured (Azure OpenAI or OpenAI); until then the offline reader names the day. */
 export const dayReader: DayContentReader = {
   read: (file, actorId) => (aiConfigured() ? aiDayReader.read(file, actorId) : offlineDayReader.read(file, actorId)),
 }
