@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Check, Lock, NotebookPen, Timer, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -119,7 +119,7 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
   )
   if (locked) return <div className={cls}>{body}</div>
   return (
-    <Link href={`${links.dayBase}/${day.dayNumber}${links.daySuffix}`} className={cls}>
+    <Link href={`${links.dayBase}/${day.dayNumber}${links.daySuffix}`} className={cls} data-today={isToday || undefined}>
       {body}
     </Link>
   )
@@ -217,6 +217,14 @@ export function JourneyPlan({
   const links: Links = { currentDay, dayBase, daySuffix, examBase, examSuffix, director }
   const blocks = Math.ceil(PROGRAMME_DAYS / BLOCK)
   const [block, setBlock] = useState(() => Math.min(blocks - 1, Math.max(0, Math.floor((currentDay - 1) / BLOCK))))
+  const panel = useRef<HTMLDivElement>(null)
+  // Phones: a row swipes sideways, so bring today's card into it (only the row moves, never the page).
+  useEffect(() => {
+    const card = panel.current?.querySelector<HTMLElement>('[data-today]')
+    const row = card?.parentElement
+    if (!card || !row || row.scrollWidth <= row.clientWidth) return
+    row.scrollLeft = card.offsetLeft - row.offsetLeft - 4
+  }, [block])
   const first = block * BLOCK + 1
   const examAfter = new Map(exams.map((e) => [e.slot.dayNumber, e]))
   const rows = [0, 1].map((r) => days.filter((d) => d.dayNumber >= first + r * FIVE && d.dayNumber < first + (r + 1) * FIVE))
@@ -255,7 +263,7 @@ export function JourneyPlan({
         })}
       </div>
 
-      <div role="tabpanel" className="space-y-3">
+      <div ref={panel} role="tabpanel" className="space-y-3">
         {rows.map((row, r) => {
           const ex = row.length ? examAfter.get(row[row.length - 1].dayNumber) : undefined
           return (
