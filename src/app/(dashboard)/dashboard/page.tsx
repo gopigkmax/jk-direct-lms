@@ -1,8 +1,8 @@
 import { ArrowRight } from 'lucide-react'
-import { CheckCircle, ClipboardText, Fire, Megaphone, Sparkle } from '@phosphor-icons/react/dist/ssr'
+import { ClipboardText, Megaphone } from '@phosphor-icons/react/dist/ssr'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
-import { Hero, HeroAction, MetaChip, MoreLink, RingFigures, SHORT_NAME, SectionHead, TaskCard, TopBar, card, partOfDay, type GreetChip, type RingFigure } from '@/components/home/home-blocks'
+import { Hero, HeroAction, MetaChip, MoreLink, RingFigures, SHORT_NAME, SectionHead, TaskCard, TopBar, card, partOfDay, type RingFigure } from '@/components/home/home-blocks'
 import { cn } from '@/lib/utils'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -121,7 +121,6 @@ export default async function HomePage() {
         name={name}
         part={partOfDay(now)}
         date={dateParts}
-        chips={board.chips}
       />
       <AgentNotes place="dashboard" label="Home" />
 
@@ -186,8 +185,6 @@ const PHOTO_CREDITS = {
 interface Board {
   hero: React.ReactNode
   figures: RingFigure[]
-  /** Live facts in the welcome band. (The next exam has its own card, not a chip.) */
-  chips: GreetChip[]
   chartTitle: string
   chart: ChartSeries[]
   /** This week's tasks section. */
@@ -212,7 +209,6 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
     return {
       hero: waitingHero,
       figures: [],
-      chips: [],
       chartTitle: 'Your statistics',
       chart: [],
       tasks: null,
@@ -251,13 +247,6 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
 
   const accuracy = a?.quickCheckPct != null ? Math.round(a.quickCheckPct) : null
   const streak = started?.streak ?? 0
-  const chips: GreetChip[] = []
-  if (streak > 0) chips.push({ icon: Fire, tone: 'orange', label: `${streak}-day streak` })
-  if (started) chips.push(started.doneToday ? { icon: CheckCircle, tone: 'green', label: "Today's topic done" } : { icon: Sparkle, tone: 'blue', label: "Today's topic is waiting" })
-  if (week) {
-    const left = week.cards.filter((c) => c.mark === 'open').length
-    chips.push(left ? { icon: ClipboardText, tone: 'violet', label: `${left} ${left === 1 ? 'task' : 'tasks'} left this week` } : { icon: ClipboardText, tone: 'green', label: 'All tasks done this week' })
-  }
   const figures: RingFigure[] = [
     {
       value: started?.readCount ?? 0,
@@ -341,7 +330,7 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
     </section>
   )
 
-  return { hero, figures, chips, chartTitle: 'Your statistics', chart, tasks }
+  return { hero, figures, chartTitle: 'Your statistics', chart, tasks }
 }
 
 function analysisOf(j: Journey): Analysis {
@@ -562,14 +551,10 @@ async function staffBoard(today: string): Promise<Board> {
     </section>
   )
 
-  const chips: GreetChip[] = []
-  if (toCheck > 0) chips.push({ icon: ClipboardText, tone: 'violet', label: `${toCheck} ${toCheck === 1 ? 'paper' : 'papers'} to check` })
-  if (cls.started > 0) chips.push({ icon: CheckCircle, tone: 'green', label: `${cls.doneToday}/${cls.started} finished today's topic` })
 
   return {
     hero,
     figures,
-    chips,
     chartTitle: 'Class statistics',
     chart,
     tasks: tasksSection,
