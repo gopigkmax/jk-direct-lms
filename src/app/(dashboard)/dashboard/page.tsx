@@ -16,7 +16,6 @@ import { syncExamProgramme } from '@/modules/updates/application/exam-programme'
 import { programmeDeps } from '@/modules/updates/infrastructure/psc-exam-programme'
 import type { NewsItemEntity } from '@/modules/updates/domain/updates'
 import { StatsChart, type ChartSeries } from '@/components/home/stats-chart'
-import { ClassStudents, type StudentRow } from '@/components/home/class-students'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getJourney, listProgrammes, listStudentAnalyses, percent, type Journey } from '@/modules/mentorship/application/use-cases'
 import { analyse, type Analysis } from '@/modules/mentorship/domain/analysis'
@@ -145,7 +144,6 @@ export default async function HomePage() {
             </SectionHead>
             {board.hero}
           </section>
-          {board.students && <div className={cn('order-7 min-w-0', reset)}>{board.students}</div>}
         </div>
 
         {/* Side column */}
@@ -189,8 +187,6 @@ interface Board {
   chart: ChartSeries[]
   /** This week's tasks section. */
   tasks: React.ReactNode
-  /** Staff only: the student list. */
-  students?: React.ReactNode
 }
 
 /** The week's task cards: one swipeable row on phones (instead of a tall 2×2 block), four across from md. */
@@ -502,32 +498,6 @@ async function staffBoard(today: string): Promise<Board> {
     },
   ]
 
-  // One row per student: the task list's students, plus anyone in Smart Topics who isn't on it.
-  const byUser = new Map(analyses.map((x) => [x.appUserId, x]))
-  const people = [
-    ...tasks.students.map((p) => ({
-      id: p.id,
-      name: p.name?.trim() || p.email,
-    })),
-    ...analyses.filter((x) => !tasks.students.some((p) => p.id === x.appUserId)).map((x) => ({ id: x.appUserId, name: x.name })),
-  ]
-  const rows: StudentRow[] = people
-    .map((p) => {
-      const an = byUser.get(p.id)?.analysis
-      const begun = !!an && an.elapsed > 0
-      return {
-        id: p.id,
-        name: p.name,
-        topic: !begun ? ('none' as const) : an.recent.at(-1)?.mark === 'done' ? ('done' as const) : ('pending' as const),
-        attendancePct: begun ? an.attendancePct : null,
-        score: begun ? an.score : null,
-        band: begun ? an.band : null,
-        tasksDone: tasks.thisWeekByStudent[p.id] ?? 0,
-        tasksTotal: taskCount,
-      }
-    })
-    .sort((x, y) => x.name.localeCompare(y.name))
-
   const tasksSection = week && (
     <section>
       <SectionHead title="This week's tasks">
@@ -558,6 +528,5 @@ async function staffBoard(today: string): Promise<Board> {
     chartTitle: 'Class statistics',
     chart,
     tasks: tasksSection,
-    students: <ClassStudents rows={rows} />,
   }
 }

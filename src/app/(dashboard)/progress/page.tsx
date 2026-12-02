@@ -3,6 +3,7 @@ import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { Board, DateCard, Figure, ModuleHeader, SectionTitle, card } from '@/components/app-shell/module-ui'
+import { ProgressTabs } from '@/components/progress/progress-tabs'
 import { GROUP_LOOK } from '@/components/subjects/look'
 import { cn } from '@/lib/utils'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
@@ -94,6 +95,7 @@ export default async function ProgressPage() {
   return (
     <div>
       <ModuleHeader href="/progress" title="My progress" right={<DateCard date={new Date()} tone="teal" sub={analysis?.score != null ? `Overall ${Math.round(analysis.score)} / 100` : 'Results so far'} />} />
+      <ProgressTabs active="mine" />
       <AgentNotes place="progress" label="Progress" permission="progress:view" />
       <Board side={side}>
         <section className={cn(card, 'p-5')}>
