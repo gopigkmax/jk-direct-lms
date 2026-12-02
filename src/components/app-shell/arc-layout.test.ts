@@ -17,6 +17,16 @@ describe('the phone dial', () => {
     expect([s.get('/purchases/admin'), s.get('/progress'), s.get('/settings')]).toEqual([-2, 2, -3])
   })
 
+  it('spreads five items evenly: two on each side of Home, mirror images', () => {
+    const s = arcSlots(['/dashboard', '/smart-topics', '/tasks', '/purchases/admin', '/progress'])
+    expect([...s.values()].sort((a, b) => a - b)).toEqual([-2, -1, 0, 1, 2])
+    const step = slotStep(s.values())
+    const left = slotPoint(-2, step, 140)
+    const right = slotPoint(2, step, 140)
+    expect(left.x).toBeCloseTo(-right.x)
+    expect(left.y).toBeCloseTo(right.y)
+  })
+
   it('keeps Home centred when someone cannot see Tasks', () => {
     const s = arcSlots(['/dashboard', '/smart-topics', '/progress'])
     expect(s.get('/dashboard')).toBe(0)
