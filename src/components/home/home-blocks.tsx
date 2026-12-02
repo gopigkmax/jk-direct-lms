@@ -272,9 +272,9 @@ export function TaskCard({ href, kind, title, status, statusTone = 'plain', prog
   const look = TASK_LOOK[kind]
   const tone = { plain: 'text-muted-foreground', good: 'text-[#16825d]', bad: 'text-[#c2412d]', warn: 'text-[#a86a00]' }[statusTone]
   return (
-    <Link href={href} className={cn(card, 'group flex flex-col overflow-hidden p-2 transition hover:-translate-y-0.5 hover:ring-[#14153b]/20')}>
-      <span className={cn('relative flex h-24 items-center justify-center rounded-xl bg-gradient-to-br', look.top)}>
-        <TaskArt kind={kind} className="size-16 drop-shadow-[0_6px_8px_rgba(20,21,59,0.18)] transition group-hover:scale-105" />
+    <Link href={href} className={cn(card, 'group flex w-[10.5rem] shrink-0 snap-start flex-col overflow-hidden p-2 transition hover:-translate-y-0.5 hover:ring-[#14153b]/20 md:w-auto md:shrink')}>
+      <span className={cn('relative flex h-20 items-center justify-center rounded-xl bg-gradient-to-br md:h-24', look.top)}>
+        <TaskArt kind={kind} className="size-14 md:size-16 drop-shadow-[0_6px_8px_rgba(20,21,59,0.18)] transition group-hover:scale-105" />
         {mark === 'done' && <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-[#16825d] text-xs font-black text-white ring-2 ring-white">✓</span>}
         {mark === 'missed' && <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-[#e0533d] text-xs font-black text-white ring-2 ring-white">✕</span>}
         {badge && <span className="absolute top-2 right-2 rounded-full bg-[#f2b705] px-2 py-0.5 text-[10px] font-extrabold text-[#14153b]">{badge}</span>}

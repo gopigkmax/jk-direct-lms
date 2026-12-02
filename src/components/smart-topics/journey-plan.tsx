@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { Check, Lock, NotebookPen, Timer, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -98,7 +98,8 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
 
   const title = locked ? 'Not open yet' : (day.title ?? 'Topic coming soon')
   const cls = cn(
-    'flex min-w-0 flex-col rounded-2xl px-3 py-2.5 transition sm:min-h-[6.75rem] sm:p-3.5',
+    // Phones: a fixed-width tile in a swipeable row. From sm: a cell of the grid.
+    'flex w-[8.25rem] shrink-0 snap-start flex-col rounded-2xl px-3 py-2.5 transition sm:w-auto sm:min-w-0 sm:shrink sm:min-h-[6.75rem] sm:p-3.5',
     day.state === 'read' && 'bg-white ring-1 ring-[#E6E8F0] hover:ring-[#5B6BC0]/50',
     isToday && 'bg-[#14153b] text-white shadow-[0_10px_20px_-12px_rgba(20,21,59,.6)]',
     behind && 'bg-white ring-[1.5px] ring-[#E88A9A]',
@@ -118,7 +119,7 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
   )
   if (locked) return <div className={cls}>{body}</div>
   return (
-    <Link href={`${links.dayBase}/${day.dayNumber}${links.daySuffix}`} className={cls}>
+    <Link href={`${links.dayBase}/${day.dayNumber}${links.daySuffix}`} className={cls} data-today={isToday || undefined}>
       {body}
     </Link>
   )
@@ -216,6 +217,14 @@ export function JourneyPlan({
   const links: Links = { currentDay, dayBase, daySuffix, examBase, examSuffix, director }
   const blocks = Math.ceil(PROGRAMME_DAYS / BLOCK)
   const [block, setBlock] = useState(() => Math.min(blocks - 1, Math.max(0, Math.floor((currentDay - 1) / BLOCK))))
+  const panel = useRef<HTMLDivElement>(null)
+  // Phones: a row swipes sideways, so bring today's card into it (only the row moves, never the page).
+  useEffect(() => {
+    const card = panel.current?.querySelector<HTMLElement>('[data-today]')
+    const row = card?.parentElement
+    if (!card || !row || row.scrollWidth <= row.clientWidth) return
+    row.scrollLeft = card.offsetLeft - row.offsetLeft - 4
+  }, [block])
   const first = block * BLOCK + 1
   const examAfter = new Map(exams.map((e) => [e.slot.dayNumber, e]))
   const rows = [0, 1].map((r) => days.filter((d) => d.dayNumber >= first + r * FIVE && d.dayNumber < first + (r + 1) * FIVE))
@@ -254,16 +263,21 @@ export function JourneyPlan({
         })}
       </div>
 
-      <div role="tabpanel" className="space-y-3">
+      <div ref={panel} role="tabpanel" className="space-y-3">
         {rows.map((row, r) => {
           const ex = row.length ? examAfter.get(row[row.length - 1].dayNumber) : undefined
           return (
-            <div key={r} className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 sm:gap-3 lg:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.15fr)]">
+            // Phones: one swipeable line per five days (the exam at its end), so the sheet is two short
+            // rows instead of a long column. From sm it is a grid again.
+            <div
+              key={r}
+              className="-mx-1 flex snap-x snap-mandatory gap-2 overflow-x-auto px-1 pt-1 pb-2 [scrollbar-width:none] sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-3 sm:overflow-visible sm:px-0 sm:pt-0 sm:pb-0 lg:grid-cols-[repeat(5,minmax(0,1fr))_minmax(0,1.15fr)] [&::-webkit-scrollbar]:hidden"
+            >
               {row.map((d) => (
                 <DayCard key={d.dayNumber} day={d} startsOn={startsOn} links={links} record={records[d.dayNumber]} />
               ))}
               {ex && (
-                <div className="col-span-2 sm:col-span-3 lg:col-span-1">
+                <div className="w-[9.5rem] shrink-0 snap-start px-[7px] sm:col-span-3 sm:w-auto sm:px-0 lg:col-span-1">
                   <ExamTicket exam={ex} startsOn={startsOn} links={links} />
                 </div>
               )}
