@@ -7,7 +7,7 @@ import { duo, type AppIcon } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
 import { useUnreadNotes } from '@/modules/intel/client/use-notes'
-import { AccountMenu } from '@/components/account-menu'
+import { AccountPanel } from './account-panel'
 import { MODULES, activeModuleHref } from './modules'
 
 interface NavProps {
@@ -184,9 +184,10 @@ export function Sidebar(props: NavProps) {
 
 /**
  * Phones and tablets (< lg): a slim navy top bar with the brand, where you are, and the account
- * button. The menu itself is the arc at the bottom of the screen (./arc-menu.tsx).
+ * button, which opens the app's own account panel (with Settings). The menu itself is the arc at the
+ * bottom of the screen (./arc-menu.tsx).
  */
-export function MobileBar() {
+export function MobileBar({ name, email, canOpenSettings }: { name: string; email: string; canOpenSettings: boolean }) {
   const pathname = usePathname()
   const current = MODULES.find((m) => m.href === activeModuleHref(pathname))
   return (
@@ -201,9 +202,7 @@ export function MobileBar() {
         {current && current.href !== '/dashboard' && (
           <span className="hidden max-w-[9rem] truncate rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/85 min-[400px]:inline-block">{pathname.startsWith('/purchases/admin') ? 'Orders' : current.label}</span>
         )}
-        <span className="flex size-9 items-center justify-center rounded-full ring-2 ring-[#f2b705]/50">
-          <AccountMenu />
-        </span>
+        <AccountPanel name={name} email={email} canOpenSettings={canOpenSettings} />
       </div>
     </header>
   )

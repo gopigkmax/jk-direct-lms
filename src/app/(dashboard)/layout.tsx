@@ -61,7 +61,7 @@ export default async function DashboardLayout({
     <div className="min-h-screen"style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
       {viewAs && <ViewAsBar {...viewAs} />}
       <Sidebar {...nav} />
-      <MobileBar />
+      <MobileBar name={session.user?.name ?? ''} email={session.email ?? ''} canOpenSettings={nav.allowed.includes('/settings')} />
       <div className="lg:pl-64">
         {/* Below lg the arc menu sits at the bottom centre: leave room so it never covers the last thing on a page. */}
         <main className="app-ui pt-6 pb-24 sm:pt-8 lg:pb-10">

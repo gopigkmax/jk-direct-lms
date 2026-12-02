@@ -79,8 +79,9 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
     setPointed(null)
   }
 
+  // Settings isn't on the dial: on phones it's in the account panel (top right).
   const items: ArcItem[] = [
-    ...MODULES.filter((m) => allowed.includes(m.href)).map((m) => (m.href === '/purchases' && isSuperAdmin ? { ...m, href: '/purchases/admin', label: 'Orders', blurb: 'Orders received', icon: OrdersIcon } : m)),
+    ...MODULES.filter((m) => allowed.includes(m.href) && m.href !== '/settings').map((m) => (m.href === '/purchases' && isSuperAdmin ? { ...m, href: '/purchases/admin', label: 'Orders', blurb: 'Orders received', icon: OrdersIcon } : m)),
   ]
   // Home in the centre, Smart Topics left of it, Tasks right of it, the rest outward (./arc-layout.ts).
   const slots = arcSlots(items.map((i) => i.href))
