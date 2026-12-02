@@ -2,8 +2,8 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { usePathname, useSearchParams } from 'next/navigation'
-import { Plus, X } from 'lucide-react'
-import { IntelApiError, intelApi, notesChanged, reportPlace, type NoteView } from '@/modules/intel/client/intel-client'
+import { X } from 'lucide-react'
+import { intelApi, notesChanged, reportPlace, type NoteView } from '@/modules/intel/client/intel-client'
 import { useNotes } from '@/modules/intel/client/use-notes'
 import { AgentMark, NoteCard } from './note-card'
 
@@ -117,7 +117,7 @@ export function AgentNotes({
   // Drawn (so the widget counts it as on screen) but visually hidden and out of the layout.
   const marker = <span aria-hidden className="sr-only" data-mb-place={place} data-mb-place-id={id ?? ''} data-mb-place-label={label} />
   return isRecord ? (
-    <RecordNotes place={place} id={id!} label={label} marker={marker} />
+    <RecordNotes place={place} id={id!} marker={marker} />
   ) : (
     <PageStrip place={place} label={label} marker={marker} />
   )
@@ -195,62 +195,23 @@ function NotesSheet({ title, onClose, children }: { title: string; onClose: () =
   )
 }
 
-function RecordNotes({ place, id, label, marker }: { place: string; id: string; label: string; marker: ReactNode }) {
+function RecordNotes({ place, id, marker }: { place: string; id: string; marker: ReactNode }) {
   const { notes } = useNotes(place, id)
   const wanted = useWantedNote()
   const [toast, setToast] = useToast()
-  const [asks, setAsks] = useState<{ text: string; done_for: string[]; times: number }[] | null>(null)
-  const [asking, setAsking] = useState(false)
   useMarkRead(notes, true)
-  const empty = notes !== null && notes.length === 0
-  useEffect(() => {
-    if (!empty || asks) return
-    intelApi.asks(place).then(setAsks).catch(() => setAsks([]))
-  }, [empty, asks, place])
-  const ask = async (text: string) => {
-    setAsking(true)
-    try {
-      await intelApi.ask({ place, record_id: id, record_label: label, text })
-      setToast('Asked. You can leave — you’ll get a notification when it’s ready.')
-      notesChanged()
-    } catch (e) {
-      setToast(e instanceof IntelApiError ? e.message : 'That did not work. Try again in a moment.')
-    } finally {
-      setAsking(false)
-    }
-  }
+  // Nothing on screen until there is a note: no empty "Notes from MetaBuilder" heading on a page.
+  if (!notes || notes.length === 0) return <div className="contents">{marker}</div>
   return (
     <section className="space-y-2">
       {marker}
       <div className="flex items-baseline justify-between gap-2">
         <h3 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide text-muted-foreground"><AgentMark size={14} /> Notes from MetaBuilder</h3>
-        {notes && notes.length > 0 && <span className="text-[11px] text-muted-foreground">{notes.length}</span>}
+        <span className="text-[11px] text-muted-foreground">{notes.length}</span>
       </div>
-      {(notes ?? []).map((n) => (
+      {notes.map((n) => (
         <NoteCard key={n.id} view={n} highlight={wanted === n.id} onToast={setToast} />
       ))}
-      {empty && (
-        <div className="space-y-2">
-          <p className="text-xs text-muted-foreground">
-            No notes on {label} yet. {(asks ?? []).length > 0 ? 'Asks the team made for others — one tap does the same here.' : 'Ask the agent anything about it in the chat.'}
-          </p>
-          {(asks ?? []).slice(0, 3).map((s) => (
-            <button
-              key={s.text}
-              type="button"
-              disabled={asking}
-              onClick={() => void ask(s.text)}
-              className="flex min-h-[44px] w-full items-center gap-2 rounded-lg border border-dashed border-primary/40 bg-primary/5 px-3 text-left text-[13px] text-primary hover:bg-primary/10 disabled:opacity-60"
-            >
-              <Plus size={14} className="shrink-0" />
-              <span className="min-w-0 flex-1">{s.text}</span>
-              <span className="shrink-0 text-[11px] text-muted-foreground">
-                {s.done_for.length > 0 ? `done for ${s.done_for[0]}${s.done_for.length > 1 ? ` +${s.done_for.length - 1}` : ''}` : s.times > 1 ? `asked ${s.times}×` : 'asked before'}
-              </span>
-            </button>
-          ))}
-        </div>
-      )}
       <Toast text={toast} />
     </section>
   )
