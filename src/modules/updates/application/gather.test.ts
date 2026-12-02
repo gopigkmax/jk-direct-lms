@@ -21,7 +21,7 @@ function fakeRepo() {
     finishSource: async (id, r) => void (finished[id] = r),
     unseen: async (urls) => urls.filter((u) => !seen.has(u)),
     markSeen: async (urls) => urls.forEach((u) => seen.add(u)),
-    addDrafts: async (d) => void drafts.push(...d),
+    publishStories: async (d) => void drafts.push(...d),
     listPending: async () => [...pending.values()],
     findPending: async (id) => pending.get(id) ?? null,
     publishDraft: async (id) => pending.delete(id),

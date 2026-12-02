@@ -15,6 +15,8 @@ export interface UpdatesRepository {
   /** Exams from `from` onwards, soonest first. */
   listExamDates(from: string): Promise<ExamDateEntity[]>
   addExamDate(data: Omit<ExamDateEntity, 'id'> & { createdById: string | null }): Promise<ExamDateEntity>
+  /** Replace the dates `source` filled in between `from` and `to` (inclusive) with `days`. Never touches staff's own. */
+  replaceSourcedExamDates(source: string, from: string, to: string, days: Array<Omit<ExamDateEntity, 'id'>>): Promise<void>
   deleteExamDate(id: string): Promise<boolean>
 }
 

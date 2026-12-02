@@ -12,13 +12,15 @@ import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
 
 /**
  * Edit one day: its handwritten notes, then its topic and key facts. The quick-check questions the AI wrote
- * are tucked in a collapsed section. Back goes to the day itself (and from there to the home screen).
+ * are tucked in a collapsed section. Back goes where the director came from: Configure's 90-day sheet
+ * (`?from=configure`), or else the day itself.
  */
-export default async function EditDayPage({ params }: { params: Promise<{ id: string; n: string }> }) {
+export default async function EditDayPage({ params, searchParams }: { params: Promise<{ id: string; n: string }>; searchParams: Promise<{ from?: string }> }) {
   const session = await getAccessSession()
   if (!session || !sessionCan(session, 'smart-topic:manage')) return <NotInYourRole what="managing Smart Topics" />
   const { id, n } = await params
   const dayNumber = Number(n)
+  const fromConfigure = (await searchParams).from === 'configure'
   if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) notFound()
   const programme = await programmeRepository.findProgramme(id)
   if (!programme) notFound()
@@ -30,7 +32,7 @@ export default async function EditDayPage({ params }: { params: Promise<{ id: st
   return (
     <div className="mx-auto max-w-2xl space-y-8">
       <div>
-        <BackBar href={`/smart-topics/${id}/day/${dayNumber}`} label={`Day ${dayNumber}`} />
+        <BackBar href={fromConfigure ? `/smart-topics/${id}/configure?tab=notes` : `/smart-topics/${id}/day/${dayNumber}`} label={fromConfigure ? 'The 90 days' : `Day ${dayNumber}`} />
         <h1 className="mt-2 text-3xl font-bold tracking-tight">Edit day {dayNumber}</h1>
         {named && <p className="mt-1 text-muted-foreground">{day.title}</p>}
       </div>

@@ -1,16 +1,17 @@
 import { prisma } from '@/lib/db'
 import type { UpdatesRepository } from '../application/use-cases'
-import type { NewsItemEntity, NewsKind } from '../domain/updates'
+import type { ExamDateEntity, NewsItemEntity, NewsKind } from '../domain/updates'
+import { RETIRED_SOURCE_PREFIXES } from '../domain/gather'
 
-const newsSelect = { id: true, kind: true, category: true, title: true, summary: true, link: true, publishedAt: true } as const
+const newsSelect = { id: true, kind: true, category: true, title: true, summary: true, link: true, publishedAt: true, source: true } as const
 const toNews = (r: Omit<NewsItemEntity, 'kind'> & { kind: string }): NewsItemEntity => ({ ...r, kind: r.kind === 'psc' ? 'psc' : 'affairs' })
 const examSelect = { id: true, title: true, place: true, examOn: true, note: true } as const
 
 /** The only place in the updates module that knows about Prisma. */
 export class PrismaUpdatesRepository implements UpdatesRepository {
   async listNews(kind: NewsKind, limit: number) {
-    // Only published stories — gathered drafts wait in the review panel.
-    const rows = await prisma.newsItem.findMany({ where: { kind, status: 'published' }, orderBy: { publishedAt: 'desc' }, take: limit, select: newsSelect })
+    // Only published stories, and none from a source we stopped using (see domain/gather SOURCES).
+    const rows = await prisma.newsItem.findMany({ where: { kind, status: 'published', OR: [{ source: null }, { AND: RETIRED_SOURCE_PREFIXES.map((p) => ({ NOT: { source: { startsWith: p } } })) }] }, orderBy: { publishedAt: 'desc' }, take: limit, select: newsSelect })
     return rows.map(toNews)
   }
 
@@ -29,6 +30,14 @@ export class PrismaUpdatesRepository implements UpdatesRepository {
 
   addExamDate(data: { title: string; place: string | null; examOn: string; note: string | null; createdById: string | null }) {
     return prisma.examDate.create({ data, select: examSelect })
+  }
+
+  async replaceSourcedExamDates(source: string, from: string, to: string, days: Array<Omit<ExamDateEntity, 'id'>>) {
+    // One transaction: Home never sees the calendar half-replaced. Staff's own dates (source null) are never touched.
+    await prisma.$transaction([
+      prisma.examDate.deleteMany({ where: { source, examOn: { gte: from, lte: to } } }),
+      prisma.examDate.createMany({ data: days.map((d) => ({ ...d, source })) }),
+    ])
   }
 
   async deleteExamDate(id: string) {

@@ -46,6 +46,8 @@ export interface Analysis {
   elapsed: number
   attended: number
   missed: number
+  /** The missed day numbers, oldest first (date passed, never saved). */
+  missedDays: number[]
   /** Finished ÷ elapsed, 0–100; null before day 1. */
   attendancePct: number | null
   /** Right answers ÷ questions over every quick check taken, 0–100; null if none. */
@@ -87,10 +89,10 @@ export function analyse({ currentDay, days, exams }: { currentDay: number; days:
   const isDone = (n: number) => byDay.get(n)?.done ?? false
 
   let attended = 0
-  let missed = 0
+  const missedList: number[] = []
   for (let n = 1; n <= elapsed; n++) {
     if (isDone(n)) attended++
-    else if (n < currentDay) missed++
+    else if (n < currentDay) missedList.push(n)
   }
   // A day finished ahead of the calendar still counts as attended.
   for (const d of days) if (d.done && d.dayNumber > elapsed) attended++
@@ -137,7 +139,8 @@ export function analyse({ currentDay, days, exams }: { currentDay: number; days:
   return {
     elapsed,
     attended,
-    missed,
+    missed: missedList.length,
+    missedDays: missedList,
     attendancePct,
     quickCheckPct,
     notesSaved,

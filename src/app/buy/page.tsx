@@ -12,7 +12,7 @@ import { listShop } from '@/modules/purchases/application/use-cases'
 import { formatRupees } from '@/modules/purchases/domain/purchase'
 
 export const dynamic = 'force-dynamic'
-export const metadata = { title: 'Smart Topics programme · JK Direct' }
+export const metadata = { title: 'Smart Topics programme · JK DIRECT' }
 
 // Public (see src/proxy.ts): outside customers can buy ONLY the Smart Topics
 // programme here, or send an enquiry. Students use /purchases after signing in.

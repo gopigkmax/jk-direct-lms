@@ -108,6 +108,19 @@ export const PERMISSIONS = [
     implies: ['subject:view'],
   },
   {
+    key: 'exam-paper:view',
+    label: 'See previous year papers',
+    group: 'Study',
+    description: 'Open an exam’s previous year question papers and take quizzes made from them.',
+  },
+  {
+    key: 'exam-paper:manage',
+    label: 'Manage previous year papers',
+    group: 'Study',
+    description: 'Add previous year papers to exams, write or AI-read their questions, and publish them.',
+    implies: ['exam-paper:view'],
+  },
+  {
     key: 'progress:view',
     label: 'See progress',
     group: 'Study',

@@ -9,7 +9,7 @@ import { duo, type AppIcon } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
 import { useUnreadNotes } from '@/modules/intel/client/use-notes'
-import { MODULES } from './modules'
+import { MODULES, activeModuleHref } from './modules'
 
 interface NavProps {
   /** Module hrefs this person may see (decided on the server). */
@@ -131,7 +131,7 @@ function SidebarBody({ allowed, isSuperAdmin, canSeeIntelligence, account, onNav
             <Item
               key={m.href}
               href={m.href}
-              active={isActive(pathname, m.href)}
+              active={activeModuleHref(pathname) === (m.href === '/purchases/admin' ? '/purchases' : m.href)}
               onNavigate={onNavigate}
               icon={m.icon}
               index={i}
@@ -198,7 +198,8 @@ export function MobileBar(props: NavProps) {
     setSeen(pathname)
     setOpen(false)
   }
-  const current = MODULES.find((m) => isActive(pathname, m.href))
+  const currentHref = activeModuleHref(pathname)
+  const current = MODULES.find((m) => m.href === currentHref)
   return (
     <div className="lg:hidden">
       <header

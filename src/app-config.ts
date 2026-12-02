@@ -18,9 +18,9 @@
  */
 export const APP_CONFIG = {
   /** Full name — install prompts, the manifest, the splash's accessible label. */
-  name: 'JK Direct',
+  name: 'JK DIRECT',
   /** Under the home-screen icon; keep it under ~12 characters. */
-  shortName: 'JK Direct',
+  shortName: 'JK DIRECT',
   description: 'JK Direct PSC Coaching, Perumbavoor — classes, notes and mock tests for Kerala PSC aspirants.',
   /** Where the installed app opens. */
   startUrl: '/dashboard',

@@ -1,12 +1,14 @@
 /**
  * NEWS GATHERING — pure logic, ZERO I/O.
  *
- * The app checks a few public RSS feeds on a timer, keeps what matters for a
- * Kerala PSC aspirant, and offers it to staff as a DRAFT. Nothing reaches a
- * student's home screen until a person approves it (status 'pending' → 'published').
+ * The app checks a few public RSS feeds — on a timer, and whenever Home is opened
+ * and a feed is due — keeps what matters for a Kerala PSC aspirant, and PUBLISHES
+ * it straight to everyone's home screen. There is no approval step; staff can
+ * still delete a story on /updates.
  *
- * We keep only a headline and a short summary in our own words, plus the link
- * to the original — never the source's full text.
+ * LEGAL: only sources whose own terms allow reuse are listed (see SOURCES). We keep
+ * a headline and a short summary in our own words, name the source, and link to
+ * the original only where the site allows deep links — never its full text.
  */
 import { z } from 'zod'
 import { CATEGORIES, type NewsKind } from './updates'
@@ -14,33 +16,56 @@ import { CATEGORIES, type NewsKind } from './updates'
 export interface NewsSourceDef {
   /** Stable key — stored in `news_source.id`, never renamed. */
   id: string
-  /** Shown to staff on each draft: where it came from. */
+  /** Shown with each story: where it came from. */
   name: string
   kind: NewsKind
   url: string
   /** Used when AI is not configured and nothing sorts the story. */
   fallbackCategory: string
+  /** May we link straight to the story's own page? False when the site's policy asks permission for deep links. */
+  deepLinks: boolean
 }
 
-// PSC news is not gathered yet — the Kerala PSC RSS feed was tried and set aside;
-// a better source is still to be chosen. Staff post PSC news by hand meanwhile.
+/**
+ * Every source here was checked for reuse terms (2026-12-01):
+ *  - Kerala PSC (keralapsc.gov.in/copyright): material "may be reproduced free of charge … without requiring
+ *    specific permission", accurately, not misleadingly, with the source prominently acknowledged. Its
+ *    hyperlinking policy asks prior permission to link directly to its pages, so stories are NOT deep-linked
+ *    (deepLinks: false) — the source is named instead.
+ *  - PIB, Government of India (pib.gov.in copyright policy): material may be reproduced free of charge with no
+ *    prior approval, accurately and with the source acknowledged. Deep links are fine.
+ * The Hindu was dropped: its terms could not be confirmed to allow use in a commercial app.
+ */
 export const SOURCES: readonly NewsSourceDef[] = [
-  { id: 'hindu-kerala', name: 'The Hindu · Kerala', kind: 'affairs', url: 'https://www.thehindu.com/news/national/kerala/feeder/default.rss', fallbackCategory: 'Kerala' },
-  { id: 'hindu-national', name: 'The Hindu · National', kind: 'affairs', url: 'https://www.thehindu.com/news/national/feeder/default.rss', fallbackCategory: 'National' },
-  { id: 'hindu-world', name: 'The Hindu · World', kind: 'affairs', url: 'https://www.thehindu.com/news/international/feeder/default.rss', fallbackCategory: 'International' },
-  { id: 'hindu-scitech', name: 'The Hindu · Sci-Tech', kind: 'affairs', url: 'https://www.thehindu.com/sci-tech/feeder/default.rss', fallbackCategory: 'Science' },
-  { id: 'hindu-economy', name: 'The Hindu · Economy', kind: 'affairs', url: 'https://www.thehindu.com/business/Economy/feeder/default.rss', fallbackCategory: 'Economy' },
-  { id: 'hindu-sport', name: 'The Hindu · Sport', kind: 'affairs', url: 'https://www.thehindu.com/sport/feeder/default.rss', fallbackCategory: 'Sports' },
+  { id: 'kerala-psc', name: 'Kerala PSC', kind: 'psc', url: 'https://www.keralapsc.gov.in/rss.xml', fallbackCategory: 'General', deepLinks: false },
+  { id: 'pib-english', name: 'PIB · Government of India', kind: 'affairs', url: 'https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3', fallbackCategory: 'National', deepLinks: true },
 ]
 
-/** A source is checked again only after this long — whoever asks (the timer, or a staff "Check now"). */
+/** Sources no longer used: their stories already on Home are hidden (see the updates repository). */
+export const RETIRED_SOURCE_PREFIXES = ['The Hindu'] as const
+
+/** A source is checked again only after this long — whoever asks (the timer, Home, or a staff "Check now"). */
 export const RECHECK_AFTER_MS = 20 * 60_000
 
 /** Most stories taken from one feed per check — the newest ones. Keeps AI calls small. */
 export const MAX_PER_SOURCE = 15
 
+/** Dated stories older than this are skipped (the PSC feed still carries pages from years ago). */
+export const MAX_STORY_AGE_DAYS = 14
+
 export function isDue(checkedAt: Date | null, now: Date): boolean {
   return !checkedAt || now.getTime() - checkedAt.getTime() >= RECHECK_AFTER_MS
+}
+
+/**
+ * The stories worth looking at: dated ones within MAX_STORY_AGE_DAYS, newest first, then undated ones in
+ * feed order (a feed with no dates lists its newest first) — capped at MAX_PER_SOURCE.
+ */
+export function freshItems(items: FeedItem[], now: Date): FeedItem[] {
+  const oldest = now.getTime() - MAX_STORY_AGE_DAYS * 86_400_000
+  const dated = items.filter((i) => i.publishedAt && i.publishedAt.getTime() >= oldest).sort((a, b) => b.publishedAt!.getTime() - a.publishedAt!.getTime())
+  const undated = items.filter((i) => !i.publishedAt)
+  return [...dated, ...undated].slice(0, MAX_PER_SOURCE)
 }
 
 // ── reading RSS ──────────────────────────────────────────────────────────────
@@ -159,7 +184,8 @@ export interface Draft {
   category: string
   title: string
   summary: string | null
-  link: string
+  /** The story's own page, or null when the source does not allow deep links. */
+  link: string | null
   source: string
 }
 
@@ -180,12 +206,24 @@ export function draftsFromTriage(source: NewsSourceDef, items: FeedItem[], triag
     if (!title) continue
     const category = CATEGORIES[source.kind].includes(s.category) ? s.category : source.fallbackCategory
     const summary = s.summary ? clip(s.summary, 600) || null : null
-    drafts.push({ kind: source.kind, category, title, summary, link: item.link, source: source.name })
+    drafts.push({ kind: source.kind, category, title, summary, link: source.deepLinks ? item.link : null, source: source.name })
   }
   return drafts
 }
 
+/**
+ * Government press releases that are never exam material: courtesies, condolences, routine meetings.
+ * Used only when no AI sorts the stories; the AI drops these by itself.
+ */
+const AFFAIRS_NOISE =
+  /\b(obituary|condolences?|condoles|greets|greetings|wishes|congratulates|pays? (homage|tributes?)|tributes? to|birth anniversary|death anniversary|passing away|saddened|grief|shram samvad|capacity[- ]building|awareness programme|shares? an? (article|video|glimpses)|text of)\b/i
+
+/** Without AI, current affairs: headlines as published, minus the obvious noise. */
+export function affairsWithoutAi(source: NewsSourceDef, items: FeedItem[]): Draft[] {
+  return draftsWithoutAi(source, items.filter((it) => !AFFAIRS_NOISE.test(it.title)))
+}
+
 /** Without AI: every story becomes a draft with its own headline and no summary — staff sort them. */
 export function draftsWithoutAi(source: NewsSourceDef, items: FeedItem[]): Draft[] {
-  return items.map((it) => ({ kind: source.kind, category: source.fallbackCategory, title: clip(it.title, 200), summary: null, link: it.link, source: source.name }))
+  return items.map((it) => ({ kind: source.kind, category: source.fallbackCategory, title: clip(it.title, 200), summary: null, link: source.deepLinks ? it.link : null, source: source.name }))
 }

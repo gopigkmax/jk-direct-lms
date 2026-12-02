@@ -200,6 +200,10 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return rows.map((r) => ({ appUserId: r.enrolment.appUserId, name: nameOf.get(r.enrolment.appUserId) ?? 'Student', seconds: r.studySeconds as number }))
   }
 
+  async countExamAttempts(examId: string) {
+    return prisma.examAttempt.count({ where: { examId } })
+  }
+
   async listExams(programmeId: string) {
     const rows = await prisma.programmeExam.findMany({
       where: { programmeId },

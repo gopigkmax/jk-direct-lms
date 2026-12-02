@@ -15,6 +15,9 @@ import {
   getExamForTaking,
   getExamResult,
   getJourney,
+  getMissedDays,
+  importExamQuestions,
+  examPaperFolder,
   prepareUpload,
   getRevision,
   listStudentTracks,
@@ -169,39 +172,34 @@ describe('enrolment and days', () => {
 })
 
 describe('opening the next day', () => {
-  it('opens a day only when its date has come AND the day before is saved', async () => {
+  it('opens each day on its date, even when the day before was never saved', async () => {
     const { repo } = await enrolled({ days: 3 })
-    // 25 Nov: day 2's date has come, but day 1 is not saved yet
-    await expect(getDayView(repo, 'u1', 2, '2026-11-25')).rejects.toThrow(/Finish and save Day 1 first/)
-    expect((await getDayView(repo, 'u1', 1, '2026-11-25')).unlockedThrough).toBe(1)
-
-    await takeQuiz(repo, 4, '2026-11-25') // save day 1
-    expect((await getDayView(repo, 'u1', 2, '2026-11-25')).dayNumber).toBe(2)
-    // saving early never skips ahead: day 3's date is still a day away
+    // 25 Nov: day 2's date has come; day 1 was missed but that does not hold day 2 back
+    expect((await getDayView(repo, 'u1', 2, '2026-11-25')).unlockedThrough).toBe(2)
+    expect((await getDayView(repo, 'u1', 1, '2026-11-25')).dayNumber).toBe(1) // the missed day stays open
+    // no peeking ahead: day 3's date is still a day away
     await expect(getDayView(repo, 'u1', 3, '2026-11-25')).rejects.toThrow(/Day 3 opens on 2026-11-26/)
   })
 
-  it('shuts every action on a day that is not open: reading, the clock, the quiz, saving and uploads', async () => {
+  it('shuts every action on a day whose date has not come: reading, the clock, the quiz, saving and uploads', async () => {
     const { repo } = await enrolled({ days: 3 })
-    const closed = /Finish and save Day 1 first/
-    await expect(tickDay(repo, 'u1', 2, 10, '2026-11-25')).rejects.toThrow(closed)
-    await expect(getDayQuiz(repo, 'u1', 2, '2026-11-25')).rejects.toThrow(closed)
-    await expect(submitDayCheck(repo, 'u1', 2, { x: 0 }, '2026-11-25')).rejects.toThrow(closed)
-    await expect(markDayRead(repo, 'u1', 2, '2026-11-25')).rejects.toThrow(closed)
-    await expect(prepareUpload(repo, { kind: 'student', appUserId: 'u1' }, { dayNumber: 2 }, '2026-11-25')).rejects.toThrow(closed)
-    // and the handwritten notes of day 2 stay hidden too
-    await expect(authoriseFile(repo, 'day2-file', { appUserId: 'u1', canManage: false }, '2026-11-25')).rejects.toThrow(/not found/)
+    const closed = /Day 3 opens on 2026-11-26/
+    await expect(tickDay(repo, 'u1', 3, 10, '2026-11-25')).rejects.toThrow(closed)
+    await expect(getDayQuiz(repo, 'u1', 3, '2026-11-25')).rejects.toThrow(closed)
+    await expect(submitDayCheck(repo, 'u1', 3, { x: 0 }, '2026-11-25')).rejects.toThrow(closed)
+    await expect(markDayRead(repo, 'u1', 3, '2026-11-25')).rejects.toThrow(closed)
+    await expect(prepareUpload(repo, { kind: 'student', appUserId: 'u1' }, { dayNumber: 3 }, '2026-11-25')).rejects.toThrow(closed)
   })
 
-  it('shows a student who has fallen behind the oldest unsaved day as the one to do, with the rest locked', async () => {
+  it("shows a student who missed days today's chapter, with the missed ones open to catch up", async () => {
     const { repo } = await enrolled({ days: 3 })
     const j = await getJourney(repo, 'u1', '2026-11-27') // day 4 by the calendar, nothing saved
     expect(j?.currentDay).toBe(4)
-    expect(j?.days.slice(0, 5).map((d) => d.state)).toEqual(['today', 'locked', 'locked', 'locked', 'locked'])
-    expect(j?.today?.dayNumber).toBe(1)
-    await takeQuiz(repo, 5, '2026-11-27') // saving day 1 opens day 2, one at a time
-    const after = await getJourney(repo, 'u1', '2026-11-27')
-    expect(after?.days.slice(0, 4).map((d) => d.state)).toEqual(['read', 'today', 'locked', 'locked'])
+    expect(j?.days.slice(0, 5).map((d) => d.state)).toEqual(['behind', 'behind', 'behind', 'today', 'locked'])
+    expect(j?.today?.dayNumber).toBe(4)
+    expect((await getMissedDays(repo, 'u1', '2026-11-27'))?.missed.map((d) => d.dayNumber)).toEqual([1, 2, 3])
+    await takeQuiz(repo, 5, '2026-11-27', 1) // catching up on day 1 clears it from the missed list
+    expect((await getMissedDays(repo, 'u1', '2026-11-27'))?.missed.map((d) => d.dayNumber)).toEqual([2, 3])
   })
 
   it("lets a director open any day: they are not on the programme", async () => {
@@ -524,5 +522,23 @@ describe('the journey', () => {
     expect(j?.ranking.top[0]).toMatchObject({ name: 'Anu', rank: 1 })
     expect(j?.weekDone).toBe(1)
     expect(await getJourney(repo, 'u1', '2026-11-26', 'other-programme')).toBeNull()
+  })
+})
+
+describe('a question paper for a Smart Topics exam', () => {
+  it('adds the questions read from the paper, only for an upload in this exam folder', async () => {
+    const { repo } = fakeRepo()
+    const added: unknown[] = []
+    let sat = 0
+    const r = { ...repo, countExamAttempts: async () => sat, addQuestion: async (_e: string, q: unknown) => (added.push(q), q) } as unknown as ProgrammeRepository
+    const read = async () => ({ questions: [{ text: 'Q', options: ['a', 'b', 'c', 'd'], correctIndex: 2, explanation: null }], skipped: 1 })
+    await expect(importExamQuestions(r, 'p1', 'e5', 'elsewhere/x.pdf', read)).rejects.toThrow(/does not belong/)
+    await expect(importExamQuestions(r, 'p2', 'e5', `${examPaperFolder('p2', 'e5')}/x.pdf`, read)).rejects.toThrow(/not found/)
+    const out = await importExamQuestions(r, 'p1', 'e5', `${examPaperFolder('p1', 'e5')}/x.pdf`, read)
+    expect(out).toMatchObject({ added: 1, skipped: 1 })
+    expect(added).toHaveLength(1)
+    // once anyone has sat it, its questions are locked (results pair answers with questions by position)
+    sat = 1
+    await expect(importExamQuestions(r, 'p1', 'e5', `${examPaperFolder('p1', 'e5')}/y.pdf`, read)).rejects.toThrow(/locked/)
   })
 })

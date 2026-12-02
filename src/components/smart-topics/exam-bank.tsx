@@ -46,7 +46,7 @@ export function ExamBank({ programmeId, exams }: { programmeId: string; exams: B
                 const ready = e.questionCount >= target
                 return (
                   <li key={s.dayNumber}>
-                    <Link href={`/smart-topics/${programmeId}/exam/${e.id}`} className="flex items-center gap-4 rounded-xl px-2 py-3.5 transition-colors hover:bg-muted/60">
+                    <Link href={`/smart-topics/${programmeId}/exam/${e.id}?from=configure`} className="flex items-center gap-4 rounded-xl px-2 py-3.5 transition-colors hover:bg-muted/60">
                       {s.kind !== 'window' && <Trophy className="size-4 shrink-0 text-[#2757b8]" aria-hidden />}
                       <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.title}</span>
                       <span className="hidden h-2 w-24 overflow-hidden rounded-full bg-[#14153b]/10 sm:block" aria-hidden>

@@ -5,6 +5,9 @@ import { env } from '@/env'
 import { jsonError } from '@/modules/shared/api'
 import { gatherNews } from '@/modules/updates/application/gather'
 import { gatherDeps } from '@/modules/updates/infrastructure/news-sources'
+import { syncExamProgramme } from '@/modules/updates/application/exam-programme'
+import { programmeDeps } from '@/modules/updates/infrastructure/psc-exam-programme'
+import { dateInIst } from '@/modules/tasks/domain/task'
 
 class NewsGatherNotConfiguredError extends Error {
   constructor() {
@@ -24,7 +27,9 @@ export async function POST(req: Request) {
   try {
     if (!env.NEWS_GATHER_SECRET) throw new NewsGatherNotConfiguredError()
     if (!authorized(req, env.NEWS_GATHER_SECRET)) return NextResponse.json({ error: 'unauthorized' }, { status: 401 })
-    return NextResponse.json(await gatherNews(gatherDeps, new Date()))
+    const now = new Date()
+    const [news, exams] = await Promise.all([gatherNews(gatherDeps, now), syncExamProgramme(programmeDeps, dateInIst(now), now)])
+    return NextResponse.json({ ...news, exams })
   } catch (err) {
     return jsonError(err)
   }

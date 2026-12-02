@@ -105,23 +105,32 @@ export function firstUnfinishedDay(finished: ReadonlySet<number>): number {
 }
 
 /**
- * The furthest day a student may open. A day opens only when BOTH are true: its date has arrived, and the
- * day before it has been finished and saved. So it is the earlier of "today's day" and "the first day not
- * saved yet": finishing early never skips ahead, and falling behind means catching up one day at a time.
+ * The furthest day a student may open: the calendar decides, nothing else. Each new date opens that date's
+ * chapter even if earlier days were never saved, so a student who misses a day still sees the NEXT day's
+ * chapter tomorrow. The unsaved days before it stay open to catch up on (they count as missed).
  */
-export function unlockLimit(currentDay: number, finished: ReadonlySet<number>): number {
-  return Math.min(currentDay, firstUnfinishedDay(finished), PROGRAMME_DAYS)
+export function unlockLimit(currentDay: number): number {
+  return Math.min(currentDay, PROGRAMME_DAYS)
 }
 
 /**
- * What a day looks like on the path: `read` = saved, `today` = the day to do now (today's, or the oldest
- * unsaved one when catching up), `locked` = not open yet (its date hasn't come, or an earlier day isn't saved).
+ * What a day looks like on the path: `read` = saved, `today` = today's chapter, `behind` = its date has
+ * passed and it was never saved (missed — still open to catch up), `locked` = its date hasn't come yet.
  */
 export function dayState(dayNumber: number, currentDay: number, readDays: ReadonlySet<number>): 'locked' | 'today' | 'read' | 'behind' {
   if (readDays.has(dayNumber)) return 'read'
-  const limit = unlockLimit(currentDay, readDays)
-  if (dayNumber > limit) return 'locked'
-  return dayNumber === limit ? 'today' : 'behind'
+  if (dayNumber > unlockLimit(currentDay)) return 'locked'
+  return dayNumber === currentDay ? 'today' : 'behind'
+}
+
+/**
+ * The days a student has missed: their date is before today and they were never saved (quick check not
+ * passed). Today never counts — there is still time. Oldest first.
+ */
+export function missedDays(currentDay: number, finished: ReadonlySet<number>): number[] {
+  const out: number[] = []
+  for (let n = 1; n < currentDay && n <= PROGRAMME_DAYS; n++) if (!finished.has(n)) out.push(n)
+  return out
 }
 
 export type ExamState = 'locked' | 'open' | 'taken' | 'missed'

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { RECHECK_AFTER_MS, SOURCES, draftsFromTriage, draftsWithoutAi, isDue, parseRss, triagePrompt, type NewsSourceDef } from './gather'
+import { MAX_PER_SOURCE, RECHECK_AFTER_MS, SOURCES, affairsWithoutAi, draftsFromTriage, freshItems, draftsWithoutAi, isDue, parseRss, triagePrompt, type NewsSourceDef } from './gather'
 import { CATEGORIES } from './updates'
 
 // Shapes copied from the real feeds: Kerala PSC escapes its HTML once inside
@@ -23,9 +23,9 @@ const HINDU_XML = `<rss><channel><title>The Hindu</title>
 <item><title><![CDATA[Film review: a middling thriller]]></title><link><![CDATA[https://www.thehindu.com/entertainment/article2.ece]]></link><pubDate>not a date</pubDate></item>
 </channel></rss>`
 
-// No PSC feed is live right now; a stand-in keeps the PSC path tested for when one is added.
-const psc: NewsSourceDef = { id: 'psc-test', name: 'Kerala PSC', kind: 'psc', url: 'https://example.com/psc.xml', fallbackCategory: 'General' }
-const sci = SOURCES.find((s) => s.id === 'hindu-scitech')!
+// Stand-ins, so the tests do not depend on which real feeds are listed.
+const psc: NewsSourceDef = { id: 'psc-test', name: 'Kerala PSC', kind: 'psc', url: 'https://example.com/psc.xml', fallbackCategory: 'General', deepLinks: false }
+const sci: NewsSourceDef = { id: 'sci-test', name: 'The Hindu · Sci-Tech', kind: 'affairs', url: 'https://example.com/sci.xml', fallbackCategory: 'Science', deepLinks: true }
 
 describe('parseRss', () => {
   it('reads escaped-HTML feeds: decodes, strips tags, drops the #fragment', () => {
@@ -91,9 +91,9 @@ describe('drafts', () => {
     expect(d.summary).toBeNull()
   })
 
-  it('without AI, offers every story under the source category with no summary', () => {
+  it('without AI, offers every story under the source category with no summary — and no deep link where the site forbids one', () => {
     const drafts = draftsWithoutAi(psc, parseRss(PSC_XML))
-    expect(drafts).toEqual([{ kind: 'psc', category: 'General', title: 'LABORATORY TECHNICIAN GR-II - Health Services', summary: null, link: 'http://www.keralapsc.gov.in/laboratory-technician', source: 'Kerala PSC' }])
+    expect(drafts).toEqual([{ kind: 'psc', category: 'General', title: 'LABORATORY TECHNICIAN GR-II - Health Services', summary: null, link: null, source: 'Kerala PSC' }])
   })
 })
 
@@ -110,5 +110,35 @@ describe('triagePrompt', () => {
     expect(system).toContain(CATEGORIES.psc.join(', '))
     expect(system).toContain('Malayalam')
     expect(user).toContain('1. LABORATORY TECHNICIAN GR-II - Health Services\n   Shortlist published & more')
+  })
+})
+
+describe('freshItems', () => {
+  const now = new Date('2026-12-01T12:00:00Z')
+  const item = (title: string, at: string | null) => ({ title, link: `https://example.com/${title}`, description: '', publishedAt: at ? new Date(at) : null })
+
+  it('drops old dated stories, puts the newest first, keeps undated ones after', () => {
+    const out = freshItems([item('old', '2018-08-20T00:00:00Z'), item('undated', null), item('monday', '2026-11-30T09:00:00Z'), item('today', '2026-12-01T09:00:00Z')], now)
+    expect(out.map((i) => i.title)).toEqual(['today', 'monday', 'undated'])
+  })
+
+  it('takes at most MAX_PER_SOURCE', () => {
+    expect(freshItems(Array.from({ length: 40 }, (_, k) => item(`s${k}`, null)), now)).toHaveLength(MAX_PER_SOURCE)
+  })
+})
+
+describe('affairsWithoutAi', () => {
+  const pib: NewsSourceDef = { id: 'pib', name: 'PIB', kind: 'affairs', url: 'https://pib.gov.in/rss', fallbackCategory: 'National', deepLinks: true }
+  const item = (title: string) => ({ title, link: `https://pib.gov.in/${encodeURIComponent(title)}`, description: '', publishedAt: null })
+
+  it('keeps news, drops courtesies and condolences', () => {
+    const drafts = affairsWithoutAi(pib, [
+      item('Prime Minister greets the people of Assam on Asom Diwas'),
+      item('Text of the Obituary Reference made in the House today'),
+      item('Shram Samvad: Nagpur District Level Capacity-Building and Awareness Programme on Labour Codes'),
+      item('Lok Sabha passes women’s reservation-related Bills'),
+    ])
+    expect(drafts.map((d) => d.title)).toEqual(['Lok Sabha passes women’s reservation-related Bills'])
+    expect(drafts[0]).toMatchObject({ kind: 'affairs', category: 'National', source: 'PIB', summary: null })
   })
 })

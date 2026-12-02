@@ -60,7 +60,7 @@ export default async function DashboardLayout({
       <Sidebar {...nav} />
       <MobileBar {...nav} />
       <div className="lg:pl-64">
-        <main className="pt-6 pb-10 sm:pt-8">
+        <main className="app-ui pt-6 pb-10 sm:pt-8">
           <PageContainer className="max-w-6xl">{children}</PageContainer>
         </main>
       </div>

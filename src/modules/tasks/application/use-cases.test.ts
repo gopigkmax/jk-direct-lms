@@ -5,6 +5,8 @@ import {
   addExamQuestion,
   authoriseTaskFile,
   ensureWeeks,
+  examPaperFolder,
+  importExamQuestions,
   getStaffBoard,
   getStudentBoard,
   getStudentExam,
@@ -180,6 +182,7 @@ describe('the board', () => {
     const board = await getStaffBoard(repo, '2026-11-24')
     const thisWeek = board.weeks.find((w) => w.tag === 'this')!
     expect(thisWeek.summaries.find((s) => s.task.kind === 'maths')).toMatchObject({ students: 2, handedIn: 1, toCheck: 1 })
+    expect(board.thisWeekByStudent).toEqual({ anu: 1, binu: 0 })
   })
 })
 
@@ -254,6 +257,22 @@ describe('weekly exam', () => {
     await startTaskExam(repo, exam.id, 'binu', clock.now)
     const result = await submitTaskExam(repo, exam.id, 'binu', [1, 1], new Date('2026-11-29T07:00:00Z'))
     expect(result).toMatchObject({ correct: 0, unanswered: 2, score: 0 })
+  })
+
+  it('adds questions read from an uploaded paper, only from its own folder and only before anyone sits it', async () => {
+    const { repo, clock, exam, week } = await examSetup()
+    const read = async (t: { existingTexts: string[]; room: number }) => {
+      expect(t.existingTexts).toHaveLength(2)
+      return { questions: [{ text: 'Largest district?', options: ['Idukki', 'Palakkad', 'Wayanad', 'Kollam'], correctIndex: 1, explanation: null }], skipped: 0 }
+    }
+    await expect(importExamQuestions(repo, exam.id, 'elsewhere/p.pdf', read)).rejects.toThrow(TaskValidationError)
+    await expect(importExamQuestions(repo, kind(week, 'maths').id, `${examPaperFolder(kind(week, 'maths').id)}/p.pdf`, read)).rejects.toThrow(TaskValidationError)
+    expect(await importExamQuestions(repo, exam.id, `${examPaperFolder(exam.id)}/p.pdf`, read)).toMatchObject({ added: 1, skipped: 0 })
+
+    clock.now = new Date('2026-11-29T06:00:00Z')
+    await startTaskExam(repo, exam.id, 'anu', clock.now)
+    await submitTaskExam(repo, exam.id, 'anu', [1, 1, 1], clock.now)
+    await expect(importExamQuestions(repo, exam.id, `${examPaperFolder(exam.id)}/q.pdf`, async () => ({ questions: [], skipped: 0 }))).rejects.toThrow(TaskConflictError)
   })
 
   it('is missed after its day', async () => {

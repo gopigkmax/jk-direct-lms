@@ -1,10 +1,11 @@
 import { redirect } from 'next/navigation'
+import { ModuleHeader } from '@/components/app-shell/module-ui'
 import { requireSuperAdmin, ForbiddenError } from '@/modules/access/session'
 import { accessUserRepository } from '@/modules/access/infrastructure/prisma-access-user-repository'
 import { accessRoleRepository } from '@/modules/access/infrastructure/prisma-access-role-repository'
 import { listUsers } from '@/modules/access/application/use-cases'
 import { listRoles } from '@/modules/access/application/role-use-cases'
-import { groupedPermissions } from '@/modules/access/permissions'
+import { groupedPermissions, isPermissionKey } from '@/modules/access/permissions'
 import { AdminNav } from '../admin-nav'
 import { RolesPanel } from './roles-panel'
 
@@ -32,13 +33,8 @@ export default async function RolesAdminPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-semibold tracking-tight">Access</h1>
-        <p className="mt-1 text-sm text-muted-foreground">
-          Define the roles that fit your team. A role is a set of permissions;
-          assign roles to people on the People tab.
-        </p>
-      </div>
+      <ModuleHeader href="/settings" eyebrow="Configure · Access" title="People &amp; roles" back={{ href: '/settings', label: 'Configure' }} />
+      <p className="-mt-3 text-sm text-muted-foreground">A role is a set of permissions; assign roles to people on the People tab.</p>
 
       <AdminNav />
 
@@ -47,7 +43,8 @@ export default async function RolesAdminPage() {
           key: r.key,
           name: r.name,
           description: r.description,
-          permissionKeys: r.permissionKeys,
+          // Only permissions the app still has: a removed one has no checkbox, so it could never be unticked.
+          permissionKeys: r.permissionKeys.filter(isPermissionKey),
           isSystem: r.isSystem,
           isSuperAdmin: r.key === 'super_admin',
           userCount: counts.get(r.key) ?? 0,

@@ -3,7 +3,8 @@ import { requireAccess } from '@/modules/access/session'
 import { env } from '@/env'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { LocalTime } from '@/components/local-time'
-import { PageHeader } from '@/components/app-shell/page-header'
+import { Board, Figure, ModuleHeader, SectionTitle, card } from '@/components/app-shell/module-ui'
+import { cn } from '@/lib/utils'
 import { BuyPanel } from '@/components/purchases/buy-panel'
 import { EnquiryForm } from '@/components/purchases/enquiry-form'
 import { purchaseRepository } from '@/modules/purchases/infrastructure/prisma-purchase-repository'
@@ -23,17 +24,31 @@ export default async function PurchasesPage() {
     session.user ? purchaseRepository.listOrdersForUser(session.user.id) : Promise.resolve([]),
   ])
   const paidIds = new Set(mine.filter((o) => o.status === 'paid').map((o) => o.productId))
+  const side = (
+    <>
+      <div>
+        <p className="text-base font-extrabold">My purchases</p>
+        <div className="mt-2 grid grid-cols-2 gap-1.5">
+          <Figure value={paidIds.size} label="Owned" tone="amber" />
+          <Figure value={mine.filter((o) => o.status === 'pending').length} label="Awaiting" tone="slate" />
+        </div>
+      </div>
+      <div>
+        <p className="mb-2 text-base font-extrabold">Have a question?</p>
+        <EnquiryForm mode="student" products={products.map((p) => ({ id: p.id, title: p.title }))} />
+      </div>
+    </>
+  )
 
   return (
-    <div className="space-y-10">
-      <PageHeader
+    <div>
+      <ModuleHeader
         href="/purchases"
-        title="Purchases"
-        highlight="Purchases"
-        malayalam="വാങ്ങലുകൾ"
-        action={
+        eyebrow="Purchases · JK Direct store"
+        title="Store"
+        right={
           session.isSuperAdmin ? (
-            <Link href="/purchases/admin" className="rounded-full border-[1.5px] border-[#14153b] px-4 py-1.5 text-sm font-semibold hover:bg-[#fff1bf]">
+            <Link href="/purchases/admin" className="inline-flex h-10 items-center rounded-full bg-[#d98a00] px-4 text-sm font-bold text-white shadow-[0_6px_14px_-8px_rgba(217,138,0,.8)] hover:brightness-105">
               Orders &amp; revenue →
             </Link>
           ) : undefined
@@ -41,23 +56,28 @@ export default async function PurchasesPage() {
       />
       <AgentNotes place="purchases" label="Purchases" />
 
+      <Board side={side}>
       <section>
-        <h2 className="mb-3 text-lg font-bold">Study materials, test series and programmes</h2>
+        <SectionTitle title="Study materials, test series and programmes" right={`${products.length} items`} />
         {products.length === 0 ? (
-          <p className="rounded-2xl border border-dashed py-10 text-center text-sm text-muted-foreground">
+          <p className={cn(card, 'py-10 text-center text-sm text-muted-foreground')}>
             Nothing is on sale yet. New items will appear here.
           </p>
         ) : (
           <ul className="grid gap-4 sm:grid-cols-2">
             {products.map((p) => (
-              <li key={p.id} className="sticker-flat space-y-3 p-4">
-                <div>
-                  <span className="text-xs font-semibold text-[#2757b8]">{KIND_LABEL[p.kind] ?? p.kind}</span>
-                  <h3 className="font-semibold">{p.title}</h3>
+              <li key={p.id} className={cn(card, 'flex flex-col gap-3 overflow-hidden p-0')}>
+                <div className="bg-linear-to-br from-[#FFF2D4] to-white px-4 pt-4 pb-1">
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-[#a86a00] uppercase shadow-[0_0_0_1px_#f3e2b3]">{KIND_LABEL[p.kind] ?? p.kind}</span>
+                    <span className="text-lg font-black tabular-nums">{formatRupees(p.pricePaise)}</span>
+                  </span>
+                  <h3 className="mt-2.5 text-[15px] font-extrabold">{p.title}</h3>
                   {p.description && <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>}
                 </div>
+                <div className="mt-auto px-4 pb-4">
                 {paidIds.has(p.id) ? (
-                  <p className="text-sm font-semibold text-green-700">✓ Purchased</p>
+                  <p className="inline-flex items-center rounded-full bg-[#E2F4EC] px-3 py-1 text-sm font-bold text-[#0f5a40]">✓ Purchased</p>
                 ) : (
                   <BuyPanel
                     productId={p.id}
@@ -69,6 +89,7 @@ export default async function PurchasesPage() {
                     payeeName={env.PAYMENT_PAYEE_NAME ?? null}
                   />
                 )}
+                </div>
               </li>
             ))}
           </ul>
@@ -76,18 +97,18 @@ export default async function PurchasesPage() {
       </section>
 
       <section>
-        <h2 className="mb-3 text-lg font-bold">My orders</h2>
+        <SectionTitle title="My orders" />
         {mine.length === 0 ? (
           <p className="text-sm text-muted-foreground">You have not bought anything yet.</p>
         ) : (
-          <ul className="divide-y rounded-2xl border bg-card">
+          <ul className={cn(card, 'divide-y divide-[#EEF0F5]')}>
             {mine.map((o) => (
               <li key={o.id} className="flex flex-wrap items-center justify-between gap-2 p-3 text-sm">
                 <span className="font-medium">{o.productTitle}</span>
                 <span className="text-muted-foreground">
                   {formatRupees(o.amountPaise)} · <LocalTime value={o.createdAt} mode="day" />
                 </span>
-                <span className="rounded-full bg-[#fff1bf] px-2.5 py-0.5 text-xs font-semibold capitalize">
+                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold capitalize', o.status === 'paid' ? 'bg-[#E2F4EC] text-[#0f5a40]' : 'bg-[#FFF2D4] text-[#7a5a00]')}>
                   {o.status === 'pending' ? 'Awaiting confirmation' : o.status}
                 </span>
               </li>
@@ -96,10 +117,7 @@ export default async function PurchasesPage() {
         )}
       </section>
 
-      <section>
-        <h2 className="mb-3 text-lg font-bold">Have a question?</h2>
-        <EnquiryForm mode="student" products={products.map((p) => ({ id: p.id, title: p.title }))} />
-      </section>
+      </Board>
     </div>
   )
 }

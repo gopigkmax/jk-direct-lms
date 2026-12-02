@@ -4,9 +4,13 @@ import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
-import { ACCENT, KindIcon, MarkDot, ShareDot, StatusChip, WeekCard, WeekRow, whenLabel } from '@/components/tasks/task-bits'
+import { ACCENT, KindIcon, MarkDot, SHORT, ShareDot, StatusChip, WeekCard, WeekRow, whenLabel } from '@/components/tasks/task-bits'
+import { Board, DateCard, Figure, ModuleHeader, SectionTitle } from '@/components/app-shell/module-ui'
 import { TaskUploader } from '@/components/tasks/task-uploader'
 import { StudentPicker } from '@/components/tasks/student-picker'
+import { SmartTopicsMissed } from '@/components/tasks/smart-topics-missed'
+import { getMissedDays } from '@/modules/mentorship/application/use-cases'
+import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import {
   getStaffBoard,
@@ -16,7 +20,7 @@ import {
   type StudentBoardWeek,
   type TaskProgress,
 } from '@/modules/tasks/application/use-cases'
-import { STATUS_LABEL, TASK_KIND_INFO, dateInIst, shortDate, type WeeklyTaskEntity } from '@/modules/tasks/domain/task'
+import { STATUS_LABEL, TASK_KIND_INFO, dateInIst, shortDate, weekLabel, type WeeklyTaskEntity } from '@/modules/tasks/domain/task'
 
 /**
  * Weekly tasks. Along the top, a slim card per week (past weeks, this week, next week) with four
@@ -35,19 +39,67 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
     const board = await getStaffBoard(taskRepository, today)
     const studentId = student && board.students.some((s) => s.id === student) ? student : null
     const studentWeeks = studentId ? await getStudentBoard(taskRepository, studentId, today, null) : null
+    const studentMissed = studentId && sessionCan(session, 'smart-topic:manage') ? await getMissedDays(programmeRepository, studentId, today) : null
     const selected = board.weeks.find((w) => w.week.id === weekId) ?? board.weeks.find((w) => w.tag === 'this') ?? board.weeks[0]
     const studentWeek = studentWeeks?.find((w) => w.week.id === selected.week.id) ?? null
     const q = (wid: string) => `/tasks?week=${wid}${studentId ? `&student=${studentId}` : ''}`
     const exam = selected.summaries.find((s) => TASK_KIND_INFO[s.task.kind].mode === 'exam')
     const examCard = exam && studentWeek?.cards.find((c) => c.task.id === exam.task.id)
 
-    return (
-      <div className="space-y-4 sm:space-y-5">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Weekly tasks</h1>
-          <StudentPicker students={board.students.map((s) => ({ id: s.id, name: s.name ?? s.email }))} selected={studentId} weekId={selected.week.id} />
+    const toCheck = selected.summaries.reduce((n, s) => n + s.toCheck, 0)
+    const side = (
+      <>
+        <div>
+          <p className="text-base font-extrabold">{studentWeek ? 'This student' : 'The class'} · {weekLabel(selected.week.startsOn)}</p>
+          <div className="mt-2 grid grid-cols-3 gap-1.5">
+            <Figure value={board.students.length} label="Students" tone="violet" />
+            <Figure value={toCheck} label="To check" tone={toCheck ? 'rose' : 'slate'} />
+            <Figure value={selected.summaries.filter((s) => s.students > 0 && s.handedIn === s.students).length} label="All in" tone="green" />
+          </div>
         </div>
+        {studentMissed && <SmartTopicsMissed summary={studentMissed} who="student" linkDays={false} />}
+        <div>
+          <p className="mb-2 text-base font-extrabold">Handed in</p>
+          <ul className="space-y-2.5">
+            {selected.summaries.map((s) => {
+              const pct = s.students ? Math.round((s.handedIn / s.students) * 100) : 0
+              return (
+                <li key={s.task.id}>
+                  <Link href={`/tasks/${s.task.id}`} className="block rounded-xl px-1 py-1 transition hover:bg-[#F7F8FC]">
+                    <span className="flex items-center gap-2.5">
+                      <KindIcon kind={s.task.kind} className="size-8" />
+                      <span className="min-w-0 flex-1 truncate text-sm font-bold">{SHORT[s.task.kind]}</span>
+                      {s.toCheck > 0 && <span className="rounded-full bg-[#FFF2D4] px-2 py-0.5 text-[11px] font-extrabold text-[#7a5a00]">{s.toCheck} to check</span>}
+                      <span className="text-sm font-extrabold tabular-nums">
+                        {s.handedIn}
+                        <span className="font-semibold text-muted-foreground">/{s.students}</span>
+                      </span>
+                    </span>
+                    <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#EEF0F5]">
+                      <span className={cn('block h-full rounded-full', ACCENT[s.task.kind].bar)} style={{ width: `${pct}%` }} />
+                    </span>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
+      </>
+    )
+    return (
+      <div>
+        <ModuleHeader
+          href="/tasks"
+          title="Weekly tasks"
+          right={
+            <>
+              <StudentPicker students={board.students.map((s) => ({ id: s.id, name: s.name ?? s.email }))} selected={studentId} weekId={selected.week.id} />
+              <DateCard date={new Date()} tone="violet" sub={toCheck ? `${toCheck} papers to check` : 'Nothing to check'} />
+            </>
+          }
+        />
         {notes}
+        <Board side={side}>
         <WeekRow>
           {[...board.weeks].reverse().map((w) => {
             const sw = studentWeeks?.find((x) => x.week.id === w.week.id)
@@ -83,6 +135,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
               })}
           </div>
         </Section>
+        </Board>
       </div>
     )
   }
@@ -90,30 +143,101 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const me = session.user?.id
   if (!me) return <NotInYourRole what="weekly tasks" />
   const weeks = await getStudentBoard(taskRepository, me, today, await joinedOn(taskRepository, me))
+  const myMissed = sessionCan(session, 'smart-topic:view') ? await getMissedDays(programmeRepository, me, today) : null
   const selected = weeks.find((w) => w.week.id === weekId) ?? weeks.find((w) => w.tag === 'this') ?? weeks[weeks.length - 1]
 
-  return (
-    <div className="space-y-4 sm:space-y-5">
-      <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Weekly tasks</h1>
-      {notes}
-      <WeekRow>
-        {[...weeks].reverse().map((w) => (
-          <WeekCard key={w.week.id} href={`/tasks?week=${w.week.id}`} startsOn={w.week.startsOn} tag={w.tag} selected={w.week.id === selected.week.id} summary={`${w.done}/${w.cards.length}`}>
-            {w.cards.map((c) => (
-              <MarkDot key={c.task.id} kind={c.task.kind} mark={c.mark} />
-            ))}
-          </WeekCard>
+  const thisWeek = weeks.find((w) => w.tag === 'this') ?? selected
+  const left = thisWeek.cards.filter((c) => c.mark === 'open').length
+  const recent = weeks.filter((w) => w.tag !== 'next').slice(-6)
+  const allDone = weeks.reduce((n, w) => n + w.done, 0)
+  const allMissed = weeks.reduce((n, w) => n + w.cards.filter((c) => c.mark === 'missed').length, 0)
+  const side = (
+    <>
+      <div className="flex items-center gap-4">
+        <Ring done={selected.done} total={selected.cards.length} />
+        <div>
+          <p className="text-base font-extrabold">{weekLabel(selected.week.startsOn)}</p>
+          <p className="text-xs font-semibold text-muted-foreground">
+            {selected.done} of {selected.cards.length} done
+          </p>
+        </div>
+      </div>
+      <ul className="space-y-1.5">
+        {selected.cards.map((c) => (
+          <li key={c.task.id}>
+            <Link href={`/tasks/${c.task.id}`} className="flex items-center gap-2.5 rounded-xl px-1 py-1.5 transition hover:bg-[#F7F8FC]">
+              <MarkDot kind={c.task.kind} mark={c.mark} />
+              <span className="min-w-0 flex-1">
+                <span className="block truncate text-sm font-bold">{SHORT[c.task.kind]}</span>
+                <span className="block truncate text-[11.5px] text-muted-foreground">{whenLabel(c.task, today)}</span>
+              </span>
+              <StatusChip status={c.progress.status} className="px-2 py-0.5 text-[11px]" />
+            </Link>
+          </li>
         ))}
-      </WeekRow>
-      <StudentWeekView w={selected} today={today} />
+      </ul>
+      <div>
+        <p className="mb-2 text-base font-extrabold">My weeks</p>
+        <div className="grid grid-cols-3 gap-1.5">
+          <Figure value={allDone} label="Done" tone="violet" />
+          <Figure value={allMissed} label="Missed" tone="rose" />
+          <Figure value={left} label="Left now" tone="slate" />
+        </div>
+        <div className="mt-3 flex h-16 items-end gap-1.5" aria-label="Tasks done in recent weeks">
+          {recent.map((w) => (
+            <span key={w.week.id} className="flex flex-1 flex-col items-center gap-1" title={`${weekLabel(w.week.startsOn)}: ${w.done} of ${w.cards.length}`}>
+              <span className={cn('w-full rounded-md', w.week.id === selected.week.id ? 'bg-[#6a46c8]' : 'bg-[#DCD3F5]')} style={{ height: `${Math.max(6, (w.done / Math.max(1, w.cards.length)) * 48)}px` }} />
+              <span className="text-[10px] font-bold text-muted-foreground tabular-nums">{w.done}</span>
+            </span>
+          ))}
+        </div>
+      </div>
+      {myMissed && <SmartTopicsMissed summary={myMissed} who="me" linkDays />}
+    </>
+  )
+
+  return (
+    <div>
+      <ModuleHeader href="/tasks" title="Weekly tasks" right={<DateCard date={new Date()} tone="violet" sub={left ? `${left} ${left === 1 ? 'task' : 'tasks'} left this week` : 'All done this week'} />} />
+      {notes}
+      <Board side={side}>
+        <WeekRow>
+          {[...weeks].reverse().map((w) => (
+            <WeekCard key={w.week.id} href={`/tasks?week=${w.week.id}`} startsOn={w.week.startsOn} tag={w.tag} selected={w.week.id === selected.week.id} summary={`${w.done}/${w.cards.length}`}>
+              {w.cards.map((c) => (
+                <MarkDot key={c.task.id} kind={c.task.kind} mark={c.mark} />
+              ))}
+            </WeekCard>
+          ))}
+        </WeekRow>
+        <StudentWeekView w={selected} today={today} />
+      </Board>
     </div>
+  )
+}
+
+/** This week as a ring: tasks done of the week's tasks. */
+function Ring({ done, total }: { done: number; total: number }) {
+  const r = 26
+  const c = 2 * Math.PI * r
+  const frac = total ? done / total : 0
+  return (
+    <span className="relative flex size-16 shrink-0 items-center justify-center">
+      <svg viewBox="0 0 64 64" className="absolute inset-0 size-full -rotate-90" aria-hidden>
+        <circle cx="32" cy="32" r={r} fill="none" stroke="#EEE8FB" strokeWidth="7" />
+        {frac > 0 && <circle cx="32" cy="32" r={r} fill="none" stroke="#6a46c8" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} />}
+      </svg>
+      <span className="text-sm font-black tabular-nums">
+        {done}/{total}
+      </span>
+    </span>
   )
 }
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section>
-      <h3 className="mb-2.5 text-xs font-bold tracking-[0.12em] text-muted-foreground uppercase">{title}</h3>
+      <SectionTitle title={title} />
       {children}
     </section>
   )
@@ -143,8 +267,8 @@ function StudentWeekView({ w, today }: { w: StudentBoardWeek; today: string }) {
 // ── a paper (current affairs, maths, vocabulary) ─────────────────────────────
 
 const cardBase =
-  'group relative flex h-full flex-col overflow-hidden rounded-2xl border border-border bg-white shadow-[0_1px_3px_rgba(20,21,59,0.06)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_10px_24px_-12px_rgba(20,21,59,0.25)]'
-const ghostBtn = 'inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full border border-border bg-white px-3.5 text-sm font-semibold hover:bg-muted'
+  'group relative flex h-full flex-col overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_#e6e8f0,0_10px_28px_-20px_rgba(20,21,59,0.35)] transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_#d6cdf3,0_14px_30px_-16px_rgba(106,70,200,0.35)]'
+const ghostBtn = 'inline-flex h-10 shrink-0 items-center justify-center gap-1 rounded-full bg-[#EEF0F8] px-3.5 text-sm font-bold hover:bg-[#E3E6F2]'
 
 function PaperTitle({ task, today }: { task: WeeklyTaskEntity; today: string }) {
   return (
@@ -348,7 +472,7 @@ function StaffPaperCard({ s, today }: { s: StaffTaskSummary; today: string }) {
 
 function ExamShell({ task, today, children, aside }: { task: WeeklyTaskEntity; today: string; children: React.ReactNode; aside: React.ReactNode }) {
   return (
-    <article className="overflow-hidden rounded-3xl border border-[#6a46c8]/25 bg-white shadow-[0_12px_32px_-18px_rgba(106,70,200,0.45)]">
+    <article className="overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_#e3dcf6,0_14px_32px_-20px_rgba(106,70,200,0.5)]">
       <div className="flex flex-col sm:flex-row">
         <div className="relative flex flex-1 items-center gap-3.5 overflow-hidden sm:gap-4 bg-linear-to-br from-[#eee8fb] via-[#f5f1fd] to-white p-4 sm:p-6">
           <span className="pointer-events-none absolute -top-12 -left-10 size-36 rounded-full bg-[#6a46c8]/10" aria-hidden />

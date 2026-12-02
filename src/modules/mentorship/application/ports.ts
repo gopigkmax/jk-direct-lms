@@ -76,6 +76,8 @@ export interface ProgrammeRepository {
   }): Promise<DayFileEntity>
 
   listExams(programmeId: string): Promise<(ExamEntity & { questionCount: number })[]>
+  /** How many students have sat this exam (its questions lock once anyone has). */
+  countExamAttempts(examId: string): Promise<number>
   findExam(id: string): Promise<ExamEntity | null>
   listQuestions(examId: string): Promise<QuestionRow[]>
   addQuestion(examId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<QuestionRow>

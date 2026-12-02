@@ -27,6 +27,8 @@ export interface NewsItemEntity {
   summary: string | null
   link: string | null
   publishedAt: Date
+  /** Where a gathered story came from ("Kerala PSC"); null when staff typed it in. */
+  source?: string | null
 }
 
 export interface ExamDateEntity {

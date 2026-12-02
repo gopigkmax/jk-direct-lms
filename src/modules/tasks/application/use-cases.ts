@@ -304,11 +304,17 @@ export interface StaffBoardWeek {
 }
 
 /** The whole class, week by week (oldest first): per task, how many handed in and how many wait to be checked. */
-export async function getStaffBoard(repo: TaskRepository, today: string): Promise<{ weeks: StaffBoardWeek[]; students: PersonRef[] }> {
+export async function getStaffBoard(
+  repo: TaskRepository,
+  today: string,
+): Promise<{ weeks: StaffBoardWeek[]; students: PersonRef[]; /** This week: how many tasks each student (by app_user id) has handed in. */ thisWeekByStudent: Record<string, number> }> {
   const weeks = await ensureWeeks(repo, today)
   const ids = weeks.flatMap((w) => w.tasks.map((t) => t.id))
   const [students, data, counts] = await Promise.all([repo.listStudents(), loadData(repo, ids), repo.countQuestions(ids)])
+  const thisWeek = weeks.find((w) => tagOf(w.startsOn, today) === 'this')
+  const thisWeekByStudent = Object.fromEntries(students.map((s) => [s.id, thisWeek ? thisWeek.tasks.filter((t) => isHandedIn(progressOf(t, s.id, data, today).status)).length : 0]))
   return {
+    thisWeekByStudent,
     students,
     weeks: weeks.map((week) => ({
       week,
@@ -402,4 +408,29 @@ export async function deleteExamQuestion(repo: TaskRepository, taskId: string, q
   const attempts = await repo.listAttempts([task.id])
   if (attempts.length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
   if (!(await repo.deleteQuestion(task.id, questionId))) throw new TaskNotFoundError('question')
+}
+
+/** Most questions one weekly exam takes from uploaded papers. */
+export const MAX_EXAM_QUESTIONS = 150
+
+/** Where a weekly exam's uploaded question papers live in the bucket. */
+export const examPaperFolder = (taskId: string) => `tasks/${taskId}/question-paper`
+
+/**
+ * The director uploaded a question paper for the weekly exam: `read` turns it into MCQs (the AI, behind a
+ * port) and they are added after the exam's existing questions. Locked once anyone has sat the exam.
+ */
+export async function importExamQuestions(
+  repo: TaskRepository,
+  taskId: string,
+  storageKey: string,
+  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number }>,
+): Promise<{ task: TaskWithWeek; added: number; skipped: number }> {
+  const task = examTask(await visibleTask(repo, taskId, true))
+  if (!storageKey.startsWith(examPaperFolder(task.id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
+  if ((await repo.listAttempts([task.id])).length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
+  const existing = await repo.listQuestions(task.id)
+  const { questions, skipped } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), room: MAX_EXAM_QUESTIONS - existing.length })
+  for (const q of questions) await repo.addQuestion(task.id, q)
+  return { task, added: questions.length, skipped }
 }

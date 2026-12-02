@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Plus, Settings2, Upload } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
@@ -11,9 +11,9 @@ import { getDirectorJourney, getJourney, getRevision, listProgrammes, listStuden
 import { todayInAppZone } from '@/modules/mentorship/domain/schedule'
 
 /**
- * Smart Topics home. Students and directors get the SAME game board. A director also gets two boxes
- * beside it to configure the session (settings, notes), a switcher for their programmes, and a way to
- * add a new one. Students only see their own programme.
+ * Smart Topics home. Students and directors get the SAME game board. A director also gets
+ * a switcher for their programmes and a way to add a new one (configuring a session and its notes is in Settings).
+ * Students only see their own programme.
  */
 export default async function SmartTopicsPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const session = await getAccessSession()
@@ -56,32 +56,8 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
         </div>
 
         {selected && journey ? (
-          <>
-            {/* The only difference from the student's screen: boxes to configure the session. */}
-            <div className="grid gap-3 sm:grid-cols-2">
-              <Link href={`/smart-topics/${selected.id}/configure`} className="st-glass flex items-center gap-4 p-4 transition-colors hover:bg-muted/60">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#14153b] text-[#f2b705]">
-                  <Settings2 className="size-5" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm font-bold">Configure session</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {selected.students} {selected.students === 1 ? 'student' : 'students'} · rename, exams, delete
-                  </span>
-                </span>
-              </Link>
-              <Link href={`/smart-topics/${selected.id}/configure?tab=notes`} className="st-glass flex items-center gap-4 p-4 transition-colors hover:bg-muted/60">
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#14153b] text-[#f2b705]">
-                  <Upload className="size-5" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm font-bold">Upload handwritten notes</span>
-                  <span className="block text-xs text-muted-foreground">{selected.daysFilled} of 90 days ready</span>
-                </span>
-              </Link>
-            </div>
-            <HomeBoard journey={journey} studentAnalyses={studentAnalyses} />
-          </>
+          // Setting the session up (configure, notes) lives in Settings; this is the same board students see.
+          <HomeBoard journey={journey} studentAnalyses={studentAnalyses} />
         ) : (
           <div className="sticker mx-auto max-w-md p-8 text-center">
             
@@ -99,7 +75,7 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
     return (
       <div>
         {notes}
-        <HomeBoard journey={journey} revision={revision} />
+        <HomeBoard journey={journey} revision={revision} name={(session.user.name ?? session.email ?? '').split(/[ @]/)[0] || undefined} />
       </div>
     )
   }

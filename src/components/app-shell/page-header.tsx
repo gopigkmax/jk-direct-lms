@@ -1,48 +1,24 @@
-import { moduleFor } from './modules'
+import { ModuleHeader } from './module-ui'
 
 /**
- * The header every module page opens with: blue eyebrow, a big heading with one
- * highlighted word, a Malayalam sub-line, and room for the page's main action.
- * Mirrors the landing page's section headings.
+ * The header every module page opens with — now the module standard (see module-ui.tsx): the module's
+ * coloured tile, eyebrow and title, and the page's main action on the right. `highlight` and
+ * `malayalam` are kept so older call sites still compile; they no longer draw anything (no repeated
+ * Malayalam heading, no filler line).
  */
 export function PageHeader({
   href,
   title,
-  highlight,
-  malayalam,
   action,
 }: {
-  /** The module's route; supplies the eyebrow and the description. */
+  /** The module's route; supplies the icon, colour and eyebrow. */
   href: string
   title: string
-  /** The word inside `title` that gets the yellow highlighter. */
   highlight?: string
   malayalam?: string
   action?: React.ReactNode
 }) {
-  const mod = moduleFor(href)
-  const parts = highlight && title.includes(highlight) ? title.split(highlight) : null
-  return (
-    <div className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-      <div>
-        <span className="eyebrow">{mod.label}</span>
-        <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-4xl">
-          {parts ? (
-            <>
-              {parts[0]}
-              <span className="hl">{highlight}</span>
-              {parts.slice(1).join(highlight)}
-            </>
-          ) : (
-            title
-          )}
-        </h1>
-        {malayalam && <p className="ml mt-1 text-base text-muted-foreground">{malayalam}</p>}
-        <p className="mt-1 text-sm text-muted-foreground">{mod.blurb}</p>
-      </div>
-      {action}
-    </div>
-  )
+  return <ModuleHeader href={href} title={title} right={action} />
 }
 
 /** A taped sticker card with a small icon badge — the landing page's "01 / 02 / 03" cards. */

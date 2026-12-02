@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest'
+import { readQuestionPaper, type QuestionPaperReader } from './question-paper'
+
+const file = { filename: 'p.pdf', mediaType: 'application/pdf', data: new Uint8Array([1]) } as never
+const reader = (questions: { text: string; options: string[]; correct_index: number | null; explanation: string | null }[]): QuestionPaperReader => ({ read: async () => ({ questions }) })
+const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, explanation: null })
+
+describe('reading a question paper into MCQs', () => {
+  it('keeps the questions with a sure answer and skips repeats and unsure ones', async () => {
+    const out = await readQuestionPaper(reader([q('Capital of Kerala?'), q('Unsure one', null), q('Already in')]), file, { label: 'Weekly exam', existingTexts: ['Already in'], room: 150 }, null)
+    expect(out.questions.map((x) => x.text)).toEqual(['Capital of Kerala?'])
+    expect(out.questions[0].correctIndex).toBe(1)
+    expect(out.skipped).toBe(2)
+  })
+
+  it('stops at the room the exam has left', async () => {
+    const out = await readQuestionPaper(reader([q('One'), q('Two'), q('Three')]), file, { label: 'x', existingTexts: [], room: 2 }, null)
+    expect(out.questions).toHaveLength(2)
+    expect(out.skipped).toBe(1)
+  })
+
+  it('says so when nothing could be read, or the file could not be opened', async () => {
+    await expect(readQuestionPaper(reader([]), file, { label: 'x', existingTexts: [], room: 10 }, null)).rejects.toThrow(/no multiple-choice questions/)
+    await expect(readQuestionPaper(reader([q('One')]), null, { label: 'x', existingTexts: [], room: 10 }, null)).rejects.toThrow(/could not be opened/)
+  })
+})
