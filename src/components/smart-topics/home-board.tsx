@@ -440,14 +440,7 @@ export function HomeBoard({
               id="rank"
               title="Leaderboard"
               aside={`This week · ${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`}
-              footer={
-                <span className="flex flex-wrap items-center justify-between gap-2">
-                  <span>{ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first this week') : 'Smart Topics points this week'}</span>
-                  <Link href="/progress/leaderboard" className="font-bold text-[#0a6f84] hover:underline">
-                    Full leaderboard ›
-                  </Link>
-                </span>
-              }
+              footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first this week') : undefined}
             >
               {leaders.length === 0 ? (
                 <p className="py-4 text-center text-sm text-[#5f6178]">Finish a day to appear here.</p>
