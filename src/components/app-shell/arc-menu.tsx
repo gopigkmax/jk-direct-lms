@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { Receipt } from '@phosphor-icons/react/dist/ssr'
@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils'
 import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
 import { useUnreadNotes } from '@/modules/intel/client/use-notes'
 import { MODULES, activeModuleHref } from './modules'
+import { arcSlots, isMain, slotAt, slotPoint, slotStep } from './arc-layout'
 
 interface ArcItem {
   href: string
@@ -47,24 +48,15 @@ function IntelligenceButton({ hidden }: { hidden: boolean }) {
   )
 }
 
-/** How far the hub (the middle panel with the name) reaches inside the arc of items. */
-const HUB_GAP = 44
-
-/** Where on the dial a finger is: the item it points at, or null on the hub / off the dial. */
-function pointAt(x: number, y: number, hub: { x: number; y: number }, radius: number, count: number): number | null {
-  const dx = x - hub.x
-  const dy = hub.y - y
-  const dist = Math.hypot(dx, dy)
-  // The hub itself is a dead zone, so a tap on it closes the dial and sliding back onto it lets go of a pick.
-  if (dist < radius - HUB_GAP || dist > radius + 90 || dy < -12) return null
-  // 0 at the left end of the arc, 1 at the right end.
-  const t = 1 - Math.atan2(Math.max(dy, 0), dx) / Math.PI
-  return Math.min(count - 1, Math.max(0, Math.floor(t * count)))
-}
+/** The hub (the middle panel with the name) ends this far inside the arc, leaving room for the item names. */
+const HUB_GAP = 64
+/** Icon sizes: the three main places (Home, Smart Topics, Tasks) are larger. */
+const MAIN_ICON = 56
+const ICON = 44
 
 /**
  * The phone menu: a gold half-circle at the bottom centre. Tap it and a half-circle dial opens with
- * every module on its arc; the one you point at lights up and its name shows in the hub. Tap an
+ * every module on its arc — Home at the top centre, Smart Topics and Tasks either side, drawn larger; the one you point at lights up and its name shows in the hub. Tap an
  * item, or press the half-circle, slide your thumb toward an item and let go — one gesture.
  * Shown below `lg`; the sidebar takes over from there. Intelligence floats bottom-right instead of
  * sitting on the dial.
@@ -90,7 +82,10 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
   const items: ArcItem[] = [
     ...MODULES.filter((m) => allowed.includes(m.href)).map((m) => (m.href === '/purchases' && isSuperAdmin ? { ...m, href: '/purchases/admin', label: 'Orders', blurb: 'Orders received', icon: OrdersIcon } : m)),
   ]
-  const count = items.length
+  // Home in the centre, Smart Topics left of it, Tasks right of it, the rest outward (./arc-layout.ts).
+  const slots = arcSlots(items.map((i) => i.href))
+  const slotList = items.map((i) => slots.get(i.href) ?? 0)
+  const step = slotStep(slotList)
   const activeHref = activeModuleHref(pathname)
   const current = items.find((i) => i.href === activeHref || (i.href === '/purchases/admin' && activeHref === '/purchases') || pathname.startsWith(i.href + '/') || pathname === i.href)
 
@@ -99,6 +94,14 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
   const disc = radius + 46
 
   const hubPoint = () => ({ x: window.innerWidth / 2, y: window.innerHeight - inset.current })
+  /** The item under a finger at (x, y), or null on the hub (a dead zone) / off the dial. */
+  const pointAt = (x: number, y: number) => {
+    const hub = hubPoint()
+    const slot = slotAt(x - hub.x, hub.y - y, slotList, step, radius - HUB_GAP, radius + 90)
+    if (slot === null) return null
+    const i = slotList.indexOf(slot)
+    return i < 0 ? null : i
+  }
 
   const show = () => {
     setWidth(window.innerWidth)
@@ -123,7 +126,7 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
     const g = gesture.current
     if (!g.active) return
     if (Math.hypot(e.clientX - g.x, e.clientY - g.y) > 8) g.moved = true
-    const next = pointAt(e.clientX, e.clientY, hubPoint(), radius, count)
+    const next = pointAt(e.clientX, e.clientY)
     if (next !== pointed) {
       if (next !== null) navigator.vibrate?.(6)
       setPointed(next)
@@ -161,7 +164,7 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
           const g = gesture.current
           if (!g.active) return
           g.active = false
-          const at = pointAt(e.clientX, e.clientY, hubPoint(), radius, count)
+          const at = pointAt(e.clientX, e.clientY)
           // Slid from the gold button onto an item, or tapped an item on the open dial: go there.
           if (at !== null && (g.moved || !g.fromTrigger)) go(at)
           // A plain tap on the gold button just opens the dial; so does sliding back to the hub.
@@ -185,49 +188,63 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
           <span aria-hidden className="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-t-full border border-b-0 border-dashed border-white/10" style={{ width: radius * 2, height: radius, bottom: SAFE }} />
 
           {items.map((it, i) => {
-            const angle = Math.PI - ((i + 0.5) * Math.PI) / count
-            const x = Math.cos(angle) * radius
-            const y = Math.sin(angle) * radius
+            const slot = slotList[i]
+            const { x, y } = slotPoint(slot, step, radius)
+            const main = isMain(it.href)
+            const size = main ? MAIN_ICON : ICON
+            // The name sits just inside its icon, toward the hub: neighbours are along the arc, so it never covers one.
+            const inward = slotPoint(slot, step, radius - size / 2 - 16)
+            // As wide as the gap to the next name allows (a long name wraps to two short lines instead).
+            const labelWidth = Math.min(68, 2 * (radius - size / 2 - 16) * Math.sin(((step / 2) * Math.PI) / 180) - 4)
             const isCurrent = it === current
             const isPointed = pointed === i
             const Icon = it.icon
+            const pop = {
+              transform: `translate(-50%, 50%) scale(${open ? 1 : 0.3})`,
+              opacity: open ? 1 : 0,
+              transition: 'transform .35s cubic-bezier(.2,.9,.3,1.3), opacity .25s',
+              transitionDelay: open ? `${60 + Math.abs(slot) * 45}ms` : '0ms',
+            }
             return (
-              <Link
-                key={it.href}
-                href={it.href}
-                tabIndex={open ? 0 : -1}
-                aria-label={it.label}
-                aria-current={isCurrent ? 'page' : undefined}
-                onClick={(e) => {
-                  // Pointer taps are handled by the dial (pointer up); this is for the keyboard.
-                  if (e.detail > 0) e.preventDefault()
-                  else close()
-                }}
-                onFocus={() => setPointed(i)}
-                className="absolute flex flex-col items-center outline-none"
-                style={{
-                  left: `calc(50% + ${x}px)`,
-                  bottom: `calc(${y}px + ${SAFE})`,
-                  transform: `translate(-50%, 50%) scale(${open ? 1 : 0.3})`,
-                  opacity: open ? 1 : 0,
-                  transition: 'transform .35s cubic-bezier(.2,.9,.3,1.3), opacity .25s',
-                  transitionDelay: open ? `${60 + i * 28}ms` : '0ms',
-                }}
-              >
-                <span
+              <Fragment key={it.href}>
+                <Link
+                  href={it.href}
+                  tabIndex={open ? 0 : -1}
+                  aria-label={it.label}
+                  aria-current={isCurrent ? 'page' : undefined}
+                  onClick={(e) => {
+                    // Pointer taps are handled by the dial (pointer up); this is for the keyboard.
+                    if (e.detail > 0) e.preventDefault()
+                    else close()
+                  }}
+                  onFocus={() => setPointed(i)}
                   className={cn(
-                    'flex size-12 items-center justify-center rounded-full transition-[background-color,box-shadow,transform] duration-150',
+                    'absolute flex items-center justify-center rounded-full outline-none transition-[background-color,box-shadow] duration-150',
                     isPointed
-                      ? 'scale-[1.18] bg-[#f2b705] text-[#14153b] shadow-[0_0_0_6px_rgba(242,183,5,0.22),0_10px_24px_-8px_rgba(242,183,5,0.7)]'
+                      ? 'bg-[#f2b705] text-[#14153b] shadow-[0_0_0_6px_rgba(242,183,5,0.22),0_10px_24px_-8px_rgba(242,183,5,0.7)]'
                       : isCurrent
                         ? 'bg-white text-[#14153b] ring-2 ring-[#f2b705]'
-                        : 'bg-white/[0.09] text-white ring-1 ring-white/15',
+                        : main
+                          ? 'bg-white/[0.14] text-white ring-1 ring-[#f2b705]/45'
+                          : 'bg-white/[0.08] text-white/85 ring-1 ring-white/15',
                   )}
+                  style={{ ...pop, width: size, height: size, left: `calc(50% + ${x}px)`, bottom: `calc(${y}px + ${SAFE})` }}
                 >
-                  <Icon className="size-[22px]" weight={isPointed || isCurrent ? 'fill' : 'duotone'} />
+                  <Icon className={main ? 'size-[26px]' : 'size-5'} weight={isPointed || isCurrent ? 'fill' : 'duotone'} />
+                </Link>
+                <span
+                  aria-hidden
+                  className={cn(
+                    'pointer-events-none absolute text-center leading-[1.1] transition-colors',
+                    // Main names may wrap by word (Smart / Topics); the others stay on one tight line.
+                    main ? 'line-clamp-2 text-[11px] font-bold' : 'truncate text-[10px] font-semibold tracking-tight whitespace-nowrap',
+                    isPointed ? 'text-[#f2b705]' : main ? 'text-white' : 'text-white/65',
+                  )}
+                  style={{ ...pop, width: labelWidth, left: `calc(50% + ${inward.x}px)`, bottom: `calc(${inward.y}px + ${SAFE})` }}
+                >
+                  {it.label}
                 </span>
-                <span className={cn('mt-1 max-w-[4.5rem] truncate text-[10.5px] font-semibold transition-colors', isPointed ? 'text-[#f2b705]' : 'text-white/70')}>{it.label}</span>
-              </Link>
+              </Fragment>
             )
           })}
 

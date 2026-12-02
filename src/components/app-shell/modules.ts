@@ -26,7 +26,8 @@ export const MODULES: readonly AppModule[] = [
   { href: '/dashboard', label: 'Home', blurb: 'Your day at a glance', icon: duo(House), tone: 'ink' },
   { href: '/smart-topics', label: 'Smart Topics', blurb: 'Hand-picked daily topics', icon: duo(Sparkle), permission: 'smart-topic:view', featured: true, tone: 'gold' },
   { href: '/tasks', label: 'Tasks', blurb: "This week's work", icon: duo(ListChecks), permission: 'task:view', tone: 'violet' },
-  { href: '/subjects', label: 'Subjects', blurb: 'Notes, materials and quizzes by subject', icon: duo(Books), permission: 'subject:view', tone: 'green' },
+  // Off the menus for now; its pages still work at their address. Remove offMenu to bring it back.
+  { href: '/subjects', label: 'Subjects', blurb: 'Notes, materials and quizzes by subject', icon: duo(Books), permission: 'subject:view', tone: 'green', offMenu: true },
   // No permission on purpose: every student can open the shop. The money side
   // (/purchases/admin) is super-admin-only and checked on the page and its APIs.
   { href: '/purchases', label: 'Purchases', blurb: 'Buy materials and test series', icon: duo(ShoppingBagOpen), tone: 'amber' },
