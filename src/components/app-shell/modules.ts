@@ -12,6 +12,8 @@ export interface AppModule {
   blurb: string
   icon: AppIcon
   permission?: string
+  /** Left out of the sidebar and the phone menu for now; its pages still work at their address. */
+  offMenu?: boolean
   /** The signature feature: drawn with a gold badge in the menu. */
   featured?: boolean
   /** The module's own colour: its header tile, accents and highlights. Each module has one, so each tab looks like itself. */
@@ -27,7 +29,8 @@ export const MODULES: readonly AppModule[] = [
   { href: '/subjects', label: 'Subjects', blurb: 'Notes, materials and quizzes by subject', icon: duo(Books), permission: 'subject:view', tone: 'green' },
   // No permission on purpose: every student can open the shop. The money side
   // (/purchases/admin) is super-admin-only and checked on the page and its APIs.
-  { href: '/purchases', label: 'Purchases', blurb: 'Buy materials and test series', icon: duo(ShoppingBagOpen), tone: 'amber' },
+  // Off the menu for now (Purchases for students, Orders for the director); remove offMenu to bring it back.
+  { href: '/purchases', label: 'Purchases', blurb: 'Buy materials and test series', icon: duo(ShoppingBagOpen), tone: 'amber', offMenu: true },
   { href: '/progress', label: 'Progress', blurb: 'How you are doing', icon: duo(ChartLineUp), permission: 'progress:view', tone: 'teal' },
   { href: '/settings', label: 'Configure', blurb: 'Set up the app and its content', icon: duo(GearSix), permission: 'settings:view', tone: 'slate' },
 ]

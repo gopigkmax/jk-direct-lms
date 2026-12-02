@@ -204,13 +204,14 @@
  * The one bottom banner slot (src/components/pwa/bottom-banner.tsx). On a phone
  * the banner is full width, so it sits above the MetaBuilder chat launcher
  * (pinned 16px off the bottom-right corner); from `sm` it is a narrow centred
- * card clear of the corner and drops to the bottom edge. If the app adds a
- * bottom tab bar, add its height here too. A @utility (not inline classes) so
+ * card clear of the corner. Below `lg` it also clears the arc menu's
+ * half-circle at the bottom centre (src/components/app-shell/arc-menu.tsx), so
+ * it drops to the bottom edge only from `lg`, where the sidebar is the menu. A @utility (not inline classes) so
  * utility ordering can never flip the two values.
  */
 @utility banner-slot {
   bottom: calc(4.5rem + env(safe-area-inset-bottom));
-  @media (width >= 40rem) {
+  @media (width >= 64rem) {
     bottom: 0;
   }
 }
