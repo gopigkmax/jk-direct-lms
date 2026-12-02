@@ -28,7 +28,7 @@
  *
  * Keep one line of history per bump, e.g. "v2 — new brand colour".
  */
-const VERSION = 'app-shell-v2'
+const VERSION = 'app-shell-v3'
 const SHELL = ['/offline', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {

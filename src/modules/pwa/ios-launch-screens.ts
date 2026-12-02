@@ -58,11 +58,11 @@ export const IOS_SCREENS: readonly IosScreen[] = [
 ]
 
 /**
- * The mark's width in CSS points on the launch image AND the in-app splash
- * (src/components/pwa/splash.tsx). One number, so the mark does not jump when
- * iOS hands over from the launch image to the first paint.
+ * The mark's width in CSS points on the iOS launch image: the stacked JK / DIRECT
+ * wordmark, centred on the brand colour, before the in-app opening screen
+ * (src/components/pwa/splash.tsx, intro.tsx) takes over.
  */
-export const SPLASH_MARK_POINTS = 72
+export const SPLASH_MARK_POINTS = 110
 
 export type Orientation = 'portrait' | 'landscape'
 
