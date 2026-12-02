@@ -474,7 +474,7 @@ export function HomeBoard({
 
           {/* The full analysis, folded to keep the board short */}
           {(analysis || studentAnalyses) && (
-            <Fold id="analysis-more" title={director ? 'Analysis · one student at a time' : 'My full analysis'} aside="Open">
+            <Fold id="analysis-more" title={director ? 'Student analysis' : 'My full analysis'} sub={director ? 'One student at a time' : undefined}>
               {analysis ? <MyAnalysis analysis={analysis} /> : <StudentAnalysisPicker students={studentAnalyses ?? []} />}
             </Fold>
           )}
