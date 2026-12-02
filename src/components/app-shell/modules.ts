@@ -35,6 +35,12 @@ export const MODULES: readonly AppModule[] = [
   { href: '/settings', label: 'Configure', blurb: 'Set up the app and its content', icon: duo(GearSix), permission: 'settings:view', tone: 'slate' },
 ]
 
+/**
+ * MetaBuilder Intelligence in the menus (sidebar, and the floating button on phones). Off until the
+ * team agent is set up properly; the /intelligence page still answers people with intelligence:view.
+ */
+export const INTELLIGENCE_IN_MENU = false
+
 export function moduleFor(href: string): AppModule {
   return MODULES.find((m) => m.href === href) ?? MODULES[0]
 }
