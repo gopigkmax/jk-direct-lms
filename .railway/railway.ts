@@ -18,7 +18,7 @@ export const partial = "web";
 export default defineRailway(() => {
   const web = service("web", {
     source: github("gopigkmax/jk-direct-lms"),
-    build: { buildCommand: "npm run build", buildEnvironment: "V3", builder: "nixpacks" },
+    build: { buildCommand: "npm run build", buildEnvironment: "V3", builder: "NIXPACKS" },
     start: "npm run start",
     preDeploy: "npx prisma migrate deploy",
     replicas: { "europe-west4-drams3a": 1 },
