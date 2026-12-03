@@ -173,6 +173,11 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
           // A tap on the backdrop or the hub closes it.
           else close()
         }}
+        // A phone sends the tap's mouse events and click AFTER pointer up, hit-tested afresh. By then
+        // the dial has closed, so that "ghost" click landed on the page underneath (a card, a link) and
+        // overrode the navigation just started — the next item needed a second tap. Taps here are fully
+        // handled on pointer up, so cancel the synthetic click.
+        onTouchEnd={(e) => e.preventDefault()}
       >
         <div className={cn('absolute inset-0 bg-[#0b0c24]/55 backdrop-blur-[3px] transition-opacity duration-300', open ? 'opacity-100' : 'opacity-0')} />
 
@@ -274,6 +279,9 @@ export function ArcMenu({ allowed, isSuperAdmin, canSeeIntelligence }: { allowed
           begin(e, true)
           show()
         }}
+        // Touch events stay with the element the finger went down on: a press-and-slide from here onto
+        // an item ends on this button, so its ghost click must be cancelled here too (see the dial).
+        onTouchEnd={(e) => e.preventDefault()}
         onClick={(e) => {
           // Keyboard (Enter / Space) opens or closes; pointers are handled above and on the dial.
           if (e.detail !== 0) return
