@@ -42,7 +42,7 @@ function dotColour(state: JourneyDay['state'], selected: boolean) {
   if (state === 'read') return selected ? ST.today : ST.done
   if (state === 'today') return selected ? '#ffffff' : ST.today
   if (state === 'behind') return ST.missed
-  return selected ? 'rgba(255,255,255,.22)' : '#E3E6EF'
+  return selected ? 'rgba(255,255,255,.22)' : 'var(--jk-track)'
 }
 
 /**

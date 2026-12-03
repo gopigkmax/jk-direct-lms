@@ -5,6 +5,7 @@ import { listProgrammes } from '@/modules/mentorship/application/use-cases'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
+import { AppearancePicker } from '@/components/theme/appearance-picker'
 import { ModuleHeader, SectionTitle, TONE, card } from '@/components/app-shell/module-ui'
 import type { ModuleTone } from '@/components/app-shell/modules'
 import { cn } from '@/lib/utils'
@@ -74,6 +75,11 @@ export default async function SettingsPage() {
             </ul>
           </section>
         )}
+
+        <section>
+          <SectionTitle title="Appearance" right="On this device" />
+          <AppearancePicker />
+        </section>
 
         {content.length > 0 && <Group title="Content" items={content} />}
         <Group title="App" items={app} />

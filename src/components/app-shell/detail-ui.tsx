@@ -52,7 +52,7 @@ export function DetailHero({
     <div className="mb-4">
       {back && <BackPill href={back.href} label={back.label} />}
       <section className={cn(card, 'relative overflow-hidden')}>
-        <div className="relative isolate overflow-hidden p-4 sm:p-6" style={{ background: `linear-gradient(120deg, ${hex}29 0%, ${hex}12 48%, #ffffff 100%)` }}>
+        <div className="relative isolate overflow-hidden p-4 sm:p-6" style={{ background: `linear-gradient(120deg, ${hex}29 0%, ${hex}12 48%, var(--jk-card) 100%)` }}>
           <span
             className="pointer-events-none absolute inset-0 -z-10 [mask-image:linear-gradient(100deg,transparent_30%,black)]"
             style={{ backgroundImage: `radial-gradient(${hex}38 1.2px, transparent 1.3px)`, backgroundSize: '16px 16px' }}
@@ -259,7 +259,7 @@ export function Steps({ steps, hex }: { steps: { label: string; sub?: React.Reac
     <ol className="space-y-3">
       {steps.map((s, i) => (
         <li key={s.label} className="relative flex gap-3">
-          {i < steps.length - 1 && <span className="absolute top-8 left-[13px] h-[calc(100%-20px)] w-0.5 rounded-full" style={{ background: s.state === 'done' ? hex : '#EEF0F5' }} aria-hidden />}
+          {i < steps.length - 1 && <span className="absolute top-8 left-[13px] h-[calc(100%-20px)] w-0.5 rounded-full" style={{ background: s.state === 'done' ? hex : 'var(--jk-track)' }} aria-hidden />}
           <span
             className={cn(
               'relative flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-black',

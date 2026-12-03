@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+/* Dark mode for every colour class (generated: npm run gen:dark-theme). The hand-made part is at the end of this file. */
+@import './dark-theme.css';
 
 @custom-variant dark (&:is(.dark *));
 
@@ -17,19 +19,47 @@
   --radius: 0.625rem;
 }
 
+/* Dark mode (Settings → Appearance puts .dark on <html>): the same screens on deep navy. */
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --primary: oklch(0.985 0 0);
-  --primary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --border: oklch(1 0 0 / 10%);
-  --ring: oklch(0.556 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
+  color-scheme: dark;
+  --background: #0e0f26;
+  --foreground: #ecedf7;
+  --card: #181a3a;
+  --card-foreground: #ecedf7;
+  --primary: #e9eaf6;
+  --primary-foreground: #14153b;
+  --muted: #20234a;
+  --muted-foreground: #a7aac6;
+  --border: #2b2e5a;
+  --ring: #f2b705;
   --destructive: oklch(0.704 0.191 22.216);
+}
+
+/*
+ * Colours set inline (SVG charts, rings, bars) read these, so they turn with the theme.
+ * Light values first, then the dark ones.
+ */
+:root {
+  --jk-ink: #14153b;
+  --jk-ink-2: #5f6178;
+  --jk-ink-3: #8a8a9c;
+  --jk-card: #ffffff;
+  --jk-track: #eef0f5;
+  --jk-line: #e3e5ee;
+  --jk-bar: #c9d0ee;
+  --jk-bar-grey: #c9cddc;
+  --jk-violet-soft: #eee8fb;
+}
+.dark {
+  --jk-ink: #ecedf7;
+  --jk-ink-2: #a7aac6;
+  --jk-ink-3: #8589ad;
+  --jk-card: #181a3a;
+  --jk-track: #262950;
+  --jk-line: #2b2e5a;
+  --jk-bar: #3b4384;
+  --jk-bar-grey: #3a3d63;
+  --jk-violet-soft: #2c2452;
 }
 
 @theme inline {
@@ -536,4 +566,61 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
 }
 @media (prefers-reduced-motion: reduce) {
   .pg-in, .pg-bar, .pg-ring { animation: none; }
+}
+
+/* ─── Dark mode: the hand-made classes above, on deep navy ─────────────────
+ * The colour classes in the markup are handled by dark-theme.css; these are the
+ * classes written by hand in this file. */
+.dark .sticker,
+.dark .sticker-flat {
+  background: #181a3a;
+  border-color: #2b2e5a;
+}
+.dark .sticker {
+  box-shadow: 4px 5px 0 rgba(0, 0, 0, 0.6);
+}
+.dark .app-ui .sticker,
+.dark .app-ui .sticker-flat {
+  background: #181a3a;
+  box-shadow: 0 0 0 1px #2b2e5a, 0 14px 32px -20px rgba(0, 0, 0, 0.9);
+}
+.dark .eyebrow {
+  color: #87aff9;
+}
+.dark .pill-btn,
+.dark .st-stage .pill-btn {
+  background: #2a2d6b;
+  border-color: #2a2d6b;
+}
+.dark .pill-btn-yellow,
+.dark .st-stage .pill-btn-yellow {
+  background: var(--color-yellow);
+  border-color: var(--color-yellow);
+  color: #14153b;
+}
+.dark .st-stage {
+  --background: #181a3a;
+  --foreground: #ecedf7;
+  --card: #181a3a;
+  --muted: #20234a;
+  --muted-foreground: #a7aac6;
+  --border: #2b2e5a;
+  --ring: #87aff9;
+  --st-blue: #87aff9;
+  background: #13142e;
+}
+.dark .st-stage .sticker,
+.dark .st-stage .sticker-flat,
+.dark .st-glass,
+.dark .st-quest {
+  background: #181a3a;
+  box-shadow: none;
+}
+.dark .st-hero {
+  background:
+    radial-gradient(120% 140% at 100% 0%, rgba(39, 87, 184, 0.45), transparent 55%),
+    #1c1e4d;
+}
+.dark .st-chip-gold {
+  color: #f5c842;
 }

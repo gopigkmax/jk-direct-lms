@@ -9,6 +9,7 @@ import { Splash } from '@/components/pwa/splash'
 import { Intro } from '@/components/pwa/intro'
 import { authLocalization } from '@/components/auth/auth-appearance'
 import { iosLaunchIcons } from '@/modules/pwa/ios-launch-screens'
+import { THEME_BOOT_SCRIPT } from '@/modules/theme/domain/theme'
 import './globals.css'
 
 export const metadata: Metadata = {
@@ -44,8 +45,11 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <ClerkProvider localization={authLocalization}>
-      <html lang="en">
+      {/* The boot script may add `.dark` before React loads, so <html>'s class can differ from the server's. */}
+      <html lang="en" suppressHydrationWarning>
         <head>
+          {/* Dark mode, if chosen in Settings → Appearance: applied before the first paint, so no light flash. */}
+          <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
           {/* The app's type: Satoshi for text and headings (Fontshare, free for commercial use), Fraunces italic accents, Manjari for Malayalam. */}
           <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="" />
           <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="" />
