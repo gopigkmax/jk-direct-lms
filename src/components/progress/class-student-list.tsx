@@ -133,7 +133,7 @@ export function ClassStudentList({ rows, query }: { rows: StudentListRow[]; /** 
                   <span className="hidden items-center gap-2.5 md:flex">
                     <span className="w-8 text-[15px] font-black tabular-nums">{r.score ?? '–'}</span>
                     <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-[#EEF0F5]">
-                      <span className="block h-full rounded-full" style={{ width: `${r.score ?? 0}%`, background: band?.colour ?? '#C9CDDC' }} />
+                      <span className="block h-full rounded-full" style={{ width: `${r.score ?? 0}%`, background: band?.colour ?? 'var(--jk-bar-grey)' }} />
                     </span>
                   </span>
                   <span className="hidden text-[14px] font-bold tabular-nums md:block">{r.attendancePct != null ? `${Math.round(r.attendancePct)}%` : '–'}</span>

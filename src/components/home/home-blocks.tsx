@@ -111,7 +111,7 @@ export function TopBar({ name, part, date }: { name: string; part: keyof typeof 
 }
 
 /** A circular progress ring with something in the middle. */
-export function Ring({ value, total, size = 64, stroke = 7, color = '#2757b8', track = '#e9e4d6', children }: { value: number; total: number; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode }) {
+export function Ring({ value, total, size = 64, stroke = 7, color = '#2757b8', track = 'var(--jk-track)', children }: { value: number; total: number; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode }) {
   const r = 32 - stroke / 2
   const c = 2 * Math.PI * r
   const frac = total > 0 ? Math.min(1, Math.max(0, value / total)) : 0

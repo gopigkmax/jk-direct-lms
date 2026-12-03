@@ -224,7 +224,7 @@ function Ring({ done, total }: { done: number; total: number }) {
   return (
     <span className="relative flex size-16 shrink-0 items-center justify-center">
       <svg viewBox="0 0 64 64" className="absolute inset-0 size-full -rotate-90" aria-hidden>
-        <circle cx="32" cy="32" r={r} fill="none" stroke="#EEE8FB" strokeWidth="7" />
+        <circle cx="32" cy="32" r={r} fill="none" stroke="var(--jk-violet-soft)" strokeWidth="7" />
         {frac > 0 && <circle cx="32" cy="32" r={r} fill="none" stroke="#6a46c8" strokeWidth="7" strokeLinecap="round" strokeDasharray={c} strokeDashoffset={c * (1 - frac)} />}
       </svg>
       <span className="text-sm font-black tabular-nums">

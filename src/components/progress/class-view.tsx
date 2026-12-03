@@ -162,7 +162,7 @@ function ActivityBars({ counts, peak, today, started }: { counts: number[]; peak
             const h = Math.max(c ? 4 : 2, (c / peak) * H)
             return (
               <div key={i} className="group relative flex h-full flex-1 items-end justify-center">
-                <span className="pg-bar block w-full max-w-9 rounded-t-[5px]" style={{ height: h, background: last ? '#5B6BC0' : c ? '#C9D0EE' : '#EEF0F5', '--i': i } as React.CSSProperties} />
+                <span className="pg-bar block w-full max-w-9 rounded-t-[5px]" style={{ height: h, background: last ? '#5B6BC0' : c ? 'var(--jk-bar)' : 'var(--jk-track)', '--i': i } as React.CSSProperties} />
                 <span
                   className={cn('pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-md bg-[#14153b] px-1.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-white tabular-nums transition-opacity', last ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')}
                   style={{ bottom: h + 6 }}

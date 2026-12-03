@@ -10,8 +10,8 @@ import type { ConsistencyMark } from '@/modules/mentorship/domain/analysis'
  */
 
 const BLUE = '#5B6BC0'
-const BLUE_SOFT = '#C9D0EE'
-const TRACK = '#EAEDF3'
+const BLUE_SOFT = 'var(--jk-bar)'
+const TRACK = 'var(--jk-track)'
 
 /** A card that fades up into place; `i` staggers it. */
 export function Panel({ i = 0, className, children }: { i?: number; className?: string; children: React.ReactNode }) {
