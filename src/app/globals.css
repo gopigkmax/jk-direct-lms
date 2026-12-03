@@ -507,3 +507,33 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   .jk-word, .jk-line { animation: none; }
   .jk-word .jk-shine { display: none; }
 }
+
+/* ─── Progress motion ────────────────────────────────────────────────────────
+ * .pg-in fades a card up (--i staggers it); .pg-bar grows a bar from its baseline;
+ * .pg-ring draws a ring's arc in. All of it stops for less motion. */
+.pg-in {
+  animation: pg-in 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 70ms);
+}
+@keyframes pg-in {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: none; }
+}
+.pg-bar {
+  transform-origin: bottom;
+  animation: pg-bar 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation-delay: calc(var(--i, 0) * 60ms + 150ms);
+}
+@keyframes pg-bar {
+  from { transform: scaleY(0); }
+  to { transform: scaleY(1); }
+}
+.pg-ring {
+  animation: pg-ring 1.1s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+}
+@keyframes pg-ring {
+  from { stroke-dashoffset: var(--len); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .pg-in, .pg-bar, .pg-ring { animation: none; }
+}

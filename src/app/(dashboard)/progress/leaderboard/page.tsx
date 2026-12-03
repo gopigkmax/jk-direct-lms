@@ -2,8 +2,8 @@ import { BookOpenText, CheckSquare, Exam, Lightning, Target } from '@phosphor-ic
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
-import { Board, Figure, ModuleHeader } from '@/components/app-shell/module-ui'
-import { ProgressTabs } from '@/components/progress/progress-tabs'
+import { Board, Figure } from '@/components/app-shell/module-ui'
+import { ProgressHero } from '@/components/progress/progress-hero'
 import { TopList } from '@/components/progress/leaderboard'
 import { getLeaderboard } from '@/modules/progress/application/leaderboard'
 import { POINTS } from '@/modules/progress/domain/points'
@@ -39,7 +39,7 @@ export default async function LeaderboardPage() {
         <div>
           <p className="text-base font-extrabold">Your points</p>
           <div className="mt-2 grid grid-cols-2 gap-1.5">
-            <Figure value={mine.total} label="Points" tone="teal" />
+            <Figure value={mine.total} label="Points" tone="indigo" />
             <Figure value={`#${mine.rank}`} label={`of ${rows.length}`} tone="gold" />
             <Figure value={mine.smart} label="Smart Topics" tone="slate" />
             <Figure value={mine.tasks} label="Tasks" tone="violet" />
@@ -62,10 +62,10 @@ export default async function LeaderboardPage() {
         <ul className="mt-2 grid grid-cols-2 gap-1.5">
           {earn.map((e) => (
             <li key={e.label} className="flex items-start gap-2 rounded-xl bg-[#F7F8FB] px-2.5 py-2">
-              <e.icon weight="duotone" className="mt-0.5 size-4 shrink-0 text-[#0a6f84]" aria-hidden />
+              <e.icon weight="duotone" className="mt-0.5 size-4 shrink-0 text-[#3c4a9e]" aria-hidden />
               <span className="min-w-0">
                 <span className="block text-[12px] leading-snug font-semibold text-[#3b4057]">{e.label}</span>
-                <span className="block text-xs font-extrabold text-[#0a6f84] tabular-nums">{e.pts}</span>
+                <span className="block text-xs font-extrabold text-[#3c4a9e] tabular-nums">{e.pts}</span>
               </span>
             </li>
           ))}
@@ -77,8 +77,7 @@ export default async function LeaderboardPage() {
   const anyPoints = rows.some((r) => r.total > 0)
   return (
     <div>
-      <ModuleHeader href="/progress" title="Leaderboard" />
-      <ProgressTabs active="leaderboard" />
+      <ProgressHero title="Leaderboard" tabs={{ active: 'leaderboard', staff: sessionCan(session, 'progress:view-class') }} />
       <AgentNotes place="leaderboard" label="Leaderboard" permission="progress:view" />
       <Board side={side}>
         {!anyPoints ? (

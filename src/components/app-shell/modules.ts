@@ -20,7 +20,7 @@ export interface AppModule {
   tone: ModuleTone
 }
 
-export type ModuleTone = 'ink' | 'gold' | 'violet' | 'green' | 'coral' | 'amber' | 'teal' | 'blue' | 'slate'
+export type ModuleTone = 'ink' | 'indigo' | 'gold' | 'violet' | 'green' | 'coral' | 'amber' | 'teal' | 'blue' | 'slate'
 
 export const MODULES: readonly AppModule[] = [
   { href: '/dashboard', label: 'Home', blurb: 'Your day at a glance', icon: duo(House), tone: 'ink' },
@@ -31,7 +31,7 @@ export const MODULES: readonly AppModule[] = [
   // No permission on purpose: every student can open the shop. The money side
   // (/purchases/admin) is super-admin-only and checked on the page and its APIs.
   { href: '/purchases', label: 'Purchases', blurb: 'Buy materials and test series', icon: duo(ShoppingBagOpen), tone: 'amber' },
-  { href: '/progress', label: 'Progress', blurb: 'How you are doing', icon: duo(ChartLineUp), permission: 'progress:view', tone: 'teal' },
+  { href: '/progress', label: 'Progress', blurb: 'How you are doing', icon: duo(ChartLineUp), permission: 'progress:view', tone: 'indigo' },
   { href: '/settings', label: 'Settings', blurb: 'Set up the app and its content', icon: duo(GearSix), permission: 'settings:view', tone: 'slate' },
 ]
 

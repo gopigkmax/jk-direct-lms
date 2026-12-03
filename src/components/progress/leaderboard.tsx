@@ -15,14 +15,14 @@ function Row({ r, best, you }: { r: PointsRow; best: number; you: boolean }) {
   return (
     <li className={cn('flex items-center gap-3 rounded-xl px-2 py-2', you && 'bg-[#FFF6DC] ring-1 ring-[#f2b705]/50')}>
       <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-xs font-black tabular-nums', MEDAL[r.rank - 1] ?? 'bg-[#EEF0F5] text-[#5f6178]')}>{r.rank}</span>
-      <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold', you ? 'bg-[#14153b] text-[#f2b705]' : 'bg-[#E0F4F7] text-[#0a6f84]')}>{initialOf(r.name)}</span>
+      <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold', you ? 'bg-[#14153b] text-[#f2b705]' : 'bg-[#EEF0F8] text-[#3c4a9e]')}>{initialOf(r.name)}</span>
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5">
           <span className={cn('truncate text-sm', you ? 'font-extrabold' : 'font-bold')}>{you ? 'You' : r.name}</span>
           {r.rank === 1 && <Crown weight="fill" className="size-3.5 shrink-0 text-[#f2b705]" aria-label="First" />}
         </span>
         <span className="mt-1 flex h-1 overflow-hidden rounded-full bg-[#EEF0F5]" aria-hidden>
-          <span className="h-full bg-[#0e8aa3]" style={{ width: `${(r.smart / best) * 100}%` }} />
+          <span className="h-full bg-[#5B6BC0]" style={{ width: `${(r.smart / best) * 100}%` }} />
           <span className="h-full bg-[#6a46c8]" style={{ width: `${(r.tasks / best) * 100}%` }} />
         </span>
       </span>
@@ -46,7 +46,7 @@ export function TopList({ rows, meId }: { rows: PointsRow[]; meId: string | null
         right={
           <span className="flex items-center gap-3">
             <span className="flex items-center gap-1">
-              <span className="size-2 rounded-full bg-[#0e8aa3]" aria-hidden /> Smart Topics
+              <span className="size-2 rounded-full bg-[#5B6BC0]" aria-hidden /> Smart Topics
             </span>
             <span className="flex items-center gap-1">
               <span className="size-2 rounded-full bg-[#6a46c8]" aria-hidden /> Tasks
