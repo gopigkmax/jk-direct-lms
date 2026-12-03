@@ -15,6 +15,9 @@ const SEEN_KEY = 'jk:seen-reminders'
 let items: Reminder[] = []
 let seen = new Set<string>()
 let loadedFor: string | null = null
+let loadedAt = 0
+/** A director's reminders read every programme's students: refresh at most this often while moving between pages. */
+const REFRESH_MS = 30_000
 const listeners = new Set<() => void>()
 let snapshot = { items, seen }
 const emit = () => {
@@ -27,10 +30,14 @@ const subscribe = (l: () => void) => {
 }
 const EMPTY = { items: [] as Reminder[], seen: new Set<string>() }
 
-/** Fetch once per page (pathname): after a change elsewhere (notes uploaded, a day finished) the counts follow. */
+/**
+ * Fetch on a new page (pathname), at most every REFRESH_MS: after a change elsewhere (notes uploaded,
+ * a day finished) the counts follow on the next page without a query on every click.
+ */
 function load(pathname: string) {
-  if (loadedFor === pathname) return
+  if (loadedFor === pathname || (loadedFor !== null && Date.now() - loadedAt < REFRESH_MS)) return
   loadedFor = pathname
+  loadedAt = Date.now()
   if (seen.size === 0) {
     try {
       seen = new Set(JSON.parse(localStorage.getItem(SEEN_KEY) ?? '[]') as string[])
