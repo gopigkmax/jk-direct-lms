@@ -8,6 +8,7 @@ import { cn } from '@/lib/utils'
 import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
 import { useUnreadNotes } from '@/modules/intel/client/use-notes'
 import { AccountPanel } from './account-panel'
+import { NotificationsBell } from './notifications-bell'
 import { MODULES, activeModuleHref } from './modules'
 
 interface NavProps {
@@ -118,8 +119,9 @@ function SidebarBody({ allowed, isSuperAdmin, canSeeIntelligence, account, onNav
   )
   return (
     <div className="flex h-full flex-col text-white">
-      <div className="px-5 pt-6 pb-5">
+      <div className="flex items-center justify-between gap-2 pt-6 pr-4 pb-5 pl-5">
         <Brand onNavigate={onNavigate} />
+        <NotificationsBell variant="sidebar" />
       </div>
       <div className="mx-5 h-px bg-linear-to-r from-white/15 via-white/10 to-transparent" aria-hidden />
 
@@ -202,6 +204,7 @@ export function MobileBar({ name, email, canOpenSettings }: { name: string; emai
         {current && current.href !== '/dashboard' && (
           <span className="hidden max-w-[9rem] truncate rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/85 min-[400px]:inline-block">{pathname.startsWith('/purchases/admin') ? 'Orders' : current.label}</span>
         )}
+        <NotificationsBell variant="header" />
         <AccountPanel name={name} email={email} canOpenSettings={canOpenSettings} />
       </div>
     </header>

@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import type { Analysis, PerformanceBand } from '@/modules/mentorship/domain/analysis'
 import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
 
-const BAND: Record<PerformanceBand, { label: string; colour: string; note: string }> = {
+export const BAND: Record<PerformanceBand, { label: string; colour: string; note: string }> = {
   excellent: { label: 'Excellent', colour: '#1f9d6b', note: 'Steady every day and strong in the exams. Keep it up.' },
   'on-track': { label: 'On track', colour: '#2757b8', note: 'Good rhythm. A few more full days will lift you higher.' },
   'needs-attention': { label: 'Needs attention', colour: '#d08a00', note: 'Some days or exams were missed. Catch up on the days marked red.' },

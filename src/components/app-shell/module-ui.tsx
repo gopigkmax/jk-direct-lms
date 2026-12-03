@@ -12,6 +12,8 @@ import { moduleFor, type ModuleTone } from './modules'
 
 export const TONE: Record<ModuleTone, { tile: string; text: string; soft: string; bar: string; hex: string }> = {
   ink: { tile: 'bg-[#14153b] text-[#f2b705]', text: 'text-[#14153b]', soft: 'bg-[#EEF0F8]', bar: 'bg-[#14153b]', hex: '#14153b' },
+  // The app's own blue (Home and Smart Topics): periwinkle on navy and gold.
+  indigo: { tile: 'bg-[#5B6BC0] text-white', text: 'text-[#3c4a9e]', soft: 'bg-[#EEF0F8]', bar: 'bg-[#5B6BC0]', hex: '#5B6BC0' },
   gold: { tile: 'bg-[#14153b] text-[#f2b705]', text: 'text-[#b07400]', soft: 'bg-[#FFF2D4]', bar: 'bg-[#f2b705]', hex: '#f2b705' },
   violet: { tile: 'bg-[#6a46c8] text-white', text: 'text-[#6a46c8]', soft: 'bg-[#EEE8FB]', bar: 'bg-[#6a46c8]', hex: '#6a46c8' },
   green: { tile: 'bg-[#16825d] text-white', text: 'text-[#16825d]', soft: 'bg-[#E2F4EC]', bar: 'bg-[#16825d]', hex: '#16825d' },

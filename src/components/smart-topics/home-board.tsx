@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
-import { ArrowRight, BarChart3, Bell, Check, Sparkles, Timer, Trophy } from 'lucide-react'
+import { ArrowRight, BarChart3, Check, Sparkles, Timer, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Journey, JourneyDay, JourneyExam, RevisionQuestion, StudentAnalysis } from '@/modules/mentorship/application/use-cases'
 import { JourneyPlan, type DayRecord } from './journey-plan'
@@ -170,42 +170,10 @@ function Goal({ href, title, detail, value, max, done }: { href: string; title: 
   )
 }
 
-interface Reminder {
-  href: string
-  title: string
-  sub: string
-  tone: 'blue' | 'rose' | 'gold'
-}
-const REMINDER_TONE = { blue: 'bg-[#DDE2F6] text-[#3c4a9e]', rose: 'bg-[#FDECEE] text-[#b3263a]', gold: 'bg-[#FFF2D4] text-[#7a5a00]' } as const
-
-function Reminders({ items, className }: { items: Reminder[]; className?: string }) {
-  if (items.length === 0) return null
-  return (
-    <div className={className}>
-      <p className="mb-1.5 text-base font-extrabold">Reminders</p>
-      <ul>
-        {items.slice(0, 4).map((r) => (
-          <li key={r.title}>
-            <Link href={r.href} className="flex items-center gap-3 rounded-xl px-1 py-2 transition hover:bg-[#F7F8FC]">
-              <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', REMINDER_TONE[r.tone])}>
-                <Bell className="size-4" aria-hidden />
-              </span>
-              <span className="min-w-0">
-                <span className="block truncate text-sm font-bold">{r.title}</span>
-                <span className="block truncate text-[12.5px] text-[#8a8a9c]">{r.sub}</span>
-              </span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-    </div>
-  )
-}
-
 /**
  * Smart Topics home, laid out as a board: the main column has today's topic (with the whole 90 days
  * as a strip), the ten-day sheet with its exams, the speed run and leaderboard, and this week's goals;
- * the side column has the student's done / missed counts, the programme calendar, reminders and a
+ * the side column has the student's done / missed counts, the programme calendar and a
  * short analysis. A director sees the same board with the class's figures in the side column.
  * Built to read in about two screens: the full analysis stays folded until asked for.
  */
@@ -226,7 +194,6 @@ export function HomeBoard({
   const startsOn = journey.enrolment.startsOn
   const records: Record<number, DayRecord> = Object.fromEntries(dayLog.map((d) => [d.dayNumber, { score: d.score, total: d.total, studySeconds: d.studySeconds, notesSaved: d.notesSaved }]))
   const started = currentDay >= 1
-  const openExam = exams.find((e) => e.state === 'open')
   const lastTaken = [...exams].reverse().find((e) => e.attempt)
   const lastPct = lastTaken?.attempt ? percent(lastTaken.attempt.score, lastTaken.attempt.total) : null
   const mine = ranking.mine
@@ -285,21 +252,6 @@ export function HomeBoard({
         { tone: 'missed', label: 'Missed' },
         { tone: 'today', label: 'Today' },
       ]
-
-  // Reminders: what needs doing, most urgent first.
-  const reminders: Reminder[] = []
-  if (director) {
-    const upcoming = journey.days.filter((d) => d.dayNumber > currentDay && d.dayNumber <= currentDay + 7 && !d.hasNotes).length
-    if (upcoming) reminders.push({ href: '#plan', title: `${upcoming} of the next 7 days have no notes`, sub: 'Upload them before they open', tone: 'rose' })
-    if (cls && cls.needsAttention) reminders.push({ href: '#analysis-more', title: `${cls.needsAttention} ${cls.needsAttention === 1 ? 'student needs' : 'students need'} attention`, sub: 'Missed 3+ of the last 7 days', tone: 'gold' })
-    if (next) reminders.push({ href: `${links.examBase}/${next.examId}`, title: `${next.slot.kind === 'mega' ? 'Mega exam' : next.slot.kind === 'final' ? 'Final exam' : 'Exam'} after day ${next.slot.dayNumber}`, sub: `${next.questionCount} questions ready`, tone: 'blue' })
-  } else {
-    if (openExam) reminders.push({ href: `${links.examBase}/${openExam.examId}`, title: `${openExam.slot.kind === 'mega' ? 'Mega exam' : openExam.slot.kind === 'final' ? 'Final exam' : 'Exam'} is open`, sub: `${openExam.daysLeft} ${openExam.daysLeft === 1 ? 'day' : 'days'} left to take it`, tone: 'gold' })
-    else if (next) reminders.push({ href: '#plan', title: `${next.slot.kind === 'mega' ? 'Mega exam' : next.slot.kind === 'final' ? 'Final exam' : 'Exam'} after day ${next.slot.dayNumber}`, sub: `Opens ${formatDate(next.opensOn)} · ${readyDone} of ${readiness.length} days read`, tone: 'blue' })
-    if (revisionCount > 0) reminders.push({ href: '#revise', title: `Revise ${revisionCount} missed ${revisionCount === 1 ? 'question' : 'questions'}`, sub: 'A minute now makes them stick', tone: 'rose' })
-    if (missedDays[0]) reminders.push({ href: `${links.dayBase}/${missedDays[0].dayNumber}`, title: `${missedDays.length} missed ${missedDays.length === 1 ? 'day' : 'days'} · catch up day ${missedDays[0].dayNumber}`, sub: missedDays[0].title ?? 'Finish it any time', tone: 'rose' })
-    if (started && !journey.doneToday && streak > 0) reminders.push({ href: focusDay ? `${links.dayBase}/${focusDay.dayNumber}` : '#plan', title: `Keep your ${streak}-day streak`, sub: 'Finish today’s topic', tone: 'gold' })
-  }
 
   const heroButton = 'inline-flex h-11 items-center gap-2 rounded-xl bg-[#EEF0F8] px-4 text-sm font-bold text-[#14153b] transition hover:bg-[#DDE2F6]'
 
@@ -401,8 +353,6 @@ export function HomeBoard({
             )}
           </section>
 
-          {/* Phones: what needs doing, straight after today (the side column comes last). */}
-          <Reminders items={reminders} className={cn(box, 'px-4 py-3 lg:hidden')} />
 
           {/* The 90 days, ten at a time */}
           <section id="plan" className="scroll-mt-20">
@@ -515,7 +465,6 @@ export function HomeBoard({
             <ProgrammeCalendar marks={marks} today={todayDate} legend={legend} />
           </div>
 
-          <Reminders items={reminders} className="hidden lg:block" />
 
           {(analysis || cls) && (
             <div className="rounded-2xl bg-[#F7F8FC] p-4">
