@@ -38,6 +38,14 @@ export interface DayEntity {
   savedAt?: Date | null
 }
 
+/**
+ * Students see a day (its notes, key facts and quick check) only once a super admin or staff member has saved
+ * it. Until then it is a draft only staff see: an AI read nobody has checked, or notes still being put up.
+ */
+export function isDayOpenToStudents(day: { savedAt?: Date | null } | null | undefined): boolean {
+  return Boolean(day?.savedAt)
+}
+
 export interface DayQuestionRow {
   id: string
   dayId: string

@@ -4,6 +4,7 @@ import {
   MentorshipConflictError,
   MentorshipNotFoundError,
   MentorshipValidationError,
+  isDayOpenToStudents,
   normalizeAnswers,
   normalizeDay,
   normalizeEnrolment,
@@ -377,7 +378,8 @@ async function buildJourney(
     const raw = dayState(n, currentDay, readSet)
     const state = director && raw === 'locked' ? 'behind' : raw
     const row = byDay.get(n)
-    return { dayNumber: n, state, title: state === 'locked' ? null : (row?.title ?? null), hasNotes: Boolean(row) }
+    const shown = director || isDayOpenToStudents(row) ? row : undefined
+    return { dayNumber: n, state, title: state === 'locked' ? null : (shown?.title ?? null), hasNotes: Boolean(shown) }
   })
   const attemptByDay = new Map(attempts.map((a) => [a.dayNumber, a]))
   const examByDay = new Map(examRows.map((e) => [e.dayNumber, e]))
@@ -617,7 +619,7 @@ export async function getMissedDays(repo: ProgrammeRepository, appUserId: string
   const [programme, finished, dayRows] = await Promise.all([repo.findProgramme(enrolment.programmeId), finishedDays(repo, enrolment), repo.listDays(enrolment.programmeId)])
   if (!programme) return null
   const currentDay = dayNumberOn(enrolment.startsOn, today)
-  const titles = new Map(dayRows.map((d) => [d.dayNumber, d.title]))
+  const titles = new Map(dayRows.filter(isDayOpenToStudents).map((d) => [d.dayNumber, d.title]))
   return { programmeTitle: programme.title, currentDay, missed: missedDays(currentDay, finished).map((n) => ({ dayNumber: n, title: titles.get(n) ?? null })) }
 }
 
@@ -667,7 +669,7 @@ export async function getDirectorDayView(repo: ProgrammeRepository, programmeId:
 export async function getDayView(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string): Promise<DayView> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   const { currentDay, limit } = await assertDayOpen(repo, enrolment, dayNumber, today)
-  const [day, read, check, activeSeconds, factsAt, passes] = await Promise.all([
+  const [found, read, check, activeSeconds, factsAt, passes] = await Promise.all([
     repo.findDay(enrolment.programmeId, dayNumber),
     repo.listReadDays(enrolment.id),
     repo.findDayCheck(enrolment.id, dayNumber),
@@ -675,6 +677,8 @@ export async function getDayView(repo: ProgrammeRepository, appUserId: string, d
     repo.getFactsAcknowledgedAt(enrolment.id, dayNumber),
     repo.listPassesForProgramme(enrolment.programmeId),
   ])
+  // A day staff have not saved yet is not there for students: no notes, facts or quick check.
+  const day = isDayOpenToStudents(found) ? found : null
   const [files, questions] = day ? await Promise.all([repo.listFiles(day.id), repo.listDayQuestions(day.id)]) : [[], []]
   const fastest = await fastestFor(repo, enrolment.programmeId, dayNumber, appUserId, today)
   const quizSize = quizSizeFor(questions.length)
@@ -711,6 +715,12 @@ export async function acknowledgeFacts(repo: ProgrammeRepository, appUserId: str
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   await assertDayOpen(repo, enrolment, dayNumber, today)
   await repo.acknowledgeFacts(enrolment.id, dayNumber, now)
+}
+
+/** The day as students may use it: null until a super admin or staff member has saved it. */
+async function studentDay(repo: ProgrammeRepository, programmeId: string, dayNumber: number) {
+  const day = await repo.findDay(programmeId, dayNumber)
+  return isDayOpenToStudents(day) ? day : null
 }
 
 /** The quick check stays shut until the day's key facts are ticked off (a day with no facts has nothing to tick). */
@@ -759,7 +769,7 @@ const isBlank = (q: { answer: string | null }) => q.answer !== null
 export async function getDayQuiz(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string, random: () => number = Math.random): Promise<DayQuiz> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   await assertDayOpen(repo, enrolment, dayNumber, today)
-  const day = await repo.findDay(enrolment.programmeId, dayNumber)
+  const day = await studentDay(repo, enrolment.programmeId, dayNumber)
   const bank = day ? await repo.listDayQuestions(day.id) : []
   if (!day || bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
   await assertFactsAcknowledged(repo, enrolment.id, dayNumber, day.keyFacts)
@@ -780,8 +790,9 @@ export function answerIsRight(q: { answer: string | null; acceptedAnswers: strin
 export async function markDayRead(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string) {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   await assertDayOpen(repo, enrolment, dayNumber, today)
-  const day = await repo.findDay(enrolment.programmeId, dayNumber)
-  if (day && (await repo.listDayQuestions(day.id)).length > 0) {
+  const day = await studentDay(repo, enrolment.programmeId, dayNumber)
+  if (!day) throw new MentorshipValidationError('your teacher is still preparing this day')
+  if ((await repo.listDayQuestions(day.id)).length > 0) {
     throw new MentorshipValidationError('pass the quick check to finish this day')
   }
   await repo.markRead(enrolment.id, dayNumber)
@@ -839,7 +850,7 @@ export async function submitDayCheck(
 ): Promise<DayCheckResult> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   await assertDayOpen(repo, enrolment, dayNumber, today)
-  const day = await repo.findDay(enrolment.programmeId, dayNumber)
+  const day = await studentDay(repo, enrolment.programmeId, dayNumber)
   const bank = day ? await repo.listDayQuestions(day.id) : []
   if (!day || bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
   await assertFactsAcknowledged(repo, enrolment.id, dayNumber, day.keyFacts)
@@ -1026,6 +1037,7 @@ export async function authoriseFile(
   if (!(mine || file.appUserId === null) || file.dayNumber > limit || !notesOpen(currentDay)) {
     throw new MentorshipNotFoundError('file')
   }
+  if (!mine && !(await studentDay(repo, file.programmeId, file.dayNumber))) throw new MentorshipNotFoundError('file')
   return file
 }
 

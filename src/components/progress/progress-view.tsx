@@ -47,7 +47,7 @@ export function ProgressView({ enrolled, readCount, analysis, examScores, tasksD
             <StatTile icon={CalendarCheck} label="Days done" value={days === null ? '–' : `${days}/${PROGRAMME_DAYS}`} pct={days === null ? null : (days / PROGRAMME_DAYS) * 100} tint="bg-[#EEF0F8] text-[#3c4a9e]" />
             <StatTile icon={Target} label="Attendance" value={pctText(analysis?.attendancePct)} pct={analysis?.attendancePct ?? null} tint="bg-[#14153b] text-[#f2b705]" />
             <StatTile icon={CheckSquareOffset} label="Quick checks" value={pctText(analysis?.quickCheckPct)} pct={analysis?.quickCheckPct ?? null} tint="bg-[#E2F4EC] text-[#16825d]" />
-            <StatTile icon={Timer} label="Avg. time a day" value={analysis?.avgStudySeconds != null ? formatStudyTime(analysis.avgStudySeconds) : '–'} tint="bg-[#FFF2D4] text-[#a86a00]" />
+            <StatTile icon={Timer} label="Time a day" value={analysis?.avgStudySeconds != null ? formatStudyTime(analysis.avgStudySeconds) : '–'} tint="bg-[#FFF2D4] text-[#a86a00]" />
           </div>
         </div>
         {analysis && analysis.recent.length > 0 && (

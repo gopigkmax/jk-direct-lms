@@ -100,21 +100,21 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
         <p className="rounded-2xl bg-white p-6 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">Your teacher is still preparing this day. Check back soon.</p>
       )}
 
-      <nav className="mt-8 flex justify-between gap-3 border-t border-[#E6E8F0] pt-4 text-sm font-bold" aria-label="Day navigation">
+      <nav className="mt-6 flex items-center justify-between gap-3 border-t border-[#E6E8F0] pt-4 text-sm font-bold sm:mt-8" aria-label="Day navigation">
         {prev ? (
-          <Link href={`/smart-topics/day/${prev}`} className="inline-flex items-center gap-1 hover:underline">
+          <Link href={`/smart-topics/day/${prev}`} className="inline-flex h-10 items-center gap-1 rounded-full bg-white px-4 ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]">
             <ChevronLeft className="size-4" aria-hidden /> Day {prev}
           </Link>
         ) : (
           <span />
         )}
         {next ? (
-          <Link href={`/smart-topics/day/${next}`} className="inline-flex items-center gap-1 hover:underline">
+          <Link href={`/smart-topics/day/${next}`} className="inline-flex h-10 items-center gap-1 rounded-full bg-white px-4 ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]">
             Day {next} <ChevronRight className="size-4" aria-hidden />
           </Link>
         ) : (
           nextLocked && (
-            <span className="inline-flex items-center gap-1.5 text-[#5f6178]">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-right text-xs text-[#5f6178] sm:text-sm">
               <Lock className="size-4" aria-hidden /> {nextLocked}
             </span>
           )

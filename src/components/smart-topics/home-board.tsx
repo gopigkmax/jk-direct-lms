@@ -258,7 +258,7 @@ export function HomeBoard({
         { tone: 'today', label: 'Today' },
       ]
 
-  const heroButton = 'inline-flex h-11 items-center gap-2 rounded-xl bg-[#EEF0F8] px-4 text-sm font-bold text-[#14153b] transition hover:bg-[#DDE2F6]'
+  const heroButton = 'inline-flex h-11 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-xl bg-[#EEF0F8] px-3 text-sm sm:gap-2 sm:px-4 font-bold text-[#14153b] transition hover:bg-[#DDE2F6]'
 
   return (
     <div className="space-y-5">
@@ -306,13 +306,13 @@ export function HomeBoard({
                   {started && focusDay ? ` · Day ${focusDay.dayNumber}` : ''}
                 </p>
                 <h2 className="mt-1.5 text-[22px] leading-snug font-extrabold sm:text-[26px]">{started && focusDay ? (focusDay.title ?? 'Topic coming soon') : `Opens ${formatDate(startsOn)}`}</h2>
-                <div className="mt-4 flex flex-wrap gap-2.5">
+                <div className="mt-4 grid grid-cols-2 gap-2.5 sm:flex sm:flex-wrap">
                   {started && focusDay && (
-                    <Link href={`${links.dayBase}/${focusDay.dayNumber}`} className="inline-flex h-11 items-center gap-2 rounded-xl bg-[#5B6BC0] px-5 text-[15px] font-bold text-white transition hover:bg-[#4a59ad]">
+                    <Link href={`${links.dayBase}/${focusDay.dayNumber}`} className="col-span-2 inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#5B6BC0] px-5 text-[15px] font-bold text-white transition hover:bg-[#4a59ad] sm:col-span-1">
                       {director ? 'Open the day' : focusDay.state === 'read' ? 'Open again' : 'Start today'} <ArrowRight className="size-4" aria-hidden />
                     </Link>
                   )}
-                  <a href="#rank" className={heroButton}>
+                  <a href="#rank" className={cn(heroButton, 'justify-center')}>
                     <Trophy className="size-4 text-[#b07400]" aria-hidden />
                     {ranked ? (
                       <>
@@ -322,7 +322,7 @@ export function HomeBoard({
                       'Leaderboard'
                     )}
                   </a>
-                  <a href="#analysis-more" className={heroButton}>
+                  <a href="#analysis-more" className={cn(heroButton, 'justify-center')}>
                     <BarChart3 className="size-4 text-[#5B6BC0]" aria-hidden /> {director ? 'Analysis' : 'My analysis'}
                   </a>
                 </div>
