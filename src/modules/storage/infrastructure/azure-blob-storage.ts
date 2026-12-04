@@ -3,6 +3,7 @@ import {
   BlobServiceClient,
   RestError,
   SASProtocol,
+  StorageSharedKeyCredential,
   generateBlobSASQueryParameters,
   type ContainerClient,
   type UserDelegationKey,
@@ -15,8 +16,10 @@ import { keyStillUsable, linkWindow } from '../domain/provider'
 const KEY_LIFETIME_SECONDS = 6 * 60 * 60
 
 /**
- * Azure Blob Storage StoragePort — signed in with Microsoft Entra ID, never with
- * an account key.
+ * Azure Blob Storage StoragePort. Signs in one of two ways:
+ *   - the account key, from AZURE_STORAGE_CONNECTION_STRING when it is set (as
+ *     Hosteloop and Fynday do): the links are plain service SAS signed with it.
+ *   - otherwise Microsoft Entra ID, with no account key in the app — as below.
  *
  * Like the S3 store, the browser talks to the bucket DIRECTLY: the app hands out
  * short-lived links (SAS URLs) and never proxies file bytes. The links are
@@ -25,7 +28,7 @@ const KEY_LIFETIME_SECONDS = 6 * 60 * 60
  * identity needs "Storage Blob Data Contributor" on the account (it includes
  * the right to ask for that key). The container stays PRIVATE.
  *
- * The signing key is cached and re-fetched before it would expire under a link.
+ * With Entra ID, the signing key is cached and re-fetched before it would expire under a link.
  * Like S3's presigned PUT, a link cannot cap size: callers check the declared
  * size before signing and the real size (headObject) after the upload.
  */
@@ -34,16 +37,24 @@ export class AzureBlobStorage implements StoragePort {
   private readonly container: ContainerClient
   private key: { value: UserDelegationKey; expiresOn: Date } | null = null
   private keyLoading: Promise<UserDelegationKey> | null = null
+  private readonly sharedKey: StorageSharedKeyCredential | null = null
 
   constructor(
     private readonly config: {
       /** The storage account NAME, e.g. `jkdirectfiles`. */
       account: string
       container: string
-      credential: TokenCredential
+      /** Entra ID sign-in, or the account's access key. */
+      credential: TokenCredential | { accountKey: string }
     },
   ) {
-    this.service = new BlobServiceClient(`https://${config.account}.blob.core.windows.net`, config.credential)
+    const url = `https://${config.account}.blob.core.windows.net`
+    if ('accountKey' in config.credential) {
+      this.sharedKey = new StorageSharedKeyCredential(config.account, config.credential.accountKey)
+      this.service = new BlobServiceClient(url, this.sharedKey)
+    } else {
+      this.service = new BlobServiceClient(url, config.credential)
+    }
     this.container = this.service.getContainerClient(config.container)
   }
 
@@ -68,19 +79,19 @@ export class AzureBlobStorage implements StoragePort {
 
   /** A short-lived HTTPS link to one blob with the given permissions (`r` read, `cw` create + write). */
   private async link(key: string, permissions: string, expiresIn: number): Promise<string> {
-    const delegation = await this.signingKey(expiresIn)
     const { startsOn, expiresOn } = linkWindow(new Date(), expiresIn)
-    const sas = generateBlobSASQueryParameters(
-      {
-        containerName: this.config.container,
-        blobName: key,
-        permissions: BlobSASPermissions.parse(permissions),
-        startsOn,
-        expiresOn,
-        protocol: SASProtocol.Https,
-      },
-      delegation,
-      this.config.account,
+    const values = {
+      containerName: this.config.container,
+      blobName: key,
+      permissions: BlobSASPermissions.parse(permissions),
+      startsOn,
+      expiresOn,
+      protocol: SASProtocol.Https,
+    }
+    const sas = (
+      this.sharedKey
+        ? generateBlobSASQueryParameters(values, this.sharedKey)
+        : generateBlobSASQueryParameters(values, await this.signingKey(expiresIn), this.config.account)
     ).toString()
     return `${this.container.getBlockBlobClient(key).url}?${sas}`
   }

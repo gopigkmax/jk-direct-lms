@@ -3,6 +3,7 @@ import type { DayContentReader, ProgrammeRepository } from './ports'
 import type { DayCheckRow } from '../domain/programme'
 import { tickIncrement } from '../domain/gamification'
 import {
+  acknowledgeFacts,
   authoriseFile,
   enrolStudent,
   generateDayContent,
@@ -19,6 +20,8 @@ import {
   importExamQuestions,
   examPaperFolder,
   prepareUpload,
+  removeTeacherFile,
+  saveDayContent,
   getRevision,
   listStudentTracks,
   markDayRead,
@@ -48,12 +51,13 @@ function fakeRepo(options: Options = {}) {
     { id: 'q1', examId: 'e5', position: 1, text: 'Q1', options: ['a', 'b'], correctIndex: 0, explanation: 'because' },
     { id: 'q2', examId: 'e5', position: 2, text: 'Q2', options: ['a', 'b'], correctIndex: 1, explanation: null },
   ]
-  const dayQs = Array.from({ length: options.bank ?? 5 }, (_, i) => ({ id: `d1q${i}`, dayId: 'day1', position: i, text: `DQ${i}`, options: ['a', 'b'], correctIndex: 0, explanation: null as string | null }))
+  const dayQs = Array.from({ length: options.bank ?? 5 }, (_, i) => ({ id: `d1q${i}`, dayId: 'day1', position: i, text: `DQ${i} is _____.`, options: [] as string[], correctIndex: 0, answer: 'yes' as string | null, acceptedAnswers: [] as string[], explanation: null as string | null }))
   const dayRows = Array.from({ length: options.days ?? 1 }, (_, i) => ({ id: `day${i + 1}`, programmeId: 'p1', dayNumber: i + 1, title: `Day ${i + 1}`, titleMl: null, notes: null, keyFacts: [], aiGeneratedAt: null }))
   const generated: unknown[] = []
   const active = new Map<number, { seconds: number; lastTick: Date | null }>()
+  const factsAck = new Map<number, Date>()
   const uploads: { appUserId: string; dayNumber: number; on: string }[] = []
-  const others: { appUserId: string; name: string; dayNumber: number; passedOn: string; score: number; studySeconds: number | null }[] = []
+  const others: { appUserId: string; name: string; dayNumber: number; passedOn: string; score: number; total?: number; studySeconds: number | null }[] = []
   const repo = {
     findProgramme: async (id: string) => (id === 'p1' ? { id: 'p1', title: 'LDC', targetExam: null, description: null, published: true, createdAt: new Date(0) } : null),
     findPersonByEmail: async (email: string) => (email === 'a@b.com' ? { id: 'u1', email, name: 'A' } : null),
@@ -67,8 +71,8 @@ function fakeRepo(options: Options = {}) {
     findDay: async (_p: string, n: number) => dayRows.find((d) => d.dayNumber === n) ?? null,
     listFiles: async () => [],
     // every day shares the same bank, so a student can take the quiz on any day they have opened
-    addDayQuestion: async (_d: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }) => {
-      const q = { id: `d1q${dayQs.length}`, dayId: 'day1', position: dayQs.length, ...data }
+    addDayQuestion: async (_d: string, data: { text: string; answer: string; acceptedAnswers: string[]; explanation: string | null }) => {
+      const q = { id: `d1q${dayQs.length}`, dayId: 'day1', position: dayQs.length, options: [] as string[], correctIndex: 0, ...data }
       dayQs.push(q)
       return q
     },
@@ -79,7 +83,13 @@ function fakeRepo(options: Options = {}) {
     },
     listDayQuestions: async () => dayQs,
     findDayQuestions: async (ids: string[]) => dayQs.filter((q) => ids.includes(q.id)).map((q) => ({ ...q, dayNumber: 1 })),
-    firstTeacherFile: async () => ({ id: 'f1', dayId: 'day1', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k', programmeId: 'p1', dayNumber: 1 }),
+    teacherFiles: async () => [
+      { id: 'f1', dayId: 'day1', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k', programmeId: 'p1', dayNumber: 1 },
+      { id: 'f2', dayId: 'day1', appUserId: null, filename: 'n2.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 3, createdAt: new Date(1), storageKey: 'k2', programmeId: 'p1', dayNumber: 1 },
+    ],
+    deleteFile: async () => true,
+    getFactsAcknowledgedAt: async (_e: string, n: number) => factsAck.get(n) ?? null,
+    acknowledgeFacts: async (_e: string, n: number, at: Date) => void (factsAck.has(n) || factsAck.set(n, at)),
     findFile: async (id: string) =>
       id === 'teacher-file'
         ? { id, dayId: 'day1', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k', programmeId: 'p1', dayNumber: 1 }
@@ -103,8 +113,8 @@ function fakeRepo(options: Options = {}) {
       else checks.push(full)
     },
     listPassesForProgramme: async () => [
-      ...checks.filter((c) => c.passed).map((c) => ({ appUserId: 'u1', name: 'Anu Menon', dayNumber: c.dayNumber, passedOn: c.passedOn, score: c.score, studySeconds: c.studySeconds })),
-      ...others,
+      ...checks.filter((c) => c.passed).map((c) => ({ appUserId: 'u1', name: 'Anu Menon', dayNumber: c.dayNumber, passedOn: c.passedOn, score: c.score, total: c.total, studySeconds: c.studySeconds })),
+      ...others.map((o) => ({ total: 5, ...o })),
     ],
     recordDayStart: async (_e: string, n: number) => void (active.has(n) || active.set(n, { seconds: 0, lastTick: null })),
     getActiveSeconds: async (_e: string, n: number) => active.get(n)?.seconds ?? 0,
@@ -139,10 +149,10 @@ async function enrolled(options: Options = {}) {
   return f
 }
 
-/** Opens the pop-up quiz and answers it: the first `right` questions correctly (option 0), the rest wrongly. */
+/** Takes the quick check: the first `right` blanks filled correctly ('yes'), the rest wrongly. */
 async function takeQuiz(repo: ProgrammeRepository, right: number, today = '2026-11-24', day = 1) {
   const quiz = await getDayQuiz(repo, 'u1', day, today)
-  const answers = Object.fromEntries(quiz.questions.map((q, i) => [q.id, i < right ? 0 : 1]))
+  const answers = Object.fromEntries(quiz.questions.map((q, i) => [q.id, i < right ? 'Yes' : 'no']))
   return submitDayCheck(repo, 'u1', day, answers, today)
 }
 
@@ -204,7 +214,7 @@ describe('opening the next day', () => {
 
   it("lets a director open any day: they are not on the programme", async () => {
     const { repo } = fakeRepo({ days: 3 })
-    expect((await getDirectorDayView(repo, 'p1', 3)).unlockedThrough).toBe(90)
+    expect((await getDirectorDayView(repo, 'p1', 3, '2026-11-24')).unlockedThrough).toBe(90)
   })
 })
 
@@ -236,7 +246,7 @@ describe('the reading clock', () => {
 describe('typing quick-check questions by hand', () => {
   it('adds a valid question, and the quiz then draws from the bigger bank', async () => {
     const { repo } = await enrolled({ bank: 5 })
-    await addDayQuestion(repo, 'p1', 1, { text: 'Who founded SNDP?', options: ['Sree Narayana Guru', 'Ayyankali'], correctIndex: 0, explanation: 'In 1903.' })
+    await addDayQuestion(repo, 'p1', 1, { text: 'The SNDP Yogam was founded by _____.', answer: 'Sree Narayana Guru', explanation: 'In 1903.' })
     const v = await getDayView(repo, 'u1', 1, '2026-11-24')
     expect(v.quizSize).toBe(5) // still five asked, from a bank of six
     const seen = new Set<string>()
@@ -246,10 +256,10 @@ describe('typing quick-check questions by hand', () => {
 
   it('refuses a bad question with a message the director can fix', async () => {
     const { repo } = fakeRepo()
-    await expect(addDayQuestion(repo, 'p1', 1, { text: '', options: ['a', 'b'], correctIndex: 0 })).rejects.toThrow(/question is required/)
-    await expect(addDayQuestion(repo, 'p1', 1, { text: 'Q?', options: ['only one'], correctIndex: 0 })).rejects.toThrow(/between 2 and 6/)
-    await expect(addDayQuestion(repo, 'p1', 1, { text: 'Q?', options: ['a', 'b'], correctIndex: 5 })).rejects.toThrow(/correct/)
-    await expect(addDayQuestion(repo, 'nope', 1, { text: 'Q?', options: ['a', 'b'], correctIndex: 0 })).rejects.toThrow(/not found/)
+    await expect(addDayQuestion(repo, 'p1', 1, { text: '', answer: 'x' })).rejects.toThrow(/sentence is required/)
+    await expect(addDayQuestion(repo, 'p1', 1, { text: 'No gap here', answer: 'x' })).rejects.toThrow(/one gap/)
+    await expect(addDayQuestion(repo, 'p1', 1, { text: 'Kochi is _____.', answer: '' })).rejects.toThrow(/answer is required/)
+    await expect(addDayQuestion(repo, 'nope', 1, { text: 'A _____.', answer: 'x' })).rejects.toThrow(/not found/)
   })
 
   it('removes a question, and says so when it is not there', async () => {
@@ -309,13 +319,31 @@ describe('the pop-up quiz', () => {
   it('brings misses back as revision and clears the ones answered right', async () => {
     const { repo } = await enrolled()
     const quiz = await getDayQuiz(repo, 'u1', 1, '2026-11-24', () => 0.5)
-    const answers = Object.fromEntries(quiz.questions.map((q, i) => [q.id, i < 3 ? 0 : 1])) // misses the last two asked
+    const answers = Object.fromEntries(quiz.questions.map((q, i) => [q.id, i < 3 ? 'yes' : 'no'])) // misses the last two asked
     await submitDayCheck(repo, 'u1', 1, answers, '2026-11-24')
     const missed = quiz.questions.slice(3).map((q) => q.id).sort()
     const rev = await getRevision(repo, 'u1')
     expect(rev.map((q) => q.id).sort()).toEqual(missed)
-    expect(await submitRevision(repo, 'u1', { [missed[0]]: 0, [missed[1]]: 1 })).toEqual({ cleared: 1 })
+    expect(await submitRevision(repo, 'u1', { [missed[0]]: ' YES ', [missed[1]]: 'nope' })).toEqual({ cleared: 1 })
     expect(await getRevision(repo, 'u1')).toHaveLength(1)
+  })
+
+  it('keeps the quick check shut until every key fact is ticked off', async () => {
+    const { repo } = await enrolled()
+    const day = { id: 'day1', programmeId: 'p1', dayNumber: 1, title: 'Rivers', titleMl: null, notes: null, keyFacts: ['Periyar is the longest'], aiGeneratedAt: null }
+    ;(repo as unknown as { findDay: () => Promise<unknown> }).findDay = async () => day
+    expect((await getDayView(repo, 'u1', 1, '2026-11-24')).factsAcknowledged).toBe(false)
+    await expect(getDayQuiz(repo, 'u1', 1, '2026-11-24')).rejects.toThrow(/key facts first/)
+    await acknowledgeFacts(repo, 'u1', 1, '2026-11-24')
+    expect((await getDayView(repo, 'u1', 1, '2026-11-24')).factsAcknowledged).toBe(true)
+    expect((await getDayQuiz(repo, 'u1', 1, '2026-11-24')).questions[0]).toMatchObject({ kind: 'blank', options: [] })
+  })
+
+  it('keeps the score that saved the day: a replay never changes the points', async () => {
+    const { repo, checks } = await enrolled()
+    await takeQuiz(repo, 3)
+    await takeQuiz(repo, 5)
+    expect(checks[0]).toMatchObject({ score: 3, total: 5, passed: true, attempts: 2 })
   })
 })
 
@@ -326,7 +354,7 @@ describe('speed against the batch', () => {
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s of reading, then the student wandered off for hours
     const r = await takeQuiz(repo, 5)
-    expect(r).toMatchObject({ justPassed: true, studySeconds: 60, fastestRank: 1, speedBonus: 10, pointsEarned: 10 + 5 + 10 })
+    expect(r).toMatchObject({ justPassed: true, studySeconds: 60, fastestRank: 1, speedBonus: 10, medal: 'gold', pointsEarned: 10 + 15 + 10 })
   })
 
   it('ranks you against the others: earlier finishers get the bigger bonus', async () => {
@@ -337,16 +365,16 @@ describe('speed against the batch', () => {
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s: between Rahul (40) and Seena (70)
     const r = await takeQuiz(repo, 4)
-    expect(r).toMatchObject({ fastestRank: 2, speedBonus: 7, pointsEarned: 10 + 4 + 7 })
+    expect(r).toMatchObject({ fastestRank: 2, speedBonus: 7, medal: 'silver', pointsEarned: 10 + 12 - 1 + 7 })
   })
 
   it('gives no speed bonus when no reading time was counted', async () => {
     const { repo } = await enrolled()
     const r = await takeQuiz(repo, 5)
-    expect(r).toMatchObject({ studySeconds: null, speedBonus: 0, fastestRank: null, pointsEarned: 15 })
+    expect(r).toMatchObject({ studySeconds: null, speedBonus: 0, fastestRank: null, medal: null, pointsEarned: 25 })
   })
 
-  it('puts the batch-relative bonus into the weekly league, so the quicker student ranks higher', async () => {
+  it('puts the batch-relative bonus into the programme league, so the quicker student ranks higher', async () => {
     const { repo, others } = await enrolled()
     others.push({ appUserId: 'u2', name: 'Rahul Nair', dayNumber: 1, passedOn: '2026-11-24', score: 5, studySeconds: 40 })
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
@@ -354,13 +382,13 @@ describe('speed against the batch', () => {
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s: slower than Rahul
     await takeQuiz(repo, 5)
     const j = await getJourney(repo, 'u1', '2026-11-24')
-    // Rahul: 10 + 5 + 10 (quickest) = 25. You: 10 + 5 + 7 (second quickest) = 22.
-    expect(j?.ranking.top.map((r) => [r.name, r.points])).toEqual([['Rahul', 25], ['Anu', 22]])
+    // Rahul: 10 + 15 + 10 (gold) = 35. You: 10 + 15 + 7 (silver) = 32.
+    expect(j?.ranking.top.map((r) => [r.name, r.points])).toEqual([['Rahul', 35], ['Anu', 32]])
     expect(j?.ranking.mine).toMatchObject({ rank: 2 })
     expect(j?.ranking.rival).toEqual({ name: 'Rahul', gap: 4 })
   })
 
-  it('counts shared notes toward the weekly points and the level, once per day', async () => {
+  it('counts shared notes toward the programme points and the level, once per day', async () => {
     const { repo, uploads } = await enrolled()
     uploads.push({ appUserId: 'u1', dayNumber: 1, on: '2026-11-24' })
     const j = await getJourney(repo, 'u1', '2026-11-25')
@@ -380,14 +408,14 @@ describe('speed against the batch', () => {
 
 describe('AI-drafted day content', () => {
   const reader = (title: string | null): DayContentReader => ({
-    read: vi.fn(async () => ({ title, titleMl: null, keyFacts: ['f1', 'f2'], questions: [{ text: 'Q', options: ['a', 'b'], correctIndex: 0, explanation: null }] })),
+    read: vi.fn(async () => ({ title, titleMl: null, keyFacts: ['f1', 'f2'], questions: [{ text: 'Q is _____.', answer: 'a', acceptedAnswers: [], explanation: null }] })),
   })
   const load = async () => ({ bytes: new Uint8Array([1]), contentType: 'application/pdf', fileName: 'n.pdf' })
 
   it('replaces the Day N placeholder with the heading it read', async () => {
     const { repo, generated } = fakeRepo()
     const r = await generateDayContent(repo, reader('Kerala Renaissance'), load, 'p1', 1, 'u9')
-    expect(r).toEqual({ title: 'Kerala Renaissance', keyFacts: 2, questions: 1, source: 'ai' })
+    expect(r).toEqual({ title: 'Kerala Renaissance', keyFacts: 2, questions: 1, files: 2, source: 'ai' })
     expect(generated[0]).toMatchObject({ title: { title: 'Kerala Renaissance' }, keyFacts: ['f1', 'f2'] })
   })
 
@@ -471,17 +499,17 @@ describe("the director's view of the same board", () => {
 describe("the director's view of a day", () => {
   it('is the same study screen, open on any day, with the whole question bank and its answers for review', async () => {
     const { repo } = fakeRepo({ bank: 12 }) // no enrolment: a director is not on the programme
-    const v = await getDirectorDayView(repo, 'p1', 1)
+    const v = await getDirectorDayView(repo, 'p1', 1, '2026-11-24')
     expect(v).toMatchObject({ programmeId: 'p1', dayNumber: 1, isRead: false, check: null, quizSize: 5, activeSeconds: 0 })
     expect(v.review).toHaveLength(12)
-    expect(v.review?.[0]).toMatchObject({ correctIndex: 0 })
+    expect(v.review?.[0]).toMatchObject({ answer: 'yes', options: [] })
   })
 
   it('shows an empty day instead of failing, and refuses a missing programme or a bad day', async () => {
     const { repo } = fakeRepo()
-    expect((await getDirectorDayView(repo, 'p1', 9)).day).toBeNull()
-    await expect(getDirectorDayView(repo, 'nope', 1)).rejects.toThrow(/not found/)
-    await expect(getDirectorDayView(repo, 'p1', 91)).rejects.toThrow(/not found/)
+    expect((await getDirectorDayView(repo, 'p1', 9, '2026-11-24')).day).toBeNull()
+    await expect(getDirectorDayView(repo, 'nope', 1, '2026-11-24')).rejects.toThrow(/not found/)
+    await expect(getDirectorDayView(repo, 'p1', 91, '2026-11-24')).rejects.toThrow(/not found/)
   })
 })
 
@@ -540,5 +568,80 @@ describe('a question paper for a Smart Topics exam', () => {
     // once anyone has sat it, its questions are locked (results pair answers with questions by position)
     sat = 1
     await expect(importExamQuestions(r, 'p1', 'e5', `${examPaperFolder('p1', 'e5')}/y.pdf`, read)).rejects.toThrow(/locked/)
+  })
+})
+
+describe('removeTeacherFile', () => {
+  it('keeps the day as it is while other notes files remain', async () => {
+    const { repo } = fakeRepo()
+    const cleared: number[] = []
+    const r = { ...repo, clearDayContent: async (_d: string, n: number) => void cleared.push(n) } as unknown as ProgrammeRepository
+    const removed: string[] = []
+    expect(await removeTeacherFile(r, 'p1', 'teacher-file', async (k) => void removed.push(k))).toEqual({ filesLeft: 2, dayCleared: false })
+    expect(removed).toEqual(['k'])
+    expect(cleared).toEqual([])
+  })
+  it('empties the day (topic, facts, questions) when its last notes file is removed', async () => {
+    const { repo } = fakeRepo()
+    const cleared: [string, number][] = []
+    const r = { ...repo, teacherFiles: async () => [], clearDayContent: async (d: string, n: number) => void cleared.push([d, n]) } as unknown as ProgrammeRepository
+    expect(await removeTeacherFile(r, 'p1', 'teacher-file', async () => {})).toEqual({ filesLeft: 0, dayCleared: true })
+    expect(cleared).toEqual([['day1', 1]])
+  })
+  it('still empties the day if the stored copy could not be deleted', async () => {
+    const { repo } = fakeRepo()
+    const cleared: number[] = []
+    const r = { ...repo, teacherFiles: async () => [], clearDayContent: async (_d: string, n: number) => void cleared.push(n) } as unknown as ProgrammeRepository
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    await removeTeacherFile(r, 'p1', 'teacher-file', async () => { throw new Error('storage down') })
+    expect(cleared).toEqual([1])
+  })
+})
+
+describe('saving a day', () => {
+  it('an AI read is a draft; only a staff save marks the day saved', async () => {
+    const { repo, generated } = fakeRepo()
+    const reader: DayContentReader = { read: async () => ({ title: 'Nobel Prize', titleMl: null, keyFacts: ['f1'], questions: [{ text: 'Started by _____.', answer: 'Alfred Nobel', acceptedAnswers: [], explanation: null }] }) }
+    await generateDayContent(repo, reader, async () => ({ bytes: new Uint8Array([1]), contentType: 'application/pdf', fileName: 'n.pdf' }), 'p1', 1, null)
+    expect((generated[0] as { saved?: boolean }).saved).toBeFalsy()
+    await saveDayContent(repo, 'p1', 1, { title: 'Nobel Prize', keyFacts: ['f1'], questions: [{ text: 'Started by _____.', answer: 'Alfred Nobel' }] })
+    expect(generated[1]).toMatchObject({ saved: true, keyFacts: ['f1'] })
+  })
+})
+
+describe('answers stay hidden until the day is saved', () => {
+  it('a try that does not save the day shows right or wrong only: no answers, no explanations', async () => {
+    const { repo } = await enrolled()
+    const r = await takeQuiz(repo, 1) // 1 of 5: not saved
+    expect(r.passed).toBe(false)
+    expect(r.review.every((q) => q.answer === '' && q.explanation === null)).toBe(true)
+    expect(r.review.filter((q) => q.right)).toHaveLength(1)
+    expect((await getDayView(repo, 'u1', 1, '2026-11-24')).savedReview).toBeNull()
+  })
+
+  it('revision never brings back questions from a day not saved yet', async () => {
+    const { repo } = await enrolled()
+    await takeQuiz(repo, 2)
+    expect(await getRevision(repo, 'u1')).toEqual([])
+  })
+
+  it('the try that saves the day shows the answers, and they come back when the day is opened again', async () => {
+    const { repo } = await enrolled()
+    const r = await takeQuiz(repo, 4)
+    expect(r.passed).toBe(true)
+    expect(r.review.every((q) => q.answer === 'yes')).toBe(true)
+    const view = await getDayView(repo, 'u1', 1, '2026-11-24')
+    expect(view.savedReview).toHaveLength(5)
+    expect(view.savedReview!.filter((q) => q.right)).toHaveLength(4)
+    expect(view.savedReview![0]).toMatchObject({ kind: 'blank', given: 'Yes', answer: 'yes', right: true })
+    expect(view.savedReview![4]).toMatchObject({ given: 'no', right: false })
+  })
+
+  it('replaying a saved day keeps the answers that saved it', async () => {
+    const { repo } = await enrolled()
+    await takeQuiz(repo, 4)
+    const first = (await getDayView(repo, 'u1', 1, '2026-11-24')).savedReview
+    await takeQuiz(repo, 5)
+    expect((await getDayView(repo, 'u1', 1, '2026-11-24')).savedReview).toEqual(first)
   })
 })

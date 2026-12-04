@@ -5,6 +5,8 @@ import {
   dayRanks,
   formatStudyTime,
   hasPassed,
+  hasStreakFire,
+  medalForRank,
   leaderboard,
   levelFor,
   medalFor,
@@ -39,11 +41,21 @@ describe('gamification', () => {
     expect(streakOf([], '2026-11-22')).toBe(0)
   })
 
-  it('gives a bigger speed bonus the earlier you finish compared with the batch', () => {
-    expect([1, 2, 3, 4, 5, 6].map(speedBonusForRank)).toEqual([10, 7, 5, 3, 3, 0])
+  it('gives medals and a speed bonus only to the three quickest', () => {
+    expect([1, 2, 3, 4, 5].map(speedBonusForRank)).toEqual([10, 7, 5, 0, 0])
+    expect([1, 2, 3, 4].map(medalForRank)).toEqual(['gold', 'silver', 'bronze', null])
     expect(speedBonusForRank(null)).toBe(0)
-    expect(dayPoints(5, 10)).toBe(25)
-    expect(dayPoints(3, 0)).toBe(13)
+    expect(medalForRank(null)).toBeNull()
+  })
+
+  it('scores a saved day: 10, +3 a right answer, −1 a wrong one, + the speed bonus', () => {
+    expect(dayPoints(5, 0, 10)).toBe(35)
+    expect(dayPoints(3, 2, 0)).toBe(17)
+  })
+
+  it('shows the streak fire from 5 days in a row', () => {
+    expect(hasStreakFire(4)).toBe(false)
+    expect(hasStreakFire(5)).toBe(true)
   })
 
   it('ranks each day by active reading time, ties sharing a rank, untimed passes excluded', () => {
@@ -77,14 +89,14 @@ describe('gamification', () => {
 
   it('scores the last 7 days: finished days (with their speed bonus) plus shared notes', () => {
     const passes = [
-      { passedOn: '2026-11-23', score: 5, speedBonus: 10 }, // 25
-      { passedOn: '2026-11-17', score: 3, speedBonus: 0 }, // 13, exactly 6 days back
-      { passedOn: '2026-11-16', score: 4, speedBonus: 7 }, // 7 days back: out
-      { passedOn: null, score: 2, speedBonus: 0 },
+      { passedOn: '2026-11-23', score: 5, total: 5, speedBonus: 10 }, // 35
+      { passedOn: '2026-11-17', score: 3, total: 5, speedBonus: 0 }, // 17, exactly 6 days back
+      { passedOn: '2026-11-16', score: 4, total: 5, speedBonus: 7 }, // 7 days back: out
+      { passedOn: null, score: 2, total: 5, speedBonus: 0 },
     ]
     const uploads = [{ on: '2026-11-22' }, { on: '2026-11-10' }] // one inside the window: +5
-    expect(weeklyPoints(passes, uploads, '2026-11-23')).toBe(25 + 13 + 5)
-    expect(totalPoints(passes, uploads)).toBe(25 + 13 + dayPoints(4, 7) + 10)
+    expect(weeklyPoints(passes, uploads, '2026-11-23')).toBe(35 + 17 + 5)
+    expect(totalPoints(passes, uploads)).toBe(35 + 17 + dayPoints(4, 1, 7) + 10)
   })
 
   it('levels the player up and says how far the next one is', () => {

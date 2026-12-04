@@ -1,14 +1,21 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Clock, Loader2, Star } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, Loader2, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 /**
  * The app's one exam screen, used by the Smart Topics daily quick check, the Smart Topics exams and the
- * weekly exam: one question at a time, a "Mark for review" star, a clock, and an Answer status board of
- * numbered circles (green answered, red seen but not answered, yellow marked for review, dark = the one
- * on screen, white = not seen yet). Skip / Previous / Next / Finish along the bottom.
+ * weekly exam. One question at a time, with the question palette always on the same screen:
+ *
+ * - Phones and tablets (below lg): a navy bar with the clock, then a strip of numbered squares that
+ *   follows the question on screen ("All" opens every number as a grid), then the question, then
+ *   Previous / Flag / Next along the bottom.
+ * - Desktop (lg+): the question in the middle, the clock and the palette grid on the right, and from xl a
+ *   navy column on the left with the paper's blocks of questions and how far each one has got.
+ *
+ * Palette colours: blue answered, gold flagged for review, rose seen but not answered, grey not seen yet,
+ * navy with a gold edge = the one on screen.
  *
  * The player only collects answers; `onFinish` sends them (and shows the result). With `secondsLeft` the
  * clock counts down and hands the paper in at zero; without it the clock just shows the time taken.
@@ -21,31 +28,31 @@ export interface PlayerQuestion {
 }
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
-const PER_PAGE = 36
 
 type Mark = 'current' | 'answered' | 'review' | 'skipped' | 'fresh'
 
 const MARK_STYLE: Record<Mark, string> = {
-  current: 'bg-[#5f6178] text-white ring-[#5f6178]',
-  answered: 'bg-[#4cbb5f] text-white ring-[#4cbb5f]',
-  review: 'bg-[#f2c94c] text-[#14153b] ring-[#f2c94c]',
-  skipped: 'bg-[#e0453a] text-white ring-[#e0453a]',
-  fresh: 'bg-white text-[#14153b] ring-[#4cbb5f]/60',
+  current: 'border-[#f2b705] bg-[#14153b] text-white',
+  answered: 'border-[#5B6BC0] bg-[#5B6BC0] text-white',
+  review: 'border-[#f2b705] bg-[#FFF6D6] text-[#6b4d00]',
+  skipped: 'border-[#E88A9A] bg-[#FCEBEE] text-[#9e2f45]',
+  fresh: 'border-[#F0F1F7] bg-[#F0F1F7] text-[#5d6180]',
 }
 
-const LEGEND: { mark: Mark; label: string }[] = [
+const LEGEND: { mark: Exclude<Mark, 'current'>; label: string }[] = [
   { mark: 'answered', label: 'Answered' },
-  { mark: 'skipped', label: 'Not answered' },
-  { mark: 'review', label: 'For review' },
+  { mark: 'review', label: 'Flagged' },
+  { mark: 'skipped', label: 'Skipped' },
   { mark: 'fresh', label: 'Not seen' },
 ]
 
-function hms(total: number) {
+/** 41:08, or 1:05:12 once there is an hour. */
+function clockText(total: number) {
   const s = Math.max(0, Math.round(total))
   const h = Math.floor(s / 3600)
   const m = Math.floor((s % 3600) / 60)
   const pad = (n: number) => String(n).padStart(2, '0')
-  return `${pad(h)}:${pad(m)}:${pad(s % 60)}`
+  return h > 0 ? `${h}:${pad(m)}:${pad(s % 60)}` : `${pad(m)}:${pad(s % 60)}`
 }
 
 interface Saved {
@@ -81,11 +88,14 @@ export function ExamPlayer({
   confirmText?: string
 }) {
   const n = questions.length
+  /** Questions are shown in blocks on desktop: tens for a short paper, twenty-fives for a long one. */
+  const blockSize = n <= 40 ? 10 : 25
   const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null))
   const [review, setReview] = useState<boolean[]>(() => questions.map(() => false))
   const [seen, setSeen] = useState<boolean[]>(() => questions.map((_, i) => i === 0))
   const [at, setAt] = useState(0)
-  const [page, setPage] = useState(0)
+  const [block, setBlock] = useState(0)
+  const [gridOpen, setGridOpen] = useState(false)
   const [clock, setClock] = useState(secondsLeft ?? 0)
   const [confirming, setConfirming] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -95,6 +105,7 @@ export function ExamPlayer({
   const restored = useRef(false)
   /** The clock hands the paper in by itself once; after a failure, Finish is the student's to press. */
   const autoSent = useRef(false)
+  const strip = useRef<HTMLDivElement>(null)
 
   // Bring back what was chosen before a reload (after hydration, so server and browser agree first).
   useEffect(() => {
@@ -120,14 +131,21 @@ export function ExamPlayer({
     if (storageKey && restored.current) localStorage.setItem(storageKey, JSON.stringify({ answers, review, seen } satisfies Saved))
   }, [storageKey, answers, review, seen])
 
+  // Keep the number on screen in the middle of the phone strip.
+  useEffect(() => {
+    const box = strip.current
+    const cell = box?.querySelector<HTMLElement>(`[data-q="${at}"]`)
+    if (box && cell) box.scrollTo({ left: cell.offsetLeft - box.clientWidth / 2 + cell.clientWidth / 2, behavior: 'smooth' })
+  }, [at])
+
   const go = useCallback(
     (i: number) => {
       const to = Math.max(0, Math.min(n - 1, i))
       setAt(to)
-      setPage(Math.floor(to / PER_PAGE))
+      setBlock(Math.floor(to / blockSize))
       setSeen((s) => (s[to] ? s : s.map((v, k) => v || k === to)))
     },
-    [n],
+    [n, blockSize],
   )
 
   const finish = useCallback(async () => {
@@ -167,188 +185,352 @@ export function ExamPlayer({
     return () => clearInterval(t)
   }, [secondsLeft])
 
+  /** What a question's square shows, ignoring which one is on screen. */
+  const baseMark = useCallback((i: number): Exclude<Mark, 'current'> => (review[i] ? 'review' : answers[i] !== null ? 'answered' : seen[i] && i !== at ? 'skipped' : 'fresh'), [review, answers, seen, at])
+  const markOf = useCallback((i: number): Mark => (i === at ? 'current' : baseMark(i)), [at, baseMark])
+
+  const counts = useMemo(() => {
+    const c: Record<Exclude<Mark, 'current'>, number> = { answered: 0, review: 0, skipped: 0, fresh: 0 }
+    for (let i = 0; i < n; i++) c[baseMark(i)]++
+    return c
+  }, [n, baseMark])
+
+  const blocks = useMemo(
+    () =>
+      Array.from({ length: Math.ceil(n / blockSize) }, (_, b) => {
+        const from = b * blockSize
+        const to = Math.min(n, from + blockSize)
+        let done = 0
+        for (let i = from; i < to; i++) if (answers[i] !== null) done++
+        return { b, from, to, done, total: to - from }
+      }),
+    [n, blockSize, answers],
+  )
+
   const answered = answers.filter((a) => a !== null).length
   const unanswered = n - answered
   const marked = review.filter(Boolean).length
-  const pages = Math.max(1, Math.ceil(n / PER_PAGE))
   const q = questions[at]
-  const low = secondsLeft !== undefined && clock <= 60
-
-  const markOf = useMemo(
-    () => (i: number): Mark => (i === at ? 'current' : review[i] ? 'review' : answers[i] !== null ? 'answered' : seen[i] ? 'skipped' : 'fresh'),
-    [at, review, answers, seen],
-  )
+    const countdown = secondsLeft !== undefined
+  const low = countdown && clock <= 60
+  const last = at >= n - 1
 
   if (!q) return null
 
   const choose = (oi: number) => setAnswers((a) => a.map((v, i) => (i === at ? (v === oi ? null : oi) : v)))
   const toggleReview = () => setReview((r) => r.map((v, i) => (i === at ? !v : v)))
   const blocked = requireAll && unanswered > 0
+  const askFinish = () => {
+    if (!blocked) setConfirming(true)
+  }
+  const shown = blocks[block] ?? blocks[0]
 
-  return (
-    <div className="overflow-hidden rounded-2xl bg-white shadow-[0_0_0_1px_#e6e8f0,0_12px_30px_-22px_rgba(20,21,59,.45)]">
-      {/* Title, review star and clock */}
-      <div className="flex flex-wrap items-center gap-3 border-t-4 border-[#4cbb9b] px-4 py-3 sm:px-6 sm:py-4">
-        <h2 className="min-w-0 flex-1 text-base font-extrabold tracking-tight uppercase sm:text-lg">{title}</h2>
-        <button
-          type="button"
-          onClick={toggleReview}
-          aria-pressed={review[at]}
-          className={cn('inline-flex h-9 items-center gap-2 rounded-lg px-2.5 text-sm font-semibold transition', review[at] ? 'bg-[#f2c94c]/25 text-[#7a5a00]' : 'text-[#5f6178] hover:bg-muted')}
-        >
-          <span className={cn('flex size-5 items-center justify-center rounded', review[at] ? 'bg-[#f2c94c]' : 'bg-[#c9cdd6]')}>
-            <Star className={cn('size-3.5', review[at] ? 'fill-white text-white' : 'fill-white text-white')} aria-hidden />
-          </span>
-          Mark for review
-        </button>
-        <span
-          className={cn('inline-flex h-10 items-center gap-1.5 rounded-full px-4 text-base font-bold tabular-nums text-white', low ? 'bg-[#e0453a]' : 'bg-[#4f7fb8]')}
-          aria-label={secondsLeft === undefined ? 'Time taken' : 'Time left'}
-          aria-live={low ? 'polite' : 'off'}
-        >
-          <Clock className="size-4" aria-hidden />
-          {hms(clock)}
-        </span>
-      </div>
+  const clockPill = (size: 'sm' | 'lg') => (
+    <span
+      className={cn(
+        'inline-flex shrink-0 items-center gap-1.5 rounded-xl font-extrabold tabular-nums',
+        size === 'sm' ? 'h-10 px-3 text-[15px]' : 'h-11 px-3.5 text-base',
+        low ? 'bg-[#E2526C] text-white' : 'bg-[#f2b705] text-[#14153b]',
+      )}
+      aria-label={countdown ? 'Time left' : 'Time taken'}
+      aria-live={low ? 'polite' : 'off'}
+    >
+      <Clock className="size-4" aria-hidden />
+      {clockText(clock)}
+    </span>
+  )
 
-      {note && <div className="px-4 pb-2 text-xs text-muted-foreground sm:px-6">{note}</div>}
+  const cell = (i: number, size: string) => {
+    const m = markOf(i)
+    return (
+      <button
+        key={questions[i].id}
+        type="button"
+        data-q={i}
+        onClick={() => go(i)}
+        aria-label={`Question ${i + 1}: ${m === 'current' ? 'on screen' : LEGEND.find((l) => l.mark === m)?.label}`}
+        aria-current={i === at ? 'true' : undefined}
+        className={cn('flex items-center justify-center border-2 p-0 font-extrabold tabular-nums transition hover:brightness-95', size, MARK_STYLE[m])}
+      >
+        {i + 1}
+      </button>
+    )
+  }
 
-      {/* The question and the status board */}
-      <div className="mx-3 rounded-xl border border-[#e3e5ee] bg-[#f4f5f7] p-3 sm:mx-6 sm:p-4">
-        <div className="grid gap-4 lg:grid-cols-[1fr_17.5rem]">
-          <div className="min-w-0 px-1 py-2">
-            <p className="text-[15px] leading-relaxed font-medium">
-              <span className="mr-1 font-bold">{at + 1} .</span> {q.text}
-            </p>
-            <div className="mt-4 space-y-1.5" role="radiogroup" aria-label={`Question ${at + 1}`}>
-              {q.options.map((opt, oi) => {
-                const chosen = answers[at] === oi
-                return (
-                  <button
-                    key={oi}
-                    type="button"
-                    role="radio"
-                    aria-checked={chosen}
-                    onClick={() => choose(oi)}
-                    className={cn('flex min-h-10 w-full items-center gap-3 rounded-lg px-2 py-1.5 text-left text-[15px] transition', chosen ? 'bg-[#4cbb9b]/12' : 'hover:bg-white')}
-                  >
-                    <span className={cn('flex size-[18px] shrink-0 items-center justify-center rounded-full border-2', chosen ? 'border-[#2aa58a] bg-[#2aa58a]' : 'border-[#2aa58a] bg-white')} aria-hidden>
-                      {chosen && <span className="size-1.5 rounded-full bg-white" />}
-                    </span>
-                    <span>
-                      <b className="mr-1">{LETTERS[oi]}.</b>
-                      {opt}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
-          </div>
-
-          <aside className="rounded-xl bg-white p-4 shadow-[0_2px_10px_-6px_rgba(20,21,59,.3)]" aria-label="Answer status">
-            <p className="mb-3 text-sm font-extrabold tracking-wide uppercase">Answer status</p>
-            <div className="grid grid-cols-6 gap-2">
-              {questions.slice(page * PER_PAGE, (page + 1) * PER_PAGE).map((qq, k) => {
-                const i = page * PER_PAGE + k
-                const m = markOf(i)
-                return (
-                  <button
-                    key={qq.id}
-                    type="button"
-                    onClick={() => go(i)}
-                    aria-label={`Question ${i + 1}: ${m === 'current' ? 'on screen' : LEGEND.find((l) => l.mark === m)?.label}`}
-                    aria-current={i === at ? 'true' : undefined}
-                    className={cn('flex aspect-square w-full max-w-9 items-center justify-center justify-self-center rounded-full text-[11px] font-bold ring-[1.5px] transition hover:scale-105', MARK_STYLE[m])}
-                  >
-                    {i + 1}
-                  </button>
-                )
-              })}
-            </div>
-            {pages > 1 && (
-              <div className="mt-3 flex justify-center gap-1">
-                {Array.from({ length: pages }, (_, p) => (
-                  <button
-                    key={p}
-                    type="button"
-                    onClick={() => setPage(p)}
-                    className={cn('h-8 min-w-8 rounded px-2 text-xs font-bold', p === page ? 'bg-[#4cbb5f] text-white' : 'bg-[#e8eaf0] text-[#2757b8]')}
-                  >
-                    {p + 1}
-                  </button>
-                ))}
-              </div>
+  const options = (cols: string, big: boolean) => (
+    <div className={cn('grid gap-2.5', cols)} role="radiogroup" aria-label={`Question ${at + 1}`}>
+      {q.options.map((opt, oi) => {
+        const chosen = answers[at] === oi
+        return (
+          <button
+            key={oi}
+            type="button"
+            role="radio"
+            aria-checked={chosen}
+            onClick={() => choose(oi)}
+            className={cn(
+              'flex w-full items-center gap-3.5 rounded-2xl border-2 px-3.5 py-2.5 text-left font-bold text-[#14153b] transition',
+              big ? 'min-h-20 text-[17px]' : 'min-h-14 text-base',
+              chosen ? 'border-[#5B6BC0] bg-[#EEF0F8] shadow-[0_4px_14px_rgba(91,107,192,0.22)]' : 'border-[#E3E6F3] bg-white hover:border-[#C9D0EE]',
             )}
-            <ul className="mt-4 grid grid-cols-2 gap-x-2 gap-y-1.5 text-[11px] text-muted-foreground">
-              {LEGEND.map((l) => (
-                <li key={l.mark} className="flex items-center gap-1.5">
-                  <span className={cn('size-3 rounded-full ring-[1.5px]', MARK_STYLE[l.mark])} aria-hidden />
-                  {l.label}
-                </li>
-              ))}
-            </ul>
-          </aside>
-        </div>
-      </div>
+          >
+            <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-[11px] text-sm font-extrabold', chosen ? 'bg-[#5B6BC0] text-white' : 'bg-[#F0F1F7] text-[#5d6180]')} aria-hidden>
+              {LETTERS[oi]}
+            </span>
+            <span>{opt}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
 
+  const flagButton = (className: string) => (
+    <button
+      type="button"
+      onClick={toggleReview}
+      aria-pressed={review[at]}
+      title="Mark for review"
+      className={cn(
+        'inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] text-sm font-extrabold transition',
+        review[at] ? 'border-[#f2b705] bg-[#FFF6D6] text-[#6b4d00]' : 'border-[#D7DBEE] bg-white text-[#5d6180] hover:bg-[#F5F6FB]',
+        className,
+      )}
+    >
+      <Flag className={cn('size-4', review[at] && 'fill-[#f2b705]')} aria-hidden />
+      {review[at] ? 'Flagged' : 'Flag'}
+    </button>
+  )
+
+  const nextButton = (className: string) =>
+    last ? (
+      <button type="button" onClick={askFinish} disabled={busy || blocked} className={cn('rounded-xl bg-[#14153b] font-extrabold text-white transition hover:brightness-110 disabled:opacity-40', className)}>
+        {finishLabel}
+      </button>
+    ) : (
+      <button type="button" onClick={() => go(at + 1)} className={cn('inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#5B6BC0] font-extrabold text-white transition hover:brightness-105', className)}>
+        Next
+        <ChevronRight className="size-4" aria-hidden />
+      </button>
+    )
+
+  const legend = (
+    <ul className="grid grid-cols-2 gap-x-3 gap-y-2 text-xs font-bold text-[#5d6180]">
+      {LEGEND.map((l) => (
+        <li key={l.mark} className="flex items-center gap-1.5">
+          <span className={cn('size-3 rounded border-2', MARK_STYLE[l.mark])} aria-hidden />
+          {l.label} <span className="tabular-nums text-[#14153b]">{counts[l.mark]}</span>
+        </li>
+      ))}
+    </ul>
+  )
+
+  const alerts = (
+    <>
       {error && (
-        <p role="alert" className="mx-4 mt-3 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 sm:mx-6">
+        <p role="alert" className="rounded-xl bg-[#FCEBEE] px-3.5 py-2.5 text-sm font-semibold text-[#9e2f45]">
           {error}
         </p>
       )}
-
-      {/* Finish confirmation */}
       {confirming && (
-        <div className="mx-4 mt-3 rounded-xl border border-border p-4 sm:mx-6">
-          <p className="font-semibold">
-            Finish now?
-            {unanswered > 0 ? ` ${unanswered} not answered.` : ''}
-            {marked > 0 ? ` ${marked} marked for review.` : ''}
+        <div className="rounded-2xl border border-[#E88A9A] bg-[#FCEBEE] p-4">
+          <p className="flex items-start gap-2 text-sm font-bold text-[#7d2337]">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
+            <span>
+              Finish now?
+              {unanswered > 0 ? ` ${unanswered} not answered.` : ''}
+              {marked > 0 ? ` ${marked} flagged for review.` : ''}
+              {confirmText ? ` ${confirmText}` : ''}
+            </span>
           </p>
-          {confirmText && <p className="mt-1 text-sm text-muted-foreground">{confirmText}</p>}
-          <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-            <button type="button" onClick={finish} disabled={busy} className="inline-flex h-10 items-center justify-center gap-2 rounded-full bg-[#e0453a] px-5 text-sm font-bold text-white disabled:opacity-60">
+          <div className="mt-3 grid grid-cols-2 gap-2">
+            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="h-11 rounded-xl border-[1.5px] border-[#D7DBEE] bg-white text-sm font-extrabold text-[#14153b]">
+              Keep going
+            </button>
+            <button type="button" onClick={finish} disabled={busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#14153b] text-sm font-extrabold text-white disabled:opacity-60">
               {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
               {busy ? 'Sending…' : 'Yes, finish'}
-            </button>
-            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="inline-flex h-10 items-center justify-center rounded-full border border-border px-5 text-sm font-semibold">
-              Keep going
             </button>
           </div>
         </div>
       )}
+      {blocked && <p className="text-xs font-semibold text-[#5d6180]">Answer all {n} questions to finish.</p>}
+    </>
+  )
 
-      {/* Bottom bar */}
-      <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:px-6">
-        <p className="text-base font-extrabold">
-          Answered : <span className="tabular-nums">{answered}</span>
-          <span className="font-semibold text-muted-foreground"> / {n}</span>
-        </p>
-        <div className="grid grid-cols-4 gap-2 sm:ml-auto sm:flex sm:gap-3">
-          <button type="button" onClick={() => go(at + 1)} disabled={at >= n - 1} className="h-10 rounded-full bg-[#2bb5a0] px-4 text-xs font-bold text-white uppercase transition hover:brightness-95 disabled:opacity-40 sm:min-w-24">
-            Skip
-          </button>
-          <button type="button" onClick={() => go(at - 1)} disabled={at === 0} className="inline-flex h-10 items-center justify-center gap-0.5 rounded-full bg-[#3b8fd9] px-3 text-xs font-bold text-white uppercase transition hover:brightness-95 disabled:opacity-40 sm:min-w-28">
-            <ChevronLeft className="size-3.5 sm:hidden" aria-hidden />
-            <span className="hidden sm:inline">Previous</span>
-            <span className="sm:hidden">Prev</span>
-          </button>
-          <button type="button" onClick={() => go(at + 1)} disabled={at >= n - 1} className="inline-flex h-10 items-center justify-center gap-0.5 rounded-full bg-[#34c26b] px-4 text-xs font-bold text-white uppercase transition hover:brightness-95 disabled:opacity-40 sm:min-w-24">
-            Next
-            <ChevronRight className="size-3.5 sm:hidden" aria-hidden />
-          </button>
+  return (
+    <div className="overflow-hidden rounded-2xl border border-[#E3E6F3] bg-[#F5F6FB] text-[#14153b] shadow-[0_12px_30px_-22px_rgba(20,21,59,.45)]">
+      {/* ── Phones and tablets: number strip ─────────────────────────────── */}
+      <div className="lg:hidden">
+        <div className="flex items-center gap-3 bg-[#14153b] px-4 py-3 text-white">
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-[11px] font-bold tracking-[0.08em] text-[#C9D0EE] uppercase">{title}</p>
+            <p className="text-[15px] font-extrabold">
+              Question {at + 1} <span className="font-semibold text-[#8f95c4]">/ {n}</span>
+            </p>
+          </div>
+          {clockPill('sm')}
+        </div>
+
+        <section aria-label="Question palette" className="space-y-2.5 border-b border-[#E3E6F3] bg-white pt-3 pb-3.5">
+          <div className="flex items-center gap-2 px-4">
+            <ul className="flex flex-1 flex-wrap gap-x-3 gap-y-1 text-xs font-bold text-[#5d6180]">
+              {LEGEND.map((l) => (
+                <li key={l.mark} className="flex items-center gap-1.5" title={l.label}>
+                  <span className={cn('size-2.5 rounded-[3px] border-2', MARK_STYLE[l.mark])} aria-hidden />
+                  <span className="sr-only">{l.label}</span>
+                  <span className="tabular-nums">{counts[l.mark]}</span>
+                </li>
+              ))}
+            </ul>
+            <button
+              type="button"
+              onClick={() => setGridOpen((v) => !v)}
+              aria-expanded={gridOpen}
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C9D0EE] bg-[#EEF0F8] px-2.5 text-xs font-extrabold text-[#3c4a9e]"
+            >
+              <LayoutGrid className="size-3.5" aria-hidden />
+              {gridOpen ? 'Hide' : `All ${n}`}
+            </button>
+            <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-9 rounded-lg bg-[#14153b] px-3 text-xs font-extrabold text-white disabled:opacity-40">
+              {finishLabel}
+            </button>
+          </div>
+
+          {gridOpen && <div className="grid grid-cols-8 gap-1.5 px-4 sm:grid-cols-10">{questions.map((_, i) => cell(i, 'h-9 rounded-lg text-xs'))}</div>}
+
+          <div ref={strip} className="flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
+            {questions.map((_, i) => cell(i, 'size-11 shrink-0 rounded-xl text-sm'))}
+          </div>
+        </section>
+
+        <div className="space-y-4 px-4 py-5">
+          {note && <p className="text-xs font-semibold text-[#5d6180]">{note}</p>}
+          <h3 className="text-[19px] leading-snug font-bold">{q.text}</h3>
+          {options('', false)}
+          {alerts}
+        </div>
+
+        <div className="grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.6fr)] gap-2.5 border-t border-[#E3E6F3] bg-white px-4 py-3">
           <button
             type="button"
-            onClick={() => setConfirming(true)}
-            disabled={busy || blocked}
-            title={blocked ? `Answer all ${n} to finish` : undefined}
-            className="h-10 rounded-full bg-[#e0453a] px-4 text-xs font-bold text-white uppercase transition hover:brightness-95 disabled:opacity-40 sm:min-w-24"
+            onClick={() => go(at - 1)}
+            disabled={at === 0}
+            aria-label="Previous question"
+            className="flex h-12 items-center justify-center rounded-xl border-[1.5px] border-[#D7DBEE] bg-white text-[#14153b] disabled:opacity-40"
           >
-            {finishLabel}
+            <ChevronLeft className="size-5" aria-hidden />
           </button>
+          {flagButton('h-12')}
+          {nextButton('h-12 text-[15px]')}
         </div>
       </div>
-      {blocked && <p className="-mt-2 px-4 pb-3 text-xs text-muted-foreground sm:px-6 sm:text-right">Answer all {n} questions to finish.</p>}
+
+      {/* ── Desktop: three columns ───────────────────────────────────────── */}
+      <div className="hidden lg:grid lg:min-h-[38rem] lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[13rem_minmax(0,1fr)_17rem]">
+        <nav aria-label="Question blocks" className="hidden flex-col gap-5 bg-[#14153b] p-5 text-white xl:flex">
+          <div>
+            <p className="text-[11px] font-bold tracking-[0.08em] text-[#8f95c4] uppercase">Exam</p>
+            <p className="mt-1 text-[15px] leading-snug font-extrabold">{title}</p>
+          </div>
+          <div className="space-y-1.5">
+            {blocks.map((b) => (
+              <button
+                key={b.b}
+                type="button"
+                onClick={() => go(b.from)}
+                className={cn('flex w-full flex-col gap-2 rounded-xl p-3 text-left transition', at >= b.from && at < b.to ? 'bg-[#5B6BC0]' : 'bg-white/5 hover:bg-white/10')}
+              >
+                <span className="flex justify-between text-[13px] font-bold">
+                  <span>
+                    {b.from + 1}–{b.to}
+                  </span>
+                  <span className="tabular-nums text-[#E5E8F7]">
+                    {b.done}/{b.total}
+                  </span>
+                </span>
+                <span className="block h-1.5 rounded-full bg-white/15">
+                  <span className="block h-full rounded-full bg-[#f2b705]" style={{ width: `${Math.round((b.done / b.total) * 100)}%` }} />
+                </span>
+              </button>
+            ))}
+          </div>
+          {note && <p className="mt-auto text-xs leading-relaxed text-[#C9D0EE]">{note}</p>}
+        </nav>
+
+        <main className="flex min-w-0 flex-col gap-5 bg-white p-7">
+          <div className="flex items-center gap-3">
+            <span className="text-4xl leading-none font-extrabold tracking-tight">{at + 1}</span>
+            <span className="text-xs font-bold text-[#5d6180]">
+              of {n}
+              <span className="block text-[13px] font-extrabold text-[#3c4a9e] xl:hidden">{title}</span>
+            </span>
+          </div>
+          <h3 className="max-w-2xl text-2xl leading-snug font-bold">{q.text}</h3>
+          {options('grid-cols-2', true)}
+          <div className="max-w-xl space-y-3">{alerts}</div>
+          <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-2">
+            {flagButton('h-12 px-4')}
+            <button
+              type="button"
+              onClick={() => go(at - 1)}
+              disabled={at === 0}
+              className="ml-auto h-12 rounded-xl border-[1.5px] border-[#D7DBEE] bg-white px-5 text-sm font-extrabold text-[#14153b] disabled:opacity-40"
+            >
+              Previous
+            </button>
+            {nextButton('h-12 px-7 text-[15px]')}
+          </div>
+        </main>
+
+        <aside aria-label="Question palette" className="flex flex-col gap-4 border-l border-[#E3E6F3] bg-white p-5">
+          <div className="space-y-2.5 rounded-2xl bg-[#14153b] p-4 text-white">
+            <p className="flex justify-between text-[11px] font-bold tracking-[0.08em] text-[#C9D0EE] uppercase">
+              <span>{countdown ? 'Time left' : 'Time taken'}</span>
+              <span className="tracking-normal normal-case">
+                {answered}/{n} answered
+              </span>
+            </p>
+            <p className={cn('text-4xl leading-none font-extrabold tracking-tight tabular-nums', low ? 'text-[#F4A3B1]' : 'text-[#f2b705]')} aria-live={low ? 'polite' : 'off'}>
+              {clockText(clock)}
+            </p>
+            {countdown && secondsLeft > 0 && (
+              <div className="h-1.5 rounded-full bg-white/15">
+                <div className={cn('h-full rounded-full', low ? 'bg-[#F4A3B1]' : 'bg-[#f2b705]')} style={{ width: `${Math.round((clock / secondsLeft) * 100)}%` }} />
+              </div>
+            )}
+          </div>
+
+          {blocks.length > 1 && (
+            <div className="flex flex-wrap gap-1.5 xl:hidden">
+              {blocks.map((b) => (
+                <button
+                  key={b.b}
+                  type="button"
+                  onClick={() => setBlock(b.b)}
+                  aria-pressed={b.b === shown.b}
+                  className={cn('h-8 rounded-full border px-2.5 text-xs font-bold', b.b === shown.b ? 'border-[#14153b] bg-[#14153b] text-white' : 'border-[#D7DBEE] bg-white text-[#5d6180]')}
+                >
+                  {b.from + 1}–{b.to}
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="flex items-baseline justify-between">
+            <h4 className="text-sm font-extrabold">
+              Questions {shown.from + 1}–{shown.to}
+            </h4>
+            <span className="text-xs font-bold text-[#5d6180]">
+              {shown.done}/{shown.total} done
+            </span>
+          </div>
+          <div className="grid grid-cols-5 gap-1.5">{Array.from({ length: shown.total }, (_, k) => cell(shown.from + k, 'h-9 rounded-[9px] text-xs'))}</div>
+          {legend}
+          <button type="button" onClick={askFinish} disabled={busy || blocked} className="mt-auto h-12 rounded-xl bg-[#14153b] text-[15px] font-extrabold text-white transition hover:brightness-110 disabled:opacity-40">
+            {finishLabel}
+          </button>
+        </aside>
+      </div>
     </div>
   )
 }

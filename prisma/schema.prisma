@@ -311,6 +311,7 @@ model ProgrammeDay {
   notes         String? // the teacher's written notes (markdown)
   keyFacts      String[]  @default([]) // 5–7 must-remember facts (AI-drafted from the notes)
   aiGeneratedAt DateTime? // when the AI last read the notes into facts + quiz
+  savedAt       DateTime? // when staff last checked and saved the day; null = a new AI draft still to check
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
@@ -420,17 +421,21 @@ model ExamAttempt {
   @@map("exam_attempt")
 }
 
-// The daily quick check: ~5 multiple-choice questions per day, drafted by the AI
-// from the day's handwritten notes. Passing it (3 of 5) completes the day.
+// The daily quick check: 5 fill-in-the-blank questions per day, drafted by the AI
+// from ALL the day's handwritten notes. Passing it (3 of 5) completes the day.
+// A blank question has `answer` set and no options; older multiple-choice rows
+// keep options + correctIndex with a null `answer`.
 model DayQuestion {
-  id           String   @id @default(cuid())
-  dayId        String
-  position     Int      @default(0)
-  text         String
-  options      String[]
-  correctIndex Int
-  explanation  String?
-  createdAt    DateTime @default(now())
+  id              String   @id @default(cuid())
+  dayId           String
+  position        Int      @default(0)
+  text            String // a blank question marks the gap with "_____"
+  options         String[] @default([])
+  correctIndex    Int      @default(0)
+  answer          String? // the word(s) that fill the blank
+  acceptedAnswers String[] @default([]) // other spellings that also count as right
+  explanation     String?
+  createdAt       DateTime @default(now())
 
   day ProgrammeDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
 
@@ -452,6 +457,8 @@ model DayCheck {
   // Seconds from first opening the day to first passing its quick check: the speed bonus and "fastest" boards.
   studySeconds      Int?
   missedQuestionIds String[] @default([])
+  // What the student typed in the attempt that saved the day: [{ questionId, given }], shown when they come back.
+  savedAnswers      Json?
   updatedAt         DateTime @updatedAt
 
   enrolment Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
@@ -468,6 +475,8 @@ model DayStart {
   // Active reading time: counted only while the notes are on screen and the tab is in front (a heartbeat adds to it).
   activeSeconds Int       @default(0)
   lastTickAt    DateTime?
+  // When the student ticked off every key fact: the quick check opens only after that.
+  factsAckAt    DateTime?
 
   enrolment Enrolment @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
 

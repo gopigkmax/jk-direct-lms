@@ -11,7 +11,7 @@ export async function POST(req: Request) {
     const session = await requirePermission('smart-topic:view')
     const appUserId = session.user?.id
     if (!appUserId) throw new MentorshipValidationError('sign in as a student')
-    const body = (await req.json()) as { answers?: Record<string, number | null> }
+    const body = (await req.json()) as { answers?: Record<string, string | number | null> }
     if (!body.answers || typeof body.answers !== 'object') throw new MentorshipValidationError('answers are required')
     return NextResponse.json(await submitRevision(programmeRepository, appUserId, body.answers))
   } catch (err) {

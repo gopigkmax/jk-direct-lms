@@ -401,6 +401,17 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   background: #e0533d;
   animation: live-pulse 1.6s infinite;
 }
+/* An indeterminate progress bar: a short bar sliding across (AI reading the notes). */
+@keyframes st-slide {
+  0% { transform: translateX(-110%); }
+  100% { transform: translateX(310%); }
+}
+/* A tick that pops in (a key fact acknowledged). */
+@keyframes st-pop {
+  0% { transform: scale(0.6); }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); }
+}
 @keyframes live-pulse {
   0% { box-shadow: 0 0 0 0 rgba(224, 83, 61, 0.55); }
   70% { box-shadow: 0 0 0 8px rgba(224, 83, 61, 0); }

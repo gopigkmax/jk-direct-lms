@@ -15,9 +15,9 @@ import { azureOpenAiBaseUrl, pickAiProvider } from '../domain/provider'
  * fine with nothing set (a call then throws AiNotConfiguredError → 503).
  *
  * Two services speak this same API (domain/provider.ts picks):
- *   - Azure OpenAI (AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_DEPLOYMENT): signed in
- *     with Entra ID — the SDK asks for a fresh token as needed, no key. The
- *     model is the DEPLOYMENT name.
+ *   - Azure OpenAI (AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_DEPLOYMENT): with
+ *     AZURE_OPENAI_API_KEY when it is set, else signed in with Entra ID (the SDK
+ *     asks for a fresh token as needed). The model is the DEPLOYMENT name.
  *   - OpenAI (OPENAI_API_KEY): the model is OPENAI_MODEL.
  * Per-call override via `request.model`.
  *
@@ -40,7 +40,7 @@ function getClient(): OpenAI {
     case 'azure':
       client = new OpenAI({
         baseURL: azureOpenAiBaseUrl(env.AZURE_OPENAI_ENDPOINT!),
-        apiKey: getBearerTokenProvider(azureCredential(), 'https://cognitiveservices.azure.com/.default'),
+        apiKey: env.AZURE_OPENAI_API_KEY || getBearerTokenProvider(azureCredential(), 'https://cognitiveservices.azure.com/.default'),
         ...CLIENT_OPTIONS,
       })
       return client
@@ -89,6 +89,9 @@ function usageOf(
   }
 }
 
+const reasoning = (request: LlmRequest) => (request.reasoningEffort ? { reasoning: { effort: request.reasoningEffort } } : {})
+const callOptions = (request: LlmRequest) => (request.timeoutMs ? { timeout: request.timeoutMs } : undefined)
+
 export class OpenAiLlm implements Llm {
   constructor(private readonly defaultModel?: string) {}
 
@@ -99,25 +102,33 @@ export class OpenAiLlm implements Llm {
   async text(request: LlmRequest) {
     const model = this.model(request)
     const started = Date.now()
-    const response = await getClient().responses.create({
-      model,
-      instructions: request.system,
-      input: input(request),
-      store: false,
-    })
+    const response = await getClient().responses.create(
+      {
+        model,
+        instructions: request.system,
+        input: input(request),
+        store: false,
+        ...reasoning(request),
+      },
+      callOptions(request),
+    )
     return { text: response.output_text, usage: usageOf(response, model, started) }
   }
 
   async object<S extends z.ZodType>(request: LlmRequest & { schema: S; name: string }) {
     const model = this.model(request)
     const started = Date.now()
-    const response = await getClient().responses.parse({
-      model,
-      instructions: request.system,
-      input: input(request),
-      text: { format: zodTextFormat(request.schema, request.name) },
-      store: false,
-    })
+    const response = await getClient().responses.parse(
+      {
+        model,
+        instructions: request.system,
+        input: input(request),
+        text: { format: zodTextFormat(request.schema, request.name) },
+        store: false,
+        ...reasoning(request),
+      },
+      callOptions(request),
+    )
     const data = response.output_parsed as z.infer<S> | null
     if (data == null) {
       throw new Error(`The model returned no ${request.name} (status ${response.status ?? 'unknown'})`)

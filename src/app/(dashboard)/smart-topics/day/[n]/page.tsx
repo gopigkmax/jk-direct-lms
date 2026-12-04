@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { ChevronLeft, ChevronRight, Lock } from 'lucide-react'
-import { BackBar } from '@/components/smart-topics/back-bar'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { NotesMarkdown } from '@/components/smart-topics/notes-markdown'
 import { FileUploader } from '@/components/smart-topics/file-uploader'
 import { MyNotesViewer } from '@/components/smart-topics/my-notes-viewer'
 import { DayStudy } from '@/components/smart-topics/day-study'
+import { DayHero } from '@/components/smart-topics/day-hero'
 import { formatDate } from '@/components/smart-topics/format'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getDayView, type DayView } from '@/modules/mentorship/application/use-cases'
@@ -35,40 +35,35 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
   }
   if (!view) {
     return (
-      <div className="sticker tape mx-auto mt-6 max-w-md p-8 text-center">
-        <h1 className="text-xl font-bold tracking-tight">Not open yet</h1>
-        <p className="mt-1 text-sm text-muted-foreground">{problem}.</p>
-        <Link href="/smart-topics" className="pill-btn mt-5 justify-center">Back to Smart Topics</Link>
+      <div className="mx-auto mt-6 max-w-md rounded-3xl bg-white p-8 text-center ring-1 ring-[#E6E8F0]">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#14153b] text-[#f2b705]">
+          <Lock className="size-5" aria-hidden />
+        </span>
+        <h1 className="mt-3 text-xl font-extrabold">Not open yet</h1>
+        <p className="mt-1 text-sm text-[#5f6178]">{problem}.</p>
+        <Link href="/smart-topics" className="st-start mt-5 inline-flex !h-11 !px-6 !text-sm">
+          Back to Smart Topics
+        </Link>
       </div>
     )
   }
 
   const backHref = '/smart-topics'
   const prev = dayNumber > 1 ? dayNumber - 1 : null
-  // The next day opens only when its date comes AND this day is saved; otherwise say which of the two is missing.
   const hasNext = dayNumber < PROGRAMME_DAYS
   const next = hasNext && dayNumber < view.unlockedThrough ? dayNumber + 1 : null
-  const nextLocked = hasNext && !next
-    ? view.isRead
-      ? `Day ${dayNumber + 1} opens ${formatDate(addDays(view.date, 1))}`
-      : `Save this day to unlock Day ${dayNumber + 1}`
-    : null
+  const nextLocked = hasNext && !next ? `Day ${dayNumber + 1} opens ${formatDate(addDays(view.date, 1))}` : null
+  const chip = view.isRead
+    ? { label: 'Saved', tone: 'blue' as const }
+    : dayNumber === view.currentDay
+      ? { label: 'Today', tone: 'gold' as const }
+      : dayNumber < view.currentDay
+        ? { label: 'Catch up', tone: 'rose' as const }
+        : null
 
   return (
     <div className="mx-auto max-w-2xl">
-      <BackBar href={backHref} label="Smart Topics" />
-
-      <header className="mt-3 mb-6">
-        <span className="eyebrow">Day {dayNumber} · {formatDate(view.date)}</span>
-        {view.day ? (
-          <>
-            <h1 className="mt-1.5 text-2xl font-bold tracking-tight sm:mt-2 sm:text-4xl">{view.day.title}</h1>
-            {view.day.titleMl && <p className="ml mt-1 text-lg text-muted-foreground">{view.day.titleMl}</p>}
-          </>
-        ) : (
-          <h1 className="mt-2 text-3xl font-bold tracking-tight">Topic coming soon</h1>
-        )}
-      </header>
+      <DayHero dayNumber={dayNumber} title={view.day?.title ?? 'Topic coming soon'} sub={formatDate(view.date)} back={{ href: backHref, label: 'Smart Topics' }} chip={chip} />
 
       {view.day ? (
         <DayStudy
@@ -77,13 +72,11 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           files={view.teacherFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount }))}
           watermark={watermarkName(session)}
           keyFacts={view.day.keyFacts}
-          typedNotes={view.day.notes ? <section className="sticker p-4 sm:p-6"><NotesMarkdown>{view.day.notes}</NotesMarkdown></section> : null}
+          typedNotes={view.day.notes ? <section className="rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] sm:p-6"><NotesMarkdown>{view.day.notes}</NotesMarkdown></section> : null}
           myNotes={
-            <section className="sticker-flat p-5">
-              <h2 className="text-base font-bold tracking-tight">
-                My <span className="serif-i">notes</span>
-              </h2>
-              <p className="mt-1 mb-3 text-sm text-muted-foreground">Upload your own handwritten notes for +5 points (once a day).</p>
+            <section className="rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] sm:p-5">
+              <h2 className="text-base font-extrabold">My notes</h2>
+              <p className="mt-0.5 mb-3 text-sm text-[#5f6178]">Upload your own handwritten notes for +5 points (once a day).</p>
               {view.myFiles.length > 0 && (
                 <div className="mb-3">
                   <MyNotesViewer files={view.myFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount }))} name={watermarkName(session)} />
@@ -99,12 +92,15 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           checkPassed={Boolean(view.check?.passed)}
           backHref={backHref}
           fastest={view.fastest}
+          factsAcknowledged={view.factsAcknowledged}
+          saved={view.check?.passed ? { score: view.check.score, total: view.check.total, points: view.pointsEarned, medal: view.medal } : null}
+          savedReview={view.savedReview ?? null}
         />
       ) : (
-        <p className="sticker-flat p-6 text-sm text-muted-foreground">Your teacher is still preparing this day. Check back soon.</p>
+        <p className="rounded-2xl bg-white p-6 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">Your teacher is still preparing this day. Check back soon.</p>
       )}
 
-      <nav className="mt-10 flex justify-between gap-3 border-t pt-4 text-sm font-semibold" aria-label="Day navigation">
+      <nav className="mt-8 flex justify-between gap-3 border-t border-[#E6E8F0] pt-4 text-sm font-bold" aria-label="Day navigation">
         {prev ? (
           <Link href={`/smart-topics/day/${prev}`} className="inline-flex items-center gap-1 hover:underline">
             <ChevronLeft className="size-4" aria-hidden /> Day {prev}
@@ -118,7 +114,7 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           </Link>
         ) : (
           nextLocked && (
-            <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <span className="inline-flex items-center gap-1.5 text-[#5f6178]">
               <Lock className="size-4" aria-hidden /> {nextLocked}
             </span>
           )

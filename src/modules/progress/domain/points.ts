@@ -2,14 +2,13 @@
  * Student points: one number for how well someone is doing across the app, for the leaderboard on
  * Progress. Pure, no I/O. Points reward finishing work and doing it well:
  *
- *   Smart Topics  10 a finished day · up to 5 more a day for quick-check accuracy
+ *   Smart Topics  the programme's own points for every saved day (10 + 3 a right answer − 1 a wrong one
+ *                 + a gold/silver/bronze speed bonus, see mentorship/domain/gamification) and shared notes
  *                 up to 20 an exam by its score (40 for a mega or final exam)
  *   Tasks         10 a task handed in on time · 5 handed in late · up to 20 a weekly exam by score
  */
 
 export const POINTS = {
-  day: 10,
-  quickCheck: 5,
   exam: 20,
   bigExam: 40,
   task: 10,
@@ -19,8 +18,10 @@ export const POINTS = {
 
 export interface SmartRecord {
   daysDone: number
-  /** Right answers ÷ questions over every quick check, 0–100; null if none taken. */
-  quickCheckPct: number | null
+  /** The programme's points for saved days and shared notes (computed by the mentorship module). */
+  dayPoints: number
+  /** Days in a row with a saved day (a fire shows from 5). */
+  streak: number
   exams: { kind: 'window' | 'mega' | 'final'; pct: number | null }[]
 }
 
@@ -39,6 +40,8 @@ export interface PointsInput {
 }
 
 export interface PointsRow {
+  /** Smart Topics days in a row (a fire shows next to the name from 5). */
+  streak: number
   id: string
   name: string
   rank: number
@@ -53,10 +56,8 @@ const clampPct = (p: number) => Math.min(100, Math.max(0, p))
 
 export function smartPoints(s: SmartRecord | null): number {
   if (!s) return 0
-  const days = s.daysDone * POINTS.day
-  const accuracy = s.quickCheckPct === null ? 0 : s.daysDone * POINTS.quickCheck * (clampPct(s.quickCheckPct) / 100)
   const exams = s.exams.reduce((n, e) => n + (e.pct === null ? 0 : (clampPct(e.pct) / 100) * (e.kind === 'window' ? POINTS.exam : POINTS.bigExam)), 0)
-  return Math.round(days + accuracy + exams)
+  return Math.round(Math.max(0, s.dayPoints) + exams)
 }
 
 export function taskPoints(t: TaskRecord | null): number {
@@ -82,6 +83,7 @@ export function rankByPoints(people: readonly PointsInput[]): PointsRow[] {
       smart,
       tasks,
       daysDone: p.smart?.daysDone ?? 0,
+      streak: p.smart?.streak ?? 0,
       tasksDone: (p.tasks?.onTime ?? 0) + (p.tasks?.late ?? 0),
     }
   })

@@ -1,6 +1,7 @@
 import { prisma } from '@/lib/db'
 import type { ProgrammeRepository } from '../application/ports'
-import type { AttemptRow } from '../domain/programme'
+import { Prisma } from '@/generated/prisma/client'
+import { readSavedAnswers, type AttemptRow, type SavedAnswer } from '../domain/programme'
 import { tickIncrement } from '../domain/gamification'
 import { examSlots, todayInAppZone } from '../domain/schedule'
 
@@ -84,28 +85,50 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return prisma.programmeFile.create({ data, select: fileSelect })
   }
 
-  async firstTeacherFile(dayId: string) {
-    const f = await prisma.programmeFile.findFirst({
+  async teacherFiles(dayId: string) {
+    const rows = await prisma.programmeFile.findMany({
       where: { dayId, appUserId: null },
       orderBy: { createdAt: 'asc' },
       include: { day: { select: { programmeId: true, dayNumber: true } } },
     })
-    if (!f) return null
-    const { day, ...file } = f
-    return { ...file, programmeId: day.programmeId, dayNumber: day.dayNumber }
+    return rows.map(({ day, ...file }) => ({ ...file, programmeId: day.programmeId, dayNumber: day.dayNumber }))
+  }
+
+  async teacherFileCounts(programmeId: string) {
+    const rows = await prisma.programmeFile.findMany({ where: { appUserId: null, day: { programmeId } }, select: { day: { select: { dayNumber: true } } } })
+    const out: Record<number, number> = {}
+    for (const r of rows) out[r.day.dayNumber] = (out[r.day.dayNumber] ?? 0) + 1
+    return out
+  }
+
+  async deleteFile(id: string) {
+    const res = await prisma.programmeFile.deleteMany({ where: { id } })
+    return res.count > 0
   }
 
   async saveGeneratedContent(
     dayId: string,
-    data: { keyFacts: string[]; questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; title: { title: string; titleMl: string | null } | null },
+    data: { keyFacts: string[]; questions: { text: string; answer: string; acceptedAnswers: string[]; explanation: string | null }[]; title: { title: string; titleMl: string | null } | null; saved?: boolean },
   ) {
     await prisma.$transaction([
       prisma.dayQuestion.deleteMany({ where: { dayId } }),
       prisma.dayQuestion.createMany({ data: data.questions.map((q, i) => ({ ...q, dayId, position: i + 1 })) }),
       prisma.programmeDay.update({
         where: { id: dayId },
-        data: { keyFacts: data.keyFacts, aiGeneratedAt: new Date(), ...(data.title ? { title: data.title.title, titleMl: data.title.titleMl } : {}) },
+        data: {
+          keyFacts: data.keyFacts,
+          // A staff save keeps when the AI last read the notes; a new AI read is a draft until staff save it.
+          ...(data.saved ? { savedAt: new Date() } : { aiGeneratedAt: new Date(), savedAt: null }),
+          ...(data.title ? { title: data.title.title, titleMl: data.title.titleMl } : {}),
+        },
       }),
+    ])
+  }
+
+  async clearDayContent(dayId: string, dayNumber: number) {
+    await prisma.$transaction([
+      prisma.dayQuestion.deleteMany({ where: { dayId } }),
+      prisma.programmeDay.update({ where: { id: dayId }, data: { title: `Day ${dayNumber}`, titleMl: null, keyFacts: [], aiGeneratedAt: null, savedAt: null } }),
     ])
   }
 
@@ -113,7 +136,7 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return prisma.dayQuestion.findMany({ where: { dayId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] })
   }
 
-  async addDayQuestion(dayId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
+  async addDayQuestion(dayId: string, data: { text: string; answer: string; acceptedAnswers: string[]; explanation: string | null }) {
     const last = await prisma.dayQuestion.aggregate({ where: { dayId }, _max: { position: true } })
     return prisma.dayQuestion.create({ data: { ...data, dayId, position: (last._max.position ?? 0) + 1 } })
   }
@@ -128,19 +151,22 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return rows.map(({ day, ...q }) => ({ ...q, dayNumber: day.dayNumber }))
   }
 
-  listDayChecks(enrolmentId: string) {
-    return prisma.dayCheck.findMany({ where: { enrolmentId } })
+  async listDayChecks(enrolmentId: string) {
+    const rows = await prisma.dayCheck.findMany({ where: { enrolmentId } })
+    return rows.map((r) => ({ ...r, savedAnswers: readSavedAnswers(r.savedAnswers) }))
   }
 
-  findDayCheck(enrolmentId: string, dayNumber: number) {
-    return prisma.dayCheck.findUnique({ where: { enrolmentId_dayNumber: { enrolmentId, dayNumber } } })
+  async findDayCheck(enrolmentId: string, dayNumber: number) {
+    const r = await prisma.dayCheck.findUnique({ where: { enrolmentId_dayNumber: { enrolmentId, dayNumber } } })
+    return r ? { ...r, savedAnswers: readSavedAnswers(r.savedAnswers) } : null
   }
 
-  async saveDayCheck(row: { enrolmentId: string; dayNumber: number; score: number; total: number; attempts: number; passed: boolean; passedOn: string | null; studySeconds: number | null; missedQuestionIds: string[] }) {
-    const { enrolmentId, dayNumber, ...data } = row
+  async saveDayCheck(row: { enrolmentId: string; dayNumber: number; score: number; total: number; attempts: number; passed: boolean; passedOn: string | null; studySeconds: number | null; missedQuestionIds: string[]; savedAnswers?: SavedAnswer[] | null }) {
+    const { enrolmentId, dayNumber, savedAnswers, ...rest } = row
+    const data = { ...rest, savedAnswers: savedAnswers ? (savedAnswers as unknown as Prisma.InputJsonValue) : Prisma.DbNull }
     await prisma.dayCheck.upsert({
       where: { enrolmentId_dayNumber: { enrolmentId, dayNumber } },
-      create: row,
+      create: { enrolmentId, dayNumber, ...data },
       update: data,
     })
   }
@@ -148,21 +174,38 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   async listPassesForProgramme(programmeId: string) {
     const rows = await prisma.dayCheck.findMany({
       where: { passed: true, enrolment: { programmeId, status: 'active' } },
-      select: { dayNumber: true, score: true, passedOn: true, studySeconds: true, enrolment: { select: { appUserId: true } } },
+      select: { dayNumber: true, score: true, total: true, passedOn: true, studySeconds: true, enrolment: { select: { appUserId: true } } },
     })
     const ids = [...new Set(rows.map((r) => r.enrolment.appUserId))]
     const people = await prisma.appUser.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })
     const nameOf = new Map(people.map((p) => [p.id, p.name?.trim() || p.email.split('@')[0]]))
-    return rows.map((r) => ({ appUserId: r.enrolment.appUserId, name: nameOf.get(r.enrolment.appUserId) ?? 'Student', dayNumber: r.dayNumber, passedOn: r.passedOn, score: r.score, studySeconds: r.studySeconds }))
+    return rows.map((r) => ({ appUserId: r.enrolment.appUserId, name: nameOf.get(r.enrolment.appUserId) ?? 'Student', dayNumber: r.dayNumber, passedOn: r.passedOn, score: r.score, total: r.total, studySeconds: r.studySeconds }))
   }
 
   async recordDayStart(enrolmentId: string, dayNumber: number) {
-    await prisma.dayStart.upsert({ where: { enrolmentId_dayNumber: { enrolmentId, dayNumber } }, create: { enrolmentId, dayNumber }, update: {} })
+    try {
+      await prisma.dayStart.upsert({ where: { enrolmentId_dayNumber: { enrolmentId, dayNumber } }, create: { enrolmentId, dayNumber }, update: {} })
+    } catch (e) {
+      // Two opens at once (a double render, two tabs) both try to create the row; the loser finds it made. Fine.
+      if (e instanceof Prisma.PrismaClientKnownRequestError && e.code === 'P2002') return
+      throw e
+    }
   }
 
   async getActiveSeconds(enrolmentId: string, dayNumber: number) {
     const r = await prisma.dayStart.findUnique({ where: { enrolmentId_dayNumber: { enrolmentId, dayNumber } }, select: { activeSeconds: true } })
     return r?.activeSeconds ?? 0
+  }
+
+  async getFactsAcknowledgedAt(enrolmentId: string, dayNumber: number) {
+    const r = await prisma.dayStart.findUnique({ where: { enrolmentId_dayNumber: { enrolmentId, dayNumber } }, select: { factsAckAt: true } })
+    return r?.factsAckAt ?? null
+  }
+
+  async acknowledgeFacts(enrolmentId: string, dayNumber: number, at: Date) {
+    const where = { enrolmentId_dayNumber: { enrolmentId, dayNumber } }
+    await prisma.dayStart.upsert({ where, create: { enrolmentId, dayNumber, factsAckAt: at }, update: {} })
+    await prisma.dayStart.updateMany({ where: { enrolmentId, dayNumber, factsAckAt: null }, data: { factsAckAt: at } })
   }
 
   async addActiveSeconds(enrolmentId: string, dayNumber: number, requestedSeconds: number, now: Date) {

@@ -18,9 +18,9 @@ export interface PersonRef {
   name: string | null
 }
 
-/** Reads a day's handwritten notes (PDF or photo) and drafts its topic, facts and quick check. */
+/** Reads ALL of a day's handwritten notes (PDFs and photos) and drafts its topic, facts and quick check. */
 export interface DayContentReader {
-  read(file: LlmFile, actorId: string | null): Promise<DayContent>
+  read(files: LlmFile[], actorId: string | null): Promise<DayContent>
 }
 
 export interface StoredFile extends DayFileEntity {
@@ -49,22 +49,31 @@ export interface ProgrammeRepository {
     programmeId: string,
     data: { dayNumber: number; title: string; titleMl: string | null; notes: string | null; keyFacts?: string[] },
   ): Promise<DayEntity>
-  /** Replace a day's AI-drafted facts and quick-check questions; optionally retitle it. */
+  /**
+   * Replace a day's facts and fill-in-the-blank questions; optionally retitle it. `saved`: staff checked and
+   * saved it (stamps savedAt); false for a fresh AI draft, which clears savedAt until staff save it.
+   */
   saveGeneratedContent(
     dayId: string,
-    data: { keyFacts: string[]; questions: DayContent['questions']; title: { title: string; titleMl: string | null } | null },
+    data: { keyFacts: string[]; questions: DayContent['questions']; title: { title: string; titleMl: string | null } | null; saved?: boolean },
   ): Promise<void>
+  /** Empties a day back to "no topic yet": its title, key facts, questions and AI-read time (its notes are gone). */
+  clearDayContent(dayId: string, dayNumber: number): Promise<void>
   listDayQuestions(dayId: string): Promise<DayQuestionRow[]>
-  /** A question the director typed by hand (the AI writes the rest). */
-  addDayQuestion(dayId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<DayQuestionRow>
+  /** A blank question the director typed by hand (the AI writes the rest). */
+  addDayQuestion(dayId: string, data: DayContent['questions'][number]): Promise<DayQuestionRow>
   /** Removes one quick-check question from a programme's day. False if it is not in this programme. */
   deleteDayQuestion(programmeId: string, questionId: string): Promise<boolean>
   findDayQuestions(ids: string[]): Promise<(DayQuestionRow & { dayNumber: number })[]>
 
   listFiles(dayId: string): Promise<DayFileEntity[]>
   findFile(id: string): Promise<StoredFile | null>
-  /** The first handwritten-notes file the teacher attached to a day (what the AI reads). */
-  firstTeacherFile(dayId: string): Promise<StoredFile | null>
+  /** Every handwritten-notes file the teacher attached to a day, oldest first (what the AI reads). */
+  teacherFiles(dayId: string): Promise<StoredFile[]>
+  /** How many teacher notes files each day of a programme has, keyed by day number (days with none are left out). */
+  teacherFileCounts(programmeId: string): Promise<Record<number, number>>
+  /** Removes one file row. False if it was not found. */
+  deleteFile(id: string): Promise<boolean>
   addFile(data: {
     dayId: string
     appUserId: string | null
@@ -94,11 +103,15 @@ export interface ProgrammeRepository {
   findDayCheck(enrolmentId: string, dayNumber: number): Promise<DayCheckRow | null>
   saveDayCheck(row: Omit<DayCheckRow, 'updatedAt'>): Promise<void>
   /** Every passed check in a programme with who passed it (for the weekly ranking). */
-  listPassesForProgramme(programmeId: string): Promise<{ appUserId: string; name: string; dayNumber: number; passedOn: string | null; score: number; studySeconds: number | null }[]>
+  listPassesForProgramme(programmeId: string): Promise<{ appUserId: string; name: string; dayNumber: number; passedOn: string | null; score: number; total: number; studySeconds: number | null }[]>
   /** The student opened a day's notes (kept from the first time only). */
   recordDayStart(enrolmentId: string, dayNumber: number): Promise<void>
   /** Active reading seconds so far on a day (0 if never opened). */
   getActiveSeconds(enrolmentId: string, dayNumber: number): Promise<number>
+  /** When the student ticked off every key fact of a day (null if not yet). */
+  getFactsAcknowledgedAt(enrolmentId: string, dayNumber: number): Promise<Date | null>
+  /** The student ticked off every key fact of a day (kept from the first time). */
+  acknowledgeFacts(enrolmentId: string, dayNumber: number, at: Date): Promise<void>
   /** Adds a heartbeat's seconds to the day's active time (never more than really elapsed); returns the new total. */
   addActiveSeconds(enrolmentId: string, dayNumber: number, requestedSeconds: number, now: Date): Promise<number>
   /** One row per student and day where they shared their own notes, with the IST date of the first upload. */

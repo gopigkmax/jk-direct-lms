@@ -23,6 +23,10 @@ export interface LlmRequest {
   files?: LlmFile[]
   /** Override the default model for one call. */
   model?: string
+  /** How hard a reasoning model thinks before answering (slower, more careful). Default: the model's own. */
+  reasoningEffort?: 'low' | 'medium' | 'high'
+  /** Longest this one call may take, for slow careful reads (default: the client's 3 minutes). */
+  timeoutMs?: number
 }
 
 export interface Llm {

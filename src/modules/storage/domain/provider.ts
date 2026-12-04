@@ -11,6 +11,23 @@
  */
 export type StorageProvider = 'azure' | 's3' | 'local' | 'none'
 
+/**
+ * The account name and key from an Azure Storage connection string
+ * ("DefaultEndpointsProtocol=https;AccountName=…;AccountKey=…;EndpointSuffix=…"),
+ * as the Portal's Access keys page gives it. Null when unset or a part is missing.
+ */
+export function parseConnectionString(cs: string | undefined): { accountName: string; accountKey: string } | null {
+  if (!cs) return null
+  const parts = new Map<string, string>()
+  for (const piece of cs.split(';')) {
+    const i = piece.indexOf('=')
+    if (i > 0) parts.set(piece.slice(0, i).trim().toLowerCase(), piece.slice(i + 1).trim())
+  }
+  const accountName = parts.get('accountname')
+  const accountKey = parts.get('accountkey')
+  return accountName && accountKey ? { accountName, accountKey } : null
+}
+
 export function pickStorageProvider(c: { azureAccount: string | undefined; s3Complete: boolean; production: boolean }): StorageProvider {
   if (c.azureAccount) return 'azure'
   if (c.s3Complete) return 's3'
