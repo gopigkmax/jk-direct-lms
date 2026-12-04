@@ -36,6 +36,8 @@ interface Options {
   days?: number
   /** How many questions the day's bank has (the quiz asks 5 of them). */
   bank?: number
+  /** Days staff have NOT saved yet (students must not see them). Every other day is saved. */
+  unsaved?: number[]
 }
 
 /**
@@ -52,7 +54,7 @@ function fakeRepo(options: Options = {}) {
     { id: 'q2', examId: 'e5', position: 2, text: 'Q2', options: ['a', 'b'], correctIndex: 1, explanation: null },
   ]
   const dayQs = Array.from({ length: options.bank ?? 5 }, (_, i) => ({ id: `d1q${i}`, dayId: 'day1', position: i, text: `DQ${i} is _____.`, options: [] as string[], correctIndex: 0, answer: 'yes' as string | null, acceptedAnswers: [] as string[], explanation: null as string | null }))
-  const dayRows = Array.from({ length: options.days ?? 1 }, (_, i) => ({ id: `day${i + 1}`, programmeId: 'p1', dayNumber: i + 1, title: `Day ${i + 1}`, titleMl: null, notes: null, keyFacts: [], aiGeneratedAt: null }))
+  const dayRows = Array.from({ length: options.days ?? 1 }, (_, i) => ({ id: `day${i + 1}`, programmeId: 'p1', dayNumber: i + 1, title: `Day ${i + 1}`, titleMl: null, notes: null, keyFacts: [] as string[], aiGeneratedAt: null, savedAt: (options.unsaved ?? []).includes(i + 1) ? null : new Date(0) }))
   const generated: unknown[] = []
   const active = new Map<number, { seconds: number; lastTick: Date | null }>()
   const factsAck = new Map<number, Date>()
@@ -328,9 +330,32 @@ describe('the pop-up quiz', () => {
     expect(await getRevision(repo, 'u1')).toHaveLength(1)
   })
 
+  it('shows students a day only once staff have saved it: no notes, facts, quiz or finishing before', async () => {
+    const { repo } = await enrolled({ days: 2, unsaved: [1] })
+    const view = await getDayView(repo, 'u1', 1, '2026-11-24')
+    expect(view.day).toBeNull()
+    expect(view.teacherFiles).toEqual([])
+    expect(view.quizSize).toBe(0)
+    await expect(getDayQuiz(repo, 'u1', 1, '2026-11-24')).rejects.toThrow(/no quick check yet/)
+    await expect(submitDayCheck(repo, 'u1', 1, {}, '2026-11-24')).rejects.toThrow(/no quick check yet/)
+    await expect(markDayRead(repo, 'u1', 1, '2026-11-24')).rejects.toThrow(/still preparing/)
+    await expect(authoriseFile(repo, 'teacher-file', { appUserId: 'u1', canManage: false }, '2026-11-24')).rejects.toThrow(/not found/)
+    // Staff still see and reach it.
+    await expect(authoriseFile(repo, 'teacher-file', { appUserId: null, canManage: true }, '2026-11-24')).resolves.toMatchObject({ id: 'teacher-file' })
+    expect((await getDirectorDayView(repo, 'p1', 1, '2026-11-24')).day).not.toBeNull()
+  })
+
+  it('leaves an unsaved day untitled on the student board and the missed list', async () => {
+    const { repo } = await enrolled({ days: 2, unsaved: [1] })
+    const journey = await getJourney(repo, 'u1', '2026-11-25')
+    expect(journey!.days[0]).toMatchObject({ dayNumber: 1, title: null, hasNotes: false })
+    expect(journey!.days[1]).toMatchObject({ dayNumber: 2, title: 'Day 2', hasNotes: true })
+    expect((await getMissedDays(repo, 'u1', '2026-11-25'))!.missed[0]).toEqual({ dayNumber: 1, title: null })
+  })
+
   it('keeps the quick check shut until every key fact is ticked off', async () => {
     const { repo } = await enrolled()
-    const day = { id: 'day1', programmeId: 'p1', dayNumber: 1, title: 'Rivers', titleMl: null, notes: null, keyFacts: ['Periyar is the longest'], aiGeneratedAt: null }
+    const day = { id: 'day1', programmeId: 'p1', dayNumber: 1, title: 'Rivers', titleMl: null, notes: null, keyFacts: ['Periyar is the longest'], aiGeneratedAt: null, savedAt: new Date(0) }
     ;(repo as unknown as { findDay: () => Promise<unknown> }).findDay = async () => day
     expect((await getDayView(repo, 'u1', 1, '2026-11-24')).factsAcknowledged).toBe(false)
     await expect(getDayQuiz(repo, 'u1', 1, '2026-11-24')).rejects.toThrow(/key facts first/)
