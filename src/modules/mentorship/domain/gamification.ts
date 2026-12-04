@@ -31,10 +31,25 @@ export function streakOf(passedDates: readonly string[], today: string): number 
 // ── points ──────────────────────────────────────────────────────────────────
 
 /**
- * Speed bonus by how EARLY you finished a day compared with the rest of the batch: the quickest reader
- * gets the most. (Time is active reading time only: it stops whenever the notes are not on screen.)
+ * Speed medals: the three students who SAVED a day in the least time (active time from opening the notes
+ * to passing the quick check; it stops whenever the screen is not in front) get gold, silver and bronze,
+ * worth these bonus points. Nobody else gets a speed bonus.
  */
-export const SPEED_BONUS_BY_RANK = [10, 7, 5, 3, 3] as const
+export const SPEED_BONUS_BY_RANK = [10, 7, 5] as const
+export type Medal = 'gold' | 'silver' | 'bronze'
+const MEDALS: readonly Medal[] = ['gold', 'silver', 'bronze']
+
+/** The speed medal for a day rank (1 = quickest), or null outside the top three. */
+export function medalForRank(rank: number | null): Medal | null {
+  return rank !== null && rank >= 1 ? (MEDALS[rank - 1] ?? null) : null
+}
+
+/** A streak shows a fire next to the student's name once it reaches this many days in a row. */
+export const STREAK_FIRE_DAYS = 5
+
+export function hasStreakFire(streak: number): boolean {
+  return streak >= STREAK_FIRE_DAYS
+}
 
 /** Study times are capped here: nobody studies one topic for more than 2 hours of active reading. */
 export const MAX_STUDY_SECONDS = 2 * 60 * 60
@@ -42,6 +57,10 @@ export const MAX_STUDY_SECONDS = 2 * 60 * 60
 export const MIN_STUDY_SECONDS = 30
 
 export const PASS_POINTS = 10
+/** Each right answer in the quick check that saved the day. */
+export const RIGHT_POINTS = 3
+/** Taken off for each wrong (or empty) answer in it. */
+export const WRONG_PENALTY = 1
 /** Points for sharing your own handwritten notes on a day (once per day). */
 export const UPLOAD_POINTS = 5
 
@@ -50,9 +69,9 @@ export function speedBonusForRank(rank: number | null): number {
   return SPEED_BONUS_BY_RANK[rank - 1] ?? 0
 }
 
-/** What finishing one day is worth: 10 + one per right answer + the speed bonus for your rank that day. */
-export function dayPoints(correct: number, speedBonus: number): number {
-  return PASS_POINTS + correct + speedBonus
+/** What saving one day is worth: 10 + 3 a right answer − 1 a wrong one + the speed medal bonus. Never below 0. */
+export function dayPoints(correct: number, wrong: number, speedBonus: number): number {
+  return Math.max(0, PASS_POINTS + RIGHT_POINTS * correct - WRONG_PENALTY * Math.max(0, wrong) + speedBonus)
 }
 
 /** A measured active reading time, kept within the range we trust; null when nothing was timed. */
@@ -107,22 +126,26 @@ export const speedKey = key
 
 export interface PassPoints {
   passedOn: string | null
+  /** Right answers in the check that saved the day, out of `total`. */
   score: number
+  total: number
   /** The bonus for this day's speed rank (see speedBonuses). */
   speedBonus: number
 }
+
+const passPoints = (p: PassPoints) => dayPoints(p.score, p.total - p.score, p.speedBonus)
 
 /** Points for everything in the last 7 days (today and the 6 before): finished days + shared notes. */
 export function weeklyPoints(passes: readonly PassPoints[], uploads: readonly { on: string }[], today: string): number {
   const since = addDays(today, -6)
   const inWeek = (d: string | null) => Boolean(d && d >= since && d <= today)
-  const fromDays = passes.reduce((sum, p) => (inWeek(p.passedOn) ? sum + dayPoints(p.score, p.speedBonus) : sum), 0)
+  const fromDays = passes.reduce((sum, p) => (inWeek(p.passedOn) ? sum + passPoints(p) : sum), 0)
   return fromDays + uploads.filter((u) => inWeek(u.on)).length * UPLOAD_POINTS
 }
 
-/** Points since the start, for the player level. */
+/** Points over the whole programme: every saved day + shared notes. The leaderboards and the player level. */
 export function totalPoints(passes: readonly PassPoints[], uploads: readonly unknown[]): number {
-  return passes.reduce((sum, p) => (p.passedOn ? sum + dayPoints(p.score, p.speedBonus) : sum), 0) + uploads.length * UPLOAD_POINTS
+  return passes.reduce((sum, p) => (p.passedOn ? sum + passPoints(p) : sum), 0) + uploads.length * UPLOAD_POINTS
 }
 
 /** Player levels, from a first-day Rookie to a 90-day Topper. */
@@ -163,6 +186,8 @@ export interface RankRow {
   id: string
   name: string
   points: number
+  /** Days in a row with a saved day (a fire shows from STREAK_FIRE_DAYS). */
+  streak?: number
 }
 
 /** Sorted by points; ties share a rank. Returns the top `limit` plus the viewer's own row. */

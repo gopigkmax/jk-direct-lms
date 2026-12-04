@@ -6,10 +6,8 @@ describe('smartPoints', () => {
     expect(smartPoints(null)).toBe(0)
   })
 
-  it('gives 10 a finished day and up to 5 more for quick-check accuracy', () => {
-    expect(smartPoints({ daysDone: 4, quickCheckPct: null, exams: [] })).toBe(40)
-    expect(smartPoints({ daysDone: 4, quickCheckPct: 100, exams: [] })).toBe(60)
-    expect(smartPoints({ daysDone: 4, quickCheckPct: 50, exams: [] })).toBe(50)
+  it("counts the programme's own points for saved days", () => {
+    expect(smartPoints({ daysDone: 4, dayPoints: 120, streak: 4, exams: [] })).toBe(120)
   })
 
   it('scores exams by result, big exams double, untaken ones nothing', () => {
@@ -18,7 +16,7 @@ describe('smartPoints', () => {
       { kind: 'mega' as const, pct: 100 },
       { kind: 'window' as const, pct: null },
     ]
-    expect(smartPoints({ daysDone: 0, quickCheckPct: null, exams })).toBe(10 + 40)
+    expect(smartPoints({ daysDone: 0, dayPoints: 0, streak: 0, exams })).toBe(10 + 40)
   })
 })
 
@@ -35,12 +33,12 @@ describe('taskPoints', () => {
 })
 
 describe('rankByPoints', () => {
-  const person = (id: string, name: string, days: number, tasks: number) => ({ id, name, smart: { daysDone: days, quickCheckPct: null, exams: [] }, tasks: { onTime: tasks, late: 0, examPcts: [] } })
+  const person = (id: string, name: string, days: number, tasks: number) => ({ id, name, smart: { daysDone: days, dayPoints: days * 10, streak: days, exams: [] }, tasks: { onTime: tasks, late: 0, examPcts: [] } })
 
   it('orders by total and adds up both parts', () => {
     const rows = rankByPoints([person('a', 'Anu', 1, 0), person('b', 'Biju', 2, 3)])
     expect(rows.map((r) => r.id)).toEqual(['b', 'a'])
-    expect(rows[0]).toMatchObject({ rank: 1, total: 50, smart: 20, tasks: 30, daysDone: 2, tasksDone: 3 })
+    expect(rows[0]).toMatchObject({ rank: 1, total: 50, smart: 20, tasks: 30, daysDone: 2, tasksDone: 3, streak: 2 })
   })
 
   it('shares a rank on a tie and skips the next one, ties listed by name', () => {

@@ -6,12 +6,12 @@ import { aiDayReader } from './ai-day-reader'
 
 /** Without a key nothing can read handwriting, so this only names the day from the file name. */
 export const offlineDayReader: DayContentReader = {
-  async read(file) {
-    return offlineDayContent(file.fileName)
+  async read(files) {
+    return offlineDayContent(files[0]?.fileName ?? '')
   },
 }
 
 /** The AI reads the notes when AI is configured (Azure OpenAI or OpenAI); until then the offline reader names the day. */
 export const dayReader: DayContentReader = {
-  read: (file, actorId) => (aiConfigured() ? aiDayReader.read(file, actorId) : offlineDayReader.read(file, actorId)),
+  read: (files, actorId) => (aiConfigured() ? aiDayReader.read(files, actorId) : offlineDayReader.read(files, actorId)),
 }

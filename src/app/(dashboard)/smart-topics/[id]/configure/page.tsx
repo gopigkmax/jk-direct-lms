@@ -1,36 +1,40 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { BackBar } from '@/components/smart-topics/back-bar'
+import { ArrowLeft, BookOpenCheck, ClipboardList, Settings2, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
-import { BulkNotesUploader } from '@/components/smart-topics/bulk-notes-uploader'
 import { ExamBank } from '@/components/smart-topics/exam-bank'
-import { JourneyPlan } from '@/components/smart-topics/journey-plan'
+import { DayPicker, type DayReadiness } from '@/components/smart-topics/day-picker'
+import { NotesDesk } from '@/components/smart-topics/notes-desk'
 import { EnrolForm, PublishToggle } from '@/components/smart-topics/manage-forms'
 import { ProgrammeSettings } from '@/components/smart-topics/programme-settings'
 import { StudentTracker } from '@/components/smart-topics/student-tracker'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { getDirectorJourney, listStudentTracks } from '@/modules/mentorship/application/use-cases'
+import { listStudentTracks } from '@/modules/mentorship/application/use-cases'
 import { PROGRAMME_DAYS, todayInAppZone } from '@/modules/mentorship/domain/schedule'
 
 const TABS = [
-  { key: 'notes', label: 'Notes' },
-  { key: 'exams', label: 'Exams' },
-  { key: 'students', label: 'Students' },
-  { key: 'settings', label: 'Settings' },
+  { key: 'notes', label: 'Notes', icon: BookOpenCheck },
+  { key: 'exams', label: 'Exams', icon: ClipboardList },
+  { key: 'students', label: 'Students', icon: Users },
+  { key: 'settings', label: 'Settings', icon: Settings2 },
 ] as const
 type Tab = (typeof TABS)[number]['key']
 
+const INK_BG =
+  'bg-[#14153b] bg-[radial-gradient(110%_90%_at_0%_0%,rgba(242,183,5,0.14),transparent_55%),radial-gradient(80%_120%_at_100%_100%,rgba(39,87,184,0.45),transparent_60%)]'
+
 /**
- * Configure a session: four short tabs instead of one long page. Only directors reach it.
- * Back goes to Settings, where sessions are configured.
+ * Configure a programme: a navy header with four tabs. Notes is a day-by-day desk: pick any of the 90 days
+ * (ahead of time), add as many notes files as its topic needs, let the AI read them all, and look over the
+ * key facts and fill-in-the-blank questions it drafts.
  */
-export default async function ConfigurePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string }> }) {
+export default async function ConfigurePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; day?: string }> }) {
   const session = await getAccessSession()
   if (!session || !sessionCan(session, 'smart-topic:manage')) return <NotInYourRole what="configuring Smart Topics" />
   const { id } = await params
-  const { tab: rawTab } = await searchParams
+  const { tab: rawTab, day: rawDay } = await searchParams
   const tab: Tab = TABS.some((t) => t.key === rawTab) ? (rawTab as Tab) : 'notes'
   const programme = await programmeRepository.findProgramme(id)
   if (!programme) notFound()
@@ -38,33 +42,64 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
 
   let content: React.ReactNode
   if (tab === 'notes') {
-    const [journey, days] = await Promise.all([getDirectorJourney(programmeRepository, id, session.user?.id ?? 'director', today), programmeRepository.listDays(id)])
-    const have = new Set(days.map((d) => d.dayNumber))
-    const firstEmpty = Array.from({ length: PROGRAMME_DAYS }, (_, i) => i + 1).find((n) => !have.has(n)) ?? 1
+    const [days, fileCounts] = await Promise.all([programmeRepository.listDays(id), programmeRepository.teacherFileCounts(id)])
+    const byDay = new Map(days.map((d) => [d.dayNumber, d]))
+    const status: Record<number, DayReadiness> = {}
+    for (let n = 1; n <= PROGRAMME_DAYS; n++) {
+      const d = byDay.get(n)
+      const hasContent = !!d && (d.keyFacts.length > 0 || !!d.aiGeneratedAt)
+      status[n] = hasContent && d.savedAt ? 'ready' : hasContent ? 'draft' : fileCounts[n] ? 'notes' : 'empty'
+    }
+    const counts = { ready: 0, draft: 0, notes: 0, empty: 0 }
+    for (const s of Object.values(status)) counts[s] += 1
+    const asked = Number(rawDay)
+    const firstOpen = Array.from({ length: PROGRAMME_DAYS }, (_, i) => i + 1).find((n) => status[n] !== 'ready') ?? 1
+    const selected = Number.isInteger(asked) && asked >= 1 && asked <= PROGRAMME_DAYS ? asked : firstOpen
+    const day = byDay.get(selected) ?? null
+    const [files, questions] = day ? await Promise.all([programmeRepository.listFiles(day.id), programmeRepository.listDayQuestions(day.id)]) : [[], []]
+    const base = `/smart-topics/${id}/configure?tab=notes`
+
     content = (
-      <div className="space-y-8">
-        <BulkNotesUploader programmeId={id} firstEmptyDay={firstEmpty} />
-        {journey && (
-          <section>
-            <div className="mb-3 flex items-end justify-between">
-              <h2 className="text-lg font-bold tracking-tight">
-                The 90 <span className="serif-i">days</span>
-              </h2>
-              <p className="text-sm text-muted-foreground">{days.length} of {PROGRAMME_DAYS} have notes · tap a day to edit it</p>
-            </div>
-            <JourneyPlan
-              days={journey.days}
-              exams={journey.exams}
-              currentDay={journey.currentDay}
-              startsOn={journey.enrolment.startsOn}
-              dayBase={`/smart-topics/${id}/day`}
-              daySuffix="/edit?from=configure"
-              examSuffix="?from=configure"
-              examBase={`/smart-topics/${id}/exam`}
-              director
-            />
-          </section>
-        )}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+        <aside className="rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] lg:sticky lg:top-20">
+          <div className="mb-3 grid grid-cols-4 gap-1.5 text-center">
+            {[
+              { n: counts.ready, label: 'Saved', tone: 'bg-[#5B6BC0] text-white' },
+              { n: counts.draft, label: 'To save', tone: 'bg-[#f2b705]/25 text-[#14153b]' },
+              { n: counts.notes, label: 'To read', tone: 'bg-[#DDE2F6] text-[#3c4a9e]' },
+              { n: counts.empty, label: 'Empty', tone: 'bg-[#F7F8FB] text-[#5f6178]' },
+            ].map((c) => (
+              <div key={c.label} className={cn('rounded-xl px-1 py-2', c.tone)}>
+                <p className="st-num text-lg leading-none font-black">{c.n}</p>
+                <p className="mt-1 text-[11px] font-bold">{c.label}</p>
+              </div>
+            ))}
+          </div>
+          <DayPicker base={base} selected={selected} status={status} />
+          <p className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-[#5f6178]">
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-[3px] w-3 rounded-full bg-[#14153b]/30" /> Exam
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <i className="h-[3px] w-3 rounded-full bg-[#f2b705]" /> Mega exam
+            </span>
+          </p>
+        </aside>
+
+        <NotesDesk
+          key={selected}
+          programmeId={id}
+          dayNumber={selected}
+          title={day?.title ?? null}
+          titleMl={day?.titleMl ?? null}
+          files={files.filter((f) => f.appUserId === null).map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, bytes: f.bytes, contentType: f.contentType }))}
+          keyFacts={day?.keyFacts ?? []}
+          questions={questions.filter((q) => q.answer !== null).map((q) => ({ text: q.text, answer: q.answer as string, acceptedAnswers: q.acceptedAnswers, explanation: q.explanation }))}
+          aiReadAt={day?.aiGeneratedAt?.toISOString() ?? null}
+          savedAt={day?.savedAt?.toISOString() ?? null}
+          version={`${day?.updatedAt?.getTime() ?? 0}-${day?.aiGeneratedAt?.getTime() ?? 0}-${day?.savedAt?.getTime() ?? 0}-${questions.length}`}
+          base={base}
+        />
       </div>
     )
   } else if (tab === 'exams') {
@@ -91,31 +126,37 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
   }
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6">
-      <BackBar href="/settings" label="Settings">
-        <div className="flex items-center gap-3">
-          <span className={cn('rounded-full px-3 py-1 text-xs font-bold', programme.published ? 'bg-foreground text-background' : 'bg-muted')}>{programme.published ? 'Live' : 'Draft'}</span>
-          <PublishToggle programmeId={id} published={programme.published} />
+    <div className={cn('mx-auto space-y-5', tab === 'notes' ? 'max-w-6xl' : 'max-w-3xl')}>
+      <header className={cn('relative overflow-hidden rounded-3xl text-white shadow-[0_18px_40px_-24px_rgba(20,21,59,0.8)]', INK_BG)}>
+        <div className="px-5 pt-5 sm:px-7 sm:pt-6">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <Link href="/settings" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-semibold text-white/85 ring-1 ring-white/15 hover:bg-white/15 hover:text-white">
+              <ArrowLeft className="size-3.5" aria-hidden /> Settings
+            </Link>
+            <div className="flex items-center gap-2.5">
+              <span className={cn('rounded-full px-3 py-1 text-xs font-bold', programme.published ? 'bg-[#f2b705] text-[#14153b]' : 'bg-white/10 text-white/80')}>{programme.published ? 'Live' : 'Draft'}</span>
+              <PublishToggle programmeId={id} published={programme.published} />
+            </div>
+          </div>
+          <p className="mt-4 text-[11px] font-bold tracking-[0.18em] text-[#f2b705] uppercase">Configure · Smart Topics</p>
+          <h1 className="mt-0.5 text-[26px] leading-tight font-black tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-[32px]">{programme.title}</h1>
         </div>
-      </BackBar>
-
-      <div>
-        <p className="eyebrow">Configure</p>
-        <h1 className="st-display mt-2 text-3xl sm:text-4xl">{programme.title}</h1>
-      </div>
-
-      <nav className="flex gap-1.5 overflow-x-auto" aria-label="Configure sections">
-        {TABS.map((t) => (
-          <Link
-            key={t.key}
-            href={`/smart-topics/${id}/configure?tab=${t.key}`}
-            aria-current={t.key === tab ? 'page' : undefined}
-            className={cn('shrink-0 rounded-lg px-3.5 py-2 text-sm font-medium transition-colors', t.key === tab ? 'bg-foreground text-background' : 'text-muted-foreground hover:bg-muted hover:text-foreground')}
-          >
-            {t.label}
-          </Link>
-        ))}
-      </nav>
+        <nav className="mt-4 flex gap-1 overflow-x-auto px-3 pb-3 sm:px-5" aria-label="Configure sections">
+          {TABS.map((t) => (
+            <Link
+              key={t.key}
+              href={`/smart-topics/${id}/configure?tab=${t.key}`}
+              aria-current={t.key === tab ? 'page' : undefined}
+              className={cn(
+                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition-colors',
+                t.key === tab ? 'bg-[#f2b705] text-[#14153b]' : 'text-white/75 hover:bg-white/10 hover:text-white',
+              )}
+            >
+              <t.icon className="size-4" aria-hidden /> {t.label}
+            </Link>
+          ))}
+        </nav>
+      </header>
 
       {content}
     </div>

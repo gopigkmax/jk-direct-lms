@@ -2,6 +2,7 @@ import { Crown } from '@phosphor-icons/react/dist/ssr'
 import { cn } from '@/lib/utils'
 import type { PointsRow } from '@/modules/progress/domain/points'
 import { SectionTitle, card } from '@/components/app-shell/module-ui'
+import { StreakFire } from '@/components/smart-topics/badges'
 
 /** How many make the board: kept short on purpose. */
 export const TOP = 5
@@ -20,6 +21,7 @@ function Row({ r, best, you }: { r: PointsRow; best: number; you: boolean }) {
         <span className="flex items-center gap-1.5">
           <span className={cn('truncate text-sm', you ? 'font-extrabold' : 'font-bold')}>{you ? 'You' : r.name}</span>
           {r.rank === 1 && <Crown weight="fill" className="size-3.5 shrink-0 text-[#f2b705]" aria-label="First" />}
+          <StreakFire streak={r.streak} />
         </span>
         <span className="mt-1 flex h-1 overflow-hidden rounded-full bg-[#EEF0F5]" aria-hidden>
           <span className="h-full bg-[#5B6BC0]" style={{ width: `${(r.smart / best) * 100}%` }} />

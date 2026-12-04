@@ -14,7 +14,25 @@ import {
   type EnrolmentEntity,
   type ProgrammeEntity,
 } from '../domain/programme'
-import { cleanActiveSeconds, dayPoints, hasPassed, leaderboard, notesOpen, passMark, speedBonuses, speedBonusForRank, speedKey, streakOf, totalPoints, weeklyPoints } from '../domain/gamification'
+import {
+  cleanActiveSeconds,
+  dayPoints,
+  dayRanks,
+  hasPassed,
+  leaderboard,
+  medalForRank,
+  notesOpen,
+  passMark,
+  speedBonuses,
+  speedBonusForRank,
+  speedKey,
+  streakOf,
+  totalPoints,
+  type Medal,
+} from '../domain/gamification'
+import { isBlankRight, normalizeBlankQuestion, type BlankQuestionInput } from '../domain/blank-answer'
+import { KEY_FACTS_PER_DAY } from '../domain/day-content'
+import { MAX_FILE_BYTES } from '@/modules/ai/domain/files'
 import { pickQuiz, quizSizeFor } from '../domain/quiz'
 import { analyse, analysisInputFor, type Analysis } from '../domain/analysis'
 import {
@@ -103,15 +121,60 @@ export async function addExamQuestion(repo: ProgrammeRepository, examId: string,
 }
 
 /**
- * The director types a quick-check question for a day by hand. The day is created if it does not exist yet. Students
- * get five of a day's questions at random each time they press Save, so more than five makes each try different.
+ * The director types a fill-in-the-blank question for a day by hand. The day is created if it does not exist yet.
+ * Students get five of a day's questions at random each time they take the quick check.
  */
-export async function addDayQuestion(repo: ProgrammeRepository, programmeId: string, dayNumber: number, input: Parameters<typeof normalizeNewQuestion>[0]) {
+export async function addDayQuestion(repo: ProgrammeRepository, programmeId: string, dayNumber: number, input: BlankQuestionInput) {
   if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
   if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) throw new MentorshipNotFoundError('day')
-  const question = normalizeNewQuestion(input)
+  const question = normalizeBlankQuestion(input)
   const day = (await repo.findDay(programmeId, dayNumber)) ?? (await repo.upsertDay(programmeId, { dayNumber, title: `Day ${dayNumber}`, titleMl: null, notes: null }))
   return repo.addDayQuestion(day.id, question)
+}
+
+/**
+ * The director looked the AI's draft over and saved it, edited: the topic, the key facts and the blank
+ * questions, all at once. Every question must be a valid blank (one gap, an answer not already in the sentence).
+ */
+export async function saveDayContent(
+  repo: ProgrammeRepository,
+  programmeId: string,
+  dayNumber: number,
+  input: { title?: string | null; titleMl?: string | null; keyFacts?: string[] | null; questions?: BlankQuestionInput[] | null },
+) {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  const existing = await repo.findDay(programmeId, dayNumber)
+  const clean = normalizeDay({ dayNumber, title: input.title, titleMl: input.titleMl, notes: existing?.notes ?? null, keyFacts: input.keyFacts ?? [] })
+  if (clean.keyFacts.length > KEY_FACTS_PER_DAY) throw new MentorshipValidationError(`keep it to ${KEY_FACTS_PER_DAY} key facts`)
+  const questions = (input.questions ?? []).map((q, i) => {
+    try {
+      return normalizeBlankQuestion(q)
+    } catch (err) {
+      if (err instanceof MentorshipValidationError) throw new MentorshipValidationError(`question ${i + 1}: ${err.message}`)
+      throw err
+    }
+  })
+  if (questions.length > 20) throw new MentorshipValidationError('keep it to 20 questions')
+  const day = existing ?? (await repo.upsertDay(programmeId, { dayNumber, title: clean.title, titleMl: clean.titleMl, notes: null }))
+  await repo.saveGeneratedContent(day.id, { keyFacts: clean.keyFacts, questions, title: { title: clean.title, titleMl: clean.titleMl }, saved: true })
+  return { keyFacts: clean.keyFacts.length, questions: questions.length }
+}
+
+/** Take one of the teacher's notes files off a day (a wrong upload). The stored object goes too, best effort. */
+export async function removeTeacherFile(repo: ProgrammeRepository, programmeId: string, fileId: string, removeObject: (key: string) => Promise<void>) {
+  const file = await repo.findFile(fileId)
+  if (!file || file.programmeId !== programmeId || file.appUserId !== null) throw new MentorshipNotFoundError('notes file')
+  await repo.deleteFile(fileId)
+  try {
+    await removeObject(file.storageKey)
+  } catch (err) {
+    console.error('[mentorship] could not remove a stored file', file.storageKey, err)
+  }
+  // The last notes file gone: what the AI read from it (topic, facts, questions) goes too, so the day is
+  // empty again and ready for new notes, instead of keeping a topic with nothing behind it.
+  const left = (await repo.teacherFiles(file.dayId)).length
+  if (left === 0) await repo.clearDayContent(file.dayId, file.dayNumber)
+  return { filesLeft: left, dayCleared: left === 0 }
 }
 
 export async function deleteDayQuestion(repo: ProgrammeRepository, programmeId: string, questionId: string) {
@@ -139,10 +202,13 @@ export async function enrolStudent(
 
 const PLACEHOLDER_TITLE = /^Day \d+$/
 
+/** Most a day's notes may add up to for one AI read (all files together). */
+export const MAX_DAY_NOTES_BYTES = 2 * MAX_FILE_BYTES
+
 /**
- * Reads the day's handwritten notes and drafts its topic, 5–7 key facts and a
- * 5-question quick check, so the director only uploads notes. A topic the
- * director typed is never overwritten; only the "Day N" placeholder is.
+ * Reads ALL of the day's handwritten notes (every PDF and photo the director added) and drafts its topic,
+ * 5 key facts and 5 fill-in-the-blank questions, so the director only uploads notes. A topic the director
+ * typed is never overwritten; only the "Day N" placeholder is.
  */
 export async function generateDayContent(
   repo: ProgrammeRepository,
@@ -151,14 +217,21 @@ export async function generateDayContent(
   programmeId: string,
   dayNumber: number,
   actorId: string | null,
-): Promise<{ title: string; keyFacts: number; questions: number; source: 'ai' | 'offline' }> {
+): Promise<{ title: string; keyFacts: number; questions: number; files: number; source: 'ai' | 'offline' }> {
   const day = await repo.findDay(programmeId, dayNumber)
   if (!day) throw new MentorshipNotFoundError('day')
-  const file = await repo.firstTeacherFile(day.id)
-  if (!file) throw new MentorshipValidationError('upload the handwritten notes for this day first')
-  const llmFile = await loadFile(file)
-  if (!llmFile) throw new MentorshipValidationError('the notes file could not be opened for reading (use a PDF, JPG or PNG)')
-  const content = await reader.read(llmFile, actorId)
+  const stored = await repo.teacherFiles(day.id)
+  if (stored.length === 0) throw new MentorshipValidationError('upload the handwritten notes for this day first')
+  if (stored.reduce((n, f) => n + f.bytes, 0) > MAX_DAY_NOTES_BYTES) {
+    throw new MentorshipValidationError(`this day's notes are too large to read at once (over ${Math.round(MAX_DAY_NOTES_BYTES / 1_000_000)} MB). Use smaller scans`)
+  }
+  const llmFiles: LlmFile[] = []
+  for (const f of stored) {
+    const loaded = await loadFile(f)
+    if (!loaded) throw new MentorshipValidationError(`"${f.filename}" could not be opened for reading (use a PDF, JPG or PNG)`)
+    llmFiles.push(loaded)
+  }
+  const content = await reader.read(llmFiles, actorId)
   if (!content.title && content.keyFacts.length === 0 && content.questions.length === 0) {
     throw new MentorshipValidationError('nothing could be read from these notes. Is the file clear and upright?')
   }
@@ -166,10 +239,10 @@ export async function generateDayContent(
   if (content.keyFacts.length === 0 && content.questions.length === 0) {
     // Only a topic came back (the offline reader): rename the day, and leave any typed key facts alone.
     if (retitle) await repo.upsertDay(programmeId, { dayNumber, title: retitle.title, titleMl: retitle.titleMl ?? day.titleMl, notes: day.notes })
-    return { title: retitle?.title ?? day.title, keyFacts: 0, questions: 0, source: content.source ?? 'ai' }
+    return { title: retitle?.title ?? day.title, keyFacts: 0, questions: 0, files: stored.length, source: content.source ?? 'ai' }
   }
   await repo.saveGeneratedContent(day.id, { keyFacts: content.keyFacts, questions: content.questions, title: retitle })
-  return { title: retitle?.title ?? day.title, keyFacts: content.keyFacts.length, questions: content.questions.length, source: content.source ?? 'ai' }
+  return { title: retitle?.title ?? day.title, keyFacts: content.keyFacts.length, questions: content.questions.length, files: stored.length, source: content.source ?? 'ai' }
 }
 
 // ── student: the journey ────────────────────────────────────────────────────
@@ -239,7 +312,18 @@ export interface Journey {
   /** True for a director's view of the board: the same screen with no personal progress of their own. */
   director: boolean
   /** The current topic as a race: the fastest students and your own time. */
-  speedRun: { dayNumber: number; title: string | null; top: { name: string; seconds: number; mine: boolean }[]; mineSeconds: number | null } | null
+  speedRun: { dayNumber: number; title: string | null; top: FastRow[]; mineSeconds: number | null } | null
+}
+
+/** One student on a "quickest to save the day" list. */
+export interface FastRow {
+  name: string
+  seconds: number
+  mine: boolean
+  /** Gold, silver or bronze for the three quickest; null after that. */
+  medal: Medal | null
+  /** Their streak (a fire shows from 5 days). */
+  streak: number
 }
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'Student'
@@ -317,27 +401,15 @@ async function buildJourney(
   const nx = nextExam(currentDay, new Set(attempts.map((a) => a.dayNumber)))
 
   const passDates = checks.filter((c) => c.passedOn).map((c) => c.passedOn as string)
-  const byPerson = new Map<string, { id: string; name: string; rows: { passedOn: string | null; score: number; speedBonus: number }[]; uploads: { on: string }[] }>()
-  const person = (id: string, name: string) => {
-    const entry = byPerson.get(id) ?? { id, name: firstName(name), rows: [], uploads: [] }
-    byPerson.set(id, entry)
-    return entry
-  }
-  // The speed bonus is relative: how early you finished each day compared with the rest of the batch.
-  const bonuses = speedBonuses(passes.map((p) => ({ appUserId: p.appUserId, dayNumber: p.dayNumber, studySeconds: p.studySeconds })))
-  for (const p of passes) person(p.appUserId, p.name).rows.push({ passedOn: p.passedOn, score: p.score, speedBonus: bonuses.get(speedKey(p.dayNumber, p.appUserId)) ?? 0 })
-  for (const u of uploads) {
-    const owner = byPerson.get(u.appUserId)
-    if (owner) owner.uploads.push({ on: u.on })
-    else person(u.appUserId, 'Student').uploads.push({ on: u.on })
-  }
-  const rows = [...byPerson.values()].map((p) => ({ id: p.id, name: p.name, points: weeklyPoints(p.rows, p.uploads, today) }))
-  if (!byPerson.has(appUserId)) rows.push({ id: appUserId, name: 'You', points: 0 })
-  const me = byPerson.get(appUserId)
+  // The ranking runs over the whole programme: every saved day's points, speed medals and shared notes.
+  const standings = standingsFrom(passes, uploads, today)
+  const rows = [...standings.values()].map((s) => ({ id: s.appUserId, name: firstName(s.name), points: s.points, streak: s.streak }))
+  if (!standings.has(appUserId)) rows.push({ id: appUserId, name: 'You', points: 0, streak: 0 })
+  const me = standings.get(appUserId)
 
   // The current topic as a race: the quickest first-pass times, and yours.
   const focus = days.find((d) => d.state === 'today') ?? (currentDay >= 1 ? days[Math.min(currentDay, PROGRAMME_DAYS) - 1] : null)
-  const fastest = focus ? await repo.listFastest(programme.id, focus.dayNumber, 3) : []
+  const fastest = focus ? await repo.listFastest(programme.id, focus.dayNumber, 5) : []
   const myCheck = focus ? checks.find((c) => c.dayNumber === focus.dayNumber) : undefined
 
   // The per-day record: the point of the programme. Newest day first.
@@ -375,14 +447,84 @@ async function buildJourney(
     weekDone: passDates.filter((d) => d >= addDays(today, -6) && d <= today).length,
     revisionCount: checks.reduce((n, c) => n + c.missedQuestionIds.length, 0),
     ranking: leaderboard(rows.filter((r) => r.points > 0 || r.id === appUserId), appUserId, 5),
-    totalPoints: totalPoints(me?.rows ?? [], me?.uploads ?? []),
+    totalPoints: me?.points ?? 0,
     dayLog,
     links: director
       ? { dayBase: `/smart-topics/${programme.id}/day`, examBase: `/smart-topics/${programme.id}/exam` }
       : { dayBase: '/smart-topics/day', examBase: '/smart-topics/exam' },
     director,
-    speedRun: focus ? { dayNumber: focus.dayNumber, title: focus.title, top: fastest.map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: f.appUserId === appUserId })), mineSeconds: myCheck?.studySeconds ?? null } : null,
+    speedRun: focus
+      ? {
+          dayNumber: focus.dayNumber,
+          title: focus.title,
+          top: rankFastest(fastest).map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: f.appUserId === appUserId, medal: f.medal, streak: standings.get(f.appUserId)?.streak ?? 0 })),
+          mineSeconds: myCheck?.studySeconds ?? null,
+        }
+      : null,
   }
+}
+
+// ── standings: points over the whole programme, medals and streaks ──────────
+
+/** One student's standing in their programme. */
+export interface Standing {
+  appUserId: string
+  name: string
+  /** Every saved day (10 + 3 a right − 1 a wrong + the speed medal bonus) + shared notes, since day 1. */
+  points: number
+  /** Days in a row with a saved day, up to today. */
+  streak: number
+  medals: Record<Medal, number>
+  daysDone: number
+}
+
+type PassRow = Awaited<ReturnType<ProgrammeRepository['listPassesForProgramme']>>[number]
+type UploadRow = Awaited<ReturnType<ProgrammeRepository['listUploadsForProgramme']>>[number]
+
+/** Everyone's standing from the programme's passes and uploads. Speed medals are re-judged across the whole batch. */
+export function standingsFrom(passes: readonly PassRow[], uploads: readonly UploadRow[], today: string): Map<string, Standing> {
+  const ranks = dayRanks(passes.map((p) => ({ appUserId: p.appUserId, dayNumber: p.dayNumber, studySeconds: p.studySeconds })))
+  const bonuses = speedBonuses(passes.map((p) => ({ appUserId: p.appUserId, dayNumber: p.dayNumber, studySeconds: p.studySeconds })))
+  const rows = new Map<string, { name: string; passes: { passedOn: string | null; score: number; total: number; speedBonus: number }[]; uploads: number; medals: Record<Medal, number> }>()
+  const entry = (id: string, name: string) => {
+    const e = rows.get(id) ?? { name, passes: [], uploads: 0, medals: { gold: 0, silver: 0, bronze: 0 } }
+    rows.set(id, e)
+    return e
+  }
+  for (const p of passes) {
+    const e = entry(p.appUserId, p.name)
+    const k = speedKey(p.dayNumber, p.appUserId)
+    e.passes.push({ passedOn: p.passedOn, score: p.score, total: p.total, speedBonus: bonuses.get(k) ?? 0 })
+    const medal = medalForRank(ranks.get(k) ?? null)
+    if (medal) e.medals[medal] += 1
+  }
+  for (const u of uploads) entry(u.appUserId, rows.get(u.appUserId)?.name ?? 'Student').uploads += 1
+  const out = new Map<string, Standing>()
+  for (const [id, e] of rows) {
+    out.set(id, {
+      appUserId: id,
+      name: e.name,
+      points: totalPoints(e.passes, Array.from({ length: e.uploads })),
+      streak: streakOf(e.passes.filter((p) => p.passedOn).map((p) => p.passedOn as string), today),
+      medals: e.medals,
+      daysDone: e.passes.length,
+    })
+  }
+  return out
+}
+
+/** Every student's standing in a programme (for the class leaderboard on Progress). */
+export async function getProgrammeStandings(repo: ProgrammeRepository, programmeId: string, today: string): Promise<Map<string, Standing>> {
+  const [passes, uploads] = await Promise.all([repo.listPassesForProgramme(programmeId), repo.listUploadsForProgramme(programmeId)])
+  return standingsFrom(passes, uploads, today)
+}
+
+/** The quickest list with medals: ties share a rank, and only ranks 1–3 get one. */
+function rankFastest<T extends { seconds: number }>(rows: readonly T[]): (T & { rank: number; medal: Medal | null })[] {
+  return rows.map((r) => {
+    const rank = rows.filter((x) => x.seconds < r.seconds).length + 1
+    return { ...r, rank, medal: medalForRank(rank) }
+  })
 }
 
 export interface DayView {
@@ -402,10 +544,44 @@ export interface DayView {
   passMark: number
   /** Active reading seconds already on the clock for this student (so it resumes where it stopped). */
   activeSeconds: number
-  /** The quickest students on this topic (first names), fastest first. */
-  fastest: { name: string; seconds: number; mine: boolean }[]
+  /** The quickest students to save this day (first names), fastest first, with their medals and streaks. */
+  fastest: FastRow[]
+  /** The student already ticked off every key fact (the quick check is open to them). */
+  factsAcknowledged: boolean
+  /** Points the saved day earned (null until it is saved). */
+  pointsEarned: number | null
+  /** The student's speed medal on this day so far (null if none). */
+  medal: Medal | null
   /** Only in a director's view: the whole question bank WITH answers, so they can look it over. */
-  review?: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]
+  review?: ReviewQuestion[]
+  /** Once the student saved the day: the questions as they answered them, with the right answers and why. */
+  savedReview?: CheckReview[] | null
+}
+
+/** A quick-check question with its answer: a blank (answer set) or an older multiple choice (options). */
+export interface ReviewQuestion {
+  text: string
+  answer: string | null
+  acceptedAnswers: string[]
+  options: string[]
+  correctIndex: number
+  explanation: string | null
+}
+
+const toReview = (q: { text: string; answer: string | null; acceptedAnswers: string[]; options: string[]; correctIndex: number; explanation: string | null }): ReviewQuestion => ({
+  text: q.text,
+  answer: q.answer,
+  acceptedAnswers: q.acceptedAnswers,
+  options: q.answer ? [] : q.options,
+  correctIndex: q.correctIndex,
+  explanation: q.explanation,
+})
+
+/** The day's quickest list, with each person's streak (from the programme's passes). */
+async function fastestFor(repo: ProgrammeRepository, programmeId: string, dayNumber: number, appUserId: string | null, today: string): Promise<FastRow[]> {
+  const [fastest, passes] = await Promise.all([repo.listFastest(programmeId, dayNumber, 5), repo.listPassesForProgramme(programmeId)])
+  const streak = (id: string) => streakOf(passes.filter((p) => p.appUserId === id && p.passedOn).map((p) => p.passedOn as string), today)
+  return rankFastest(fastest).map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: f.appUserId === appUserId, medal: f.medal, streak: streak(f.appUserId) }))
 }
 
 /** Which days this student has saved: finished quick checks plus days marked read. */
@@ -455,14 +631,14 @@ async function enrolmentOrThrow(repo: ProgrammeRepository, appUserId: string): P
  * A day as a director sees it: the same screen a student studies from (notes, key facts, the quick check),
  * with no personal progress and every day open. The quick check also carries its answers for review.
  */
-export async function getDirectorDayView(repo: ProgrammeRepository, programmeId: string, dayNumber: number): Promise<DayView> {
+export async function getDirectorDayView(repo: ProgrammeRepository, programmeId: string, dayNumber: number, today: string): Promise<DayView> {
   if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
   if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) throw new MentorshipNotFoundError('day')
   const day = await repo.findDay(programmeId, dayNumber)
   const [files, questions, fastest] = await Promise.all([
     day ? repo.listFiles(day.id) : Promise.resolve([]),
     day ? repo.listDayQuestions(day.id) : Promise.resolve([]),
-    repo.listFastest(programmeId, dayNumber, 3),
+    fastestFor(repo, programmeId, dayNumber, null, today),
   ])
   const quizSize = quizSizeFor(questions.length)
   return {
@@ -479,8 +655,11 @@ export async function getDirectorDayView(repo: ProgrammeRepository, programmeId:
     check: null,
     passMark: passMark(quizSize),
     activeSeconds: 0,
-    fastest: fastest.map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: false })),
-    review: questions.map((q) => ({ text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation })),
+    fastest,
+    factsAcknowledged: true,
+    pointsEarned: null,
+    medal: null,
+    review: questions.map(toReview),
   }
 }
 
@@ -488,15 +667,20 @@ export async function getDirectorDayView(repo: ProgrammeRepository, programmeId:
 export async function getDayView(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string): Promise<DayView> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   const { currentDay, limit } = await assertDayOpen(repo, enrolment, dayNumber, today)
-  const [day, read, check, activeSeconds] = await Promise.all([
+  const [day, read, check, activeSeconds, factsAt, passes] = await Promise.all([
     repo.findDay(enrolment.programmeId, dayNumber),
     repo.listReadDays(enrolment.id),
     repo.findDayCheck(enrolment.id, dayNumber),
     repo.getActiveSeconds(enrolment.id, dayNumber),
+    repo.getFactsAcknowledgedAt(enrolment.id, dayNumber),
+    repo.listPassesForProgramme(enrolment.programmeId),
   ])
   const [files, questions] = day ? await Promise.all([repo.listFiles(day.id), repo.listDayQuestions(day.id)]) : [[], []]
-  const fastest = await repo.listFastest(enrolment.programmeId, dayNumber, 3)
+  const fastest = await fastestFor(repo, enrolment.programmeId, dayNumber, appUserId, today)
   const quizSize = quizSizeFor(questions.length)
+  // My speed rank on this day among everyone who has saved it so far, and what the day earned me.
+  const rank = dayRanks(passes.filter((p) => p.dayNumber === dayNumber).map((p) => ({ appUserId: p.appUserId, dayNumber, studySeconds: p.studySeconds }))).get(speedKey(dayNumber, appUserId)) ?? null
+  const pointsEarned = check?.passed ? dayPoints(check.score, check.total - check.score, speedBonusForRank(rank)) : null
   return {
     programmeId: enrolment.programmeId,
     day: day ? { dayNumber, title: day.title, titleMl: day.titleMl, notes: day.notes, keyFacts: day.keyFacts } : null,
@@ -511,8 +695,28 @@ export async function getDayView(repo: ProgrammeRepository, appUserId: string, d
     check: check ? { score: check.score, total: check.total, passed: check.passed, attempts: check.attempts, studySeconds: check.studySeconds } : null,
     passMark: passMark(quizSize),
     activeSeconds,
-    fastest: fastest.map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: f.appUserId === appUserId })),
+    fastest,
+    factsAcknowledged: factsAt !== null || (day?.keyFacts.length ?? 0) === 0,
+    pointsEarned,
+    medal: check?.passed ? medalForRank(rank) : null,
+    savedReview: check?.passed ? (check.savedAnswers ?? null) : null,
   }
+}
+
+/**
+ * The student ticked off every key fact of a day. The quick check opens only after this, so the facts are
+ * really looked at, not scrolled past.
+ */
+export async function acknowledgeFacts(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string, now: Date = new Date()) {
+  const enrolment = await enrolmentOrThrow(repo, appUserId)
+  await assertDayOpen(repo, enrolment, dayNumber, today)
+  await repo.acknowledgeFacts(enrolment.id, dayNumber, now)
+}
+
+/** The quick check stays shut until the day's key facts are ticked off (a day with no facts has nothing to tick). */
+async function assertFactsAcknowledged(repo: ProgrammeRepository, enrolmentId: string, dayNumber: number, keyFacts: readonly string[]) {
+  if (keyFacts.length === 0) return
+  if (!(await repo.getFactsAcknowledgedAt(enrolmentId, dayNumber))) throw new MentorshipValidationError('tick off the key facts first')
 }
 
 /** The student opened a day's notes: remember when, once, so the study time can be measured. */
@@ -536,20 +740,40 @@ export async function tickDay(repo: ProgrammeRepository, appUserId: string, dayN
   return repo.addActiveSeconds(enrolment.id, dayNumber, seconds, now)
 }
 
+/** A question as the student gets it: a blank to type into, or (older days) choices. Never the answer. */
+export interface QuizQuestion {
+  id: string
+  kind: 'blank' | 'choice'
+  text: string
+  options: string[]
+}
+
 export interface DayQuiz {
-  questions: { id: string; text: string; options: string[] }[]
+  questions: QuizQuestion[]
   passMark: number
 }
 
-/** The pop-up quiz: FIVE random questions from the day's bank (a fresh draw every time), without answers. */
+const isBlank = (q: { answer: string | null }) => q.answer !== null
+
+/** The quick check: FIVE random questions from the day's bank, in a fresh order every time, without answers. */
 export async function getDayQuiz(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string, random: () => number = Math.random): Promise<DayQuiz> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   await assertDayOpen(repo, enrolment, dayNumber, today)
   const day = await repo.findDay(enrolment.programmeId, dayNumber)
   const bank = day ? await repo.listDayQuestions(day.id) : []
-  if (bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
+  if (!day || bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
+  await assertFactsAcknowledged(repo, enrolment.id, dayNumber, day.keyFacts)
   const picked = pickQuiz(bank, undefined, random)
-  return { questions: picked.map((q) => ({ id: q.id, text: q.text, options: q.options })), passMark: passMark(picked.length) }
+  return {
+    questions: picked.map((q) => ({ id: q.id, kind: isBlank(q) ? 'blank' : 'choice', text: q.text, options: isBlank(q) ? [] : q.options })),
+    passMark: passMark(picked.length),
+  }
+}
+
+/** Is this answer right? A blank is compared as typed text, a choice by its index. */
+export function answerIsRight(q: { answer: string | null; acceptedAnswers: string[]; correctIndex: number }, given: unknown): boolean {
+  if (isBlank(q)) return typeof given === 'string' && isBlankRight(given, q.answer as string, q.acceptedAnswers)
+  return typeof given === 'number' && given === q.correctIndex
 }
 
 /** For a day with no quick check yet (nothing drafted): finish it by marking it read. */
@@ -574,19 +798,37 @@ export interface DayCheckResult {
   justPassed: boolean
   /** Active reading seconds to this first pass (only on the first pass). */
   studySeconds: number | null
-  /** Points this day earned (only on the first pass): 10 + right answers + the speed bonus for your rank. */
+  /** Points this day earned (only on the first pass): 10 + 3 a right answer − 1 a wrong one + the speed bonus. */
   pointsEarned: number
   speedBonus: number
-  /** Where this time stands among everyone who has passed the day (1 = quickest). */
+  /** Where this time stands among everyone who has saved the day so far (1 = quickest). */
   fastestRank: number | null
+  /** Gold, silver or bronze for the three quickest so far. */
+  medal: Medal | null
   streak: number
-  review: { text: string; options: string[]; chosen: number | null; correctIndex: number; explanation: string | null }[]
+  review: CheckReview[]
+}
+
+/** One answered question, with the right answer, for the result screen. */
+export interface CheckReview {
+  kind: 'blank' | 'choice'
+  text: string
+  /** What the student typed (blank) or chose (choice index); null if left empty. */
+  given: string | number | null
+  right: boolean
+  /** The answer to show: the blank's answer, or the right choice. */
+  answer: string
+  options: string[]
+  correctIndex: number
+  explanation: string | null
 }
 
 /**
- * Score the pop-up quiz. `answers` maps question id to the chosen option. The quiz must be exactly the
- * questions asked (5, or the whole bank when it is smaller). Passing (3 of 5) SAVES the day and stops the clock:
- * the first pass is timed by active reading seconds, ranked against the batch, and earns the points.
+ * Score the quick check. `answers` maps question id to what was typed in the blank (or, for an older choice
+ * question, the chosen option). The quiz must be exactly the questions asked (5, or the whole bank when it is
+ * smaller), and the key facts must have been ticked off first. Passing (3 of 5) SAVES the day and stops the
+ * clock: the first pass is timed, ranked against the batch, and earns the points. The score that saved the
+ * day is the one kept: replaying a saved day changes nothing.
  */
 export async function submitDayCheck(
   repo: ProgrammeRepository,
@@ -599,7 +841,8 @@ export async function submitDayCheck(
   await assertDayOpen(repo, enrolment, dayNumber, today)
   const day = await repo.findDay(enrolment.programmeId, dayNumber)
   const bank = day ? await repo.listDayQuestions(day.id) : []
-  if (bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
+  if (!day || bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
+  await assertFactsAcknowledged(repo, enrolment.id, dayNumber, day.keyFacts)
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) throw new MentorshipValidationError('answers are required')
   const given = answers as Record<string, unknown>
   const ids = Object.keys(given)
@@ -608,24 +851,40 @@ export async function submitDayCheck(
     throw new MentorshipValidationError('these are not the questions that were asked')
   }
   const quiz = ids.map((id) => byId.get(id)!)
-  const chosen = quiz.map((q) => (typeof given[q.id] === 'number' && Number.isInteger(given[q.id]) ? (given[q.id] as number) : null))
-  const marks = scoreAttempt(quiz, chosen)
+  const typed = (v: unknown) => (typeof v === 'string' ? v.trim().slice(0, 120) || null : typeof v === 'number' && Number.isInteger(v) ? v : null)
+  const rights = quiz.map((q) => answerIsRight(q, typed(given[q.id])))
+  const marks = { correct: rights.filter(Boolean).length, total: quiz.length }
   const passedNow = hasPassed(marks.correct, marks.total)
   const prev = await repo.findDayCheck(enrolment.id, dayNumber)
   const justPassed = passedNow && !prev?.passed
   const studySeconds = prev?.studySeconds ?? (justPassed ? cleanActiveSeconds(await repo.getActiveSeconds(enrolment.id, dayNumber)) : null)
-  const missedNow = quiz.filter((_, i) => chosen[i] !== quiz[i].correctIndex).map((q) => q.id)
+  const missedNow = quiz.filter((_, i) => !rights[i]).map((q) => q.id)
+  // Right answers and explanations show only once the day is saved; before that a try shows right or wrong only.
+  const revealed = passedNow || Boolean(prev?.passed)
+  const fullReview: CheckReview[] = quiz.map((q, i) => ({
+    kind: isBlank(q) ? 'blank' : 'choice',
+    text: q.text,
+    given: typed(given[q.id]),
+    right: rights[i],
+    answer: isBlank(q) ? (q.answer as string) : (q.options[q.correctIndex] ?? ''),
+    options: isBlank(q) ? [] : q.options,
+    correctIndex: q.correctIndex,
+    explanation: q.explanation,
+  }))
   await repo.saveDayCheck({
     enrolmentId: enrolment.id,
     dayNumber,
-    score: Math.max(prev?.score ?? 0, marks.correct),
-    total: marks.total,
+    // The score that saved the day is final; before that, the best try is kept.
+    score: prev?.passed ? prev.score : passedNow ? marks.correct : Math.max(prev?.score ?? 0, marks.correct),
+    total: prev?.passed ? prev.total : marks.total,
     attempts: (prev?.attempts ?? 0) + 1,
     passed: Boolean(prev?.passed) || passedNow,
     passedOn: prev?.passedOn ?? (passedNow ? today : null),
     studySeconds,
     // questions from this quiz are re-judged; ones from other draws keep their status
     missedQuestionIds: [...(prev?.missedQuestionIds ?? []).filter((id) => !byId.has(id) || !ids.includes(id)), ...missedNow],
+    // The answers that saved the day are kept as they were; a replay of a saved day changes nothing.
+    savedAnswers: prev?.passed ? (prev.savedAnswers ?? null) : passedNow ? fullReview : null,
   })
   if (passedNow) await repo.markRead(enrolment.id, dayNumber)
   const checks = await repo.listDayChecks(enrolment.id)
@@ -644,47 +903,46 @@ export async function submitDayCheck(
     passed: passedNow,
     justPassed,
     studySeconds: justPassed ? studySeconds : null,
-    pointsEarned: justPassed ? dayPoints(marks.correct, bonus) : 0,
+    pointsEarned: justPassed ? dayPoints(marks.correct, marks.total - marks.correct, bonus) : 0,
     speedBonus: justPassed ? bonus : 0,
     fastestRank,
+    medal: justPassed ? medalForRank(fastestRank) : null,
     streak: streakOf(checks.filter((c) => c.passedOn).map((c) => c.passedOn as string), today),
-    review: quiz.map((q, i) => ({ text: q.text, options: q.options, chosen: chosen[i], correctIndex: q.correctIndex, explanation: q.explanation })),
+    review: revealed ? fullReview : fullReview.map((r) => ({ ...r, answer: '', correctIndex: -1, explanation: null })),
   }
 }
 
 // ── revision: yesterday's misses come back, automatically ───────────────────
 
-export interface RevisionQuestion {
+export interface RevisionQuestion extends ReviewQuestion {
   id: string
   dayNumber: number
-  text: string
-  options: string[]
-  correctIndex: number
-  explanation: string | null
+  kind: 'blank' | 'choice'
 }
 
 /** Up to 5 questions the student missed in earlier days, oldest first. */
 export async function getRevision(repo: ProgrammeRepository, appUserId: string, limit = 5): Promise<RevisionQuestion[]> {
   const enrolment = await repo.findActiveEnrolment(appUserId)
   if (!enrolment) return []
-  const checks = (await repo.listDayChecks(enrolment.id)).filter((c) => c.missedQuestionIds.length > 0).sort((a, b) => a.dayNumber - b.dayNumber)
+  // Only days the student has saved: before that, revision would give away the answers to a quick check still to pass.
+  const checks = (await repo.listDayChecks(enrolment.id)).filter((c) => c.passed && c.missedQuestionIds.length > 0).sort((a, b) => a.dayNumber - b.dayNumber)
   const ids = checks.flatMap((c) => c.missedQuestionIds).slice(0, limit)
   if (ids.length === 0) return []
   const rows = await repo.findDayQuestions(ids)
   const byId = new Map(rows.map((r) => [r.id, r]))
   return ids.flatMap((id) => {
     const q = byId.get(id)
-    return q ? [{ id, dayNumber: q.dayNumber, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }] : []
+    return q ? [{ id, dayNumber: q.dayNumber, kind: isBlank(q) ? ('blank' as const) : ('choice' as const), ...toReview(q) }] : []
   })
 }
 
-/** Clears the questions answered right from the person's "missed" lists. */
-export async function submitRevision(repo: ProgrammeRepository, appUserId: string, answers: Record<string, number | null>): Promise<{ cleared: number }> {
+/** Clears the questions answered right from the person's "missed" lists. Blanks are marked on the server. */
+export async function submitRevision(repo: ProgrammeRepository, appUserId: string, answers: Record<string, string | number | null>): Promise<{ cleared: number }> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   const ids = Object.keys(answers).slice(0, 20)
   if (ids.length === 0) return { cleared: 0 }
   const rows = await repo.findDayQuestions(ids)
-  const right = new Set(rows.filter((q) => answers[q.id] === q.correctIndex).map((q) => q.id))
+  const right = new Set(rows.filter((q) => answerIsRight(q, answers[q.id])).map((q) => q.id))
   let cleared = 0
   for (const c of await repo.listDayChecks(enrolment.id)) {
     const keep = c.missedQuestionIds.filter((id) => !right.has(id))

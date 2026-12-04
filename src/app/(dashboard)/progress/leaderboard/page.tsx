@@ -1,4 +1,4 @@
-import { BookOpenText, CheckSquare, Exam, Lightning, Target } from '@phosphor-icons/react/dist/ssr'
+import { BookOpenText, CheckSquare, Exam, Lightning, Medal, Target, XCircle } from '@phosphor-icons/react/dist/ssr'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
@@ -7,6 +7,7 @@ import { ProgressHero } from '@/components/progress/progress-hero'
 import { TopList } from '@/components/progress/leaderboard'
 import { getLeaderboard } from '@/modules/progress/application/leaderboard'
 import { POINTS } from '@/modules/progress/domain/points'
+import { PASS_POINTS, RIGHT_POINTS, SPEED_BONUS_BY_RANK, WRONG_PENALTY } from '@/modules/mentorship/domain/gamification'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { dateInIst } from '@/modules/tasks/domain/task'
@@ -25,8 +26,10 @@ export default async function LeaderboardPage() {
   const above = mine ? rows.filter((r) => r.total > mine.total).at(-1) : undefined
 
   const earn = [
-    { icon: BookOpenText, label: 'Smart Topics day', pts: `+${POINTS.day}` },
-    { icon: Target, label: 'Quick-check accuracy', pts: `up to +${POINTS.quickCheck}` },
+    { icon: BookOpenText, label: 'Smart Topics day saved', pts: `+${PASS_POINTS}` },
+    { icon: Target, label: 'Right answer', pts: `+${RIGHT_POINTS}` },
+    { icon: XCircle, label: 'Wrong answer', pts: `−${WRONG_PENALTY}` },
+    { icon: Medal, label: 'Gold · silver · bronze', pts: SPEED_BONUS_BY_RANK.map((p) => `+${p}`).join(' · ') },
     { icon: Exam, label: 'Smart Topics exam', pts: `up to +${POINTS.exam}` },
     { icon: Lightning, label: 'Mega or final exam', pts: `up to +${POINTS.bigExam}` },
     { icon: CheckSquare, label: `Task on time (late +${POINTS.lateTask})`, pts: `+${POINTS.task}` },

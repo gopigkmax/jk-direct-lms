@@ -53,7 +53,8 @@ export const env = createEnv({
     OPENAI_MODEL: z.string().default('gpt-5.5'),
 
     // ── Azure (optional) — files in Blob Storage and AI on Azure OpenAI, signed in
-    // with Microsoft Entra ID (DefaultAzureCredential), never with account keys.
+    // with Microsoft Entra ID (DefaultAzureCredential) — or with a key, when the
+    // connection string / API key below is set (a key wins; blank = Entra ID).
     // When set, Azure is used instead of S3_* / OPENAI_API_KEY. Setup: docs/azure-setup.md.
     // The app's identity outside Azure (Railway): an app registration. The Azure SDK
     // reads these three itself; inside Azure a managed identity replaces them.
@@ -63,10 +64,15 @@ export const env = createEnv({
     // Blob Storage: the account NAME (not a URL) and a private container.
     AZURE_STORAGE_ACCOUNT: z.string().regex(/^[a-z0-9]{3,24}$/, 'a storage account name: 3–24 lowercase letters/digits').optional(),
     AZURE_STORAGE_CONTAINER: z.string().default('uploads'),
+    // Or the account's connection string (Portal → Access keys), as Hosteloop and
+    // Fynday use: it carries the account name and key. Set = key sign-in.
+    AZURE_STORAGE_CONNECTION_STRING: z.string().optional(),
     // Azure OpenAI: the resource endpoint (https://<name>.openai.azure.com) and the
     // DEPLOYMENT name, which stands in for the model name.
     AZURE_OPENAI_ENDPOINT: z.string().url().optional(),
     AZURE_OPENAI_DEPLOYMENT: z.string().optional(),
+    // The Azure OpenAI resource's API key (Portal → Keys and Endpoint). Blank = Entra ID.
+    AZURE_OPENAI_API_KEY: z.string().optional(),
 
     // ── Web push (src/modules/push). Generate the pair once per app with
     // `npx web-push generate-vapid-keys`; rotating it orphans every device's
@@ -122,8 +128,10 @@ export const env = createEnv({
     AZURE_CLIENT_SECRET: process.env.AZURE_CLIENT_SECRET,
     AZURE_STORAGE_ACCOUNT: process.env.AZURE_STORAGE_ACCOUNT,
     AZURE_STORAGE_CONTAINER: process.env.AZURE_STORAGE_CONTAINER,
+    AZURE_STORAGE_CONNECTION_STRING: process.env.AZURE_STORAGE_CONNECTION_STRING,
     AZURE_OPENAI_ENDPOINT: process.env.AZURE_OPENAI_ENDPOINT,
     AZURE_OPENAI_DEPLOYMENT: process.env.AZURE_OPENAI_DEPLOYMENT,
+    AZURE_OPENAI_API_KEY: process.env.AZURE_OPENAI_API_KEY,
     OPENAI_MODEL: process.env.OPENAI_MODEL,
     VAPID_PUBLIC_KEY: process.env.VAPID_PUBLIC_KEY,
     VAPID_PRIVATE_KEY: process.env.VAPID_PRIVATE_KEY,

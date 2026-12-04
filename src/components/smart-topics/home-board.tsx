@@ -6,7 +6,8 @@ import type { Journey, JourneyDay, JourneyExam, RevisionQuestion, StudentAnalysi
 import { JourneyPlan, type DayRecord } from './journey-plan'
 import { RevisionCard } from './revision-card'
 import { percent } from '@/modules/mentorship/application/use-cases'
-import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
+import { formatStudyTime, type Medal } from '@/modules/mentorship/domain/gamification'
+import { MedalBadge, StreakFire } from './badges'
 import { PROGRAMME_DAYS, dateOfDay } from '@/modules/mentorship/domain/schedule'
 import { classSummary } from '@/modules/mentorship/domain/class-summary'
 import { formatDate } from './format'
@@ -124,7 +125,7 @@ function Card({ id, title, aside, children, footer }: { id?: string; title: stri
 }
 
 /** One ranked person: place, initial, name with a bar against the leader, and the value. */
-function Ranked({ place, name, value, share, you, row }: { place: number; name: string; value: React.ReactNode; share: number; you?: boolean; row: number }) {
+function Ranked({ place, name, value, share, you, row, medal, streak = 0 }: { place: number; name: string; value: React.ReactNode; share: number; you?: boolean; row: number; medal?: Medal | null; streak?: number }) {
   return (
     // Phones show the first three rows and you; the rest from sm.
     <li className={cn('flex items-center gap-3 rounded-lg px-2 py-2', you && 'bg-[#FFF6DC]', row >= 3 && !you && 'hidden sm:flex')}>
@@ -139,11 +140,15 @@ function Ranked({ place, name, value, share, you, row }: { place: number; name: 
         {you ? 'Y' : initialOf(name)}
       </span>
       <span className="min-w-0 flex-1">
-        <span className={cn('block truncate text-sm', you ? 'font-extrabold' : 'font-semibold')}>{you ? 'You' : name}</span>
+        <span className="flex min-w-0 items-center gap-1.5">
+          <span className={cn('truncate text-sm', you ? 'font-extrabold' : 'font-semibold')}>{you ? 'You' : name}</span>
+          <StreakFire streak={streak} />
+        </span>
         <span className="mt-1 block h-1 overflow-hidden rounded-full bg-[#EEF0F5]">
           <span className={cn('block h-full rounded-full', you ? 'bg-[#f2b705]' : 'bg-[#5B6BC0]')} style={{ width: `${Math.max(4, Math.round(share * 100))}%` }} />
         </span>
       </span>
+      {medal && <MedalBadge medal={medal} />}
       <span className="st-num shrink-0 text-sm font-bold">{value}</span>
     </li>
   )
@@ -342,7 +347,7 @@ export function HomeBoard({
             {!director && (
               <div className="mt-4 grid grid-cols-3 divide-x divide-[#EEF0F5] border-t border-[#EEF0F5] pt-4">
                 <HeroStat label="In a row" value={streak} sub={streak === 1 ? 'day' : 'days'} />
-                <HeroStat href="#rank" label="This week" value={ranked ? `#${mine.rank}` : '–'} sub={ranked ? `${mine.points} points` : 'finish a day'} />
+                <HeroStat href="#rank" label="Rank" value={ranked ? `#${mine.rank}` : '–'} sub={ranked ? `${mine.points} points` : 'finish a day'} />
                 <HeroStat
                   href={lastTaken ? `${links.examBase}/${lastTaken.examId}` : undefined}
                   label="Last exam"
@@ -373,14 +378,14 @@ export function HomeBoard({
               <Card
                 title="Speed run"
                 aside={`Day ${speedRun.dayNumber}`}
-                footer={speedRun.mineSeconds !== null ? `Your time: ${formatStudyTime(speedRun.mineSeconds)}` : speedRun.top[0] ? `Fastest so far: ${formatStudyTime(speedRun.top[0].seconds)}` : 'Quicker passes rank higher'}
+                footer={speedRun.mineSeconds !== null ? `Your time: ${formatStudyTime(speedRun.mineSeconds)}` : speedRun.top[0] ? `Fastest so far: ${formatStudyTime(speedRun.top[0].seconds)}` : 'The three quickest win gold, silver and bronze'}
               >
                 {speedRun.top.length === 0 ? (
                   <p className="py-4 text-center text-sm text-[#5f6178]">Nobody has finished this topic yet.</p>
                 ) : (
                   <ol>
                     {speedRun.top.slice(0, 5).map((r, i) => (
-                      <Ranked key={i} row={i} place={i + 1} name={r.name} value={formatStudyTime(r.seconds)} share={r.seconds / slowest} you={r.mine} />
+                      <Ranked key={i} row={i} place={i + 1} name={r.name} value={formatStudyTime(r.seconds)} share={r.seconds / slowest} you={r.mine} medal={r.medal} streak={r.streak} />
                     ))}
                   </ol>
                 )}
@@ -389,15 +394,15 @@ export function HomeBoard({
             <Card
               id="rank"
               title="Leaderboard"
-              aside={`This week · ${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`}
-              footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first this week') : undefined}
+              aside={`Whole programme · ${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`}
+              footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : undefined}
             >
               {leaders.length === 0 ? (
                 <p className="py-4 text-center text-sm text-[#5f6178]">Finish a day to appear here.</p>
               ) : (
                 <ol>
                   {leaders.map((r, i) => (
-                    <Ranked key={r.id} row={i} place={r.rank} name={r.name} value={r.points} share={r.points / topPoints} you={r.id === mine?.id} />
+                    <Ranked key={r.id} row={i} place={r.rank} name={r.name} value={r.points} share={r.points / topPoints} you={r.id === mine?.id} streak={r.streak} />
                   ))}
                 </ol>
               )}
@@ -448,7 +453,7 @@ export function HomeBoard({
                 <span className="min-w-0">
                   <span className="block truncate text-base font-extrabold">{name ?? 'You'}</span>
                   <span className="block text-xs text-[#5f6178]">
-                    {streak} {streak === 1 ? 'day' : 'days'} in a row{ranked ? ` · #${mine.rank} this week` : ''}
+                    {streak} {streak === 1 ? 'day' : 'days'} in a row{ranked ? ` · #${mine.rank} overall` : ''}
                   </span>
                 </span>
               </div>

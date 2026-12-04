@@ -6,10 +6,10 @@ import { dayReader } from '@/modules/mentorship/infrastructure/day-reader'
 import { loadLlmFile } from '@/modules/mentorship/infrastructure/notes-files'
 import { generateDayContent } from '@/modules/mentorship/application/use-cases'
 
-// Reading a long handwritten PDF can take a minute or two.
-export const maxDuration = 300
+// Two careful AI passes over every notes file of the day can take several minutes.
+export const maxDuration = 900
 
-/** The AI reads the day's handwritten notes: topic, key facts and the 5-question quick check. */
+/** The AI reads ALL the day's handwritten notes: topic, 5 key facts and 5 fill-in-the-blank questions. */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string; n: string }> }) {
   try {
     const session = await requirePermission('smart-topic:manage')

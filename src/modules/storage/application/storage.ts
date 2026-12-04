@@ -2,7 +2,7 @@ import 'server-only'
 import { env } from '@/env'
 import { azureCredential } from '@/lib/azure'
 import type { StoragePort } from './ports'
-import { isContainerName, pickStorageProvider } from '../domain/provider'
+import { isContainerName, parseConnectionString, pickStorageProvider } from '../domain/provider'
 import { S3Storage } from '../infrastructure/s3-storage'
 import { AzureBlobStorage } from '../infrastructure/azure-blob-storage'
 import { LocalStorage } from '../infrastructure/local-storage'
@@ -10,8 +10,10 @@ import { LocalStorage } from '../infrastructure/local-storage'
 /**
  * Storage access point. File storage is OPTIONAL infrastructure, and one of:
  *
- *   - Azure Blob Storage — AZURE_STORAGE_ACCOUNT (+ AZURE_STORAGE_CONTAINER),
- *     signed in with Microsoft Entra ID; no account keys. See docs/azure-setup.md.
+ *   - Azure Blob Storage — AZURE_STORAGE_ACCOUNT or AZURE_STORAGE_CONNECTION_STRING
+ *     (+ AZURE_STORAGE_CONTAINER). With the connection string it signs in with
+ *     the account key in it (as Hosteloop/Fynday do); with only the account name,
+ *     with Microsoft Entra ID (no key). See docs/azure-setup.md.
  *   - any S3-compatible bucket — the four required S3_* vars together: AWS S3
  *     (leave S3_ENDPOINT blank), Cloudflare R2, Railway buckets, MinIO.
  *
@@ -38,9 +40,15 @@ function s3Config() {
   }
 }
 
+/** The account name + key, when storage signs in with a connection string. */
+const keyed = () => parseConnectionString(env.AZURE_STORAGE_CONNECTION_STRING)
+
+/** The storage account in use: from the connection string, else AZURE_STORAGE_ACCOUNT. */
+const azureAccount = (): string | undefined => keyed()?.accountName || env.AZURE_STORAGE_ACCOUNT || (env.AZURE_STORAGE_CONNECTION_STRING ? '(unreadable)' : undefined)
+
 function provider() {
   return pickStorageProvider({
-    azureAccount: env.AZURE_STORAGE_ACCOUNT,
+    azureAccount: azureAccount(),
     s3Complete: s3Config() !== null,
     production: process.env.NODE_ENV === 'production',
   })
@@ -74,11 +82,20 @@ export function getStorage(): StoragePort {
 
 function build(): StoragePort {
   switch (provider()) {
-    case 'azure':
+    case 'azure': {
+      const key = keyed()
+      if (env.AZURE_STORAGE_CONNECTION_STRING && !key) {
+        throw new Error('AZURE_STORAGE_CONNECTION_STRING has no AccountName/AccountKey: copy it whole from the Portal (Access keys).')
+      }
       if (!isContainerName(env.AZURE_STORAGE_CONTAINER)) {
         throw new Error(`AZURE_STORAGE_CONTAINER "${env.AZURE_STORAGE_CONTAINER}" is not a valid container name (3–63 lowercase letters, digits, single hyphens).`)
       }
-      return new AzureBlobStorage({ account: env.AZURE_STORAGE_ACCOUNT!, container: env.AZURE_STORAGE_CONTAINER, credential: azureCredential() })
+      return new AzureBlobStorage({
+        account: azureAccount()!,
+        container: env.AZURE_STORAGE_CONTAINER,
+        credential: key ? { accountKey: key.accountKey } : azureCredential(),
+      })
+    }
     case 's3':
       return new S3Storage(s3Config()!)
     case 'local':

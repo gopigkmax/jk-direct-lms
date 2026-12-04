@@ -1,638 +1,1417 @@
-'use client'
+"use client";
 
-import { useCallback, useEffect, useRef, useState } from 'react'
-import Link from 'next/link'
-import { useRouter } from 'next/navigation'
-import { Check, ChevronLeft, ChevronRight, Flame, Loader2, PauseCircle, Timer, X, Zap } from 'lucide-react'
-import { cn } from '@/lib/utils'
-import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
-import { pickQuiz } from '@/modules/mentorship/domain/quiz'
-import { NotesViewer, type ViewerFile } from './notes-viewer'
+import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ArrowRight,
+  Check,
+  ChevronLeft,
+  Flame,
+  Lightbulb,
+  Loader2,
+  PauseCircle,
+  PencilLine,
+  RotateCcw,
+  Timer,
+  Trophy,
+  X,
+} from "lucide-react";
+import { cn } from "@/lib/utils";
+import {
+  formatStudyTime,
+  PASS_POINTS,
+  RIGHT_POINTS,
+  WRONG_PENALTY,
+  type Medal,
+} from "@/modules/mentorship/domain/gamification";
+import { splitAtBlank } from "@/modules/mentorship/domain/blank-answer";
+import { pickQuiz } from "@/modules/mentorship/domain/quiz";
+import { MedalBadge, StreakFire } from "./badges";
+import { NotesViewer, type ViewerFile } from "./notes-viewer";
 
-const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
-const FLUSH_EVERY_SECONDS = 10
+const LETTERS = ["A", "B", "C", "D", "E", "F"];
+const FLUSH_EVERY_SECONDS = 10;
+const MEDAL_NAME: Record<Medal, string> = {
+  gold: "Gold",
+  silver: "Silver",
+  bronze: "Bronze",
+};
+
+type Step = "read" | "facts" | "quiz";
 
 interface QuizQuestion {
-  id: string
-  text: string
-  options: string[]
+  id: string;
+  kind: "blank" | "choice";
+  text: string;
+  options: string[];
+}
+
+interface ReviewItem {
+  kind: "blank" | "choice";
+  text: string;
+  given: string | number | null;
+  right: boolean;
+  answer: string;
+  options: string[];
+  correctIndex: number;
+  explanation: string | null;
 }
 
 interface CheckResult {
-  correct: number
-  total: number
-  passMark: number
-  passed: boolean
-  justPassed: boolean
-  studySeconds: number | null
-  pointsEarned: number
-  speedBonus: number
-  fastestRank: number | null
-  streak: number
-  review: { text: string; options: string[]; chosen: number | null; correctIndex: number; explanation: string | null }[]
+  correct: number;
+  total: number;
+  passMark: number;
+  passed: boolean;
+  justPassed: boolean;
+  studySeconds: number | null;
+  pointsEarned: number;
+  speedBonus: number;
+  fastestRank: number | null;
+  medal: Medal | null;
+  streak: number;
+  review: ReviewItem[];
 }
 
-const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`
+export interface FastPerson {
+  name: string;
+  seconds: number;
+  mine: boolean;
+  medal: Medal | null;
+  streak: number;
+}
+
+export interface BankQuestion {
+  text: string;
+  answer: string | null;
+  acceptedAnswers: string[];
+  options: string[];
+  correctIndex: number;
+  explanation: string | null;
+}
+
+const clock = (s: number) =>
+  `${String(Math.floor(s / 60)).padStart(2, "0")}:${String(s % 60).padStart(2, "0")}`;
 
 /**
- * The reading clock. It counts only while the notes are really on screen: the tab is in front and the
- * window has focus. Switch tab, minimise, lock the phone, close the app or go back and it pauses; coming
- * back resumes from where it stopped (the server keeps the total). Every few seconds the seconds counted
- * are sent to the server, which never adds more than really elapsed.
+ * The study clock. It counts only while the day is really on screen: the tab is in front and the window has
+ * focus. Switch tab, minimise or lock the phone and it pauses; coming back resumes (the server keeps the total,
+ * and never adds more than really elapsed). It runs through the notes, the key facts and the quick check, and
+ * stops when the day is saved: that total is the time that ranks the batch for the speed medals.
  */
-function useReadingClock({ dayNumber, enabled, initialSeconds }: { dayNumber: number; enabled: boolean; initialSeconds: number }) {
-  const [seconds, setSeconds] = useState(initialSeconds)
-  const [paused, setPaused] = useState(false)
-  const pending = useRef(0)
+function useStudyClock({
+  dayNumber,
+  enabled,
+  initialSeconds,
+}: {
+  dayNumber: number;
+  enabled: boolean;
+  initialSeconds: number;
+}) {
+  const [seconds, setSeconds] = useState(initialSeconds);
+  const [paused, setPaused] = useState(false);
+  const pending = useRef(0);
 
   const flush = useCallback(
-    (useBeacon = false) => {
-      const add = pending.current
-      if (add <= 0) return
-      pending.current = 0
-      const body = JSON.stringify({ seconds: add })
-      const url = `/api/smart-topics/days/${dayNumber}/tick`
-      if (useBeacon && typeof navigator.sendBeacon === 'function') navigator.sendBeacon(url, new Blob([body], { type: 'application/json' }))
-      else void fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body, keepalive: true }).catch(() => {})
+    async (useBeacon = false) => {
+      const add = pending.current;
+      if (add <= 0) return;
+      pending.current = 0;
+      const body = JSON.stringify({ seconds: add });
+      const url = `/api/smart-topics/days/${dayNumber}/tick`;
+      if (useBeacon && typeof navigator.sendBeacon === "function") {
+        navigator.sendBeacon(
+          url,
+          new Blob([body], { type: "application/json" }),
+        );
+        return;
+      }
+      await fetch(url, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body,
+        keepalive: true,
+      }).catch(() => {});
     },
     [dayNumber],
-  )
+  );
 
   useEffect(() => {
-    if (!enabled) return
-    const isActive = () => document.visibilityState === 'visible' && document.hasFocus()
-    const sync = () => setPaused(!isActive())
-    sync()
+    if (!enabled) return;
+    const isActive = () =>
+      document.visibilityState === "visible" && document.hasFocus();
+    const sync = () => setPaused(!isActive());
+    sync();
     const id = window.setInterval(() => {
-      if (!isActive()) return setPaused(true)
-      setPaused(false)
-      pending.current += 1
-      setSeconds((s) => s + 1)
-      if (pending.current >= FLUSH_EVERY_SECONDS) flush()
-    }, 1000)
-    const leave = () => flush(true)
+      if (!isActive()) return setPaused(true);
+      setPaused(false);
+      pending.current += 1;
+      setSeconds((s) => s + 1);
+      if (pending.current >= FLUSH_EVERY_SECONDS) void flush();
+    }, 1000);
+    const leave = () => void flush(true);
     const onVisibility = () => {
-      sync()
-      if (document.visibilityState === 'hidden') leave()
-    }
-    document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('blur', leave)
-    window.addEventListener('blur', sync)
-    window.addEventListener('focus', sync)
-    window.addEventListener('pagehide', leave)
+      sync();
+      if (document.visibilityState === "hidden") leave();
+    };
+    document.addEventListener("visibilitychange", onVisibility);
+    window.addEventListener("blur", leave);
+    window.addEventListener("blur", sync);
+    window.addEventListener("focus", sync);
+    window.addEventListener("pagehide", leave);
     return () => {
-      window.clearInterval(id)
-      document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('blur', leave)
-      window.removeEventListener('blur', sync)
-      window.removeEventListener('focus', sync)
-      window.removeEventListener('pagehide', leave)
-      flush(true) // going back / leaving the screen: bank what was counted
-    }
-  }, [enabled, flush])
+      window.clearInterval(id);
+      document.removeEventListener("visibilitychange", onVisibility);
+      window.removeEventListener("blur", leave);
+      window.removeEventListener("blur", sync);
+      window.removeEventListener("focus", sync);
+      window.removeEventListener("pagehide", leave);
+      void flush(true);
+    };
+  }, [enabled, flush]);
 
-  return { seconds, paused, flush }
+  return { seconds, paused, flush };
 }
 
-/**
- * The chapter quick check as slides: one question at a time with dots for progress. Tapping an answer
- * moves on to the next slide by itself; the dots, Back and Next let the student go back and change one.
- * Submit appears on the last slide once every question is answered.
- */
-function SlideQuiz({
-  questions,
-  answers,
-  onAnswer,
-  onSubmit,
-  busy,
-  hint,
+/** The compact clock that rides along on the key facts and the quick check. */
+function MiniTimer({
+  seconds,
+  paused,
+  stopped,
 }: {
-  questions: QuizQuestion[]
-  answers: Record<string, number>
-  onAnswer: (id: string, option: number) => void
-  onSubmit: () => void
-  busy: boolean
-  hint: string
+  seconds: number;
+  paused: boolean;
+  stopped?: boolean;
 }) {
-  const [at, setAt] = useState(0)
-  const advance = useRef<number | null>(null)
-  useEffect(() => () => {
-    if (advance.current) window.clearTimeout(advance.current)
-  }, [])
-  const total = questions.length
-  const q = questions[at]
-  const answered = questions.filter((x) => answers[x.id] !== undefined).length
-  const last = at === total - 1
-  const go = (i: number) => {
-    if (advance.current) window.clearTimeout(advance.current)
-    setAt(Math.max(0, Math.min(total - 1, i)))
-  }
-  const pick = (oi: number) => {
-    onAnswer(q.id, oi)
-    if (!last) {
-      if (advance.current) window.clearTimeout(advance.current)
-      advance.current = window.setTimeout(() => setAt((i) => Math.min(total - 1, i + 1)), 350)
-    }
-  }
-  if (!q) return null
-
   return (
-    <div>
-      <p className="text-sm text-muted-foreground">{hint}</p>
-
-      {/* progress dots */}
-      <div className="mt-4 flex items-center gap-2" role="tablist" aria-label="Questions">
-        {questions.map((x, i) => (
-          <button
-            key={x.id}
-            type="button"
-            role="tab"
-            aria-selected={i === at}
-            aria-label={`Question ${i + 1}${answers[x.id] !== undefined ? ', answered' : ''}`}
-            onClick={() => go(i)}
-            className={cn(
-              'h-2.5 flex-1 rounded-full transition-all',
-              i === at ? 'bg-[#2757b8]' : answers[x.id] !== undefined ? 'bg-[#2757b8]/40' : 'bg-muted',
-            )}
-          />
-        ))}
-      </div>
-
-      {/* the slide */}
-      <div key={q.id} className="mt-5 animate-in fade-in slide-in-from-right-4 duration-300">
-        <p className="st-num text-[11px] font-bold tracking-[0.12em] text-[#2757b8] uppercase">
-          Question {at + 1} of {total}
-        </p>
-        <p className="mt-2 text-lg font-bold leading-snug">{q.text}</p>
-        <div className="mt-4 space-y-2" role="radiogroup" aria-label={`Question ${at + 1}`}>
-          {q.options.map((o, oi) => {
-            const chosen = answers[q.id] === oi
-            return (
-              <button
-                key={oi}
-                type="button"
-                role="radio"
-                aria-checked={chosen}
-                onClick={() => pick(oi)}
-                className={cn('flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm transition-colors', chosen ? 'border-[#2757b8] bg-[#2757b8]/8' : 'border-border bg-muted/60 hover:border-foreground/30')}
-              >
-                <span className={cn('st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', chosen ? 'bg-[#2757b8] text-white' : 'bg-white')}>{LETTERS[oi]}</span>
-                <span>{o}</span>
-              </button>
-            )
-          })}
-        </div>
-      </div>
-
-      <div className="mt-5 flex items-center gap-3">
-        <button type="button" onClick={() => go(at - 1)} disabled={at === 0 || busy} className="inline-flex size-12 shrink-0 items-center justify-center rounded-full border border-border hover:bg-muted disabled:opacity-30" aria-label="Previous question">
-          <ChevronLeft className="size-5" aria-hidden />
-        </button>
-        {last ? (
-          <button type="button" onClick={onSubmit} disabled={busy || answered < total} className="st-start flex-1 disabled:opacity-50">
-            {busy ? 'Checking…' : answered < total ? `${answered} of ${total} answered` : 'Submit'}
-          </button>
-        ) : (
-          <button type="button" onClick={() => go(at + 1)} className="inline-flex h-12 flex-1 items-center justify-center gap-1 rounded-full bg-[#14153b] text-sm font-bold text-white hover:bg-[#25275e]">
-            Next <ChevronRight className="size-4" aria-hidden />
-          </button>
-        )}
-      </div>
-    </div>
-  )
-}
-
-/** The five-question pop-up. Opens when the student presses Save; passing saves the day. */
-function QuizModal({ dayNumber, open, onClose, onSaved, onPassed }: { dayNumber: number; open: boolean; onClose: () => void; onSaved: () => void; onPassed: () => void }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const [questions, setQuestions] = useState<QuizQuestion[] | null>(null)
-  const [answers, setAnswers] = useState<Record<string, number>>({})
-  const [result, setResult] = useState<CheckResult | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-
-  const load = useCallback(async () => {
-    setQuestions(null)
-    setAnswers({})
-    setResult(null)
-    setError(null)
-    try {
-      const res = await fetch(`/api/smart-topics/days/${dayNumber}/quiz`, { cache: 'no-store' })
-      const body = (await res.json()) as { error?: string; questions?: QuizQuestion[] }
-      if (!res.ok || !body.questions) return setError(body.error ?? 'Could not load the questions')
-      setQuestions(body.questions)
-    } catch {
-      setError('Could not load the questions. Check your connection and try again.')
-    }
-  }, [dayNumber])
-
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) {
-      d.showModal()
-      void load()
-    }
-    if (!open && d.open) d.close()
-  }, [open, load])
-
-  async function submit() {
-    setBusy(true)
-    setError(null)
-    const res = await fetch(`/api/smart-topics/days/${dayNumber}/check`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ answers }) })
-    setBusy(false)
-    if (!res.ok) {
-      const body = (await res.json().catch(() => ({}))) as { error?: string }
-      return setError(body.error ?? 'Something went wrong')
-    }
-    const r = (await res.json()) as CheckResult
-    setResult(r)
-    if (r.passed) onPassed() // the day is saved: stop the clock
-  }
-
-  const total = questions?.length ?? 0
-
-  return (
-    <dialog
-      ref={ref}
-      onClose={onClose}
-      onCancel={(e) => busy && e.preventDefault()}
-      className="m-auto w-[min(42rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-white p-0 text-foreground shadow-xl backdrop:bg-black/70 backdrop:backdrop-blur-sm"
+    <span
+      role="timer"
+      aria-label={`Time on this day ${clock(seconds)}`}
+      className={cn(
+        "inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-black tabular-nums",
+        stopped
+          ? "bg-[#EEF0F8] text-[#3c4a9e]"
+          : paused
+            ? "bg-amber-50 text-amber-700 ring-1 ring-amber-200"
+            : "bg-[#14153b] text-white",
+      )}
     >
-      <div className="p-5 sm:p-7">
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold tracking-[0.12em] text-[#2757b8] uppercase">{result ? (result.passed ? 'Day saved' : 'Not yet') : 'Quick check'}</p>
-            <h2 className="st-display mt-1 text-2xl">{result ? (result.passed ? `${result.correct} of ${result.total} right` : `${result.correct} of ${result.total}. Need ${result.passMark}`) : `Answer all ${total || 5}`}</h2>
-          </div>
-          <button type="button" onClick={onClose} disabled={busy} aria-label="Close and keep reading" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border hover:bg-muted disabled:opacity-40">
-            <X className="size-5" aria-hidden />
-          </button>
-        </div>
-
-        {error && (
-          <div className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
-            <p role="alert">{error}</p>
-            <button type="button" onClick={load} className="mt-2 font-bold underline">Try again</button>
-          </div>
-        )}
-
-        {!result && !error && !questions && (
-          <p className="flex items-center gap-3 py-8 text-sm text-muted-foreground">
-            <Loader2 className="size-5 animate-spin" aria-hidden /> Getting your questions…
-          </p>
-        )}
-
-        {!result && questions && (
-          <SlideQuiz
-            questions={questions}
-            answers={answers}
-            onAnswer={(id, oi) => setAnswers((a) => ({ ...a, [id]: oi }))}
-            onSubmit={submit}
-            busy={busy}
-            hint={`Get ${Math.max(1, Math.ceil(total * 0.6))} of ${total} right to save today. The clock stops when you pass.`}
-          />
-        )}
-
-        {result && (
-          <div className="space-y-5">
-            {result.passed ? (
-              <div className="rounded-xl border border-border p-4">
-                {result.justPassed ? (
-                  <p className="text-sm font-semibold">
-                    Day saved · <span className="st-num text-[#2757b8]">+{result.pointsEarned} points</span>
-                  </p>
-                ) : (
-                  <p className="text-sm text-muted-foreground">Already saved. No new points for a replay.</p>
-                )}
-                <div className="mt-3 flex flex-wrap gap-2">
-                  <span className="st-chip">
-                    <Flame className="size-3.5" aria-hidden /> {result.streak} {result.streak === 1 ? "day" : "days"} in a row
-                  </span>
-                  {result.studySeconds !== null && (
-                    <span className="st-chip">
-                      <Timer className="size-3.5" aria-hidden /> {formatStudyTime(result.studySeconds)}
-                    </span>
-                  )}
-                  {result.fastestRank !== null && (
-                    <span className="st-chip st-chip-gold">
-                      <Zap className="size-3.5" aria-hidden /> #{result.fastestRank} quickest{result.speedBonus > 0 ? ` · +${result.speedBonus} speed` : ''}
-                    </span>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <p className="text-sm text-muted-foreground">Look at the answers, read the notes again, and try a fresh set.</p>
-            )}
-
-            <ol className="space-y-3">
-              {result.review.map((q, i) => (
-                <li key={i} className="rounded-2xl bg-muted/60 p-4">
-                  <p className="text-sm font-bold">
-                    <span className="st-num mr-2 text-[#2757b8]">{i + 1}.</span>
-                    {q.text}
-                  </p>
-                  <ul className="mt-2 space-y-1.5">
-                    {q.options.map((o, oi) => {
-                      const right = oi === q.correctIndex
-                      const wrong = oi === q.chosen && !right
-                      return (
-                        <li key={oi} className={cn('flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm', right && 'bg-emerald-50 font-semibold text-emerald-800', wrong && 'bg-red-50 text-red-700')}>
-                          {right ? <Check className="size-4 shrink-0" aria-label="Correct answer" /> : wrong ? <X className="size-4 shrink-0" aria-label="Your answer" /> : <span className="size-4 shrink-0" />}
-                          {o}
-                        </li>
-                      )
-                    })}
-                  </ul>
-                  {q.explanation && <p className="mt-2 rounded-lg bg-muted/60 p-2.5 text-xs text-muted-foreground">{q.explanation}</p>}
-                </li>
-              ))}
-            </ol>
-
-            {result.passed ? (
-              <button type="button" onClick={onSaved} className="st-start w-full">
-                Done
-              </button>
-            ) : (
-              <div className="flex flex-wrap gap-3">
-                <button type="button" onClick={load} className="st-start flex-1">
-                  Try a new set
-                </button>
-                <button type="button" onClick={onClose} className="inline-flex h-[3.25rem] flex-1 items-center justify-center rounded-full border border-border text-sm font-bold hover:bg-muted">
-                  Back to the notes
-                </button>
-              </div>
-            )}
-          </div>
-        )}
-      </div>
-    </dialog>
-  )
-}
-
-/**
- * What the Save pop-up looks like to a student, for the director: five random questions from the day's bank, with
- * the right answer shown the moment you tap. Nothing is saved: a director is not on the programme.
- */
-function PreviewQuizModal({ open, onClose, bank }: { open: boolean; onClose: () => void; bank: { text: string; options: string[]; correctIndex: number; explanation: string | null }[] }) {
-  const ref = useRef<HTMLDialogElement>(null)
-  const [drawn, setDrawn] = useState<typeof bank>([])
-  const [picked, setPicked] = useState<Record<number, number>>({})
-
-  useEffect(() => {
-    const d = ref.current
-    if (!d) return
-    if (open && !d.open) {
-      setDrawn(pickQuiz(bank))
-      setPicked({})
-      d.showModal()
-    }
-    if (!open && d.open) d.close()
-  }, [open, bank])
-
-  return (
-    <dialog ref={ref} onClose={onClose} className="m-auto w-[min(42rem,calc(100vw-1.5rem))] max-h-[calc(100dvh-1.5rem)] overflow-y-auto rounded-2xl border border-border bg-white p-0 text-foreground shadow-xl backdrop:bg-black/70 backdrop:backdrop-blur-sm">
-      <div className="p-5 sm:p-7">
-        <div className="mb-5 flex items-start justify-between gap-3">
-          <div>
-            <p className="text-[11px] font-bold tracking-[0.12em] text-[#2757b8] uppercase">Preview · nothing is saved</p>
-            <h2 className="st-display mt-1 text-2xl">{drawn.length ? `The ${drawn.length} questions a student gets` : 'No questions yet'}</h2>
-          </div>
-          <button type="button" onClick={onClose} aria-label="Close preview" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full border border-border hover:bg-muted">
-            <X className="size-5" aria-hidden />
-          </button>
-        </div>
-        {drawn.length === 0 && <p className="text-sm text-muted-foreground">Add questions with Edit this day, and students will get five of them when they press Save.</p>}
-        <ol className="space-y-5">
-          {drawn.map((q, qi) => (
-            <li key={qi}>
-              <p className="font-bold leading-snug">
-                <span className="st-num mr-2 text-[#2757b8]">{qi + 1}.</span>
-                {q.text}
-              </p>
-              <div className="mt-3 space-y-2">
-                {q.options.map((o, oi) => {
-                  const chosen = picked[qi] !== undefined
-                  const right = chosen && oi === q.correctIndex
-                  const wrong = chosen && picked[qi] === oi && oi !== q.correctIndex
-                  return (
-                    <button
-                      key={oi}
-                      type="button"
-                      disabled={chosen}
-                      onClick={() => setPicked((p) => ({ ...p, [qi]: oi }))}
-                      className={cn('flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm', !chosen && 'border-border bg-muted/60 hover:border-foreground/30', right && 'border-emerald-400 bg-emerald-50', wrong && 'border-red-400 bg-red-50', chosen && !right && !wrong && 'border-transparent bg-muted/60 opacity-70')}
-                    >
-                      <span className="st-num flex size-7 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold">{right ? <Check className="size-4" aria-label="Correct" /> : wrong ? <X className="size-4" aria-label="Wrong" /> : LETTERS[oi]}</span>
-                      {o}
-                    </button>
-                  )
-                })}
-              </div>
-              {picked[qi] !== undefined && q.explanation && <p className="mt-2 rounded-lg bg-muted/60 p-2.5 text-xs text-muted-foreground">{q.explanation}</p>}
-            </li>
-          ))}
-        </ol>
-      </div>
-    </dialog>
-  )
-}
-
-/**
- * One day, simply: read the notes one page at a time, glance at the key facts, press Save. A reading clock runs
- * while the notes are on screen (and pauses when they are not). Save opens a pop-up of five random questions;
- * 3 right saves the day, stops the clock and earns points: the sooner you finish compared with your batch, the
- * more speed points, and those feed the league ranking.
- */
-export function DayStudy(props: {
-  dayNumber: number
-  files: ViewerFile[]
-  watermark: string
-  keyFacts: string[]
-  typedNotes: React.ReactNode
-  myNotes: React.ReactNode
-  quizSize: number
-  passMark: number
-  isRead: boolean
-  checkPassed: boolean
-  /** Active reading seconds already on the clock (so it resumes), or the saved time once the day is saved. */
-  initialSeconds: number
-  backHref: string
-  fastest: { name: string; seconds: number; mine: boolean }[]
-  /** A director looks the day over: no clock, no Save, and the question bank is shown with its answers. */
-  director?: boolean
-  review?: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]
-}) {
-  const { dayNumber, files, keyFacts, director } = props
-  const router = useRouter()
-  const [reachedEnd, setReachedEnd] = useState(files.length === 0 || props.isRead || Boolean(director))
-  const [saved, setSaved] = useState(props.checkPassed || props.isRead)
-  const [quizOpen, setQuizOpen] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [previewOpen, setPreviewOpen] = useState(false)
-  const timed = !director && !saved
-  const { seconds, paused, flush } = useReadingClock({ dayNumber, enabled: timed, initialSeconds: props.initialSeconds })
-
-  // The first time this day is opened, tell the server (the clock itself reports its seconds).
-  useEffect(() => {
-    if (timed) void fetch(`/api/smart-topics/days/${dayNumber}/open`, { method: 'POST' }).catch(() => {})
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [dayNumber])
-
-  async function save() {
-    if (props.quizSize > 0) {
-      flush() // bank the seconds so far before the quiz
-      setQuizOpen(true)
-      return
-    }
-    // A day with no questions: Save simply marks it read.
-    setBusy(true)
-    setError(null)
-    const res = await fetch(`/api/smart-topics/days/${dayNumber}/read`, { method: 'POST' })
-    setBusy(false)
-    if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong')
-    setSaved(true)
-    router.push(props.backHref)
-    router.refresh()
-  }
-
-  return (
-    <div className="space-y-4 pb-28 sm:space-y-6">
-      {props.fastest.length > 0 && (
-        <div className="st-glass flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm">
-          <span className="st-display text-xs">Quickest</span>
-          {props.fastest.map((f, i) => (
-            <span key={i} className={f.mine ? 'font-bold text-[#2757b8]' : 'text-foreground/80'}>
-              {i + 1}. {f.mine ? 'You' : f.name} <span className="st-num font-bold">{formatStudyTime(f.seconds)}</span>
-            </span>
-          ))}
-        </div>
-      )}
-
-      {files.length > 0 ? (
-        <NotesViewer files={files} name={props.watermark} onReachedEnd={() => setReachedEnd(true)} />
+      {paused && !stopped ? (
+        <PauseCircle className="size-3.5" aria-hidden />
       ) : (
-        <p className="sticker-flat p-6 text-sm text-muted-foreground">The handwritten notes for this day are not uploaded yet.</p>
-      )}
-
-      {keyFacts.length > 0 && (
-        <section className="st-glass p-4 sm:p-6">
-          <h2 className="st-display mb-3 text-lg">Must remember</h2>
-          <ol className="space-y-2.5">
-            {keyFacts.map((f, i) => (
-              <li key={i} className="ml flex gap-3 text-[15px] leading-snug">
-                <span className="st-num mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#2757b8] text-xs font-bold text-[#14153b]">{i + 1}</span>
-                {f}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {props.typedNotes}
-      {props.myNotes}
-
-      {director && (props.review?.length ?? 0) > 0 && (
-        <section className="st-glass p-4 sm:p-6">
-          <h2 className="st-display mb-1 text-lg">Quick check bank</h2>
-          <p className="mb-4 text-xs text-muted-foreground">{props.review?.length} questions. Students get 5 at random each time they press Save.</p>
-          <ol className="space-y-3">
-            {props.review?.map((q, i) => (
-              <li key={i} className="sticker-flat p-4">
-                <p className="font-semibold">
-                  <span className="mr-2 text-[#2757b8]">Q{i + 1}.</span>
-                  {q.text}
-                </p>
-                <ul className="mt-2 space-y-1.5">
-                  {q.options.map((o, oi) => (
-                    <li key={oi} className={cn('flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-sm', oi === q.correctIndex && 'bg-emerald-50 font-medium text-emerald-950')}>
-                      {oi === q.correctIndex ? <Check className="size-4 shrink-0" aria-label="Correct answer" /> : <span className="size-4 shrink-0" />}
-                      {o}
-                    </li>
-                  ))}
-                </ul>
-                {q.explanation && <p className="mt-2 rounded-lg bg-muted p-2.5 text-sm">{q.explanation}</p>}
-              </li>
-            ))}
-          </ol>
-        </section>
-      )}
-
-      {director && (
-        <div className="sticky bottom-3 z-10">
-          <div className="st-glass flex items-center gap-3 border-[#2757b8]/40 bg-white/95 px-4 py-3 shadow-lg">
-            <span className="flex min-w-0 items-center gap-2.5">
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-muted text-muted-foreground">
-                <Timer className="size-5" aria-hidden />
-              </span>
-              <span className="min-w-0">
-                <span className="st-num block text-xl leading-none font-bold">00:00</span>
-                <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">Students&apos; reading clock runs here</span>
-              </span>
-            </span>
-            <button type="button" onClick={() => setPreviewOpen(true)} className="st-start ml-auto !h-11 !px-6 !text-sm">
-              Save
-            </button>
-          </div>
-          <p className="mt-2 text-center text-[11px] text-muted-foreground">Preview: Save shows the questions a student would get. Nothing is saved.</p>
-        </div>
-      )}
-      {director && <PreviewQuizModal open={previewOpen} onClose={() => setPreviewOpen(false)} bank={props.review ?? []} />}
-
-      {!director && (
-        <div className="sticky bottom-3 z-10">
-          <div className="st-glass flex items-center gap-3 border-[#2757b8]/40 bg-white/95 px-4 py-3 shadow-lg">
-            {saved ? (
-              <>
-                <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-bold text-[#2757b8]">
-                  <Check className="size-5 shrink-0" aria-hidden />
-                  <span className="truncate">Saved{props.initialSeconds > 0 ? ` · ${formatStudyTime(props.initialSeconds)}` : ''}</span>
-                </span>
-                <Link href={props.backHref} className="st-start !h-11 !px-5 !text-sm">
-                  Back
-                </Link>
-              </>
-            ) : (
-              <>
-                <span className="flex min-w-0 items-center gap-2.5" aria-live="off">
-                  <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', paused ? 'bg-amber-50 text-amber-700' : 'bg-foreground text-background')}>
-                    {paused ? <PauseCircle className="size-5" aria-hidden /> : <Timer className="size-5" aria-hidden />}
-                  </span>
-                  <span className="min-w-0">
-                    <span className="st-num block text-xl leading-none font-bold">{clock(seconds)}</span>
-                    <span className="mt-0.5 block truncate text-[11px] text-muted-foreground">{paused ? 'Paused. Come back to the notes to continue' : 'Reading time'}</span>
-                  </span>
-                </span>
-                <span className="ml-auto flex flex-col items-end">
-                  <button type="button" onClick={save} disabled={!reachedEnd || busy} className="st-start !h-11 !px-6 !text-sm disabled:opacity-40 disabled:!shadow-none disabled:[animation:none]">
-                    {busy ? 'Saving…' : 'Save'}
-                  </button>
-                  {!reachedEnd && <span className="mt-1 text-[10px] text-muted-foreground">Read to the last page first</span>}
-                </span>
-              </>
-            )}
-          </div>
-          {error && <p role="alert" className="mt-2 text-center text-sm text-red-700">{error}</p>}
-        </div>
-      )}
-
-      {!director && (
-        <QuizModal
-          dayNumber={dayNumber}
-          open={quizOpen}
-          onClose={() => setQuizOpen(false)}
-          onPassed={() => {
-            flush()
-            setSaved(true)
-          }}
-          onSaved={() => {
-            setQuizOpen(false)
-            router.push(props.backHref)
-            router.refresh()
-          }}
+        <span
+          className={cn(
+            "size-1.5 rounded-full",
+            stopped ? "bg-[#5B6BC0]" : "animate-pulse bg-[#f2b705]",
+          )}
+          aria-hidden
         />
       )}
+      {clock(seconds)}
+    </span>
+  );
+}
+
+/** The three steps of a day, as a rail. Done steps get a tick; the current one is navy. */
+function StepRail({
+  step,
+  done,
+  canGo,
+  onGo,
+  timer,
+}: {
+  step: Step;
+  done: Record<Step, boolean>;
+  canGo: (s: Step) => boolean;
+  onGo: (s: Step) => void;
+  timer: React.ReactNode;
+}) {
+  const steps: { key: Step; label: string; short: string }[] = [
+    { key: "read", label: "Notes", short: "Notes" },
+    { key: "facts", label: "Key facts", short: "Facts" },
+    { key: "quiz", label: "Quick check", short: "Quiz" },
+  ];
+  return (
+    <div className="sticky top-[calc(var(--view-as-h,0px)+3.75rem)] z-10 lg:top-[calc(var(--view-as-h,0px)+0.75rem)] flex items-center gap-1.5 rounded-2xl bg-white/95 p-1.5 shadow-[0_8px_24px_-16px_rgba(20,21,59,0.4)] ring-1 ring-[#E6E8F0] backdrop-blur sm:gap-2">
+      <ol className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
+        {steps.map((s, i) => {
+          const on = s.key === step;
+          const ok = done[s.key];
+          return (
+            <li
+              key={s.key}
+              className={cn('flex min-w-0 items-center gap-0.5 sm:flex-1 sm:gap-1', on ? 'flex-[2.4]' : 'flex-1')}
+            >
+              <button
+                type="button"
+                disabled={!canGo(s.key)}
+                onClick={() => onGo(s.key)}
+                aria-current={on ? "step" : undefined}
+                aria-label={s.label}
+                className={cn(
+                  "flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] font-extrabold transition sm:px-2",
+                  on
+                    ? "bg-[#14153b] text-white"
+                    : ok
+                      ? "text-[#3c4a9e] hover:bg-[#EEF0F8]"
+                      : "text-[#8a8a9c] hover:bg-[#F7F8FB]",
+                  "disabled:cursor-not-allowed disabled:hover:bg-transparent",
+                )}
+              >
+                <span
+                  className={cn(
+                    "flex size-5 shrink-0 items-center justify-center rounded-full text-[10px]",
+                    on
+                      ? "bg-[#f2b705] text-[#14153b]"
+                      : ok
+                        ? "bg-[#5B6BC0] text-white"
+                        : "bg-[#EEF0F5] text-[#8a8a9c]",
+                  )}
+                >
+                  {ok && !on ? (
+                    <Check className="size-3" strokeWidth={3} aria-hidden />
+                  ) : (
+                    i + 1
+                  )}
+                </span>
+                <span className={cn('truncate', !on && 'max-sm:sr-only')}>
+                  <span className="sm:hidden">{s.short}</span>
+                  <span className="hidden sm:inline">{s.label}</span>
+                </span>
+              </button>
+              {i < steps.length - 1 && (
+                <span
+                  className="h-px w-2 shrink-0 bg-[#E6E8F0] sm:w-4"
+                  aria-hidden
+                />
+              )}
+            </li>
+          );
+        })}
+      </ol>
+      {timer}
     </div>
-  )
+  );
+}
+
+/** The quickest students to save this day, with their medals and streak fire. */
+function Quickest({ people }: { people: FastPerson[] }) {
+  if (people.length === 0) return null;
+  return (
+    <div className="flex items-center gap-3 overflow-x-auto rounded-2xl bg-white px-4 py-3 ring-1 ring-[#E6E8F0]">
+      <span className="flex shrink-0 items-center gap-1.5 text-xs font-black tracking-[0.08em] text-[#5f6178] uppercase">
+        <Trophy className="size-4 text-[#f2b705]" aria-hidden /> Quickest
+      </span>
+      {people.slice(0, 3).map((f, i) => (
+        <span
+          key={i}
+          className={cn(
+            "flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm",
+            f.mine
+              ? "bg-[#FFF6DC] font-extrabold"
+              : "bg-[#F7F8FB] font-semibold",
+          )}
+        >
+          {f.medal ? (
+            <MedalBadge medal={f.medal} size="sm" />
+          ) : (
+            <span className="size-5" />
+          )}
+          {f.mine ? "You" : f.name}
+          <StreakFire streak={f.streak} showCount={false} />
+          <span className="st-num text-xs font-bold text-[#5f6178]">
+            {formatStudyTime(f.seconds)}
+          </span>
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/** Step 2: every key fact gets its own "Got it", so each one is really read. */
+function FactsStep({
+  facts,
+  acked,
+  onAck,
+  onContinue,
+  busy,
+  finalLabel,
+  error,
+}: {
+  facts: string[];
+  acked: boolean[];
+  onAck: (i: number) => void;
+  onContinue: () => void;
+  busy: boolean;
+  finalLabel: string;
+  error: string | null;
+}) {
+  const count = acked.filter(Boolean).length;
+  const all = count === facts.length;
+  return (
+    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
+      <header className="flex items-center gap-3 bg-[#14153b] px-4 py-3.5 text-white sm:px-5">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f2b705] text-[#14153b]">
+          <Lightbulb className="size-5" aria-hidden />
+        </span>
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg leading-tight font-extrabold">
+            Must remember
+          </h2>
+          <p className="text-xs text-white/65">
+            Tick each one once you know it
+          </p>
+        </div>
+        <span className="st-num shrink-0 text-sm font-black text-[#f2b705]">
+          {count}/{facts.length}
+        </span>
+      </header>
+      <span className="block h-1 bg-[#EEF0F5]">
+        <span
+          className="block h-full bg-[#f2b705] transition-all duration-300"
+          style={{ width: `${(count / Math.max(1, facts.length)) * 100}%` }}
+        />
+      </span>
+      <ol className="space-y-2.5 p-3 sm:p-4">
+        {facts.map((f, i) => (
+          <li key={i}>
+            <button
+              type="button"
+              onClick={() => onAck(i)}
+              aria-pressed={acked[i]}
+              className={cn(
+                "flex w-full items-start gap-3 rounded-xl p-3.5 text-left ring-1 transition sm:p-4",
+                acked[i]
+                  ? "bg-[#EEF0F8] ring-[#5B6BC0]/40"
+                  : "bg-white ring-[#E6E8F0] hover:ring-[#5B6BC0]/60",
+              )}
+            >
+              <span
+                className={cn(
+                  "st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-black",
+                  acked[i]
+                    ? "bg-[#5B6BC0] text-white"
+                    : "bg-[#F7F8FB] text-[#3c4a9e] ring-1 ring-[#E6E8F0]",
+                )}
+              >
+                {acked[i] ? (
+                  <Check
+                    className="size-4 animate-[st-pop_0.3s_ease-out]"
+                    strokeWidth={3}
+                    aria-hidden
+                  />
+                ) : (
+                  i + 1
+                )}
+              </span>
+              <span className="ml min-w-0 flex-1 text-[15px] leading-snug font-semibold text-[#14153b]">
+                {f}
+              </span>
+              <span
+                className={cn(
+                  "mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold",
+                  acked[i]
+                    ? "bg-white text-[#3c4a9e]"
+                    : "bg-[#14153b] text-white",
+                )}
+              >
+                {acked[i] ? "Got it" : "Tick"}
+              </span>
+            </button>
+          </li>
+        ))}
+      </ol>
+      <div className="border-t border-[#EEF0F5] p-3 sm:p-4">
+        <button
+          type="button"
+          onClick={onContinue}
+          disabled={!all || busy}
+          className="st-start w-full disabled:opacity-40 disabled:!shadow-none disabled:[animation:none]"
+        >
+          {busy ? (
+            <Loader2 className="size-4 animate-spin" aria-hidden />
+          ) : null}
+          {all ? finalLabel : `Tick all ${facts.length} to continue`}
+          {all && !busy && <ArrowRight className="size-4" aria-hidden />}
+        </button>
+        {error && (
+          <p role="alert" className="mt-2 text-center text-sm text-red-700">
+            {error}
+          </p>
+        )}
+      </div>
+    </section>
+  );
+}
+
+/** One fill-in-the-blank sentence with a text box where the gap is. */
+function BlankSentence({
+  text,
+  value,
+  onChange,
+  onEnter,
+  enterHint,
+  disabled,
+}: {
+  text: string;
+  value: string;
+  onChange: (v: string) => void;
+  onEnter: () => void;
+  enterHint: "next" | "done";
+  disabled?: boolean;
+}) {
+  const { before, after } = splitAtBlank(text);
+  const ref = useRef<HTMLInputElement>(null);
+  useEffect(() => ref.current?.focus({ preventScroll: true }), [text]);
+  return (
+    <p className="text-[17px] leading-[2.3] font-bold break-words sm:text-xl sm:leading-[2.4]">
+      {before}
+      <input
+        ref={ref}
+        value={value}
+        readOnly={disabled}
+        enterKeyHint={enterHint}
+        onChange={(e) => onChange(e.target.value)}
+        onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), onEnter())}
+        aria-label="Your answer for the blank"
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        maxLength={120}
+        placeholder="type here"
+        style={{ width: `${Math.max(7, Math.min(22, value.length + 2))}ch` }}
+        className="mx-1 inline-block h-10 max-w-full rounded-lg border-b-[3px] border-[#5B6BC0] bg-[#EEF0F8] px-2 align-middle text-base font-extrabold text-[#14153b] placeholder:font-semibold placeholder:text-[#8a8a9c] focus:border-[#f2b705] focus:bg-[#FFF6DC] focus:outline-none sm:text-lg"
+      />
+      {after}
+    </p>
+  );
+}
+
+/**
+ * The review of one answered question. Once the day is saved: the sentence with the right answer in, what was
+ * typed if wrong, and why. Before that (`answer` empty): only whether it was right, so a retry stays a real test.
+ */
+function ReviewRow({ q, i }: { q: ReviewItem; i: number }) {
+  const { before, after } = splitAtBlank(q.text);
+  const hidden = !q.answer;
+  const shown = hidden ? (q.right ? String(q.given ?? "") : "_____") : q.answer;
+  return (
+    <li
+      className={cn(
+        "rounded-xl p-3.5 ring-1",
+        q.right
+          ? "bg-emerald-50/60 ring-emerald-200"
+          : "bg-red-50/60 ring-red-200",
+      )}
+    >
+      <div className="flex items-start gap-2.5">
+        <span
+          className={cn(
+            "flex size-6 shrink-0 items-center justify-center rounded-full",
+            q.right ? "bg-emerald-600 text-white" : "bg-red-600 text-white",
+          )}
+        >
+          {q.right ? (
+            <Check className="size-3.5" strokeWidth={3} aria-label="Right" />
+          ) : (
+            <X className="size-3.5" strokeWidth={3} aria-label="Wrong" />
+          )}
+        </span>
+        <div className="min-w-0 flex-1 text-sm leading-relaxed">
+          <span className="st-num mr-1.5 font-black text-[#8a8a9c]">
+            {i + 1}.
+          </span>
+          {q.kind === "blank" ? (
+            <>
+              {before}
+              <b
+                className={cn(
+                  "rounded px-1",
+                  hidden && !q.right
+                    ? "bg-red-100 text-red-900"
+                    : "bg-emerald-100 text-emerald-900",
+                )}
+              >
+                {shown}
+              </b>
+              {after}
+            </>
+          ) : (
+            <>
+              {q.text}{" "}
+              {!hidden && (
+                <b className="rounded bg-emerald-100 px-1 text-emerald-900">
+                  {q.answer}
+                </b>
+              )}
+            </>
+          )}
+          {!q.right && (
+            <p className="mt-1 text-xs text-red-700">
+              You{" "}
+              {q.given === null || q.given === "" ? (
+                "left it empty"
+              ) : (
+                <>
+                  wrote{" "}
+                  <s>
+                    {q.kind === "choice" && typeof q.given === "number"
+                      ? q.options[q.given]
+                      : String(q.given)}
+                  </s>
+                </>
+              )}
+              {hidden && " · the right answer shows once you save the day"}
+            </p>
+          )}
+          {q.explanation && (
+            <p className="mt-1.5 text-xs text-[#5f6178]">{q.explanation}</p>
+          )}
+        </div>
+      </div>
+    </li>
+  );
+}
+
+/** Step 3: the quick check, one sentence at a time. Passing 3 of 5 saves the day and stops the clock. */
+function QuizStep({
+  dayNumber,
+  beforeSubmit,
+  onPassed,
+  onDone,
+  onBackToNotes,
+}: {
+  dayNumber: number;
+  beforeSubmit: () => Promise<void>;
+  onPassed: () => void;
+  onDone: () => void;
+  onBackToNotes: () => void;
+}) {
+  const [questions, setQuestions] = useState<QuizQuestion[] | null>(null);
+  const [answers, setAnswers] = useState<Record<string, string | number>>({});
+  const [at, setAt] = useState(0);
+  const [result, setResult] = useState<CheckResult | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchQuestions = useCallback(async () => {
+    try {
+      const res = await fetch(`/api/smart-topics/days/${dayNumber}/quiz`, {
+        cache: "no-store",
+      });
+      const body = (await res.json()) as {
+        error?: string;
+        questions?: QuizQuestion[];
+      };
+      if (!res.ok || !body.questions)
+        return setError(body.error ?? "Could not load the questions");
+      setQuestions(body.questions);
+    } catch {
+      setError(
+        "Could not load the questions. Check your connection and try again.",
+      );
+    }
+  }, [dayNumber]);
+
+  /** A fresh try: clear the last one and draw the questions again. */
+  function load() {
+    setQuestions(null);
+    setAnswers({});
+    setAt(0);
+    setResult(null);
+    setError(null);
+    void fetchQuestions();
+  }
+
+  // First draw on mount; state is set only once the request answers.
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/smart-topics/days/${dayNumber}/quiz`, { cache: "no-store" })
+      .then(async (res) => {
+        const body = (await res.json()) as {
+          error?: string;
+          questions?: QuizQuestion[];
+        };
+        if (!live) return;
+        if (!res.ok || !body.questions)
+          setError(body.error ?? "Could not load the questions");
+        else setQuestions(body.questions);
+      })
+      .catch(() => {
+        if (live)
+          setError(
+            "Could not load the questions. Check your connection and try again.",
+          );
+      });
+    return () => {
+      live = false;
+    };
+  }, [dayNumber]);
+
+  // A second tap while the first is still being marked would count as a second try: one at a time.
+  const sending = useRef(false);
+  async function submit() {
+    if (!questions || sending.current) return;
+    sending.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await beforeSubmit().catch(() => {});
+      const payload = Object.fromEntries(
+        questions.map((q) => [
+          q.id,
+          answers[q.id] ?? (q.kind === "blank" ? "" : null),
+        ]),
+      );
+      const res = await fetch(`/api/smart-topics/days/${dayNumber}/check`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ answers: payload }),
+      });
+      if (!res.ok)
+        return setError(
+          ((await res.json().catch(() => ({}))) as { error?: string }).error ??
+            "Something went wrong. Tap Check my answers again.",
+        );
+      const r = (await res.json()) as CheckResult;
+      setResult(r);
+      window.scrollTo({ top: 0, behavior: "smooth" });
+      if (r.passed) onPassed();
+    } catch {
+      setError(
+        "Could not reach the server. Check your connection and tap Check my answers again.",
+      );
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
+  if (error && !questions)
+    return (
+      <div className="rounded-2xl bg-red-50 p-5 text-sm text-red-700 ring-1 ring-red-200">
+        <p role="alert">{error}</p>
+        <button
+          type="button"
+          onClick={load}
+          className="mt-2 font-bold underline"
+        >
+          Try again
+        </button>
+      </div>
+    );
+  if (!questions)
+    return (
+      <p className="flex items-center justify-center gap-3 rounded-2xl bg-white py-14 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">
+        <Loader2 className="size-5 animate-spin" aria-hidden /> Getting your
+        questions…
+      </p>
+    );
+
+  if (result) {
+    const wrong = result.total - result.correct;
+    return (
+      <div className="space-y-4">
+        <section
+          className={cn(
+            "relative overflow-hidden rounded-2xl p-5 text-white sm:p-6",
+            result.passed ? "bg-[#14153b]" : "bg-[#3b4057]",
+          )}
+        >
+          <div className="flex items-center gap-4">
+            <span
+              className={cn(
+                "st-num flex size-20 shrink-0 flex-col items-center justify-center rounded-full ring-4",
+                result.passed
+                  ? "bg-[#f2b705] text-[#14153b] ring-[#f2b705]/30"
+                  : "bg-white/10 text-white ring-white/15",
+              )}
+            >
+              <span className="text-3xl leading-none font-black">
+                {result.correct}
+              </span>
+              <span className="text-[11px] font-bold opacity-70">
+                of {result.total}
+              </span>
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[11px] font-bold tracking-[0.16em] text-[#f2b705] uppercase">
+                {result.passed ? "Day saved" : "Not yet"}
+              </p>
+              <p className="mt-0.5 text-xl leading-tight font-extrabold">
+                {result.passed
+                  ? result.justPassed
+                    ? `+${result.pointsEarned} points`
+                    : "Already saved"
+                  : `You need ${result.passMark} right`}
+              </p>
+              {result.passed && result.justPassed && (
+                <p className="st-num mt-1 text-xs text-white/70">
+                  {PASS_POINTS} for the day + {RIGHT_POINTS}×{result.correct}{" "}
+                  right{wrong > 0 ? ` − ${WRONG_PENALTY}×${wrong} wrong` : ""}
+                  {result.speedBonus > 0 ? ` + ${result.speedBonus} speed` : ""}
+                </p>
+              )}
+            </div>
+            {result.medal && <MedalBadge medal={result.medal} size="lg" />}
+          </div>
+          {result.passed && (
+            <div className="mt-4 flex flex-wrap gap-2">
+              {result.studySeconds !== null && (
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold">
+                  <Timer className="size-3.5" aria-hidden />{" "}
+                  {formatStudyTime(result.studySeconds)}
+                </span>
+              )}
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold">
+                <Flame
+                  className={cn(
+                    "size-3.5",
+                    result.streak >= 5 && "fill-[#f2b705] text-[#e0533d]",
+                  )}
+                  aria-hidden
+                />{" "}
+                {result.streak} {result.streak === 1 ? "day" : "days"} in a row
+              </span>
+              {result.medal && (
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f2b705] px-3 text-xs font-black text-[#14153b]">
+                  {MEDAL_NAME[result.medal]} · #{result.fastestRank} quickest so
+                  far
+                </span>
+              )}
+            </div>
+          )}
+        </section>
+
+        <ol className="space-y-2">
+          {result.review.map((q, i) => (
+            <ReviewRow key={i} q={q} i={i} />
+          ))}
+        </ol>
+
+        {result.passed ? (
+          <button type="button" onClick={onDone} className="st-start w-full">
+            Done
+          </button>
+        ) : (
+          <div className="grid gap-2 sm:grid-cols-2">
+            <button type="button" onClick={load} className="st-start w-full">
+              <RotateCcw className="size-4" aria-hidden /> Try again
+            </button>
+            <button
+              type="button"
+              onClick={onBackToNotes}
+              className="inline-flex h-[3.25rem] items-center justify-center gap-1.5 rounded-full text-sm font-bold ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]"
+            >
+              <ChevronLeft className="size-4" aria-hidden /> Back to the notes
+            </button>
+          </div>
+        )}
+      </div>
+    );
+  }
+
+  const total = questions.length;
+  const q = questions[at];
+  const last = at === total - 1;
+  const filled = (x: QuizQuestion) =>
+    x.kind === "blank"
+      ? String(answers[x.id] ?? "").trim().length > 0
+      : answers[x.id] !== undefined;
+  const answered = questions.filter(filled).length;
+  const firstEmpty = questions.findIndex((x) => !filled(x));
+  /** Next question; on the last one, mark them all, or go to the first one still empty. */
+  const next = () => {
+    if (busy) return;
+    if (!last) return setAt(at + 1);
+    if (firstEmpty < 0) return void submit();
+    setAt(firstEmpty);
+  };
+  // Tapping a button while typing must not take the focus off the answer box first: on a phone that closes the
+  // keyboard, the page jumps, and the tap lands on nothing (so it took two or three taps to go on).
+  const keepFocus = (e: React.MouseEvent) => e.preventDefault();
+
+  return (
+    <section className="relative overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
+      <header className="flex items-center gap-3 border-b border-[#EEF0F5] px-4 py-3 sm:px-5">
+        <span className="shrink-0 text-[11px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">
+          <span className="st-num">{at + 1}</span> of{" "}
+          <span className="st-num">{total}</span>
+        </span>
+        <div
+          className="ml-auto flex items-center"
+          role="tablist"
+          aria-label="Questions"
+        >
+          {questions.map((x, i) => (
+            <button
+              key={x.id}
+              type="button"
+              role="tab"
+              aria-selected={i === at}
+              aria-label={`Question ${i + 1}${filled(x) ? ", answered" : ""}`}
+              onMouseDown={keepFocus}
+              onClick={() => !busy && setAt(i)}
+              className="flex h-9 items-center px-1"
+            >
+              <span
+                className={cn(
+                  "block h-2.5 rounded-full transition-all",
+                  i === at
+                    ? "w-6 bg-[#14153b]"
+                    : filled(x)
+                      ? "w-2.5 bg-[#5B6BC0]"
+                      : "w-2.5 bg-[#E6E8F0]",
+                )}
+              />
+            </button>
+          ))}
+        </div>
+      </header>
+
+      <div
+        key={q.id}
+        className="animate-in fade-in slide-in-from-right-4 px-4 py-5 duration-300 sm:px-6 sm:py-8"
+      >
+        {q.kind === "blank" ? (
+          <BlankSentence
+            text={q.text}
+            value={String(answers[q.id] ?? "")}
+            onChange={(v) => setAnswers((a) => ({ ...a, [q.id]: v }))}
+            onEnter={next}
+            enterHint={last ? "done" : "next"}
+            disabled={busy}
+          />
+        ) : (
+          <>
+            <p className="text-lg leading-snug font-bold">{q.text}</p>
+            <div className="mt-4 space-y-2" role="radiogroup">
+              {q.options.map((o, oi) => {
+                const chosen = answers[q.id] === oi;
+                return (
+                  <button
+                    key={oi}
+                    type="button"
+                    role="radio"
+                    aria-checked={chosen}
+                    onClick={() => setAnswers((a) => ({ ...a, [q.id]: oi }))}
+                    className={cn(
+                      "flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm",
+                      chosen
+                        ? "border-[#5B6BC0] bg-[#EEF0F8]"
+                        : "border-[#E6E8F0] hover:border-[#5B6BC0]/50",
+                    )}
+                  >
+                    <span
+                      className={cn(
+                        "st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold",
+                        chosen ? "bg-[#5B6BC0] text-white" : "bg-[#F7F8FB]",
+                      )}
+                    >
+                      {LETTERS[oi]}
+                    </span>
+                    {o}
+                  </button>
+                );
+              })}
+            </div>
+          </>
+        )}
+      </div>
+
+      <footer className="flex items-center gap-2 border-t border-[#EEF0F5] p-3 sm:p-4">
+        <button
+          type="button"
+          onMouseDown={keepFocus}
+          onClick={() => setAt(Math.max(0, at - 1))}
+          disabled={at === 0 || busy}
+          aria-label="Previous question"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB] disabled:opacity-30"
+        >
+          <ChevronLeft className="size-5" aria-hidden />
+        </button>
+        {last && firstEmpty < 0 ? (
+          <button
+            type="button"
+            onMouseDown={keepFocus}
+            onClick={() => void submit()}
+            disabled={busy}
+            aria-busy={busy}
+            className="st-start flex-1 disabled:!shadow-none disabled:[animation:none]"
+          >
+            {busy ? (
+              <Loader2 className="size-4 animate-spin" aria-hidden />
+            ) : (
+              <Check className="size-4" strokeWidth={3} aria-hidden />
+            )}
+            {busy ? "Checking…" : "Check my answers"}
+          </button>
+        ) : last ? (
+          <button
+            type="button"
+            onMouseDown={keepFocus}
+            onClick={next}
+            className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-full bg-[#14153b] px-3 text-sm font-bold text-white hover:bg-[#25275e]"
+          >
+            <span className="truncate">
+              {answered} of {total} answered · go to {firstEmpty + 1}
+            </span>
+            <ArrowRight className="size-4 shrink-0" aria-hidden />
+          </button>
+        ) : (
+          <button
+            type="button"
+            onMouseDown={keepFocus}
+            onClick={next}
+            className="inline-flex h-12 flex-1 items-center justify-center gap-1 rounded-full bg-[#14153b] text-sm font-bold text-white hover:bg-[#25275e]"
+          >
+            Next <ArrowRight className="size-4" aria-hidden />
+          </button>
+        )}
+      </footer>
+      {error && (
+        <p role="alert" className="px-4 pb-3 text-center text-sm text-red-700">
+          {error}
+        </p>
+      )}
+      {busy && (
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/85 backdrop-blur-[2px]"
+          role="status"
+        >
+          <Loader2 className="size-8 animate-spin text-[#5B6BC0]" aria-hidden />
+          <p className="text-sm font-bold text-[#14153b]">
+            Checking your answers…
+          </p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** For the director: the question bank with its answers, as a student would meet the sentences. */
+function BankPreview({
+  bank,
+  editHref,
+}: {
+  bank: BankQuestion[];
+  editHref?: string;
+}) {
+  const [drawn, setDrawn] = useState(() => pickQuiz(bank));
+  return (
+    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
+      <header className="flex items-center gap-3 border-b border-[#EEF0F5] px-4 py-3">
+        <span className="text-[11px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">
+          Preview · nothing is saved
+        </span>
+        <button
+          type="button"
+          onClick={() => setDrawn(pickQuiz(bank))}
+          className="ml-auto inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-bold ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]"
+        >
+          <RotateCcw className="size-3.5" aria-hidden /> New draw
+        </button>
+      </header>
+      {drawn.length === 0 ? (
+        <p className="p-5 text-sm text-[#5f6178]">
+          No questions yet. Read the notes with the AI on Configure.
+        </p>
+      ) : (
+        <ol className="space-y-2 p-3 sm:p-4">
+          {drawn.map((q, i) => (
+            <ReviewRow
+              key={i}
+              i={i}
+              q={{
+                kind: q.answer ? "blank" : "choice",
+                text: q.text,
+                given: null,
+                right: true,
+                answer: q.answer ?? q.options[q.correctIndex] ?? "",
+                options: q.options,
+                correctIndex: q.correctIndex,
+                explanation: q.explanation,
+              }}
+            />
+          ))}
+        </ol>
+      )}
+      {editHref && (
+        <div className="border-t border-[#EEF0F5] p-3">
+          <Link
+            href={editHref}
+            className="pill-btn pill-btn-yellow w-full justify-center"
+          >
+            <PencilLine className="size-4" aria-hidden /> Edit on Configure
+          </Link>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * One day in three steps: READ the notes (one page at a time, with your name on them), tick off the KEY FACTS
+ * one by one, then the QUICK CHECK: five sentences with a blank to fill in. Three right saves the day. A clock
+ * runs the whole time the day is on screen (shown small once you leave the notes) and stops at the save; the
+ * three quickest in the batch win gold, silver and bronze.
+ */
+export function DayStudy(props: {
+  dayNumber: number;
+  files: ViewerFile[];
+  watermark: string;
+  keyFacts: string[];
+  typedNotes: React.ReactNode;
+  myNotes: React.ReactNode;
+  quizSize: number;
+  passMark: number;
+  isRead: boolean;
+  checkPassed: boolean;
+  /** Active seconds already on the clock (so it resumes), or the saved time once the day is saved. */
+  initialSeconds: number;
+  backHref: string;
+  fastest: FastPerson[];
+  /** The student already ticked off every key fact. */
+  factsAcknowledged: boolean;
+  /** Once the day is saved: how it went. */
+  saved?: {
+    score: number;
+    total: number;
+    points: number | null;
+    medal: Medal | null;
+  } | null;
+  /** Once the day is saved: the questions as the student answered them, with the right answers. */
+  savedReview?: ReviewItem[] | null;
+  /** A director looks the day over: no clock, nothing is saved, and the question bank shows its answers. */
+  director?: boolean;
+  review?: BankQuestion[];
+  editHref?: string;
+}) {
+  const { dayNumber, files, keyFacts, director } = props;
+  const router = useRouter();
+  const savedOnLoad = props.checkPassed || props.isRead;
+  const [saved, setSaved] = useState(savedOnLoad);
+  const [step, setStepState] = useState<Step>("read");
+  // Steps stay on the page once opened (only hidden), so going back to the notes keeps the answers typed so far.
+  const [visited, setVisited] = useState<Record<Step, boolean>>({
+    read: true,
+    facts: false,
+    quiz: false,
+  });
+  const setStep = (s: Step) => {
+    setStepState(s);
+    setVisited((v) => (v[s] ? v : { ...v, [s]: true }));
+  };
+  const [reachedEnd, setReachedEnd] = useState(
+    files.length === 0 || saved || Boolean(director) || props.factsAcknowledged,
+  );
+  const [acked, setAcked] = useState<boolean[]>(() =>
+    keyFacts.map(() => props.factsAcknowledged || saved),
+  );
+  const [factsDone, setFactsDone] = useState(
+    props.factsAcknowledged || saved || keyFacts.length === 0,
+  );
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const timed = !director && !saved;
+  const { seconds, paused, flush } = useStudyClock({
+    dayNumber,
+    enabled: timed,
+    initialSeconds: props.initialSeconds,
+  });
+
+  useEffect(() => {
+    if (!director && !props.checkPassed && !props.isRead)
+      void fetch(`/api/smart-topics/days/${dayNumber}/open`, {
+        method: "POST",
+      }).catch(() => {});
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [dayNumber]);
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
+
+  const hasQuiz = props.quizSize > 0 || Boolean(director);
+  const done: Record<Step, boolean> = {
+    read: reachedEnd && step !== "read",
+    facts: factsDone,
+    quiz: saved,
+  };
+  const canGo = (s: Step) =>
+    director ||
+    saved ||
+    s === "read" ||
+    (s === "facts" && (reachedEnd || factsDone)) ||
+    (s === "quiz" && factsDone && hasQuiz);
+  /** Facts already ticked: the notes lead straight to the quick check. */
+  const straightToQuiz = factsDone && hasQuiz && !saved && !director;
+
+  /** A day with no questions: ticking the facts (or reading) saves it. */
+  async function saveWithoutQuiz() {
+    setBusy(true);
+    setError(null);
+    await flush();
+    const res = await fetch(`/api/smart-topics/days/${dayNumber}/read`, {
+      method: "POST",
+    });
+    setBusy(false);
+    if (!res.ok)
+      return setError(
+        ((await res.json().catch(() => ({}))) as { error?: string }).error ??
+          "Something went wrong",
+      );
+    setSaved(true);
+    router.push(props.backHref);
+    router.refresh();
+  }
+
+  async function finishFacts() {
+    if (director) return setStep("quiz");
+    if (!hasQuiz) return saveWithoutQuiz();
+    setBusy(true);
+    setError(null);
+    const res = await fetch(`/api/smart-topics/days/${dayNumber}/facts`, {
+      method: "POST",
+    });
+    setBusy(false);
+    if (!res.ok)
+      return setError(
+        ((await res.json().catch(() => ({}))) as { error?: string }).error ??
+          "Something went wrong",
+      );
+    setFactsDone(true);
+    setStep("quiz");
+  }
+
+  function leaveNotes() {
+    void flush();
+    if (straightToQuiz) return setStep("quiz");
+    if (keyFacts.length > 0) return setStep("facts");
+    if (hasQuiz) return setStep("quiz");
+    void saveWithoutQuiz();
+  }
+
+  const timer = director ? null : step !== "read" || saved ? (
+    <MiniTimer
+      seconds={saved && props.saved ? props.initialSeconds : seconds}
+      paused={paused}
+      stopped={saved}
+    />
+  ) : null;
+
+  return (
+    <div className="space-y-4 pb-28 sm:space-y-5">
+      {saved && props.saved && (
+        <div className="flex items-center gap-3 rounded-2xl bg-[#EEF0F8] px-4 py-3 ring-1 ring-[#C9D0EE]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#5B6BC0] text-white">
+            <Check className="size-5" strokeWidth={3} aria-hidden />
+          </span>
+          <p className="min-w-0 flex-1 text-sm font-bold text-[#3c4a9e]">
+            Saved · {props.saved.score} of {props.saved.total} right
+            {props.saved.points !== null
+              ? ` · ${props.saved.points} points`
+              : ""}
+          </p>
+          {props.saved.medal && (
+            <MedalBadge medal={props.saved.medal} size="md" />
+          )}
+        </div>
+      )}
+
+      <StepRail
+        step={step}
+        done={done}
+        canGo={canGo}
+        onGo={setStep}
+        timer={timer}
+      />
+
+      <div hidden={step !== "read"} className="space-y-4 sm:space-y-5">
+        <Quickest people={props.fastest} />
+        {files.length > 0 ? (
+          <NotesViewer
+            files={files}
+            name={props.watermark}
+            onReachedEnd={() => setReachedEnd(true)}
+          />
+        ) : (
+          <p className="rounded-2xl bg-white p-6 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">
+            The handwritten notes for this day are not uploaded yet.
+          </p>
+        )}
+        {props.typedNotes}
+        {props.myNotes}
+
+        <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10">
+          <div className="flex items-center gap-3 rounded-2xl bg-white/95 px-3 py-2.5 shadow-[0_12px_30px_-14px_rgba(20,21,59,0.45)] ring-1 ring-[#E6E8F0] backdrop-blur sm:px-4">
+            {director ? (
+              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#5f6178]">
+                Preview: students see a clock here
+              </span>
+            ) : saved ? (
+              <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-bold text-[#3c4a9e]">
+                <Check className="size-5 shrink-0" aria-hidden />
+                <span className="truncate">
+                  Saved
+                  {props.initialSeconds > 0
+                    ? ` · ${formatStudyTime(props.initialSeconds)}`
+                    : ""}
+                </span>
+              </span>
+            ) : (
+              <span
+                className="flex min-w-0 flex-1 items-center gap-2.5"
+                aria-live="off"
+              >
+                <span
+                  className={cn(
+                    "flex size-10 shrink-0 items-center justify-center rounded-full",
+                    paused
+                      ? "bg-amber-50 text-amber-700"
+                      : "bg-[#14153b] text-[#f2b705]",
+                  )}
+                >
+                  {paused ? (
+                    <PauseCircle className="size-5" aria-hidden />
+                  ) : (
+                    <Timer className="size-5" aria-hidden />
+                  )}
+                </span>
+                <span className="min-w-0">
+                  <span className="st-num block text-xl leading-none font-black">
+                    {clock(seconds)}
+                  </span>
+                  <span className="mt-0.5 block truncate text-[11px] text-[#5f6178]">
+                    {paused
+                      ? "Paused · come back to continue"
+                      : straightToQuiz
+                        ? "Key facts done · on to the quiz"
+                        : reachedEnd
+                          ? keyFacts.length > 0
+                            ? "Ready for the key facts"
+                            : "Ready for the quick check"
+                          : "Read to the last page"}
+                  </span>
+                </span>
+              </span>
+            )}
+            {saved && !director ? (
+              <Link
+                href={props.backHref}
+                className="st-start !h-11 !px-5 !text-sm"
+              >
+                Back
+              </Link>
+            ) : (
+              <button
+                type="button"
+                onClick={leaveNotes}
+                disabled={!reachedEnd || busy}
+                className="st-start !h-11 shrink-0 !px-4 !text-sm disabled:opacity-40 disabled:!shadow-none disabled:[animation:none] sm:!px-5"
+              >
+                {straightToQuiz || (keyFacts.length === 0 && hasQuiz) ? (
+                  <>
+                    <span className="hidden sm:inline">Next:</span> Quick check
+                  </>
+                ) : keyFacts.length > 0 ? (
+                  <>
+                    <span className="hidden sm:inline">Next:</span> Key facts
+                  </>
+                ) : (
+                  "Save day"
+                )}
+                <ArrowRight className="size-4" aria-hidden />
+              </button>
+            )}
+          </div>
+          {error && (
+            <p role="alert" className="mt-2 text-center text-sm text-red-700">
+              {error}
+            </p>
+          )}
+        </div>
+      </div>
+
+      {visited.facts && (
+        <div hidden={step !== "facts"}>
+          <FactsStep
+            facts={keyFacts}
+            acked={acked}
+            onAck={(i) =>
+              setAcked((a) => a.map((v, k) => (k === i ? true : v)))
+            }
+            onContinue={
+              saved || (factsDone && hasQuiz)
+                ? () => setStep("quiz")
+                : finishFacts
+            }
+            busy={busy}
+            finalLabel={
+              director || saved
+                ? "See the quick check"
+                : factsDone && hasQuiz
+                  ? "Go to the quick check"
+                  : hasQuiz
+                    ? "Start the quick check"
+                    : "Save day"
+            }
+            error={error}
+          />
+        </div>
+      )}
+
+      {visited.quiz && (
+        <div hidden={step !== "quiz"}>
+          {director ? (
+            <BankPreview bank={props.review ?? []} editHref={props.editHref} />
+          ) : savedOnLoad ? (
+            <div className="space-y-3">
+              <div className="rounded-2xl bg-white p-5 text-center ring-1 ring-[#E6E8F0]">
+                <p className="text-lg font-extrabold">This day is saved</p>
+                <p className="mt-1 text-sm text-[#5f6178]">
+                  {props.saved ? (
+                    <>
+                      You scored{" "}
+                      <b className="st-num text-[#14153b]">
+                        {props.saved.score}/{props.saved.total}
+                      </b>
+                      .{" "}
+                    </>
+                  ) : null}
+                  {props.savedReview?.length
+                    ? "Your answers are below, with the right ones."
+                    : "The score that saved it stays. Go over the notes and facts any time."}
+                </p>
+              </div>
+              {props.savedReview && props.savedReview.length > 0 && (
+                <ol className="space-y-2">
+                  {props.savedReview.map((q, i) => (
+                    <ReviewRow key={i} q={q} i={i} />
+                  ))}
+                </ol>
+              )}
+              <Link
+                href={props.backHref}
+                className="st-start flex w-full !h-11 justify-center !text-sm"
+              >
+                Back to Smart Topics
+              </Link>
+            </div>
+          ) : (
+            <QuizStep
+              dayNumber={dayNumber}
+              beforeSubmit={() => flush()}
+              onPassed={() => setSaved(true)}
+              onDone={() => {
+                router.push(props.backHref);
+                router.refresh();
+              }}
+              onBackToNotes={() => setStep("read")}
+            />
+          )}
+        </div>
+      )}
+    </div>
+  );
 }

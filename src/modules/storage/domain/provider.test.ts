@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isContainerName, keyStillUsable, linkWindow, pickStorageProvider } from './provider'
+import { isContainerName, keyStillUsable, linkWindow, parseConnectionString, pickStorageProvider } from './provider'
 
 describe('pickStorageProvider', () => {
   it('prefers Azure when it is set, even with S3 set too', () => {
@@ -42,5 +42,18 @@ describe('link windows and signing keys', () => {
     expect(keyStillUsable(new Date('2026-12-02T14:00:00Z'), now, 900)).toBe(true)
     expect(keyStillUsable(new Date('2026-12-02T12:20:00Z'), now, 900)).toBe(false)
     expect(keyStillUsable(new Date('2026-12-02T11:00:00Z'), now, 300)).toBe(false)
+  })
+})
+
+describe('parseConnectionString', () => {
+  it('reads the account name and key from a Portal connection string', () => {
+    const cs = 'DefaultEndpointsProtocol=https;AccountName=jkdirectfiles;AccountKey=abc+/def==;EndpointSuffix=core.windows.net'
+    expect(parseConnectionString(cs)).toEqual({ accountName: 'jkdirectfiles', accountKey: 'abc+/def==' })
+  })
+  it('is null when unset or when the name or key is missing', () => {
+    expect(parseConnectionString(undefined)).toBeNull()
+    expect(parseConnectionString('')).toBeNull()
+    expect(parseConnectionString('AccountName=jkdirectfiles')).toBeNull()
+    expect(parseConnectionString('not a connection string')).toBeNull()
   })
 })

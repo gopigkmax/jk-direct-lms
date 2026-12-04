@@ -34,6 +34,8 @@ export interface DayEntity {
   notes: string | null
   keyFacts: string[]
   aiGeneratedAt: Date | null
+  /** When staff last checked and saved the day; null while an AI draft waits to be checked. */
+  savedAt?: Date | null
 }
 
 export interface DayQuestionRow {
@@ -41,8 +43,12 @@ export interface DayQuestionRow {
   dayId: string
   position: number
   text: string
+  /** Empty for a fill-in-the-blank question; the choices of an older multiple-choice one. */
   options: string[]
   correctIndex: number
+  /** What fills the blank (null for an older multiple-choice question). */
+  answer: string | null
+  acceptedAnswers: string[]
   explanation: string | null
 }
 
@@ -58,7 +64,44 @@ export interface DayCheckRow {
   /** Seconds from opening the day to the first pass (null if never timed). */
   studySeconds: number | null
   missedQuestionIds: string[]
+  /** What the student answered in the attempt that saved the day (null before it is saved). */
+  savedAnswers?: SavedAnswer[] | null
   updatedAt: Date
+}
+
+/**
+ * One question as the student met it in the attempt that saved a day, with their answer: a copy, so it still
+ * shows the same after staff edit the day's questions.
+ */
+export interface SavedAnswer {
+  kind: 'blank' | 'choice'
+  text: string
+  given: string | number | null
+  right: boolean
+  answer: string
+  options: string[]
+  correctIndex: number
+  explanation: string | null
+}
+
+/** The stored JSON → saved answers; anything unreadable is dropped (never throws). */
+export function readSavedAnswers(json: unknown): SavedAnswer[] | null {
+  if (!Array.isArray(json)) return null
+  const out: SavedAnswer[] = []
+  for (const x of json as Record<string, unknown>[]) {
+    if (!x || typeof x !== 'object' || typeof x.text !== 'string' || typeof x.answer !== 'string') continue
+    out.push({
+      kind: x.kind === 'choice' ? 'choice' : 'blank',
+      text: x.text,
+      given: typeof x.given === 'string' || typeof x.given === 'number' ? x.given : null,
+      right: x.right === true,
+      answer: x.answer,
+      options: Array.isArray(x.options) ? x.options.filter((o): o is string => typeof o === 'string') : [],
+      correctIndex: typeof x.correctIndex === 'number' ? x.correctIndex : 0,
+      explanation: typeof x.explanation === 'string' ? x.explanation : null,
+    })
+  }
+  return out
 }
 
 export interface ExamEntity {
