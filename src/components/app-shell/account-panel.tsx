@@ -3,10 +3,42 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { useClerk, useUser } from '@clerk/nextjs'
 import { CaretRight, DeviceMobile, GearSix, SignOut, UserCircle } from '@phosphor-icons/react/dist/ssr'
 import { cn } from '@/lib/utils'
-import { useHydrated } from '@/components/pwa/use-hydrated'
+
+/** Clerk's browser object (set once Clerk has loaded). Only what this panel needs. */
+interface ClerkInBrowser {
+  user?: { imageUrl?: string } | null
+  addListener?: (cb: (state: { user?: { imageUrl?: string } | null }) => void) => () => void
+  openUserProfile: () => void
+  signOut: (opts: { redirectUrl: string }) => Promise<unknown>
+}
+const clerkInBrowser = () => (typeof window === 'undefined' ? undefined : (window as unknown as { Clerk?: ClerkInBrowser }).Clerk)
+
+/**
+ * The signed-in person's photo, once Clerk has loaded in the browser. Read from Clerk's browser object, not its
+ * React hooks: the hooks threw during the server render ("useUser can only be used within <ClerkProvider />"),
+ * which made every page drop its server HTML and render again in the browser.
+ */
+function useClerkPhoto(): string | undefined {
+  const [photo, setPhoto] = useState<string | undefined>(undefined)
+  useEffect(() => {
+    let off: (() => void) | undefined
+    const attach = () => {
+      const clerk = clerkInBrowser()
+      if (!clerk?.addListener) return false
+      off = clerk.addListener(({ user }) => setPhoto(user?.imageUrl || undefined))
+      return true
+    }
+    if (attach()) return () => off?.()
+    const timer = window.setInterval(() => attach() && window.clearInterval(timer), 500)
+    return () => {
+      window.clearInterval(timer)
+      off?.()
+    }
+  }, [])
+  return photo
+}
 
 /**
  * Phones and tablets: the avatar in the top bar opens the app's own account panel (instead of Clerk's
@@ -14,10 +46,8 @@ import { useHydrated } from '@/components/pwa/use-hydrated'
  * account (name, email, sign-in methods) and Sign out. Desktop keeps the sidebar.
  */
 export function AccountPanel({ name, email, canOpenSettings }: { name: string; email: string; canOpenSettings: boolean }) {
-  const hydrated = useHydrated()
   const pathname = usePathname()
-  const { user } = useUser()
-  const clerk = useClerk()
+  const photo = useClerkPhoto()
   const [open, setOpen] = useState(false)
 
   // Close on route change (adjust state during render, no effect).
@@ -35,8 +65,6 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
   }, [open])
 
   const initial = (name || email || '?').trim()[0]?.toUpperCase() ?? '?'
-  // Only after hydration: Clerk's user (and its photo) exists only in the browser.
-  const photo = hydrated ? user?.imageUrl : undefined
   const avatar = (size: string) => (
     <span className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#14153b] font-extrabold text-[#f2b705]', size)}>
       {photo ? (
@@ -106,7 +134,7 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
               className={row}
               onClick={() => {
                 setOpen(false)
-                clerk.openUserProfile()
+                clerkInBrowser()?.openUserProfile()
               }}
             >
               <span className={cn(tile, 'bg-[#F3EEE0] text-[#7a5a00]')}>
@@ -118,7 +146,7 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
 
             <div className="my-1.5 h-px bg-[#EEF0F5]" />
 
-            <button type="button" tabIndex={open ? 0 : -1} className={cn(row, 'text-[#b3263a] hover:bg-[#FDECEE] active:bg-[#FDECEE]')} onClick={() => clerk.signOut({ redirectUrl: '/sign-in' })}>
+            <button type="button" tabIndex={open ? 0 : -1} className={cn(row, 'text-[#b3263a] hover:bg-[#FDECEE] active:bg-[#FDECEE]')} onClick={() => void clerkInBrowser()?.signOut({ redirectUrl: '/sign-in' })}>
               <span className={cn(tile, 'bg-[#FDECEE] text-[#b3263a]')}>
                 <SignOut weight="duotone" className="size-[18px]" />
               </span>

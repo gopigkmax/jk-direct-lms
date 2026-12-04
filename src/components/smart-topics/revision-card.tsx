@@ -31,6 +31,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
   const [typing, setTyping] = useState('')
   const [checked, setChecked] = useState<Record<string, boolean>>({})
   const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<string | null>(null)
   const router = useRouter()
 
   if (questions.length === 0) return null
@@ -45,8 +46,16 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
   }
 
   async function finish() {
+    if (saving) return
     setSaving(true)
-    await fetch('/api/smart-topics/revision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ answers: given }) })
+    setError(null)
+    try {
+      const res = await fetch('/api/smart-topics/revision', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ answers: given }) })
+      if (!res.ok) throw new Error()
+    } catch {
+      setSaving(false)
+      return setError('Could not save. Check your connection and tap Finish again.')
+    }
     setSaving(false)
     setStarted(false)
     setI(0)
@@ -85,6 +94,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
         <button type="button" onClick={finish} disabled={saving} className="pill-btn pill-btn-yellow mt-4 disabled:opacity-60">
           {saving ? 'Saving…' : 'Finish'}
         </button>
+        {error && <p role="alert" className="mt-2 text-sm text-red-700">{error}</p>}
       </section>
     )
   }
@@ -110,6 +120,9 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
             ) : (
               <input
                 autoFocus
+                enterKeyHint="done"
+                autoCapitalize="off"
+                spellCheck={false}
                 value={typing}
                 onChange={(e) => setTyping(e.target.value)}
                 aria-label="Your answer for the blank"
@@ -122,7 +135,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
             {after}
           </p>
           {!shown && (
-            <button type="submit" disabled={!typing.trim()} className="pill-btn mt-3 disabled:opacity-50">
+            <button type="submit" onMouseDown={(e) => e.preventDefault()} disabled={!typing.trim()} className="pill-btn mt-3 disabled:opacity-50">
               Check
             </button>
           )}
@@ -173,6 +186,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
           {q.explanation && <p className="mt-3 rounded-xl bg-[#F7F8FB] p-3 text-sm">{q.explanation}</p>}
           <button
             type="button"
+            autoFocus
             onClick={() => {
               setTyping('')
               setI((v) => v + 1)
