@@ -335,6 +335,33 @@ export async function getStaffBoard(
   }
 }
 
+/** One student's handed-in work over the board's weeks (this week and the past ones), for points. */
+export interface TaskTally {
+  onTime: number
+  late: number
+  /** Weekly exam scores, 0–100 each. */
+  examPcts: number[]
+}
+
+/** Every student's tally over the weeks on the board (next week left out: nothing is due yet). */
+export async function getTaskTallies(repo: TaskRepository, today: string): Promise<{ students: PersonRef[]; tallies: Record<string, TaskTally> }> {
+  const weeks = (await ensureWeeks(repo, today)).filter((w) => tagOf(w.startsOn, today) !== 'next')
+  const tasks = weeks.flatMap((w) => w.tasks)
+  const [students, data] = await Promise.all([repo.listStudents(), loadData(repo, tasks.map((t) => t.id))])
+  const tallies: Record<string, TaskTally> = {}
+  for (const s of students) {
+    const t: TaskTally = { onTime: 0, late: 0, examPcts: [] }
+    for (const task of tasks) {
+      const p = progressOf(task, s.id, data, today)
+      if (p.status === 'late') t.late += 1
+      else if (isHandedIn(p.status)) t.onTime += 1
+      if (TASK_KIND_INFO[task.kind].mode === 'exam' && p.score && p.score.total > 0) t.examPcts.push((p.score.score / p.score.total) * 100)
+    }
+    tallies[s.id] = t
+  }
+  return { students, tallies }
+}
+
 /** When a person joined (IST date), so their board starts at the week they arrived. */
 export async function joinedOn(repo: TaskRepository, appUserId: string): Promise<string | null> {
   const at = await repo.personSince(appUserId)

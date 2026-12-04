@@ -1,6 +1,5 @@
 import Link from 'next/link'
 import { ArrowRight } from 'lucide-react'
-import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { CalendarBlank, Moon, Sun, SunHorizon as SunDim } from '@phosphor-icons/react/dist/ssr'
 import { cn } from '@/lib/utils'
 import { TaskArt } from '@/components/tasks/task-art'
@@ -66,27 +65,12 @@ export function partOfDay(now: Date): keyof typeof PART {
   return h < 12 ? 'morning' : h < 17 ? 'afternoon' : 'evening'
 }
 
-/** A small fact in the welcome band: "5-day streak", "2 tasks left", "LDC in 12 days". */
-export interface GreetChip {
-  icon: PhosphorIcon
-  label: string
-  /** The chip's colours: icon tile + text. */
-  tone: 'orange' | 'violet' | 'red' | 'green' | 'blue'
-}
-const CHIP_TONE: Record<GreetChip['tone'], string> = {
-  orange: 'bg-[#ffe7d6] text-[#a83a10]',
-  violet: 'bg-[#eee8fb] text-[#4b2f9a]',
-  red: 'bg-[#fdecea] text-[#9b2c1d]',
-  green: 'bg-[#e2f4ec] text-[#0f5a40]',
-  blue: 'bg-[#e8eefb] text-[#1d3f87]',
-}
-
 /**
  * The welcome band at the top of Home: a soft gradient that follows the time of day, the person's
- * initial in a gold ring, the greeting with the name in colour and a waving hand, a few live chips
- * (streak, work left, next exam), and a tear-off calendar date on the right.
+ * initial in a gold ring, the greeting with the name in colour and a waving hand, and a tear-off
+ * calendar date on the right. Nothing else under the greeting, by request.
  */
-export function TopBar({ name, part, date, chips = [] }: { name: string; part: keyof typeof PART; date: { weekday: string; day: string; month: string }; chips?: GreetChip[] }) {
+export function TopBar({ name, part, date }: { name: string; part: keyof typeof PART; date: { weekday: string; day: string; month: string } }) {
   const p = PART[part]
   return (
     <header className={cn('relative isolate overflow-hidden rounded-3xl bg-gradient-to-r px-4 py-4 ring-1 ring-[#ebe4d2] sm:px-6 sm:py-5', p.band)}>
@@ -113,18 +97,6 @@ export function TopBar({ name, part, date, chips = [] }: { name: string; part: k
               👋
             </span>
           </h1>
-          {chips.length > 0 && (
-            <ul className="mt-2.5 flex flex-wrap gap-1.5">
-              {chips.map((c) => (
-                <li key={c.label} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-white/80 py-0.5 pr-2.5 pl-0.5 text-[11.5px] font-bold text-[#14153b] shadow-[0_1px_2px_rgba(20,21,59,0.06)] ring-1 ring-white backdrop-blur">
-                  <span className={cn('flex size-6 items-center justify-center rounded-full', CHIP_TONE[c.tone])}>
-                    <c.icon weight="fill" className="size-3.5" aria-hidden />
-                  </span>
-                  {c.label}
-                </li>
-              ))}
-            </ul>
-          )}
         </div>
 
         {/* Tear-off calendar */}
@@ -139,7 +111,7 @@ export function TopBar({ name, part, date, chips = [] }: { name: string; part: k
 }
 
 /** A circular progress ring with something in the middle. */
-export function Ring({ value, total, size = 64, stroke = 7, color = '#2757b8', track = '#e9e4d6', children }: { value: number; total: number; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode }) {
+export function Ring({ value, total, size = 64, stroke = 7, color = '#2757b8', track = 'var(--jk-track)', children }: { value: number; total: number; size?: number; stroke?: number; color?: string; track?: string; children?: React.ReactNode }) {
   const r = 32 - stroke / 2
   const c = 2 * Math.PI * r
   const frac = total > 0 ? Math.min(1, Math.max(0, value / total)) : 0
@@ -272,9 +244,9 @@ export function TaskCard({ href, kind, title, status, statusTone = 'plain', prog
   const look = TASK_LOOK[kind]
   const tone = { plain: 'text-muted-foreground', good: 'text-[#16825d]', bad: 'text-[#c2412d]', warn: 'text-[#a86a00]' }[statusTone]
   return (
-    <Link href={href} className={cn(card, 'group flex flex-col overflow-hidden p-2 transition hover:-translate-y-0.5 hover:ring-[#14153b]/20')}>
-      <span className={cn('relative flex h-24 items-center justify-center rounded-xl bg-gradient-to-br', look.top)}>
-        <TaskArt kind={kind} className="size-16 drop-shadow-[0_6px_8px_rgba(20,21,59,0.18)] transition group-hover:scale-105" />
+    <Link href={href} className={cn(card, 'group flex w-[10.5rem] shrink-0 snap-start flex-col overflow-hidden p-2 transition hover:-translate-y-0.5 hover:ring-[#14153b]/20 md:w-auto md:shrink')}>
+      <span className={cn('relative flex h-20 items-center justify-center rounded-xl bg-gradient-to-br md:h-24', look.top)}>
+        <TaskArt kind={kind} className="size-14 md:size-16 drop-shadow-[0_6px_8px_rgba(20,21,59,0.18)] transition group-hover:scale-105" />
         {mark === 'done' && <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-[#16825d] text-xs font-black text-white ring-2 ring-white">✓</span>}
         {mark === 'missed' && <span className="absolute top-2 right-2 flex size-6 items-center justify-center rounded-full bg-[#e0533d] text-xs font-black text-white ring-2 ring-white">✕</span>}
         {badge && <span className="absolute top-2 right-2 rounded-full bg-[#f2b705] px-2 py-0.5 text-[10px] font-extrabold text-[#14153b]">{badge}</span>}

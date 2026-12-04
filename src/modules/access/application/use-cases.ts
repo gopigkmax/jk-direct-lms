@@ -124,7 +124,8 @@ export class DuplicateInviteError extends Error {
 /**
  * Add a new person (super-admin action). Pre-authorizes an email in `app_user`
  * with a starting role; they are admitted once they sign in via Clerk and the row
- * binds. Rejects duplicates and unknown roles.
+ * binds. Rejects duplicates, unknown roles and a missing name (the name is what Home greets
+ * them by; without one it would fall back to the start of their email).
  *
  * With an `identity` provider, also creates their sign-in account so they can
  * sign in at once. That step can fail (network, Clerk settings) without undoing
@@ -138,6 +139,7 @@ export async function inviteUser(
 ): Promise<AccessUser & { warning?: string }> {
   const { email, role } = normalizeInvite(input)
   const name = normalizeName(input.name)
+  if (!name) throw new AccessValidationError('name is required')
   if (!(await roles.findByKey(role))) {
     throw new AccessValidationError(`unknown role: ${role}`)
   }

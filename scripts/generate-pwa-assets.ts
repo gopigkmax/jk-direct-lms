@@ -30,10 +30,10 @@ const LAUNCH_DIR = path.join(PUBLIC, 'ios-launch')
 const MARK = path.join(PUBLIC, 'brand', 'mark.svg')
 const GROUND = APP_CONFIG.brandColor
 
-/** Mark width as a share of the icon — matches the in-app <Logo> (12px mark in a 28px tile). */
-const ICON_MARK_RATIO = 12 / 28
-/** Android crops maskable icons to a circle inside the central 80%; stay well within it. */
-const MASKABLE_MARK_RATIO = 0.34
+/** Mark width as a share of the icon. The mark is the stacked JK / DIRECT wordmark, so it fills most of the tile. */
+const ICON_MARK_RATIO = 0.62
+/** Android crops maskable icons to a circle inside the central 80%; the stack's corners stay inside it. */
+const MASKABLE_MARK_RATIO = 0.5
 
 async function markPng(widthPx: number): Promise<Buffer> {
   // Rasterise the SVG at the target size (density scales the vector, so edges stay crisp).

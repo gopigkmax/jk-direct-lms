@@ -300,8 +300,9 @@ function AddPersonForm({
       <Input
         value={name}
         onChange={(e) => setName(e.target.value)}
-        placeholder="Name"
-        aria-label="Name"
+        placeholder="Full name"
+        aria-label="Name (shown in their greeting)"
+        required
         className="sm:w-48"
       />
       <Input
@@ -324,7 +325,7 @@ function AddPersonForm({
           </option>
         ))}
       </RoleSelect>
-      <Button type="submit" disabled={submitting || email.trim().length === 0}>
+      <Button type="submit" disabled={submitting || name.trim().length === 0 || email.trim().length === 0}>
         Add user
       </Button>
     </form>

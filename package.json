@@ -18,7 +18,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
-    "gen:pwa-assets": "node --experimental-strip-types scripts/generate-pwa-assets.ts"
+    "gen:pwa-assets": "node --experimental-strip-types scripts/generate-pwa-assets.ts",
+    "gen:dark-theme": "node --experimental-strip-types scripts/gen-dark-theme.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1142.0",

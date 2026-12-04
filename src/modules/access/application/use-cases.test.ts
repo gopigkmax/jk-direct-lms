@@ -172,11 +172,12 @@ describe('resolveAccess', () => {
   })
 
   it('binds an invited row to the Clerk id on first sign-in', async () => {
-    await inviteUser(repo, roles, { email: 'staff@example.com', invitedByEmail: 'admin@x.com' })
+    await inviteUser(repo, roles, { name: 'Seena Thomas', email: 'staff@example.com', invitedByEmail: 'admin@x.com' })
     const { decision, user } = await resolveAccess(repo, identity, { floorEmail: false })
     expect(decision).toEqual({ allowed: true, role: 'member' })
     expect(user?.clerkUserId).toBe('clerk_1')
-    expect(user?.name).toBe('Staff')
+    // The name the admin gave is kept; the sign-in profile's name doesn't replace it.
+    expect(user?.name).toBe('Seena Thomas')
     // Second sign-in resolves by clerk id, no duplicate row.
     await resolveAccess(repo, identity, { floorEmail: false })
     expect(repo.rows).toHaveLength(1)
@@ -190,7 +191,7 @@ describe('resolveAccess', () => {
   })
 
   it('a floor email is admitted as super_admin even if their row was deactivated', async () => {
-    await inviteUser(repo, roles, { email: 'staff@example.com', invitedByEmail: null })
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'staff@example.com', invitedByEmail: null })
     const row = await repo.findByEmail('staff@example.com')
     await repo.setStatus(row!.id, 'deactivated')
     const { decision } = await resolveAccess(repo, identity, { floorEmail: true })
@@ -217,7 +218,7 @@ describe('resolveAccess', () => {
   })
 
   it('denies a deactivated non-floor user', async () => {
-    await inviteUser(repo, roles, { email: 'staff@example.com', invitedByEmail: null })
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'staff@example.com', invitedByEmail: null })
     const row = await repo.findByEmail('staff@example.com')
     await repo.bindClerkUser(row!.id, { clerkUserId: 'clerk_1', name: 'Staff' })
     await repo.setStatus(row!.id, 'deactivated')
@@ -242,7 +243,7 @@ describe('resolveAccess with a lazy identity (Clerk profile fetched only when ne
   }
 
   it('first sign-in: loads the profile once and binds the invite', async () => {
-    await inviteUser(repo, roles, { email: 'staff@example.com', invitedByEmail: null })
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'staff@example.com', invitedByEmail: null })
     const { calls, identity: id } = lazy()
     const { decision, user } = await resolveAccess(repo, id, { floorEmail: () => false })
     expect(decision).toEqual({ allowed: true, role: 'member' })
@@ -251,7 +252,7 @@ describe('resolveAccess with a lazy identity (Clerk profile fetched only when ne
   })
 
   it('a bound person is resolved from their row — Clerk is never asked', async () => {
-    await inviteUser(repo, roles, { email: 'staff@example.com', invitedByEmail: null })
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'staff@example.com', invitedByEmail: null })
     await resolveAccess(repo, lazy().identity, { floorEmail: () => false })
     const { calls, identity: id } = lazy()
     const { decision } = await resolveAccess(repo, id, { floorEmail: () => false })
@@ -260,7 +261,7 @@ describe('resolveAccess with a lazy identity (Clerk profile fetched only when ne
   })
 
   it('the floor is judged on the bound row\'s email (still wins over deactivation)', async () => {
-    await inviteUser(repo, roles, { email: 'staff@example.com', invitedByEmail: null })
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'staff@example.com', invitedByEmail: null })
     await resolveAccess(repo, lazy().identity, { floorEmail: () => false })
     const row = await repo.findByEmail('staff@example.com')
     await repo.setStatus(row!.id, 'deactivated')
@@ -285,8 +286,14 @@ describe('resolveAccess with a lazy identity (Clerk profile fetched only when ne
 })
 
 describe('inviteUser', () => {
+  it('requires a name (Home greets people by it)', async () => {
+    await expect(inviteUser(repo, roles, { email: 'new@x.com', invitedByEmail: null })).rejects.toThrow(AccessValidationError)
+    await expect(inviteUser(repo, roles, { name: '   ', email: 'new@x.com', invitedByEmail: null })).rejects.toThrow(AccessValidationError)
+    expect(repo.rows).toHaveLength(0)
+  })
+
   it('creates a pending member invite', async () => {
-    const u = await inviteUser(repo, roles, { email: 'New@X.com', invitedByEmail: 'admin@x.com' })
+    const u = await inviteUser(repo, roles, { name: 'Test Person', email: 'New@X.com', invitedByEmail: 'admin@x.com' })
     expect(u.email).toBe('new@x.com')
     expect(u.role).toBe('member')
     expect(u.clerkUserId).toBeNull()
@@ -301,6 +308,7 @@ describe('inviteUser', () => {
       permissionKeys: [],
     })
     const u = await inviteUser(repo, roles, {
+      name: 'Test Person',
       email: 'fo@x.com',
       role: 'field-officer',
       invitedByEmail: null,
@@ -309,21 +317,21 @@ describe('inviteUser', () => {
   })
 
   it('rejects a duplicate (case-insensitive)', async () => {
-    await inviteUser(repo, roles, { email: 'dup@x.com', invitedByEmail: null })
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'dup@x.com', invitedByEmail: null })
     await expect(
-      inviteUser(repo, roles, { email: 'DUP@x.com', invitedByEmail: null }),
+      inviteUser(repo, roles, { name: 'Test Person', email: 'DUP@x.com', invitedByEmail: null }),
     ).rejects.toThrow(DuplicateInviteError)
   })
 
   it('rejects a role that does not exist in the catalogue', async () => {
     await expect(
-      inviteUser(repo, roles, { email: 'a@b.com', role: 'wizard', invitedByEmail: null }),
+      inviteUser(repo, roles, { name: 'Test Person', email: 'a@b.com', role: 'wizard', invitedByEmail: null }),
     ).rejects.toThrow(AccessValidationError)
   })
 
   it('creates the sign-in account too, but leaves the row to bind on first sign-in', async () => {
     const created: string[] = []
-    const u = await inviteUser(repo, roles, { email: 'Seena@X.com', invitedByEmail: null }, {
+    const u = await inviteUser(repo, roles, { name: 'Test Person', email: 'Seena@X.com', invitedByEmail: null }, {
       ensureUser: async (email) => void created.push(email),
     })
     expect(created).toEqual(['seena@x.com'])
@@ -332,7 +340,7 @@ describe('inviteUser', () => {
   })
 
   it('still adds the person when the sign-in account cannot be created, with a warning', async () => {
-    const u = await inviteUser(repo, roles, { email: 'x@y.com', invitedByEmail: null }, {
+    const u = await inviteUser(repo, roles, { name: 'Test Person', email: 'x@y.com', invitedByEmail: null }, {
       ensureUser: async () => {
         throw new Error('Clerk is down')
       },
@@ -344,8 +352,8 @@ describe('inviteUser', () => {
   it('never asks the sign-in provider for a rejected add', async () => {
     let calls = 0
     const identity = { ensureUser: async () => void calls++ }
-    await inviteUser(repo, roles, { email: 'dup@x.com', invitedByEmail: null }, identity)
-    await expect(inviteUser(repo, roles, { email: 'dup@x.com', invitedByEmail: null }, identity)).rejects.toThrow(DuplicateInviteError)
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'dup@x.com', invitedByEmail: null }, identity)
+    await expect(inviteUser(repo, roles, { name: 'Test Person', email: 'dup@x.com', invitedByEmail: null }, identity)).rejects.toThrow(DuplicateInviteError)
     expect(calls).toBe(1)
   })
 })
@@ -354,22 +362,23 @@ describe('setUserRole / setUserStatus', () => {
   it('changes a user to any existing role', async () => {
     // A standing super admin so demotion below isn't blocked by the lockout guard.
     await inviteUser(repo, roles, {
+      name: 'Test Person',
       email: 'root@b.com',
       role: 'super_admin',
       invitedByEmail: null,
     })
-    const u = await inviteUser(repo, roles, { email: 'a@b.com', invitedByEmail: null })
+    const u = await inviteUser(repo, roles, { name: 'Test Person', email: 'a@b.com', invitedByEmail: null })
     expect((await setUserRole(repo, roles, u.id, 'super_admin')).role).toBe('super_admin')
     expect((await setUserRole(repo, roles, u.id, 'member')).role).toBe('member')
   })
 
   it('rejects a role key that is not in the catalogue', async () => {
-    const u = await inviteUser(repo, roles, { email: 'a@b.com', invitedByEmail: null })
+    const u = await inviteUser(repo, roles, { name: 'Test Person', email: 'a@b.com', invitedByEmail: null })
     await expect(setUserRole(repo, roles, u.id, 'boss')).rejects.toThrow(AccessValidationError)
   })
 
   it('deactivates and reactivates (never deletes)', async () => {
-    const u = await inviteUser(repo, roles, { email: 'a@b.com', invitedByEmail: null })
+    const u = await inviteUser(repo, roles, { name: 'Test Person', email: 'a@b.com', invitedByEmail: null })
     expect((await setUserStatus(repo, u.id, 'deactivated')).status).toBe('deactivated')
     expect(repo.rows).toHaveLength(1) // row survives
     expect((await setUserStatus(repo, u.id, 'active')).status).toBe('active')
@@ -377,18 +386,20 @@ describe('setUserRole / setUserStatus', () => {
 
   it('refuses to demote the last active super admin (server-side lockout guard)', async () => {
     const admin = await inviteUser(repo, roles, {
+      name: 'Test Person',
       email: 'a@x.com',
       role: 'super_admin',
       invitedByEmail: null,
     })
     await expect(setUserRole(repo, roles, admin.id, 'member')).rejects.toThrow(LastSuperAdminError)
     // With a second admin present, demotion is allowed.
-    await inviteUser(repo, roles, { email: 'b@x.com', role: 'super_admin', invitedByEmail: null })
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'b@x.com', role: 'super_admin', invitedByEmail: null })
     expect((await setUserRole(repo, roles, admin.id, 'member')).role).toBe('member')
   })
 
   it('refuses to deactivate the last active super admin', async () => {
     const admin = await inviteUser(repo, roles, {
+      name: 'Test Person',
       email: 'a@x.com',
       role: 'super_admin',
       invitedByEmail: null,
@@ -398,11 +409,13 @@ describe('setUserRole / setUserStatus', () => {
 
   it('a deactivated super admin does not count toward the floor of one', async () => {
     const a = await inviteUser(repo, roles, {
+      name: 'Test Person',
       email: 'a@x.com',
       role: 'super_admin',
       invitedByEmail: null,
     })
     const b = await inviteUser(repo, roles, {
+      name: 'Test Person',
       email: 'b@x.com',
       role: 'super_admin',
       invitedByEmail: null,
@@ -417,7 +430,7 @@ describe('setUserRole / setUserStatus', () => {
   })
 
   it('rejects an invalid status', async () => {
-    const u = await inviteUser(repo, roles, { email: 'a@b.com', invitedByEmail: null })
+    const u = await inviteUser(repo, roles, { name: 'Test Person', email: 'a@b.com', invitedByEmail: null })
     // @ts-expect-error deliberately invalid status
     await expect(setUserStatus(repo, u.id, 'paused')).rejects.toThrow(AccessValidationError)
   })
@@ -433,7 +446,7 @@ describe('names and pending emails', () => {
 
   it('changes the email of someone who has not signed in yet, and makes their sign-in account', async () => {
     const created: string[] = []
-    const u = await inviteUser(repo, roles, { email: 'siju@placeholder.example', invitedByEmail: null })
+    const u = await inviteUser(repo, roles, { name: 'Test Person', email: 'siju@placeholder.example', invitedByEmail: null })
     const v = await updateUserDetails(repo, u.id, { email: 'Siju@Fynday.com', name: 'Siju' }, { ensureUser: async (e) => void created.push(e) })
     expect(v.email).toBe('siju@fynday.com')
     expect(v.name).toBe('Siju')
@@ -441,8 +454,8 @@ describe('names and pending emails', () => {
   })
 
   it('refuses to change the email after the first sign-in, or onto someone else’s', async () => {
-    const a = await inviteUser(repo, roles, { email: 'a@x.com', invitedByEmail: null })
-    await inviteUser(repo, roles, { email: 'b@x.com', invitedByEmail: null })
+    const a = await inviteUser(repo, roles, { name: 'Test Person', email: 'a@x.com', invitedByEmail: null })
+    await inviteUser(repo, roles, { name: 'Test Person', email: 'b@x.com', invitedByEmail: null })
     await expect(updateUserDetails(repo, a.id, { email: 'b@x.com' })).rejects.toThrow(DuplicateInviteError)
     await resolveAccess(repo, { clerkUserId: 'user_a', email: 'a@x.com', name: null }, { floorEmail: false })
     await expect(updateUserDetails(repo, a.id, { email: 'new@x.com' })).rejects.toThrow(EmailLockedError)

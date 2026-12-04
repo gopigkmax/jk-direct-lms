@@ -127,6 +127,13 @@ export const PERMISSIONS = [
     description: 'Open the Progress page for your own results.',
   },
   {
+    key: 'progress:view-class',
+    label: "See the class's progress",
+    group: 'Coaching centre',
+    description: 'Progress shows the whole class and every student’s results, instead of your own.',
+    implies: ['progress:view'],
+  },
+  {
     key: 'people:view',
     label: 'See students',
     group: 'Coaching centre',

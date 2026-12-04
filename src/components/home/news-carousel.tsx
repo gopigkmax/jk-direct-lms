@@ -91,7 +91,7 @@ export function NewsCarousel({
 
   return (
     <section
-      className={cn('relative isolate flex min-h-[18rem] flex-col overflow-hidden rounded-3xl text-white shadow-[0_20px_44px_-26px_rgba(20,21,59,0.9)]', className)}
+      className={cn('relative isolate flex min-h-[15rem] flex-col sm:min-h-[18rem] overflow-hidden rounded-3xl text-white shadow-[0_20px_44px_-26px_rgba(20,21,59,0.9)]', className)}
       style={{ backgroundColor: tint }}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}

@@ -1,14 +1,14 @@
 'use client'
 
-import { useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Menu, X } from 'lucide-react'
-import { Receipt, ShieldCheck as PhShieldCheck } from '@phosphor-icons/react/dist/ssr'
+import { Receipt } from '@phosphor-icons/react/dist/ssr'
 import { duo, type AppIcon } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
 import { useUnreadNotes } from '@/modules/intel/client/use-notes'
+import { AccountPanel } from './account-panel'
+import { NotificationsBell } from './notifications-bell'
 import { MODULES, activeModuleHref } from './modules'
 
 interface NavProps {
@@ -98,7 +98,6 @@ function Item({
   )
 }
 
-const AdminIcon = duo(PhShieldCheck)
 const OrdersIcon = duo(Receipt)
 
 /** The MetaBuilder mark as a menu icon (it draws its own colours). */
@@ -120,8 +119,9 @@ function SidebarBody({ allowed, isSuperAdmin, canSeeIntelligence, account, onNav
   )
   return (
     <div className="flex h-full flex-col text-white">
-      <div className="px-5 pt-6 pb-5">
+      <div className="flex items-center justify-between gap-2 pt-6 pr-4 pb-5 pl-5">
         <Brand onNavigate={onNavigate} />
+        <NotificationsBell variant="sidebar" />
       </div>
       <div className="mx-5 h-px bg-linear-to-r from-white/15 via-white/10 to-transparent" aria-hidden />
 
@@ -146,15 +146,11 @@ function SidebarBody({ allowed, isSuperAdmin, canSeeIntelligence, account, onNav
           ))}
         </div>
 
-        {(isSuperAdmin || canSeeIntelligence) && (
+        {/* No Admin item: People & roles is reached from Settings. */}
+        {canSeeIntelligence && (
           <div className="mt-6">
             <SectionLabel>Manage</SectionLabel>
             <div className="space-y-1">
-              {isSuperAdmin && (
-                <Item href="/admin" active={isActive(pathname, '/admin')} onNavigate={onNavigate} icon={AdminIcon} index={modules.length}>
-                  Admin
-                </Item>
-              )}
               {canSeeIntelligence && (
                 <Item
                   href="/intelligence"
@@ -188,70 +184,29 @@ export function Sidebar(props: NavProps) {
   )
 }
 
-/** Phones and tablets (< lg): a navy top bar with the brand and the menu button, and a slide-over drawer. */
-export function MobileBar(props: NavProps) {
+/**
+ * Phones and tablets (< lg): a slim navy top bar with the brand, where you are, and the account
+ * button, which opens the app's own account panel (with Settings). The menu itself is the arc at the
+ * bottom of the screen (./arc-menu.tsx).
+ */
+export function MobileBar({ name, email, canOpenSettings }: { name: string; email: string; canOpenSettings: boolean }) {
   const pathname = usePathname()
-  const [open, setOpen] = useState(false)
-  // Close the drawer on route change (adjust state during render, no effect).
-  const [seen, setSeen] = useState(pathname)
-  if (seen !== pathname) {
-    setSeen(pathname)
-    setOpen(false)
-  }
-  const currentHref = activeModuleHref(pathname)
-  const current = MODULES.find((m) => m.href === currentHref)
+  const current = MODULES.find((m) => m.href === activeModuleHref(pathname))
   return (
-    <div className="lg:hidden">
-      <header
-        className={cn(
-          'sticky top-[var(--view-as-h,0px)] z-20 flex h-14 items-center justify-between gap-3 px-4 shadow-[0_6px_20px_-12px_rgba(20,21,59,0.8)]',
-          INK_BG,
+    <header
+      className={cn(
+        'sticky top-[var(--view-as-h,0px)] z-20 flex h-14 items-center justify-between gap-3 px-4 shadow-[0_6px_20px_-12px_rgba(20,21,59,0.8)] lg:hidden',
+        INK_BG,
+      )}
+    >
+      <Brand compact />
+      <div className="flex items-center gap-2.5">
+        {current && current.href !== '/dashboard' && (
+          <span className="hidden max-w-[9rem] truncate rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/85 min-[400px]:inline-block">{pathname.startsWith('/purchases/admin') ? 'Orders' : current.label}</span>
         )}
-      >
-        <Brand compact />
-        <div className="flex items-center gap-2">
-          {current && current.href !== '/dashboard' && (
-            <span className="hidden max-w-[9rem] truncate rounded-full bg-white/10 px-3 py-1 text-xs font-semibold text-white/85 min-[400px]:inline-block">{pathname.startsWith('/purchases/admin') ? 'Orders' : current.label}</span>
-          )}
-          <button
-            type="button"
-            aria-label="Open menu"
-            aria-expanded={open}
-            onClick={() => setOpen(true)}
-            className="inline-flex size-10 items-center justify-center rounded-xl bg-white/10 text-white ring-1 ring-white/10 transition-colors hover:bg-white/15 active:scale-95"
-          >
-            <Menu className="size-5" aria-hidden />
-          </button>
-        </div>
-      </header>
-
-      <div className={cn('fixed inset-0 z-40', open ? 'visible' : 'pointer-events-none invisible')} aria-hidden={!open}>
-        <button
-          type="button"
-          tabIndex={open ? 0 : -1}
-          aria-label="Close menu"
-          onClick={() => setOpen(false)}
-          className={cn('absolute inset-0 bg-[#0b0c24]/60 backdrop-blur-sm transition-opacity', open ? 'opacity-100' : 'opacity-0')}
-        />
-        <div
-          className={cn(
-            'absolute inset-y-0 left-0 w-72 max-w-[85vw] overflow-hidden rounded-r-3xl shadow-2xl transition-transform duration-300 ease-out',
-            INK_BG,
-            open ? 'translate-x-0' : '-translate-x-full',
-          )}
-        >
-          <button
-            type="button"
-            aria-label="Close menu"
-            onClick={() => setOpen(false)}
-            className="absolute top-6 right-4 z-10 inline-flex size-9 items-center justify-center rounded-xl bg-white/10 text-white/80 hover:bg-white/15"
-          >
-            <X className="size-5" aria-hidden />
-          </button>
-          {/* Keyed on open, so the rows fade in again each time the menu slides out. */}
-          <SidebarBody key={open ? 'open' : 'shut'} {...props} onNavigate={() => setOpen(false)} />
-        </div>
+        <NotificationsBell variant="header" />
+        <AccountPanel name={name} email={email} canOpenSettings={canOpenSettings} />
       </div>
-    </div>
+    </header>
   )
 }

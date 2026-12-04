@@ -91,7 +91,7 @@ export function StatsChart({ title, series, bare = false }: { title?: string; se
             </linearGradient>
           </defs>
           {[0, 0.5, 1].map((f) => (
-            <line key={f} x1={PAD.left} x2={W - PAD.right} y1={PAD.top + innerH * f} y2={PAD.top + innerH * f} stroke="#ece6d6" strokeDasharray="3 4" />
+            <line key={f} x1={PAD.left} x2={W - PAD.right} y1={PAD.top + innerH * f} y2={PAD.top + innerH * f} stroke="var(--jk-line)" strokeDasharray="3 4" />
           ))}
           {area && <path d={area} fill="url(#home-chart-fill)" />}
           {line && <path d={line} fill="none" stroke="#2757b8" strokeWidth="2.5" strokeLinecap="round" />}
@@ -105,15 +105,15 @@ export function StatsChart({ title, series, bare = false }: { title?: string; se
               <g key={i}>
                 {showPill && (
                   <g>
-                    <rect x={px} y={y - 21} width={w} height={14} rx={7} fill={last ? '#14153b' : '#ffffff'} stroke={last ? 'none' : '#e3dcc8'} />
-                    <text x={px + w / 2} y={y - 11} textAnchor="middle" fontSize="8.5" fontWeight="800" fill={last ? '#f2b705' : '#14153b'}>
+                    <rect x={px} y={y - 21} width={w} height={14} rx={7} fill={last ? '#14153b' : 'var(--jk-card)'} stroke={last ? 'none' : 'var(--jk-line)'} />
+                    <text x={px + w / 2} y={y - 11} textAnchor="middle" fontSize="8.5" fontWeight="800" fill={last ? '#f2b705' : 'var(--jk-ink)'}>
                       {text}
                     </text>
                   </g>
                 )}
-                <circle cx={x} cy={y} r={last ? 4.5 : 3.5} fill={last ? '#f2b705' : '#ffffff'} stroke={last ? '#14153b' : '#2757b8'} strokeWidth="2" />
+                <circle cx={x} cy={y} r={last ? 4.5 : 3.5} fill={last ? '#f2b705' : 'var(--jk-card)'} stroke={last ? '#14153b' : '#2757b8'} strokeWidth="2" />
                 {i % every === 0 || last ? (
-                  <text x={x} y={H - 6} textAnchor="middle" fontSize="8.5" fontWeight={last ? 800 : 600} fill={last ? '#14153b' : '#8a8577'}>
+                  <text x={x} y={H - 6} textAnchor="middle" fontSize="8.5" fontWeight={last ? 800 : 600} fill={last ? 'var(--jk-ink)' : 'var(--jk-ink-3)'}>
                     {pts[i].label}
                   </text>
                 ) : null}

@@ -23,7 +23,7 @@ export default async function ConfigurePapersPage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4">
-      <ModuleHeader href="/settings" eyebrow="Configure · Previous papers" title="Previous year papers" back={{ href: '/settings', label: 'Configure' }} />
+      <ModuleHeader href="/settings" eyebrow="Settings · Previous papers" title="Previous year papers" back={{ href: '/settings', label: 'Settings' }} />
       <AgentNotes place="configure-papers" label="Previous year papers (configure)" permission="exam-paper:manage" />
 
       <Panel title="Add a paper" icon={FilePlus}>

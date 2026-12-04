@@ -1,6 +1,6 @@
 import { Fragment } from 'react'
 import Link from 'next/link'
-import { ArrowRight, BarChart3, Bell, Check, Sparkles, Timer, Trophy } from 'lucide-react'
+import { ArrowRight, BarChart3, Check, Sparkles, Timer, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { Journey, JourneyDay, JourneyExam, RevisionQuestion, StudentAnalysis } from '@/modules/mentorship/application/use-cases'
 import { JourneyPlan, type DayRecord } from './journey-plan'
@@ -124,9 +124,10 @@ function Card({ id, title, aside, children, footer }: { id?: string; title: stri
 }
 
 /** One ranked person: place, initial, name with a bar against the leader, and the value. */
-function Ranked({ place, name, value, share, you }: { place: number; name: string; value: React.ReactNode; share: number; you?: boolean }) {
+function Ranked({ place, name, value, share, you, row }: { place: number; name: string; value: React.ReactNode; share: number; you?: boolean; row: number }) {
   return (
-    <li className={cn('flex items-center gap-3 rounded-lg px-2 py-2', you && 'bg-[#FFF6DC]')}>
+    // Phones show the first three rows and you; the rest from sm.
+    <li className={cn('flex items-center gap-3 rounded-lg px-2 py-2', you && 'bg-[#FFF6DC]', row >= 3 && !you && 'hidden sm:flex')}>
       <span className="st-num w-4 shrink-0 text-center text-xs font-bold text-[#8a8a9c]">{place}</span>
       <span
         className={cn(
@@ -169,18 +170,10 @@ function Goal({ href, title, detail, value, max, done }: { href: string; title: 
   )
 }
 
-interface Reminder {
-  href: string
-  title: string
-  sub: string
-  tone: 'blue' | 'rose' | 'gold'
-}
-const REMINDER_TONE = { blue: 'bg-[#DDE2F6] text-[#3c4a9e]', rose: 'bg-[#FDECEE] text-[#b3263a]', gold: 'bg-[#FFF2D4] text-[#7a5a00]' } as const
-
 /**
  * Smart Topics home, laid out as a board: the main column has today's topic (with the whole 90 days
  * as a strip), the ten-day sheet with its exams, the speed run and leaderboard, and this week's goals;
- * the side column has the student's done / missed counts, the programme calendar, reminders and a
+ * the side column has the student's done / missed counts, the programme calendar and a
  * short analysis. A director sees the same board with the class's figures in the side column.
  * Built to read in about two screens: the full analysis stays folded until asked for.
  */
@@ -201,7 +194,6 @@ export function HomeBoard({
   const startsOn = journey.enrolment.startsOn
   const records: Record<number, DayRecord> = Object.fromEntries(dayLog.map((d) => [d.dayNumber, { score: d.score, total: d.total, studySeconds: d.studySeconds, notesSaved: d.notesSaved }]))
   const started = currentDay >= 1
-  const openExam = exams.find((e) => e.state === 'open')
   const lastTaken = [...exams].reverse().find((e) => e.attempt)
   const lastPct = lastTaken?.attempt ? percent(lastTaken.attempt.score, lastTaken.attempt.total) : null
   const mine = ranking.mine
@@ -261,21 +253,6 @@ export function HomeBoard({
         { tone: 'today', label: 'Today' },
       ]
 
-  // Reminders: what needs doing, most urgent first.
-  const reminders: Reminder[] = []
-  if (director) {
-    const upcoming = journey.days.filter((d) => d.dayNumber > currentDay && d.dayNumber <= currentDay + 7 && !d.hasNotes).length
-    if (upcoming) reminders.push({ href: '#plan', title: `${upcoming} of the next 7 days have no notes`, sub: 'Upload them before they open', tone: 'rose' })
-    if (cls && cls.needsAttention) reminders.push({ href: '#analysis-more', title: `${cls.needsAttention} ${cls.needsAttention === 1 ? 'student needs' : 'students need'} attention`, sub: 'Missed 3+ of the last 7 days', tone: 'gold' })
-    if (next) reminders.push({ href: `${links.examBase}/${next.examId}`, title: `${next.slot.kind === 'mega' ? 'Mega exam' : next.slot.kind === 'final' ? 'Final exam' : 'Exam'} after day ${next.slot.dayNumber}`, sub: `${next.questionCount} questions ready`, tone: 'blue' })
-  } else {
-    if (openExam) reminders.push({ href: `${links.examBase}/${openExam.examId}`, title: `${openExam.slot.kind === 'mega' ? 'Mega exam' : openExam.slot.kind === 'final' ? 'Final exam' : 'Exam'} is open`, sub: `${openExam.daysLeft} ${openExam.daysLeft === 1 ? 'day' : 'days'} left to take it`, tone: 'gold' })
-    else if (next) reminders.push({ href: '#plan', title: `${next.slot.kind === 'mega' ? 'Mega exam' : next.slot.kind === 'final' ? 'Final exam' : 'Exam'} after day ${next.slot.dayNumber}`, sub: `Opens ${formatDate(next.opensOn)} · ${readyDone} of ${readiness.length} days read`, tone: 'blue' })
-    if (revisionCount > 0) reminders.push({ href: '#revise', title: `Revise ${revisionCount} missed ${revisionCount === 1 ? 'question' : 'questions'}`, sub: 'A minute now makes them stick', tone: 'rose' })
-    if (missedDays[0]) reminders.push({ href: `${links.dayBase}/${missedDays[0].dayNumber}`, title: `${missedDays.length} missed ${missedDays.length === 1 ? 'day' : 'days'} · catch up day ${missedDays[0].dayNumber}`, sub: missedDays[0].title ?? 'Finish it any time', tone: 'rose' })
-    if (started && !journey.doneToday && streak > 0) reminders.push({ href: focusDay ? `${links.dayBase}/${focusDay.dayNumber}` : '#plan', title: `Keep your ${streak}-day streak`, sub: 'Finish today’s topic', tone: 'gold' })
-  }
-
   const heroButton = 'inline-flex h-11 items-center gap-2 rounded-xl bg-[#EEF0F8] px-4 text-sm font-bold text-[#14153b] transition hover:bg-[#DDE2F6]'
 
   return (
@@ -312,9 +289,9 @@ export function HomeBoard({
         )}
       </header>
 
-      <div className="flex flex-wrap items-start gap-5">
+      <div className="flex flex-col gap-5 lg:flex-row lg:items-start">
         {/* ── Main column ── */}
-        <div className="min-w-0 flex-[999_1_560px] space-y-5">
+        <div className="min-w-0 space-y-5 lg:flex-1">
           {/* Today */}
           <section className={cn(box, 'p-5 shadow-[0_10px_30px_-22px_rgba(20,21,59,.5)] sm:p-6')}>
             <div className="flex items-center gap-4">
@@ -376,6 +353,7 @@ export function HomeBoard({
             )}
           </section>
 
+
           {/* The 90 days, ten at a time */}
           <section id="plan" className="scroll-mt-20">
             <div className="mb-2 flex flex-wrap items-end justify-between gap-2">
@@ -402,7 +380,7 @@ export function HomeBoard({
                 ) : (
                   <ol>
                     {speedRun.top.slice(0, 5).map((r, i) => (
-                      <Ranked key={i} place={i + 1} name={r.name} value={formatStudyTime(r.seconds)} share={r.seconds / slowest} you={r.mine} />
+                      <Ranked key={i} row={i} place={i + 1} name={r.name} value={formatStudyTime(r.seconds)} share={r.seconds / slowest} you={r.mine} />
                     ))}
                   </ol>
                 )}
@@ -418,8 +396,8 @@ export function HomeBoard({
                 <p className="py-4 text-center text-sm text-[#5f6178]">Finish a day to appear here.</p>
               ) : (
                 <ol>
-                  {leaders.map((r) => (
-                    <Ranked key={r.id} place={r.rank} name={r.name} value={r.points} share={r.points / topPoints} you={r.id === mine?.id} />
+                  {leaders.map((r, i) => (
+                    <Ranked key={r.id} row={i} place={r.rank} name={r.name} value={r.points} share={r.points / topPoints} you={r.id === mine?.id} />
                   ))}
                 </ol>
               )}
@@ -446,14 +424,14 @@ export function HomeBoard({
 
           {/* The full analysis, folded to keep the board short */}
           {(analysis || studentAnalyses) && (
-            <Fold id="analysis-more" title={director ? 'Analysis · one student at a time' : 'My full analysis'} aside="Open">
+            <Fold id="analysis-more" title={director ? 'Student analysis' : 'My full analysis'} sub={director ? 'One student at a time' : undefined}>
               {analysis ? <MyAnalysis analysis={analysis} /> : <StudentAnalysisPicker students={studentAnalyses ?? []} />}
             </Fold>
           )}
         </div>
 
         {/* ── Side column ── */}
-        <aside className="min-w-0 flex-[1_1_300px] space-y-5 rounded-3xl bg-white p-5 ring-1 ring-[#E6E8F0] lg:max-w-[360px]">
+        <aside className="min-w-0 space-y-5 rounded-3xl bg-white p-4 ring-1 ring-[#E6E8F0] sm:p-5 lg:w-[340px] lg:shrink-0">
           {director ? (
             <div>
               <p className="text-base font-extrabold">Class today</p>
@@ -482,28 +460,11 @@ export function HomeBoard({
             </div>
           )}
 
-          <ProgrammeCalendar marks={marks} today={todayDate} legend={legend} />
+          {/* On phones the strip and the 90-day sheet already show every day; the calendar would only add length. */}
+          <div className="hidden lg:block">
+            <ProgrammeCalendar marks={marks} today={todayDate} legend={legend} />
+          </div>
 
-          {reminders.length > 0 && (
-            <div>
-              <p className="mb-1.5 text-base font-extrabold">Reminders</p>
-              <ul>
-                {reminders.slice(0, 4).map((r) => (
-                  <li key={r.title}>
-                    <Link href={r.href} className="flex items-center gap-3 rounded-xl px-1 py-2 transition hover:bg-[#F7F8FC]">
-                      <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', REMINDER_TONE[r.tone])}>
-                        <Bell className="size-4" aria-hidden />
-                      </span>
-                      <span className="min-w-0">
-                        <span className="block truncate text-sm font-bold">{r.title}</span>
-                        <span className="block truncate text-[12.5px] text-[#8a8a9c]">{r.sub}</span>
-                      </span>
-                    </Link>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
 
           {(analysis || cls) && (
             <div className="rounded-2xl bg-[#F7F8FC] p-4">

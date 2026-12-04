@@ -1,8 +1,8 @@
 import { ArrowRight } from 'lucide-react'
-import { CalendarCheck, CheckCircle, ClipboardText, Fire, Megaphone, Sparkle } from '@phosphor-icons/react/dist/ssr'
+import { ClipboardText, Megaphone } from '@phosphor-icons/react/dist/ssr'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
-import { Hero, HeroAction, MetaChip, MoreLink, RingFigures, SHORT_NAME, SectionHead, TaskCard, TopBar, card, partOfDay, type GreetChip, type RingFigure } from '@/components/home/home-blocks'
+import { Hero, HeroAction, MetaChip, MoreLink, RingFigures, SHORT_NAME, SectionHead, TaskCard, TopBar, card, partOfDay, type RingFigure } from '@/components/home/home-blocks'
 import { cn } from '@/lib/utils'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
@@ -16,7 +16,6 @@ import { syncExamProgramme } from '@/modules/updates/application/exam-programme'
 import { programmeDeps } from '@/modules/updates/infrastructure/psc-exam-programme'
 import type { NewsItemEntity } from '@/modules/updates/domain/updates'
 import { StatsChart, type ChartSeries } from '@/components/home/stats-chart'
-import { ClassStudents, type StudentRow } from '@/components/home/class-students'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getJourney, listProgrammes, listStudentAnalyses, percent, type Journey } from '@/modules/mentorship/application/use-cases'
 import { analyse, type Analysis } from '@/modules/mentorship/domain/analysis'
@@ -121,7 +120,6 @@ export default async function HomePage() {
         name={name}
         part={partOfDay(now)}
         date={dateParts}
-        chips={[...board.chips, ...(exam && exam.daysLeft <= 60 ? [{ icon: CalendarCheck, tone: 'red' as const, label: exam.daysLeft === 0 ? `${exam.title} is today` : `${exam.title} in ${exam.daysLeft} ${exam.daysLeft === 1 ? 'day' : 'days'}` }] : [])]}
       />
       <AgentNotes place="dashboard" label="Home" />
 
@@ -146,7 +144,6 @@ export default async function HomePage() {
             </SectionHead>
             {board.hero}
           </section>
-          {board.students && <div className={cn('order-7 min-w-0', reset)}>{board.students}</div>}
         </div>
 
         {/* Side column */}
@@ -186,15 +183,14 @@ const PHOTO_CREDITS = {
 interface Board {
   hero: React.ReactNode
   figures: RingFigure[]
-  /** Live facts in the welcome band (the next exam is added for everyone). */
-  chips: GreetChip[]
   chartTitle: string
   chart: ChartSeries[]
   /** This week's tasks section. */
   tasks: React.ReactNode
-  /** Staff only: the student list. */
-  students?: React.ReactNode
 }
+
+/** The week's task cards: one swipeable row on phones (instead of a tall 2×2 block), four across from md. */
+const taskRow = '-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pt-1 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pt-0 md:pb-0 [&::-webkit-scrollbar]:hidden'
 
 const minutes = (sec: number) => {
   const m = Math.round(sec / 60)
@@ -209,7 +205,6 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
     return {
       hero: waitingHero,
       figures: [],
-      chips: [],
       chartTitle: 'Your statistics',
       chart: [],
       tasks: null,
@@ -248,13 +243,6 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
 
   const accuracy = a?.quickCheckPct != null ? Math.round(a.quickCheckPct) : null
   const streak = started?.streak ?? 0
-  const chips: GreetChip[] = []
-  if (streak > 0) chips.push({ icon: Fire, tone: 'orange', label: `${streak}-day streak` })
-  if (started) chips.push(started.doneToday ? { icon: CheckCircle, tone: 'green', label: "Today's topic done" } : { icon: Sparkle, tone: 'blue', label: "Today's topic is waiting" })
-  if (week) {
-    const left = week.cards.filter((c) => c.mark === 'open').length
-    chips.push(left ? { icon: ClipboardText, tone: 'violet', label: `${left} ${left === 1 ? 'task' : 'tasks'} left this week` } : { icon: ClipboardText, tone: 'green', label: 'All tasks done this week' })
-  }
   const figures: RingFigure[] = [
     {
       value: started?.readCount ?? 0,
@@ -334,11 +322,11 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
         <MetaChip>{weekLabel(week.week.startsOn)}</MetaChip>
         <MoreLink href="/tasks">All tasks</MoreLink>
       </SectionHead>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">{studentTaskCards(week, today)}</div>
+      <div className={taskRow}>{studentTaskCards(week, today)}</div>
     </section>
   )
 
-  return { hero, figures, chips, chartTitle: 'Your statistics', chart, tasks }
+  return { hero, figures, chartTitle: 'Your statistics', chart, tasks }
 }
 
 function analysisOf(j: Journey): Analysis {
@@ -510,39 +498,13 @@ async function staffBoard(today: string): Promise<Board> {
     },
   ]
 
-  // One row per student: the task list's students, plus anyone in Smart Topics who isn't on it.
-  const byUser = new Map(analyses.map((x) => [x.appUserId, x]))
-  const people = [
-    ...tasks.students.map((p) => ({
-      id: p.id,
-      name: p.name?.trim() || p.email,
-    })),
-    ...analyses.filter((x) => !tasks.students.some((p) => p.id === x.appUserId)).map((x) => ({ id: x.appUserId, name: x.name })),
-  ]
-  const rows: StudentRow[] = people
-    .map((p) => {
-      const an = byUser.get(p.id)?.analysis
-      const begun = !!an && an.elapsed > 0
-      return {
-        id: p.id,
-        name: p.name,
-        topic: !begun ? ('none' as const) : an.recent.at(-1)?.mark === 'done' ? ('done' as const) : ('pending' as const),
-        attendancePct: begun ? an.attendancePct : null,
-        score: begun ? an.score : null,
-        band: begun ? an.band : null,
-        tasksDone: tasks.thisWeekByStudent[p.id] ?? 0,
-        tasksTotal: taskCount,
-      }
-    })
-    .sort((x, y) => x.name.localeCompare(y.name))
-
   const tasksSection = week && (
     <section>
       <SectionHead title="This week's tasks">
         <MetaChip>{weekLabel(week.week.startsOn)}</MetaChip>
         <MoreLink href="/tasks">All tasks</MoreLink>
       </SectionHead>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+      <div className={taskRow}>
         {week.summaries.map((s) => (
           <TaskCard
             key={s.task.id}
@@ -559,17 +521,12 @@ async function staffBoard(today: string): Promise<Board> {
     </section>
   )
 
-  const chips: GreetChip[] = []
-  if (toCheck > 0) chips.push({ icon: ClipboardText, tone: 'violet', label: `${toCheck} ${toCheck === 1 ? 'paper' : 'papers'} to check` })
-  if (cls.started > 0) chips.push({ icon: CheckCircle, tone: 'green', label: `${cls.doneToday}/${cls.started} finished today's topic` })
 
   return {
     hero,
     figures,
-    chips,
     chartTitle: 'Class statistics',
     chart,
     tasks: tasksSection,
-    students: <ClassStudents rows={rows} />,
   }
 }

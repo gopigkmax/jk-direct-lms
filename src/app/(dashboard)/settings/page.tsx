@@ -5,6 +5,7 @@ import { listProgrammes } from '@/modules/mentorship/application/use-cases'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
+import { AppearancePicker } from '@/components/theme/appearance-picker'
 import { ModuleHeader, SectionTitle, TONE, card } from '@/components/app-shell/module-ui'
 import type { ModuleTone } from '@/components/app-shell/modules'
 import { cn } from '@/lib/utils'
@@ -19,13 +20,13 @@ interface Item {
 }
 
 /**
- * Configure: the app's control panel. Everything the director sets up lives here — people and roles,
+ * Settings: the app's control panel. Everything the director sets up lives here — people and roles,
  * Home's updates, previous year papers, Smart Topics sessions — each tile in the colour of the module
  * it changes. Students see only their own app settings.
  */
 export default async function SettingsPage() {
   const session = await getAccessSession()
-  if (!session || !sessionCan(session, 'settings:view')) return <NotInYourRole what="Configure" />
+  if (!session || !sessionCan(session, 'settings:view')) return <NotInYourRole what="Settings" />
   const content: Item[] = [
     ...(sessionCan(session, 'update:manage') ? [{ href: '/updates', icon: Megaphone, t: 'Updates', d: 'PSC news, current affairs and exam dates on Home.', tone: 'ink' as const }] : []),
   ]
@@ -38,8 +39,8 @@ export default async function SettingsPage() {
 
   return (
     <div>
-      <ModuleHeader href="/settings" title="Configure" />
-      <AgentNotes place="settings" label="Configure" permission="settings:view" />
+      <ModuleHeader href="/settings" title="Settings" />
+      <AgentNotes place="settings" label="Settings" permission="settings:view" />
       <div className="space-y-6">
         {programmes.length > 0 && (
           <section>
@@ -74,6 +75,11 @@ export default async function SettingsPage() {
             </ul>
           </section>
         )}
+
+        <section>
+          <SectionTitle title="Appearance" right="On this device" />
+          <AppearancePicker />
+        </section>
 
         {content.length > 0 && <Group title="Content" items={content} />}
         <Group title="App" items={app} />

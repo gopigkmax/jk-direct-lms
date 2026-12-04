@@ -3,7 +3,7 @@ import { cn } from '@/lib/utils'
 import type { Analysis, PerformanceBand } from '@/modules/mentorship/domain/analysis'
 import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
 
-const BAND: Record<PerformanceBand, { label: string; colour: string; note: string }> = {
+export const BAND: Record<PerformanceBand, { label: string; colour: string; note: string }> = {
   excellent: { label: 'Excellent', colour: '#1f9d6b', note: 'Steady every day and strong in the exams. Keep it up.' },
   'on-track': { label: 'On track', colour: '#2757b8', note: 'Good rhythm. A few more full days will lift you higher.' },
   'needs-attention': { label: 'Needs attention', colour: '#d08a00', note: 'Some days or exams were missed. Catch up on the days marked red.' },
@@ -17,19 +17,19 @@ function Meter({ value, colour }: { value: number | null; colour: string }) {
   const filled = value === null ? 0 : (Math.max(0, Math.min(100, value)) / 100) * len
   return (
     <svg viewBox="0 0 200 112" className="w-full max-w-[15rem]" role="img" aria-label={value === null ? 'No reading yet' : `Performance ${value} out of 100`}>
-      <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="#e3e5ee" strokeWidth="14" strokeLinecap="round" />
+      <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke="var(--jk-line)" strokeWidth="14" strokeLinecap="round" />
       <path d="M 20 100 A 80 80 0 0 1 180 100" fill="none" stroke={colour} strokeWidth="14" strokeLinecap="round" strokeDasharray={`${filled} ${len}`} />
-      <text x="100" y="88" textAnchor="middle" className="st-display" style={{ fontSize: 40, fill: '#14153b' }}>
+      <text x="100" y="88" textAnchor="middle" className="st-display" style={{ fontSize: 40, fill: 'var(--jk-ink)' }}>
         {value ?? '–'}
       </text>
-      <text x="100" y="106" textAnchor="middle" style={{ fontSize: 11, fill: '#5f6178' }}>
+      <text x="100" y="106" textAnchor="middle" style={{ fontSize: 11, fill: 'var(--jk-ink-2)' }}>
         out of 100
       </text>
     </svg>
   )
 }
 
-function Figure({ icon: Icon, label, value, sub, bar, tone = '#14153b' }: { icon: typeof Timer; label: string; value: string; sub: string; bar?: number | null; tone?: string }) {
+function Figure({ icon: Icon, label, value, sub, bar, tone = 'var(--jk-ink)' }: { icon: typeof Timer; label: string; value: string; sub: string; bar?: number | null; tone?: string }) {
   return (
     <div className="rounded-xl bg-muted/60 p-3.5">
       <span className="flex items-center gap-1.5 text-[11px] font-medium tracking-[0.08em] text-muted-foreground uppercase">
@@ -70,7 +70,7 @@ export function MyAnalysis({ analysis: a, title = 'My analysis', control }: { an
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-[15rem_1fr]">
         {/* The meter */}
         <div className="flex flex-col items-center text-center lg:border-r lg:border-border lg:pr-6">
-          <Meter value={a.score} colour={band?.colour ?? '#e3e5ee'} />
+          <Meter value={a.score} colour={band?.colour ?? 'var(--jk-line)'} />
           {band ? (
             <>
               <span className="mt-2 rounded-full px-3 py-1 text-xs font-bold" style={{ color: band.colour, background: `${band.colour}1a` }}>
