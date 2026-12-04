@@ -50,9 +50,9 @@ export interface AiUsageWriter {
   record(entry: AiUsageEntry): Promise<void>
 }
 
-/** No OPENAI_API_KEY in this environment → `jsonError` answers 503. */
+/** Neither Azure OpenAI nor OPENAI_API_KEY is set in this environment → `jsonError` answers 503. */
 export class AiNotConfiguredError extends Error {
-  constructor(message = 'AI is not configured (OPENAI_API_KEY is not set)') {
+  constructor(message = 'AI is not configured (set AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_DEPLOYMENT, or OPENAI_API_KEY)') {
     super(message)
     this.name = 'AiNotConfiguredError'
   }
