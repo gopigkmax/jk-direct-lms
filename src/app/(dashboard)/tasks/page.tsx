@@ -38,7 +38,8 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   if (sessionCan(session, 'task:manage')) {
     const board = await getStaffBoard(taskRepository, today)
     const studentId = student && board.students.some((s) => s.id === student) ? student : null
-    const studentWeeks = studentId ? await getStudentBoard(taskRepository, studentId, today, null) : null
+    // The student's own join date, so staff see exactly what the student sees (no tasks from before they joined).
+    const studentWeeks = studentId ? await getStudentBoard(taskRepository, studentId, today, await joinedOn(taskRepository, studentId)) : null
     const studentMissed = studentId && sessionCan(session, 'smart-topic:manage') ? await getMissedDays(programmeRepository, studentId, today) : null
     const selected = board.weeks.find((w) => w.week.id === weekId) ?? board.weeks.find((w) => w.tag === 'this') ?? board.weeks[0]
     const studentWeek = studentWeeks?.find((w) => w.week.id === selected.week.id) ?? null

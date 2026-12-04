@@ -72,10 +72,12 @@ function stampName(ctx: CanvasRenderingContext2D, w: number, h: number, name: st
   ctx.restore()
 }
 
-/** One page drawn on a canvas with the name over it. `zoom` widens it inside its scrolling frame. */
+/** One page drawn on a canvas with the name over it. `zoom` widens it inside its scrolling frame.
+ * `onReady` fires once the page has settled, loaded or not: a page that cannot load must never lock the day. */
 function PageCanvas({ src, name, label, zoom, onReady }: { src: string; name: string; label: string; zoom: number; onReady?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const [loaded, setLoaded] = useState<{ src: string; state: 'ready' | 'error' } | null>(null)
+  const [attempt, setAttempt] = useState(0)
   const state = loaded?.src === src ? loaded.state : 'loading'
   const ready = useRef(onReady)
   useEffect(() => {
@@ -97,11 +99,15 @@ function PageCanvas({ src, name, label, zoom, onReady }: { src: string; name: st
         setLoaded({ src, state: 'ready' })
         ready.current?.()
       })
-      .catch(() => live && setLoaded({ src, state: 'error' }))
+      .catch(() => {
+        if (!live) return
+        setLoaded({ src, state: 'error' })
+        ready.current?.()
+      })
     return () => {
       live = false
     }
-  }, [src, name])
+  }, [src, name, attempt])
 
   return (
     <>
@@ -109,7 +115,12 @@ function PageCanvas({ src, name, label, zoom, onReady }: { src: string; name: st
       {state !== 'ready' && (
         <div className="flex aspect-[1/1.3] w-full flex-col items-center justify-center gap-2 text-sm text-[#5f6178]">
           {state === 'error' ? (
-            'This page could not be loaded.'
+            <>
+              <span>This page could not be loaded.</span>
+              <button type="button" onClick={() => setAttempt((a) => a + 1)} className="pointer-events-auto rounded-full bg-[#14153b] px-4 py-2 text-xs font-bold text-white">
+                Try again
+              </button>
+            </>
           ) : (
             <>
               <Loader2 className="size-6 animate-spin text-[#5B6BC0]" aria-hidden />
@@ -369,13 +380,15 @@ export function NotesViewer({
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if ((e.target as HTMLElement | null)?.closest('input, textarea')) return
+      // The notes stay mounted (hidden) on the later steps: keys are theirs only while they are on screen.
+      if (!full && !top.current?.offsetParent) return
       if (e.key === 'ArrowRight') go(index + 1)
       if (e.key === 'ArrowLeft') go(index - 1)
       if (e.key === 'Escape') setFull(false)
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [index, go])
+  }, [index, go, full])
 
   // Full screen owns the screen: no page scrolling behind it.
   useEffect(() => {
