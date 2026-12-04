@@ -93,6 +93,7 @@ export interface ProgrammeRepository {
 
   findPersonByEmail(email: string): Promise<PersonRef | null>
   findActiveEnrolment(appUserId: string): Promise<EnrolmentEntity | null>
+  /** Puts the person on the programme, or re-opens their ended place on it (one place per person per programme). */
   createEnrolment(data: { programmeId: string; appUserId: string; startsOn: string }): Promise<EnrolmentEntity>
   listEnrolments(programmeId: string): Promise<(EnrolmentEntity & { person: PersonRef | null; daysRead: number; examsTaken: number })[]>
 
