@@ -336,7 +336,8 @@ export function HomeBoard({
               </div>
             </div>
 
-            <div className="mt-4">
+            {/* Phones skip the 90-bar strip: the day sheet below already shows every day, bigger. */}
+            <div className="mt-4 hidden sm:block">
               <JourneyStrip days={journey.days} exams={exams} dayBase={links.dayBase} examBase={links.examBase} director={director} />
               <div className="mt-1 flex justify-between text-[11.5px] font-semibold text-[#8a8a9c]">
                 <span>Day 1</span>

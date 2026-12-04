@@ -13,8 +13,9 @@ export interface ViewerFile {
 function stampName(ctx: CanvasRenderingContext2D, w: number, h: number, name: string) {
   const size = Math.max(18, Math.round(w / 24))
   ctx.save()
-  ctx.font = `700 ${size}px "Satoshi", "Manjari", sans-serif`
-  ctx.fillStyle = 'rgba(20, 21, 59, 0.11)'
+  // Faint and medium weight: still on every screenshot, but light enough not to tangle with small print.
+  ctx.font = `500 ${size}px "Satoshi", "Manjari", sans-serif`
+  ctx.fillStyle = 'rgba(20, 21, 59, 0.07)'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.translate(w / 2, h / 2)

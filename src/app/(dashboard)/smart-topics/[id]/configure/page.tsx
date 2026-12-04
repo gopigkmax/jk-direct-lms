@@ -60,8 +60,8 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
     const base = `/smart-topics/${id}/configure?tab=notes`
 
     content = (
-      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-        <aside className="rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] lg:sticky lg:top-20">
+      <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
+        <aside className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] lg:sticky lg:top-20">
           <div className="mb-3 grid grid-cols-4 gap-1.5 text-center">
             {[
               { n: counts.ready, label: 'Saved', tone: 'bg-[#5B6BC0] text-white' },
@@ -141,14 +141,15 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           <p className="mt-4 text-[11px] font-bold tracking-[0.18em] text-[#f2b705] uppercase">Configure · Smart Topics</p>
           <h1 className="mt-0.5 text-[26px] leading-tight font-black tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-[32px]">{programme.title}</h1>
         </div>
-        <nav className="mt-4 flex gap-1 overflow-x-auto px-3 pb-3 sm:px-5" aria-label="Configure sections">
+        {/* Four tabs: four equal cells on phones (icon over label) so none hides off the edge. */}
+        <nav className="mt-4 grid grid-cols-4 gap-1 px-3 pb-3 sm:flex sm:px-5" aria-label="Configure sections">
           {TABS.map((t) => (
             <Link
               key={t.key}
               href={`/smart-topics/${id}/configure?tab=${t.key}`}
               aria-current={t.key === tab ? 'page' : undefined}
               className={cn(
-                'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition-colors',
+                'flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[12px] font-bold transition-colors sm:h-9 sm:shrink-0 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:text-sm',
                 t.key === tab ? 'bg-[#f2b705] text-[#14153b]' : 'text-white/75 hover:bg-white/10 hover:text-white',
               )}
             >
