@@ -24,7 +24,7 @@ export function readableName(filename: string): string {
   return name || filename
 }
 
-/** Seconds a page must be on screen before it counts as read: tapping straight through reads nothing. */
+/** Seconds a page must be on screen before its dot shows it as read. Only a guide: nothing is locked behind it. */
 export const PAGE_READ_SECONDS = 3
 const MIN_ZOOM = 1
 const MAX_ZOOM = 3
@@ -249,7 +249,6 @@ function PageBar({
   seen,
   go,
   finish,
-  unread,
   dark,
 }: {
   total: number
@@ -257,11 +256,9 @@ function PageBar({
   seen: Set<number>
   go: (i: number) => void
   finish?: ReaderFinish
-  unread: number
   dark?: boolean
 }) {
   const last = index === total - 1
-  const ready = unread === 0
   const round = cn('flex size-12 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-30', dark ? 'bg-white/10 text-white' : 'bg-white text-[#14153b] ring-1 ring-[#E6E8F0]')
   return (
     <div className="flex items-center gap-2">
@@ -280,15 +277,14 @@ function PageBar({
         <button
           type="button"
           onClick={() => {
-            if (!ready) return go([...Array(total).keys()].find((i) => !seen.has(i)) ?? index)
             finish.onClick()
           }}
           disabled={finish.busy}
-          className={cn('st-start !h-12 shrink-0 !rounded-full !px-4 !text-sm sm:!px-5', !ready && 'opacity-60')}
+          className="st-start !h-12 shrink-0 !rounded-full !px-4 !text-sm sm:!px-5"
         >
           {finish.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          {ready ? finish.label : `${unread} ${unread === 1 ? 'page' : 'pages'} to read`}
-          {ready && !finish.busy && <ArrowRight className="size-4" aria-hidden />}
+          {finish.label}
+          {!finish.busy && <ArrowRight className="size-4" aria-hidden />}
         </button>
       ) : (
         <button
@@ -362,7 +358,7 @@ export function NotesViewer({
     [index, total, full],
   )
 
-  // A page counts as read once it has been on screen for a few seconds.
+  // A page's dot turns "read" once it has been on screen for a few seconds.
   useEffect(() => {
     if (readyAt === null || seen.has(index)) return
     const id = window.setTimeout(() => setSeen((s) => new Set(s).add(index)), PAGE_READ_SECONDS * 1000)
@@ -370,11 +366,12 @@ export function NotesViewer({
   }, [readyAt, index, seen])
 
   useEffect(() => {
-    if (!ended.current && total > 0 && seen.size >= total) {
+    // Reaching the last page is enough: the dots show what was viewed, nothing is locked behind it.
+    if (!ended.current && total > 0 && index === total - 1) {
       ended.current = true
       onReachedEnd()
     }
-  }, [seen, total, onReachedEnd])
+  }, [index, total, onReachedEnd])
 
   // Arrow keys turn the page; Escape leaves full screen.
   useEffect(() => {
@@ -420,13 +417,12 @@ export function NotesViewer({
   if (!current) return null
   const src = pageSrc(current.file.id, current.p)
   const label = `${current.file.filename}, page ${current.p + 1}`
-  const unread = total - seen.size
   const guard = {
     onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
     onDragStart: (e: React.DragEvent) => e.preventDefault(),
   }
 
-  const bar = <PageBar total={total} index={index} seen={seen} go={go} finish={finish} unread={unread} />
+  const bar = <PageBar total={total} index={index} seen={seen} go={go} finish={finish} />
 
   return (
     <div ref={top} className="notes-viewer scroll-mt-32 select-none print:hidden [-webkit-touch-callout:none]" {...guard}>
@@ -470,7 +466,7 @@ export function NotesViewer({
               <PageCanvas key={src} src={src} name={name} label={label} zoom={zoom} onReady={onPageReady} />
             </ZoomFrame>
             <footer className="px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-              <PageBar total={total} index={index} seen={seen} go={go} unread={unread} dark finish={finish && { ...finish, onClick: () => (setFull(false), finish.onClick()) }} />
+              <PageBar total={total} index={index} seen={seen} go={go} dark finish={finish && { ...finish, onClick: () => (setFull(false), finish.onClick()) }} />
               <p className="mt-1.5 text-center text-[11px] text-white/50">Pinch or double-tap to zoom · swipe to turn the page</p>
             </footer>
           </div>,
