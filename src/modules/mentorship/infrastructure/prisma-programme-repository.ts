@@ -277,8 +277,14 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return prisma.enrolment.findFirst({ where: { appUserId, status: 'active' }, orderBy: { createdAt: 'desc' } })
   }
 
+  // One place per person per programme: someone removed and added back gets their ended place re-opened
+  // with the new start date (their earlier results stay with it), instead of a second row the database refuses.
   createEnrolment(data: { programmeId: string; appUserId: string; startsOn: string }) {
-    return prisma.enrolment.create({ data })
+    return prisma.enrolment.upsert({
+      where: { programmeId_appUserId: { programmeId: data.programmeId, appUserId: data.appUserId } },
+      create: data,
+      update: { status: 'active', startsOn: data.startsOn },
+    })
   }
 
   async listEnrolments(programmeId: string) {

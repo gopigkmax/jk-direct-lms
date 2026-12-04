@@ -6,6 +6,7 @@ import {
   acknowledgeFacts,
   authoriseFile,
   enrolStudent,
+  removeStudent,
   generateDayContent,
   addDayQuestion,
   deleteDayQuestion,
@@ -63,11 +64,19 @@ function fakeRepo(options: Options = {}) {
   const repo = {
     findProgramme: async (id: string) => (id === 'p1' ? { id: 'p1', title: 'LDC', targetExam: null, description: null, published: true, createdAt: new Date(0) } : null),
     findPersonByEmail: async (email: string) => (email === 'a@b.com' ? { id: 'u1', email, name: 'A' } : null),
-    findActiveEnrolment: async (id: string) => enrolments.find((e) => e.appUserId === id) ?? null,
+    findActiveEnrolment: async (id: string) => enrolments.find((e) => e.appUserId === id && e.status === 'active') ?? null,
+    // Like the database: one place per person per programme, re-opened when they come back.
     createEnrolment: async (d: { programmeId: string; appUserId: string; startsOn: string }) => {
+      const old = enrolments.find((e) => e.programmeId === d.programmeId && e.appUserId === d.appUserId)
+      if (old) return Object.assign(old, { status: 'active', startsOn: d.startsOn })
       const e = { id: 'en1', status: 'active', ...d }
       enrolments.push(e)
       return e
+    },
+    endEnrolment: async (p: string, id: string) => {
+      const e = enrolments.find((x) => x.id === id && x.programmeId === p && x.status === 'active')
+      if (e) e.status = 'ended'
+      return Boolean(e)
     },
     listDays: async () => dayRows,
     findDay: async (_p: string, n: number) => dayRows.find((d) => d.dayNumber === n) ?? null,
@@ -165,6 +174,14 @@ describe('enrolment and days', () => {
     expect(e.startsOn).toBe('2026-11-24')
     await expect(enrolStudent(repo, 'p1', { email: 'a@b.com' }, '2026-11-23')).rejects.toThrow(/already/)
     await expect(enrolStudent(fakeRepo().repo, 'p1', { email: 'nobody@x.com' }, '2026-11-23')).rejects.toThrow(/not found/)
+  })
+
+  it('takes a removed student back on the same programme, with the new start date', async () => {
+    const { repo } = fakeRepo()
+    const first = await enrolStudent(repo, 'p1', { email: 'a@b.com', joinedOn: '2026-11-23' }, '2026-11-23')
+    await removeStudent(repo, 'p1', first.id)
+    const again = await enrolStudent(repo, 'p1', { email: 'a@b.com', joinedOn: '2026-12-04' }, '2026-12-04')
+    expect(again).toMatchObject({ id: first.id, status: 'active', startsOn: '2026-12-05' })
   })
 
   it('locks days that have not opened, and expires access 14 days after day 90', async () => {
