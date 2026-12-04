@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowLeft, ArrowRight, CalendarDays, CheckCircle2, ChevronRight, Clock, FileText, Hourglass, Inbox, ListChecks, Lock, PenLine, RotateCcw, Trophy, Users } from 'lucide-react'
+import { ArrowLeft, ArrowRight, CalendarDays, Camera, CheckCircle2, Upload, ChevronRight, Clock, FileText, Hourglass, Inbox, ListChecks, Lock, PenLine, RotateCcw, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
@@ -32,7 +32,7 @@ import { QuestionPaperImport } from '@/components/exam-papers/question-paper-imp
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview, type TaskProgress } from '@/modules/tasks/application/use-cases'
 import type { TaskWithWeek } from '@/modules/tasks/application/ports'
-import { TASK_KIND_INFO, TaskNotFoundError, dateInIst, daysBetween, isHandedIn, shortDate, weekLabel } from '@/modules/tasks/domain/task'
+import { TASK_KIND_INFO, TaskNotFoundError, dateInIst, defaultTaskBrief, daysBetween, isHandedIn, shortDate, weekLabel } from '@/modules/tasks/domain/task'
 import { bucketOf, classCounts, dateProgress, matchesFilter, nextToCheck, parseClassFilter, scoreBands, type ClassFilter } from '@/modules/tasks/domain/class-view'
 
 const GREEN = '#16a34a'
@@ -204,11 +204,26 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
           </div>
         )}
 
-        {task.note && (
-          <Window title="From your teacher" hex={hex}>
-            <p className="text-sm whitespace-pre-line">{task.note}</p>
-          </Window>
-        )}
+        <Window title="What to write" hex={hex} right={task.note ? 'From your teacher' : undefined}>
+          <p className="text-[15px] leading-relaxed font-semibold whitespace-pre-line text-[#14153b]">{task.note || defaultTaskBrief(task)}</p>
+          <ol className="mt-4 grid gap-2 sm:grid-cols-3">
+            {[
+              { icon: PenLine, text: 'Write it by hand on paper' },
+              { icon: Camera, text: 'Photograph each page, or make one PDF' },
+              { icon: Upload, text: `Upload it here ${task.dueOn === today ? 'today' : `by ${shortDate(task.dueOn)}`}` },
+            ].map((s, i) => (
+              <li key={s.text} className="flex items-center gap-2.5 rounded-xl bg-[#F7F8FB] px-3 py-2.5 text-[13px] font-semibold ring-1 ring-[#EEF0F5]">
+                <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', ACCENT[task.kind].soft, ACCENT[task.kind].text)}>
+                  <s.icon className="size-4" aria-hidden />
+                </span>
+                <span className="min-w-0">
+                  <span className="st-num mr-1 text-[#8a8a9c]">{i + 1}.</span>
+                  {s.text}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </Window>
 
         <Window title="Your pages" hex={hex} right={pages ? `${pages} ${pages === 1 ? 'page' : 'pages'}` : undefined}>
           {files.length > 0 ? (
@@ -221,7 +236,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
                 </span>
               }
               title={opened ? 'Nothing uploaded yet' : `Opens ${shortDate(task.opensOn)}`}
-              sub={opened ? 'Write it on paper, then photograph each page or send one PDF.' : undefined}
+              sub={opened ? 'Your pages will show here once you upload them.' : undefined}
             />
           )}
           {opened && !locked && (

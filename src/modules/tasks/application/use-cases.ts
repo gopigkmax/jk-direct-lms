@@ -11,6 +11,7 @@ import {
   daysBetween,
   defaultWeekTasks,
   isHandedIn,
+  isTaskForJoiner,
   markOf,
   normalizeRemark,
   normalizeTaskEdit,
@@ -124,14 +125,15 @@ export interface StudentBoardWeek {
 
 /**
  * A student's board: one entry per week (oldest first) with each task's progress and its circle
- * (tick / cross / open). Weeks that ended before the student joined are left out.
+ * (tick / cross / open). Weeks that ended before the student joined are left out, and so are tasks of
+ * the joining week that were already due before they arrived: a new student never starts on "missed".
  */
 export async function getStudentBoard(repo: TaskRepository, appUserId: string, today: string, joinedOn: string | null): Promise<StudentBoardWeek[]> {
   const joinedMonday = joinedOn ? weekStartOf(joinedOn) : null
   const weeks = (await ensureWeeks(repo, today)).filter((w) => w.published && (!joinedMonday || w.startsOn >= joinedMonday))
   const data = await loadData(repo, weeks.flatMap((w) => w.tasks.map((t) => t.id)), appUserId)
   return weeks.map((week) => {
-    const cards = week.tasks.map((task) => {
+    const cards = week.tasks.filter((task) => isTaskForJoiner(task, joinedOn)).map((task) => {
       const progress = progressOf(task, appUserId, data, today)
       return { task, progress, mark: markOf(progress.status) }
     })

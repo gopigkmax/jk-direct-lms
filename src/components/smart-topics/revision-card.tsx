@@ -89,7 +89,8 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
       <section className="rounded-2xl bg-white p-6 text-center ring-1 ring-[#E6E8F0]">
         <h2 className="text-xl font-extrabold">Revision done</h2>
         <p className="mt-1 text-sm text-[#5f6178]">
-          {got} of {questions.length} right. The ones you got right won&apos;t come back.
+          You got <b className="st-num text-[#14153b]">{got}</b> of <b className="st-num text-[#14153b]">{questions.length}</b> right.{' '}
+          {got === questions.length ? 'They won’t come back.' : 'The ones you got right won’t come back; the rest will.'}
         </p>
         <button type="button" onClick={finish} disabled={saving} className="pill-btn pill-btn-yellow mt-4 disabled:opacity-60">
           {saving ? 'Saving…' : 'Finish'}

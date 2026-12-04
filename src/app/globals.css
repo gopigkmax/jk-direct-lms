@@ -365,8 +365,8 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   height: 2.75rem;
   padding: 0 1.4rem;
   border-radius: 0.75rem;
-  background: var(--st-gold);
-  color: var(--st-ink);
+  background: var(--st-gold, #f2b705);
+  color: var(--st-ink, #14153b);
   font-size: 0.95rem;
   font-weight: 700;
   transition: filter 0.15s;
@@ -634,4 +634,28 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
 }
 .dark .st-chip-gold {
   color: #f5c842;
+}
+
+/* ─── Smart Topics welcome tour (src/components/smart-topics/welcome-tour.tsx) ──
+ * The study buddy bobs, blinks, waves and "talks" while its line types out; each
+ * slide's picture rises in; the story bars along the top fill as slides play. */
+.tour-buddy { animation: tour-bob 2.6s ease-in-out infinite; transform-origin: 50% 100%; }
+.tour-blink { animation: tour-blink 4.2s infinite; transform-origin: center; transform-box: fill-box; }
+.tour-wave { animation: tour-wave 1.4s ease-in-out infinite; transform-origin: 8% 92%; transform-box: fill-box; }
+.tour-talk { animation: tour-talk 0.32s steps(2, jump-none) infinite; transform-origin: center; transform-box: fill-box; }
+.tour-in { animation: tour-in 0.55s cubic-bezier(0.22, 1, 0.36, 1) both; animation-delay: calc(var(--d, 0) * 110ms); }
+.tour-float { animation: tour-float 3.2s ease-in-out infinite; animation-delay: calc(var(--d, 0) * 300ms); }
+.tour-bar > span { animation: tour-bar var(--tour-ms, 6000ms) linear both; }
+.tour-bar[data-paused='true'] > span { animation-play-state: paused; }
+.tour-caret::after { content: '▍'; margin-left: 1px; color: #5b6bc0; animation: tour-caret 0.9s steps(1) infinite; }
+@keyframes tour-bob { 0%, 100% { transform: translateY(0) rotate(-1deg); } 50% { transform: translateY(-6px) rotate(1.5deg); } }
+@keyframes tour-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
+@keyframes tour-wave { 0%, 100% { transform: rotate(0deg); } 25% { transform: rotate(-22deg); } 75% { transform: rotate(10deg); } }
+@keyframes tour-talk { 0% { transform: scaleY(0.35); } 100% { transform: scaleY(1); } }
+@keyframes tour-in { from { opacity: 0; transform: translateY(14px) scale(0.97); } to { opacity: 1; transform: none; } }
+@keyframes tour-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-5px); } }
+@keyframes tour-bar { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes tour-caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .tour-buddy, .tour-blink, .tour-wave, .tour-talk, .tour-in, .tour-float, .tour-caret::after { animation: none; }
 }

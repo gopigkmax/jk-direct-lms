@@ -12,6 +12,8 @@ import {
   medalFor,
   notesOpen,
   passMark,
+  racesForSpeed,
+  RIGHT_POINTS,
   speedBonusForRank,
   speedBonuses,
   speedKey,
@@ -41,8 +43,9 @@ describe('gamification', () => {
     expect(streakOf([], '2026-11-22')).toBe(0)
   })
 
-  it('gives medals and a speed bonus only to the three quickest', () => {
-    expect([1, 2, 3, 4, 5].map(speedBonusForRank)).toEqual([10, 7, 5, 0, 0])
+  it('gives medals and a speed bonus only to the three quickest, never more than one right answer', () => {
+    expect([1, 2, 3, 4, 5].map(speedBonusForRank)).toEqual([3, 2, 1, 0, 0])
+    expect(speedBonusForRank(1)).toBeLessThanOrEqual(RIGHT_POINTS)
     expect([1, 2, 3, 4].map(medalForRank)).toEqual(['gold', 'silver', 'bronze', null])
     expect(speedBonusForRank(null)).toBe(0)
     expect(medalForRank(null)).toBeNull()
@@ -72,7 +75,20 @@ describe('gamification', () => {
     expect(ranks.get(speedKey(1, 'a'))).toBe(3)
     expect(ranks.has(speedKey(1, 'd'))).toBe(false)
     expect(ranks.get(speedKey(2, 'a'))).toBe(1) // alone on day 2
-    expect(speedBonuses(times).get(speedKey(1, 'a'))).toBe(5)
+    expect(speedBonuses(times).get(speedKey(1, 'a'))).toBe(1)
+  })
+
+  it('races only full scores for the speed medals', () => {
+    expect(racesForSpeed({ score: 5, total: 5 })).toBe(true)
+    expect(racesForSpeed({ score: 4, total: 5 })).toBe(false)
+    expect(racesForSpeed({ score: 0, total: 0 })).toBe(false)
+    expect(racesForSpeed({})).toBe(true) // no score known: the time counts as before
+    const ranks = dayRanks([
+      { appUserId: 'rusher', dayNumber: 1, studySeconds: 60, score: 3, total: 5 },
+      { appUserId: 'reader', dayNumber: 1, studySeconds: 600, score: 5, total: 5 },
+    ])
+    expect(ranks.has(speedKey(1, 'rusher'))).toBe(false)
+    expect(ranks.get(speedKey(1, 'reader'))).toBe(1)
   })
 
   it('trusts only sane active times, and limits what a heartbeat can add', () => {

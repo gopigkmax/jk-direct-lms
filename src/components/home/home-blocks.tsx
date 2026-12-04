@@ -152,7 +152,8 @@ export function Hero({
           {actions && <div className="mt-5 flex flex-wrap gap-2">{actions}</div>}
         </div>
         {ring && (
-          <div className="relative hidden shrink-0 sm:block">
+          // Hidden where the main column is narrow (beside the side column on a small laptop), so the title keeps its room.
+          <div className="relative hidden shrink-0 sm:block lg:hidden xl:block">
             <TaskArt kind="vocabulary" className="absolute -top-3 -left-9 size-12 -rotate-12 drop-shadow-[0_6px_8px_rgba(0,0,0,0.3)]" />
             <TaskArt kind="current_affairs" className="absolute -right-5 -bottom-3 size-12 rotate-12 drop-shadow-[0_6px_8px_rgba(0,0,0,0.3)]" />
             <span className="block rounded-full bg-white/[0.08] p-2.5 ring-1 ring-white/15">
@@ -174,7 +175,7 @@ export function HeroAction({ href, children, primary = false }: { href: string; 
     <Link
       href={href}
       className={cn(
-        'inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold transition',
+        'inline-flex h-10 items-center justify-center gap-2 rounded-full px-5 text-sm font-bold whitespace-nowrap transition',
         primary ? 'bg-[#f2b705] text-[#14153b] hover:brightness-105' : 'bg-white/10 text-white ring-1 ring-white/25 hover:bg-white/15',
       )}
     >

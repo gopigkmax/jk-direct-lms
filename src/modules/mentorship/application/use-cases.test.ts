@@ -379,7 +379,7 @@ describe('speed against the batch', () => {
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s of reading, then the student wandered off for hours
     const r = await takeQuiz(repo, 5)
-    expect(r).toMatchObject({ justPassed: true, studySeconds: 60, fastestRank: 1, speedBonus: 10, medal: 'gold', pointsEarned: 10 + 15 + 10 })
+    expect(r).toMatchObject({ justPassed: true, studySeconds: 60, fastestRank: 1, speedBonus: 3, medal: 'gold', pointsEarned: 10 + 15 + 3 })
   })
 
   it('ranks you against the others: earlier finishers get the bigger bonus', async () => {
@@ -389,8 +389,15 @@ describe('speed against the batch', () => {
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s: between Rahul (40) and Seena (70)
+    const r = await takeQuiz(repo, 5)
+    expect(r).toMatchObject({ fastestRank: 2, speedBonus: 2, medal: 'silver', pointsEarned: 10 + 15 + 2 })
+  })
+
+  it('keeps a pass with a wrong answer out of the speed race', async () => {
+    const { repo } = await enrolled()
+    await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
     const r = await takeQuiz(repo, 4)
-    expect(r).toMatchObject({ fastestRank: 2, speedBonus: 7, medal: 'silver', pointsEarned: 10 + 12 - 1 + 7 })
+    expect(r).toMatchObject({ justPassed: true, fastestRank: null, speedBonus: 0, medal: null, pointsEarned: 10 + 12 - 1 })
   })
 
   it('gives no speed bonus when no reading time was counted', async () => {
@@ -407,10 +414,10 @@ describe('speed against the batch', () => {
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s: slower than Rahul
     await takeQuiz(repo, 5)
     const j = await getJourney(repo, 'u1', '2026-11-24')
-    // Rahul: 10 + 15 + 10 (gold) = 35. You: 10 + 15 + 7 (silver) = 32.
-    expect(j?.ranking.top.map((r) => [r.name, r.points])).toEqual([['Rahul', 35], ['Anu', 32]])
+    // Rahul: 10 + 15 + 3 (gold) = 28. You: 10 + 15 + 2 (silver) = 27.
+    expect(j?.ranking.top.map((r) => [r.name, r.points])).toEqual([['Rahul', 28], ['Anu', 27]])
     expect(j?.ranking.mine).toMatchObject({ rank: 2 })
-    expect(j?.ranking.rival).toEqual({ name: 'Rahul', gap: 4 })
+    expect(j?.ranking.rival).toEqual({ name: 'Rahul', gap: 2 })
   })
 
   it('counts shared notes toward the programme points and the level, once per day', async () => {

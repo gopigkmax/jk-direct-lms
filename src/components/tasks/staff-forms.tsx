@@ -87,8 +87,15 @@ export function TaskSettingsForm({
         )}
       </div>
       <label className="block space-y-1">
-        <span className={label}>{isExam ? 'Portions covered' : 'Note for students'}</span>
-        <textarea value={v.note} onChange={set('note')} rows={2} maxLength={2000} className={cn(field, 'h-auto py-2')} />
+        <span className={label}>{isExam ? 'Portions covered' : 'What to write (students see this first)'}</span>
+        <textarea
+          value={v.note}
+          onChange={set('note')}
+          rows={3}
+          maxLength={2000}
+          placeholder={isExam ? undefined : 'e.g. 50 questions on this week’s Kerala news, with answers. Left empty, students see the standard brief.'}
+          className={cn(field, 'h-auto py-2')}
+        />
       </label>
       <ErrorLine error={error} />
       <div className="flex items-center gap-3">

@@ -2,7 +2,7 @@ import { NextResponse } from 'next/server'
 import { requirePermission, sessionCan } from '@/modules/access/session'
 import { jsonError } from '@/modules/shared/api'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { fetchObjectBytes, renderPage } from '@/modules/mentorship/infrastructure/notes-files'
+import { renderStoredPage } from '@/modules/mentorship/infrastructure/notes-files'
 import { authoriseFile } from '@/modules/mentorship/application/use-cases'
 import { MentorshipNotFoundError } from '@/modules/mentorship/domain/programme'
 import { todayInAppZone } from '@/modules/mentorship/domain/schedule'
@@ -21,11 +21,11 @@ export async function GET(_req: Request, ctx: { params: Promise<{ id: string; n:
       { appUserId: session.user?.id ?? null, canManage: sessionCan(session, 'smart-topic:manage') },
       todayInAppZone(),
     )
-    const bytes = await fetchObjectBytes(file.storageKey)
-    const jpeg = bytes ? await renderPage(bytes, file.contentType, file.filename, Number(n)) : null
+    const jpeg = await renderStoredPage(file, Number(n))
     if (!jpeg) throw new MentorshipNotFoundError('page')
+    // A file's pages never change (a new upload is a new file id), so the browser may keep them for a day.
     return new NextResponse(new Uint8Array(jpeg), {
-      headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=600', 'content-disposition': 'inline' },
+      headers: { 'content-type': 'image/jpeg', 'cache-control': 'private, max-age=86400, immutable', 'content-disposition': 'inline' },
     })
   } catch (err) {
     return jsonError(err)

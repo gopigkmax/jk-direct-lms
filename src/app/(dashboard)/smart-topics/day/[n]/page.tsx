@@ -91,6 +91,7 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           isRead={view.isRead}
           checkPassed={Boolean(view.check?.passed)}
           backHref={backHref}
+          after={{ nextHref: next ? `/smart-topics/day/${next}` : null, nextOpens: hasNext && !next ? formatDate(addDays(view.date, 1)) : null }}
           fastest={view.fastest}
           factsAcknowledged={view.factsAcknowledged}
           saved={view.check?.passed ? { score: view.check.score, total: view.check.total, points: view.pointsEarned, medal: view.medal } : null}
