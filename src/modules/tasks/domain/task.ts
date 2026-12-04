@@ -206,6 +206,29 @@ export function normalizeTaskEdit(
 
 // ── where a student stands ───────────────────────────────────────────────────
 
+/**
+ * Does this task count for someone who joined on `joinedOn`? A task already due before they arrived was
+ * never theirs to do: it must not show as missed on their first day. Unknown join date: every task counts.
+ */
+export function isTaskForJoiner(task: Pick<WeeklyTaskEntity, 'dueOn'>, joinedOn: string | null): boolean {
+  return !joinedOn || daysBetween(joinedOn, task.dueOn) >= 0
+}
+
+/** What the student is asked to write, when the teacher left no note: the standard brief for the kind. */
+export function defaultTaskBrief(task: Pick<WeeklyTaskEntity, 'kind' | 'target'>): string {
+  const n = task.target
+  switch (task.kind) {
+    case 'current_affairs':
+      return `Write ${n ?? 'about 50'} current-affairs questions with their answers, from this week's news. The Current affairs feed on Home is a good place to find them.`
+    case 'maths':
+      return `Solve ${n ?? 'about 30'} maths questions from this week's class, and show the working for each one.`
+    case 'vocabulary':
+      return `Write this week's English and Malayalam vocabulary: words, idioms, synonyms and antonyms, each with its meaning.${n ? ` Aim for ${n}.` : ' As many as you can.'}`
+    case 'exam':
+      return 'A timed multiple-choice exam on the portions covered in class this week. You get one attempt.'
+  }
+}
+
 export type TaskStatus =
   | 'upcoming' // not open yet
   | 'open' // do it now

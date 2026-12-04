@@ -31,11 +31,12 @@ export function streakOf(passedDates: readonly string[], today: string): number 
 // ── points ──────────────────────────────────────────────────────────────────
 
 /**
- * Speed medals: the three students who SAVED a day in the least time (active time from opening the notes
- * to passing the quick check; it stops whenever the screen is not in front) get gold, silver and bronze,
- * worth these bonus points. Nobody else gets a speed bonus.
+ * Speed medals: among the students who saved a day with EVERY answer right, the three who did it in the
+ * least time (active time from opening the notes to passing the quick check; it stops whenever the screen
+ * is not in front) get gold, silver and bronze, worth these bonus points. Nobody else gets a speed bonus.
+ * The bonus is never worth more than one right answer, so reading carefully always beats rushing.
  */
-export const SPEED_BONUS_BY_RANK = [10, 7, 5] as const
+export const SPEED_BONUS_BY_RANK = [3, 2, 1] as const
 export type Medal = 'gold' | 'silver' | 'bronze'
 const MEDALS: readonly Medal[] = ['gold', 'silver', 'bronze']
 
@@ -95,6 +96,14 @@ export interface DayTime {
   dayNumber: number
   /** Active reading seconds to the first pass (null if never timed). */
   studySeconds: number | null
+  /** The score that saved the day. Only a full score races for the speed medals; left out, the time counts. */
+  score?: number
+  total?: number
+}
+
+/** May this pass race for a speed medal? Only a day saved with every answer right. */
+export function racesForSpeed(t: { score?: number; total?: number }): boolean {
+  return t.score === undefined || t.total === undefined || (t.total > 0 && t.score >= t.total)
 }
 
 const key = (dayNumber: number, appUserId: string) => `${dayNumber}:${appUserId}`
@@ -104,7 +113,7 @@ export function dayRanks(times: readonly DayTime[]): Map<string, number> {
   const ranks = new Map<string, number>()
   const byDay = new Map<number, DayTime[]>()
   for (const t of times) {
-    if (t.studySeconds === null) continue
+    if (t.studySeconds === null || !racesForSpeed(t)) continue
     byDay.set(t.dayNumber, [...(byDay.get(t.dayNumber) ?? []), t])
   }
   for (const [day, list] of byDay) {

@@ -138,7 +138,8 @@ export default async function HomePage() {
             empty="PSC news will appear here as Kerala PSC publishes it."
           />
           <div className={cn('order-4 min-w-0', reset)}>{board.tasks}</div>
-          <section className={cn('order-5 min-w-0', reset)}>
+          {/* An enrolled student: today's topic comes first, right under the greeting. */}
+          <section className={cn('min-w-0', board.studyFirst ? 'order-0 lg:-order-1' : cn('order-5', reset))}>
             <SectionHead title="Smart Topics">
               <MoreLink href="/smart-topics">Open Smart Topics</MoreLink>
             </SectionHead>
@@ -187,6 +188,8 @@ interface Board {
   chart: ChartSeries[]
   /** This week's tasks section. */
   tasks: React.ReactNode
+  /** A student with a programme under way: Smart Topics leads the page. */
+  studyFirst?: boolean
 }
 
 /** The week's task cards: one swipeable row on phones (instead of a tall 2×2 block), four across from md. */
@@ -326,7 +329,7 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
     </section>
   )
 
-  return { hero, figures, chartTitle: 'Your statistics', chart, tasks }
+  return { hero, figures, chartTitle: 'Your statistics', chart, tasks, studyFirst: Boolean(started) }
 }
 
 function analysisOf(j: Journey): Analysis {

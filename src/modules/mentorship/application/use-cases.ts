@@ -25,6 +25,7 @@ import {
   notesOpen,
   passMark,
   speedBonuses,
+  racesForSpeed,
   speedBonusForRank,
   speedKey,
   streakOf,
@@ -485,8 +486,9 @@ type UploadRow = Awaited<ReturnType<ProgrammeRepository['listUploadsForProgramme
 
 /** Everyone's standing from the programme's passes and uploads. Speed medals are re-judged across the whole batch. */
 export function standingsFrom(passes: readonly PassRow[], uploads: readonly UploadRow[], today: string): Map<string, Standing> {
-  const ranks = dayRanks(passes.map((p) => ({ appUserId: p.appUserId, dayNumber: p.dayNumber, studySeconds: p.studySeconds })))
-  const bonuses = speedBonuses(passes.map((p) => ({ appUserId: p.appUserId, dayNumber: p.dayNumber, studySeconds: p.studySeconds })))
+  const times = passes.map((p) => ({ appUserId: p.appUserId, dayNumber: p.dayNumber, studySeconds: p.studySeconds, score: p.score, total: p.total }))
+  const ranks = dayRanks(times)
+  const bonuses = speedBonuses(times)
   const rows = new Map<string, { name: string; passes: { passedOn: string | null; score: number; total: number; speedBonus: number }[]; uploads: number; medals: Record<Medal, number> }>()
   const entry = (id: string, name: string) => {
     const e = rows.get(id) ?? { name, passes: [], uploads: 0, medals: { gold: 0, silver: 0, bronze: 0 } }
@@ -683,7 +685,7 @@ export async function getDayView(repo: ProgrammeRepository, appUserId: string, d
   const fastest = await fastestFor(repo, enrolment.programmeId, dayNumber, appUserId, today)
   const quizSize = quizSizeFor(questions.length)
   // My speed rank on this day among everyone who has saved it so far, and what the day earned me.
-  const rank = dayRanks(passes.filter((p) => p.dayNumber === dayNumber).map((p) => ({ appUserId: p.appUserId, dayNumber, studySeconds: p.studySeconds }))).get(speedKey(dayNumber, appUserId)) ?? null
+  const rank = dayRanks(passes.filter((p) => p.dayNumber === dayNumber).map((p) => ({ appUserId: p.appUserId, dayNumber, studySeconds: p.studySeconds, score: p.score, total: p.total }))).get(speedKey(dayNumber, appUserId)) ?? null
   const pointsEarned = check?.passed ? dayPoints(check.score, check.total - check.score, speedBonusForRank(rank)) : null
   return {
     programmeId: enrolment.programmeId,
@@ -900,7 +902,7 @@ export async function submitDayCheck(
   if (passedNow) await repo.markRead(enrolment.id, dayNumber)
   const checks = await repo.listDayChecks(enrolment.id)
   let fastestRank: number | null = null
-  if (justPassed && studySeconds !== null) {
+  if (justPassed && studySeconds !== null && racesForSpeed({ score: marks.correct, total: marks.total })) {
     const board = await repo.listFastest(enrolment.programmeId, dayNumber, 100)
     const mine = board.find((b) => b.appUserId === appUserId)
     // Ties share a rank: the rank is one more than the number of strictly quicker students.

@@ -18,6 +18,8 @@ import { Fold } from './fold'
 import { analyse } from '@/modules/mentorship/domain/analysis'
 
 const WEEKLY_GOAL = 5
+/** Ranks show once this many students are on the board. */
+const MIN_RANKED = 3
 /** Gold, silver, bronze — a thin ring round the top three initials, nothing louder. */
 const PLACE_RING = ['ring-[#f2b705]', 'ring-[#aeb3c2]', 'ring-[#c98b5a]'] as const
 
@@ -221,7 +223,9 @@ export function HomeBoard({
       })
   const cls = director && studentAnalyses ? classSummary(studentAnalyses) : null
   const slowest = Math.max(1, ...(speedRun?.top.map((r) => r.seconds) ?? [1]))
-  const ranked = mine && mine.points > 0
+  // A rank means something only against a few classmates: #1 of one is not a win.
+  const fewYet = ranking.total < MIN_RANKED
+  const ranked = mine && mine.points > 0 && !fewYet
   const todayDate = dateOfDay(startsOn, Math.max(1, currentDay))
   const dateFmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { ...o, timeZone: 'UTC' }).format(new Date(`${todayDate}T00:00:00Z`))
   const dateBits = { month: dateFmt({ month: 'short' }), day: dateFmt({ day: 'numeric' }), weekday: dateFmt({ weekday: 'long' }) }
@@ -328,7 +332,7 @@ export function HomeBoard({
                 </div>
               </div>
               {/* stacked books */}
-              <div aria-hidden className="relative hidden h-28 w-36 shrink-0 sm:block">
+              <div aria-hidden className="relative hidden h-28 w-36 shrink-0 sm:block lg:hidden xl:block">
                 <span className="absolute bottom-1 left-2 h-5 w-28 -skew-x-12 rounded-md bg-[#5B6BC0]" />
                 <span className="absolute bottom-7 left-4 h-5 w-24 -skew-x-12 rounded-md bg-[#E88A9A]" />
                 <span className="absolute bottom-[3.25rem] left-1 h-5 w-[6.5rem] -skew-x-12 rounded-md bg-[#f2b705]" />
@@ -348,7 +352,7 @@ export function HomeBoard({
             {!director && (
               <div className="mt-4 grid grid-cols-3 divide-x divide-[#EEF0F5] border-t border-[#EEF0F5] pt-4">
                 <HeroStat label="In a row" value={streak} sub={streak === 1 ? 'day' : 'days'} />
-                <HeroStat href="#rank" label="Rank" value={ranked ? `#${mine.rank}` : '–'} sub={ranked ? `${mine.points} points` : 'finish a day'} />
+                <HeroStat href="#rank" label="Rank" value={ranked ? `#${mine.rank}` : '–'} sub={mine && mine.points > 0 ? `${mine.points} points` : 'finish a day'} />
                 <HeroStat
                   href={lastTaken ? `${links.examBase}/${lastTaken.examId}` : undefined}
                   label="Last exam"
@@ -396,7 +400,7 @@ export function HomeBoard({
               id="rank"
               title="Leaderboard"
               aside={`Whole programme · ${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`}
-              footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : undefined}
+              footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : fewYet && mine && mine.points > 0 ? `Ranks show once ${MIN_RANKED} classmates have points` : undefined}
             >
               {leaders.length === 0 ? (
                 <p className="py-4 text-center text-sm text-[#5f6178]">Finish a day to appear here.</p>
@@ -416,7 +420,10 @@ export function HomeBoard({
               <h2 className="mb-2.5 text-lg font-extrabold">This week</h2>
               <div className="grid gap-2 sm:grid-cols-3">
                 <Goal href="#plan" title={`Finish ${WEEKLY_GOAL} days`} detail={`${Math.min(weekDone, WEEKLY_GOAL)} / ${WEEKLY_GOAL}`} value={weekDone} max={WEEKLY_GOAL} done={weekDone >= WEEKLY_GOAL} />
-                {revisionCount > 0 && <Goal href="#revise" title="Go over missed questions" detail={`${revisionCount} left`} value={0} max={revisionCount} />}
+                {/* Stays on the board once cleared, ticked, rather than vanishing. */}
+                {(revisionCount > 0 || readCount > 0) && (
+                  <Goal href={revisionCount > 0 ? '#revise' : '#plan'} title={revisionCount > 0 ? 'Go over missed questions' : 'Missed questions cleared'} detail={`${revisionCount} left`} value={revisionCount > 0 ? 0 : 1} max={1} done={revisionCount === 0} />
+                )}
                 {next && readiness.length > 0 && <Goal href="#plan" title={`Ready for the day ${next.slot.dayNumber} exam`} detail={`${readyDone} / ${readiness.length} days`} value={readyDone} max={readiness.length} done={readyDone === readiness.length} />}
               </div>
             </section>

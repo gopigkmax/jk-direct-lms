@@ -39,6 +39,7 @@ const RULES = `Output rules:
   - "also_accept": other common correct spellings or forms of the same answer (a Malayalam spelling, an old name, an abbreviation), or an empty list. Never a different fact.
   - "explanation": one sentence from the notes that confirms the answer.
   - The answer must NOT appear anywhere else in its own sentence. Each question tests a different fact. Do not reuse a key fact word for word as a question.
+  - If the notes have their own practice questions, MCQs or a "previous questions" section with the answers printed beside them, do NOT copy those questions: a student could just read the answer off that page. Test the same facts from the tables and text instead, in a sentence of your own that does not echo the printed question.
 - Language: write in English. Keep Malayalam only for names the notes give only in Malayalam.
 - Use ONLY what the notes say. Never invent or "correct" a fact, date or name from your own knowledge. If a page is unreadable, skip it. If nothing can be read, return empty lists and null titles.`
 
@@ -52,6 +53,7 @@ Read every page of the notes again, then check the draft item by item:
 - Every question's answer must be exactly what the notes say fills that gap, and the sentence must allow only that one answer. Fix the sentence or the answer, or replace the question with a better one from the notes.
 - Every gap must hide a FACT (name, year, number, place, award, office, book, scheme, subject term), never an ordinary verb, adjective or small word. Rewrite any question whose gap is an ordinary word so it blanks the key fact of that sentence instead.
 - Make sure there are exactly ${KEY_FACTS_PER_DAY} key facts and ${QUESTIONS_PER_DAY} questions, each on a different point.
+- Replace any question that copies a practice question printed in the notes with its answer, with a fresh sentence on another point.
 Return the corrected content in full (the same shape as the draft).
 ${RULES}`
 

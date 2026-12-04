@@ -1,12 +1,54 @@
 'use client'
 
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Loader2 } from 'lucide-react'
+import { createPortal } from 'react-dom'
+import { ArrowRight, ChevronLeft, ChevronRight, Expand, Loader2, Minus, Plus, X } from 'lucide-react'
+import { cn } from '@/lib/utils'
 
 export interface ViewerFile {
   id: string
   filename: string
   pageCount: number
+}
+
+/** The step the reader leads to once every page is read ("Key facts", "Quick check" …). */
+export interface ReaderFinish {
+  label: string
+  onClick: () => void
+  busy?: boolean
+}
+
+/** "Notes 01 - Ministry-o6591580.pdf" → "Notes 01 - Ministry": no extension, no upload code on the end. */
+export function readableName(filename: string): string {
+  const name = filename.replace(/\.[a-z0-9]{2,5}$/i, '').replace(/[-_ ](?=[a-z0-9]*\d)[a-z0-9]{6,12}$/i, '').trim()
+  return name || filename
+}
+
+/** Seconds a page must be on screen before it counts as read: tapping straight through reads nothing. */
+export const PAGE_READ_SECONDS = 3
+const MIN_ZOOM = 1
+const MAX_ZOOM = 3
+
+const pageSrc = (fileId: string, p: number) => `/api/smart-topics/files/${fileId}/pages/${p}`
+
+// ── page images, fetched once per visit and shared by every view of the page ──
+
+const bitmaps = new Map<string, Promise<ImageBitmap>>()
+
+function loadBitmap(src: string): Promise<ImageBitmap> {
+  let hit = bitmaps.get(src)
+  if (!hit) {
+    hit = fetch(src, { credentials: 'same-origin' })
+      .then((res) => {
+        if (!res.ok) throw new Error('bad status')
+        return res.blob()
+      })
+      .then((blob) => createImageBitmap(blob))
+    // A failed page may be tried again later.
+    hit.catch(() => bitmaps.delete(src))
+    bitmaps.set(src, hit)
+  }
+  return hit
 }
 
 /** Stamp the student's name across the page, tiled and slanted, so a shared screenshot is theirs. */
@@ -30,138 +72,397 @@ function stampName(ctx: CanvasRenderingContext2D, w: number, h: number, name: st
   ctx.restore()
 }
 
-function PageCanvas({ src, name, label, onSeen }: { src: string; name: string; label: string; onSeen: () => void }) {
-  const wrap = useRef<HTMLDivElement>(null)
+/** One page drawn on a canvas with the name over it. `zoom` widens it inside its scrolling frame. */
+function PageCanvas({ src, name, label, zoom, onReady }: { src: string; name: string; label: string; zoom: number; onReady?: () => void }) {
   const canvas = useRef<HTMLCanvasElement>(null)
-  const [state, setState] = useState<'idle' | 'loading' | 'ready' | 'error'>('idle')
-  const started = useRef(false)
+  const [loaded, setLoaded] = useState<{ src: string; state: 'ready' | 'error' } | null>(null)
+  const state = loaded?.src === src ? loaded.state : 'loading'
+  const ready = useRef(onReady)
+  useEffect(() => {
+    ready.current = onReady
+  }, [onReady])
 
   useEffect(() => {
-    const el = wrap.current
-    if (!el) return
-    const io = new IntersectionObserver(
-      (entries) => {
-        for (const e of entries) {
-          if (e.isIntersecting && !started.current) {
-            started.current = true
-            setState('loading')
-            void load()
-          }
-          if (e.isIntersecting && e.intersectionRatio > 0.25) onSeen()
-        }
-      },
-      { rootMargin: '600px 0px', threshold: [0, 0.25] },
-    )
-    io.observe(el)
-    return () => io.disconnect()
-
-    async function load() {
-      try {
-        const res = await fetch(src, { credentials: 'same-origin' })
-        if (!res.ok) throw new Error('bad status')
-        const bitmap = await createImageBitmap(await res.blob())
+    let live = true
+    loadBitmap(src)
+      .then((bitmap) => {
         const c = canvas.current
-        if (!c) return
+        if (!live || !c) return
         c.width = bitmap.width
         c.height = bitmap.height
         const ctx = c.getContext('2d')
         if (!ctx) throw new Error('no canvas')
         ctx.drawImage(bitmap, 0, 0)
         stampName(ctx, c.width, c.height, name)
-        setState('ready')
-      } catch {
-        setState('error')
-      }
+        setLoaded({ src, state: 'ready' })
+        ready.current?.()
+      })
+      .catch(() => live && setLoaded({ src, state: 'error' }))
+    return () => {
+      live = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [src, name])
 
   return (
-    <div ref={wrap} className="relative min-h-72 overflow-hidden rounded-xl border-[1.5px] border-[#14153b]/20 bg-white">
-      <canvas ref={canvas} role="img" aria-label={label} className={state === 'ready' ? 'block h-auto w-full' : 'hidden'} />
+    <>
+      <canvas ref={canvas} role="img" aria-label={label} style={{ width: `${zoom * 100}%` }} className={cn('mx-auto block h-auto max-w-none', state !== 'ready' && 'hidden')} />
       {state !== 'ready' && (
-        <div className="flex min-h-72 items-center justify-center text-sm text-muted-foreground">
-          {state === 'error' ? 'This page could not be loaded.' : <Loader2 className="size-5 animate-spin" aria-label="Loading page" />}
+        <div className="flex aspect-[1/1.3] w-full flex-col items-center justify-center gap-2 text-sm text-[#5f6178]">
+          {state === 'error' ? (
+            'This page could not be loaded.'
+          ) : (
+            <>
+              <Loader2 className="size-6 animate-spin text-[#5B6BC0]" aria-hidden />
+              <span>Opening the page…</span>
+            </>
+          )}
         </div>
+      )}
+    </>
+  )
+}
+
+/**
+ * The scrolling frame a page sits in. Pinch (two fingers) or double-tap to zoom, drag to move around a
+ * zoomed page, swipe left/right on an un-zoomed page to turn it. A single tap can open the full-screen view.
+ */
+function ZoomFrame({
+  zoom,
+  setZoom,
+  onSwipe,
+  onTap,
+  className,
+  frameRef,
+  children,
+}: {
+  frameRef?: React.RefObject<HTMLDivElement | null>
+  zoom: number
+  setZoom: (z: number) => void
+  onSwipe: (dir: 1 | -1) => void
+  onTap?: () => void
+  className?: string
+  children: React.ReactNode
+}) {
+  const gesture = useRef<{ x: number; y: number; t: number; pinch: number | null; zoom: number; moved: boolean } | null>(null)
+  const lastTap = useRef(0)
+
+  const dist = (t: React.TouchList) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY)
+
+  return (
+    <div
+      ref={frameRef}
+      // Contain the scroll only while zoomed in: at 100% the wheel and the finger must carry on to the page.
+      className={cn('overflow-auto [touch-action:pan-x_pan-y]', zoom > 1 && 'overscroll-contain', className)}
+      onTouchStart={(e) => {
+        const t = e.touches
+        gesture.current = { x: t[0].clientX, y: t[0].clientY, t: Date.now(), pinch: t.length === 2 ? dist(t) : null, zoom, moved: false }
+      }}
+      onTouchMove={(e) => {
+        const g = gesture.current
+        if (!g) return
+        if (e.touches.length === 2) {
+          if (g.pinch === null) g.pinch = dist(e.touches)
+          g.moved = true
+          setZoom(Math.min(MAX_ZOOM, Math.max(MIN_ZOOM, g.zoom * (dist(e.touches) / g.pinch))))
+        } else if (Math.hypot(e.touches[0].clientX - g.x, e.touches[0].clientY - g.y) > 10) g.moved = true
+      }}
+      onTouchEnd={(e) => {
+        const g = gesture.current
+        if (!g || e.touches.length > 0) return
+        gesture.current = null
+        if (g.pinch !== null) return
+        const dx = e.changedTouches[0].clientX - g.x
+        const dy = e.changedTouches[0].clientY - g.y
+        if (zoom <= 1.05 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) return onSwipe(dx < 0 ? 1 : -1)
+        if (g.moved || Date.now() - g.t > 300) return
+        const now = Date.now()
+        if (now - lastTap.current < 320) {
+          lastTap.current = 0
+          setZoom(zoom > 1.05 ? 1 : 2)
+          return
+        }
+        lastTap.current = now
+        if (onTap) window.setTimeout(() => lastTap.current === now && onTap(), 330)
+      }}
+      onDoubleClick={() => setZoom(zoom > 1.05 ? 1 : 2)}
+    >
+      {children}
+    </div>
+  )
+}
+
+function ZoomButtons({ zoom, setZoom, dark }: { zoom: number; setZoom: (z: number) => void; dark?: boolean }) {
+  const btn = cn('flex size-9 items-center justify-center rounded-full disabled:opacity-30', dark ? 'text-white hover:bg-white/10' : 'text-[#14153b] hover:bg-[#EEF0F8]')
+  return (
+    <div className={cn('flex items-center rounded-full p-0.5 shadow-sm', dark ? 'bg-white/10' : 'bg-white/95 ring-1 ring-[#E6E8F0] backdrop-blur')}>
+      <button type="button" className={btn} onClick={() => setZoom(Math.max(MIN_ZOOM, Math.round((zoom - 0.5) * 2) / 2))} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out">
+        <Minus className="size-4" aria-hidden />
+      </button>
+      <span className={cn('st-num w-10 text-center text-xs font-black', dark ? 'text-white' : 'text-[#14153b]')}>{Math.round(zoom * 100)}%</span>
+      <button type="button" className={btn} onClick={() => setZoom(Math.min(MAX_ZOOM, Math.round((zoom + 0.5) * 2) / 2))} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in">
+        <Plus className="size-4" aria-hidden />
+      </button>
+    </div>
+  )
+}
+
+/** Page dots: read pages filled, this page wide. */
+function PageDots({ total, index, seen, onGo, dark }: { total: number; index: number; seen: Set<number>; onGo: (i: number) => void; dark?: boolean }) {
+  if (total > 14) {
+    return (
+      <span className={cn('block h-1.5 w-full overflow-hidden rounded-full', dark ? 'bg-white/15' : 'bg-[#EEF0F5]')}>
+        <span className="block h-full rounded-full bg-[#5B6BC0] transition-all" style={{ width: `${(seen.size / total) * 100}%` }} />
+      </span>
+    )
+  }
+  return (
+    <span className="flex items-center justify-center gap-1">
+      {Array.from({ length: total }, (_, i) => (
+        <button key={i} type="button" onClick={() => onGo(i)} aria-label={`Page ${i + 1}${seen.has(i) ? ', read' : ''}`} className="flex h-6 items-center px-0.5">
+          <span
+            className={cn(
+              'block h-1.5 rounded-full transition-all',
+              i === index ? 'w-5 bg-[#f2b705]' : seen.has(i) ? 'w-1.5 bg-[#5B6BC0]' : dark ? 'w-1.5 bg-white/25' : 'w-1.5 bg-[#D5D9E8]',
+            )}
+          />
+        </button>
+      ))}
+    </span>
+  )
+}
+
+/** The bar under the page: back, where you are, and forward — the last page's forward is the next step. */
+function PageBar({
+  total,
+  index,
+  seen,
+  go,
+  finish,
+  unread,
+  dark,
+}: {
+  total: number
+  index: number
+  seen: Set<number>
+  go: (i: number) => void
+  finish?: ReaderFinish
+  unread: number
+  dark?: boolean
+}) {
+  const last = index === total - 1
+  const ready = unread === 0
+  const round = cn('flex size-12 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-30', dark ? 'bg-white/10 text-white' : 'bg-white text-[#14153b] ring-1 ring-[#E6E8F0]')
+  return (
+    <div className="flex items-center gap-2">
+      <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous page" className={round}>
+        <ChevronLeft className="size-5" aria-hidden />
+      </button>
+      <div className="min-w-0 flex-1 text-center">
+        <p className={cn('text-[13px] font-extrabold', dark ? 'text-white' : 'text-[#14153b]')}>
+          Page <span className="st-num">{index + 1}</span> of <span className="st-num">{total}</span>
+        </p>
+        <div className="mx-auto mt-1 max-w-[14rem]">
+          <PageDots total={total} index={index} seen={seen} onGo={go} dark={dark} />
+        </div>
+      </div>
+      {last && finish ? (
+        <button
+          type="button"
+          onClick={() => {
+            if (!ready) return go([...Array(total).keys()].find((i) => !seen.has(i)) ?? index)
+            finish.onClick()
+          }}
+          disabled={finish.busy}
+          className={cn('st-start !h-12 shrink-0 !rounded-full !px-4 !text-sm sm:!px-5', !ready && 'opacity-60')}
+        >
+          {finish.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+          {ready ? finish.label : `${unread} ${unread === 1 ? 'page' : 'pages'} to read`}
+          {ready && !finish.busy && <ArrowRight className="size-4" aria-hidden />}
+        </button>
+      ) : (
+        <button
+          type="button"
+          onClick={() => go(index + 1)}
+          disabled={last}
+          aria-label="Next page"
+          className={cn('flex h-12 shrink-0 items-center justify-center gap-1 rounded-full px-4 text-sm font-bold transition active:scale-95 disabled:opacity-30', 'bg-[#14153b] text-white')}
+        >
+          <span className="hidden sm:inline">Next</span>
+          <ChevronRight className="size-5" aria-hidden />
+        </button>
       )}
     </div>
   )
 }
 
 /**
- * View-only handwritten notes, ONE PAGE AT A TIME (no long scroll): arrows, the keyboard and a swipe move
- * between pages. There is no download button and no link to the file: each page is an image from a guarded
- * route, drawn on a canvas with the student's name tiled across it. Right-click, drag and print are off.
- * Reaching the last page is what unlocks the next step.
+ * View-only notes, ONE PAGE AT A TIME. The page fills the column; the bar with back, forward and the next
+ * step stays pinned at the bottom of the screen, so nobody scrolls down to turn a page, and turning one
+ * brings the new page in from its top. Pinch, double-tap or the zoom buttons make small print readable;
+ * "Full screen" gives a phone the whole screen for one page. A page counts as read after a few seconds on
+ * screen, and the next step opens once every page is read.
+ *
+ * There is no download button and no link to the file: each page is an image from a guarded route, drawn on
+ * a canvas with the student's name tiled across it. Right-click, drag and print are off.
  */
-export function NotesViewer({ files, name, onReachedEnd }: { files: ViewerFile[]; name: string; onReachedEnd: () => void }) {
+export function NotesViewer({
+  files,
+  name,
+  onReachedEnd,
+  onFirstReady,
+  finish,
+  docked = false,
+  alreadyRead = false,
+}: {
+  files: ViewerFile[]
+  name: string
+  onReachedEnd: () => void
+  /** The first page is on screen (the study clock waits for this). */
+  onFirstReady?: () => void
+  /** The next step, offered on the last page once every page is read. */
+  finish?: ReaderFinish
+  /** Pin the page bar to the bottom of the screen (the day page); otherwise it sits under the page. */
+  docked?: boolean
+  /** Every page counts as read from the start (a saved day, or the facts already done). */
+  alreadyRead?: boolean
+}) {
   const pages = files.flatMap((f) => Array.from({ length: f.pageCount }, (_, p) => ({ file: f, p })))
   const total = pages.length
   const [index, setIndex] = useState(0)
-  const seen = useRef(new Set<number>())
-  const touchStart = useRef<number | null>(null)
-  const [viewed, setViewed] = useState(0)
+  const [zoom, setZoom] = useState(1)
+  const [full, setFull] = useState(false)
+  const [seen, setSeen] = useState<Set<number>>(() => new Set(alreadyRead ? Array.from({ length: total }, (_, i) => i) : []))
+  const [readyAt, setReadyAt] = useState<number | null>(null)
+  const top = useRef<HTMLDivElement>(null)
+  const frame = useRef<HTMLDivElement>(null)
+  const firstReady = useRef(false)
+  const ended = useRef(false)
 
-  const go = useCallback((to: number) => setIndex((i) => Math.min(total - 1, Math.max(0, typeof to === 'number' ? to : i))), [total])
+  const go = useCallback(
+    (to: number) => {
+      const next = Math.min(total - 1, Math.max(0, to))
+      if (next === index) return
+      setIndex(next)
+      setReadyAt(null)
+      // Start the new page at its top-left, and bring the reader's top into view.
+      frame.current?.scrollTo({ top: 0, left: 0 })
+      if (!full && top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    },
+    [index, total, full],
+  )
 
-  function markSeen(i: number) {
-    if (seen.current.has(i)) return
-    seen.current.add(i)
-    setViewed(seen.current.size)
-    if (i === total - 1) onReachedEnd()
-  }
+  // A page counts as read once it has been on screen for a few seconds.
+  useEffect(() => {
+    if (readyAt === null || seen.has(index)) return
+    const id = window.setTimeout(() => setSeen((s) => new Set(s).add(index)), PAGE_READ_SECONDS * 1000)
+    return () => window.clearTimeout(id)
+  }, [readyAt, index, seen])
 
-  // Arrow keys turn the page; the next page is fetched ahead so turning feels instant.
+  useEffect(() => {
+    if (!ended.current && total > 0 && seen.size >= total) {
+      ended.current = true
+      onReachedEnd()
+    }
+  }, [seen, total, onReachedEnd])
+
+  // Arrow keys turn the page; Escape leaves full screen.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if ((e.target as HTMLElement | null)?.closest('input, textarea')) return
       if (e.key === 'ArrowRight') go(index + 1)
       if (e.key === 'ArrowLeft') go(index - 1)
+      if (e.key === 'Escape') setFull(false)
     }
     window.addEventListener('keydown', onKey)
-    const next = pages[index + 1]
-    if (next) void fetch(`/api/smart-topics/files/${next.file.id}/pages/${next.p}`, { credentials: 'same-origin' }).catch(() => {})
     return () => window.removeEventListener('keydown', onKey)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index, go])
+
+  // Full screen owns the screen: no page scrolling behind it.
+  useEffect(() => {
+    if (!full) return
+    const prev = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    return () => {
+      document.body.style.overflow = prev
+    }
+  }, [full])
+
+  const onPageReady = useCallback(() => {
+    setReadyAt(Date.now())
+    if (!firstReady.current) {
+      firstReady.current = true
+      onFirstReady?.()
+      // Fetch the rest now, two at a time, so turning a page is instant.
+      const rest = pages.slice(1).map(({ file, p }) => pageSrc(file.id, p))
+      const pull = async () => {
+        for (let src = rest.shift(); src; src = rest.shift()) await loadBitmap(src).catch(() => {})
+      }
+      void pull()
+      void pull()
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [onFirstReady])
 
   const current = pages[index]
   if (!current) return null
+  const src = pageSrc(current.file.id, current.p)
+  const label = `${current.file.filename}, page ${current.p + 1}`
+  const unread = total - seen.size
+  const guard = {
+    onContextMenu: (e: React.MouseEvent) => e.preventDefault(),
+    onDragStart: (e: React.DragEvent) => e.preventDefault(),
+  }
+
+  const bar = <PageBar total={total} index={index} seen={seen} go={go} finish={finish} unread={unread} />
+
   return (
-    <div
-      className="notes-viewer select-none print:hidden [-webkit-touch-callout:none]"
-      onContextMenu={(e) => e.preventDefault()}
-      onDragStart={(e) => e.preventDefault()}
-      onTouchStart={(e) => (touchStart.current = e.touches[0].clientX)}
-      onTouchEnd={(e) => {
-        if (touchStart.current === null) return
-        const dx = e.changedTouches[0].clientX - touchStart.current
-        touchStart.current = null
-        if (Math.abs(dx) > 60) go(dx < 0 ? index + 1 : index - 1)
-      }}
-    >
-      <PageCanvas
-        key={`${current.file.id}-${current.p}`}
-        src={`/api/smart-topics/files/${current.file.id}/pages/${current.p}`}
-        name={name}
-        label={`${current.file.filename}, page ${current.p + 1}`}
-        onSeen={() => markSeen(index)}
-      />
-      <div className="mt-3 flex items-center gap-3">
-        <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous page" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full border-[1.5px] border-[#14153b] bg-white text-[#14153b] disabled:opacity-30">
-          <ChevronLeft className="size-5" aria-hidden />
-        </button>
-        <div className="min-w-0 flex-1 text-center">
-          <p className="text-sm font-bold">
-            Page {index + 1} of {total}
-          </p>
-          <div className="mx-auto mt-1.5 h-1.5 max-w-xs overflow-hidden rounded-full bg-border" aria-hidden>
-            <div className="h-full rounded-full bg-[#2757b8] transition-all" style={{ width: `${total ? (viewed / total) * 100 : 0}%` }} />
-          </div>
+    <div ref={top} className="notes-viewer scroll-mt-32 select-none print:hidden [-webkit-touch-callout:none]" {...guard}>
+      <div className="relative overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_-18px_rgba(20,21,59,0.45)] ring-1 ring-[#E6E8F0]">
+        <ZoomFrame frameRef={full ? undefined : frame} zoom={zoom} setZoom={setZoom} onSwipe={(d) => go(index + d)} onTap={() => window.matchMedia('(max-width: 639px)').matches && setFull(true)}>
+          {!full && <PageCanvas key={src} src={src} name={name} label={label} zoom={zoom} onReady={onPageReady} />}
+        </ZoomFrame>
+        <div className="pointer-events-none absolute inset-x-0 top-0 flex items-start justify-between gap-2 p-2">
+          <span className="pointer-events-auto">
+            <ZoomButtons zoom={zoom} setZoom={setZoom} />
+          </span>
+          <button
+            type="button"
+            onClick={() => setFull(true)}
+            className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-[#14153b] px-3.5 text-xs font-bold text-white shadow-md active:scale-95"
+          >
+            <Expand className="size-4" aria-hidden /> Full screen
+          </button>
         </div>
-        <button type="button" onClick={() => go(index + 1)} disabled={index === total - 1} aria-label="Next page" className="inline-flex size-11 shrink-0 items-center justify-center rounded-full bg-foreground text-background disabled:opacity-30">
-          <ChevronRight className="size-5" aria-hidden />
-        </button>
       </div>
+
+      {docked ? (
+        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 lg:bottom-3">
+          <div className="rounded-[1.75rem] bg-white/95 p-1.5 shadow-[0_14px_34px_-14px_rgba(20,21,59,0.5)] ring-1 ring-[#E6E8F0] backdrop-blur">{bar}</div>
+        </div>
+      ) : (
+        <div className="mt-3">{bar}</div>
+      )}
+
+      {full &&
+        createPortal(
+          <div className="fixed inset-0 z-[70] flex flex-col bg-[#0d0e26] text-white select-none [-webkit-touch-callout:none]" role="dialog" aria-modal="true" aria-label="Notes, full screen" {...guard}>
+            <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
+              <button type="button" onClick={() => setFull(false)} aria-label="Close full screen" className="flex size-10 items-center justify-center rounded-full bg-white/10">
+                <X className="size-5" aria-hidden />
+              </button>
+              <p className="min-w-0 flex-1 truncate text-sm font-bold">{readableName(current.file.filename)}</p>
+              <ZoomButtons zoom={zoom} setZoom={setZoom} dark />
+            </header>
+            <ZoomFrame frameRef={frame} zoom={zoom} setZoom={setZoom} onSwipe={(d) => go(index + d)} className="min-h-0 flex-1 bg-[#e9ebf3]">
+              <PageCanvas key={src} src={src} name={name} label={label} zoom={zoom} onReady={onPageReady} />
+            </ZoomFrame>
+            <footer className="px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+              <PageBar total={total} index={index} seen={seen} go={go} unread={unread} dark finish={finish && { ...finish, onClick: () => (setFull(false), finish.onClick()) }} />
+              <p className="mt-1.5 text-center text-[11px] text-white/50">Pinch or double-tap to zoom · swipe to turn the page</p>
+            </footer>
+          </div>,
+          document.body,
+        )}
     </div>
   )
 }

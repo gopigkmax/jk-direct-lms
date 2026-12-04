@@ -3,7 +3,9 @@ import {
   TaskValidationError,
   markOf,
   dateInIst,
+  defaultTaskBrief,
   defaultWeekTasks,
+  isTaskForJoiner,
   normalizeTaskEdit,
   secondsLeft,
   taskStatus,
@@ -114,5 +116,23 @@ describe('exam timer', () => {
     const start = new Date('2026-11-29T04:00:00Z')
     expect(secondsLeft(start, 30, new Date('2026-11-29T04:10:00Z'))).toBe(20 * 60)
     expect(secondsLeft(start, 30, new Date('2026-11-29T05:00:00Z'))).toBe(0)
+  })
+})
+
+describe('a student who joins mid-week', () => {
+  it('is not given tasks that were due before they joined', () => {
+    expect(isTaskForJoiner({ dueOn: '2026-12-01' }, '2026-12-04')).toBe(false)
+    expect(isTaskForJoiner({ dueOn: '2026-12-04' }, '2026-12-04')).toBe(true) // due the day they join: still theirs
+    expect(isTaskForJoiner({ dueOn: '2026-12-05' }, '2026-12-04')).toBe(true)
+    expect(isTaskForJoiner({ dueOn: '2026-12-01' }, null)).toBe(true) // join date unknown: everything counts
+  })
+})
+
+describe('what to write', () => {
+  it('gives every upload task a plain brief when the teacher left no note', () => {
+    expect(defaultTaskBrief({ kind: 'current_affairs', target: 50 })).toContain('50 current-affairs questions')
+    expect(defaultTaskBrief({ kind: 'maths', target: 30 })).toContain('30 maths questions')
+    expect(defaultTaskBrief({ kind: 'vocabulary', target: null })).toContain('English and Malayalam vocabulary')
+    expect(defaultTaskBrief({ kind: 'vocabulary', target: 40 })).toContain('Aim for 40')
   })
 })

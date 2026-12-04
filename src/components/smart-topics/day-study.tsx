@@ -78,11 +78,17 @@ const clock = (s: number) => `${String(Math.floor(s / 60)).padStart(2, '0')}:${S
  * focus. Switch tab, minimise or lock the phone and it pauses; coming back resumes (the server keeps the total,
  * and never adds more than really elapsed). It runs through the notes, the key facts and the quick check, and
  * stops when the day is saved: that total is the time that ranks the batch for the speed medals.
+ * While `hold` is on (the notes or the questions are still loading) it does not count: waiting for the
+ * network is never study time.
  */
-function useStudyClock({ dayNumber, enabled, initialSeconds }: { dayNumber: number; enabled: boolean; initialSeconds: number }) {
+function useStudyClock({ dayNumber, enabled, hold, initialSeconds }: { dayNumber: number; enabled: boolean; hold: boolean; initialSeconds: number }) {
   const [seconds, setSeconds] = useState(initialSeconds)
   const [paused, setPaused] = useState(false)
   const pending = useRef(0)
+  const holding = useRef(hold)
+  useEffect(() => {
+    holding.current = hold
+  }, [hold])
 
   const flush = useCallback(
     async (useBeacon = false) => {
@@ -113,6 +119,7 @@ function useStudyClock({ dayNumber, enabled, initialSeconds }: { dayNumber: numb
     const id = window.setInterval(() => {
       if (!isActive()) return setPaused(true)
       setPaused(false)
+      if (holding.current) return
       pending.current += 1
       setSeconds((s) => s + 1)
       if (pending.current >= FLUSH_EVERY_SECONDS) void flush()
@@ -141,18 +148,25 @@ function useStudyClock({ dayNumber, enabled, initialSeconds }: { dayNumber: numb
   return { seconds, paused, flush }
 }
 
-/** The compact clock that rides along on the key facts and the quick check. */
-function MiniTimer({ seconds, paused, stopped }: { seconds: number; paused: boolean; stopped?: boolean }) {
+/** The compact clock in the step rail. It shows a spinner while it waits for something to load. */
+function MiniTimer({ seconds, paused, stopped, waiting }: { seconds: number; paused: boolean; stopped?: boolean; waiting?: boolean }) {
   return (
     <span
       role="timer"
-      aria-label={`Time on this day ${clock(seconds)}`}
+      aria-label={waiting ? 'The clock starts when the page has loaded' : `Time on this day ${clock(seconds)}`}
+      title={waiting ? 'The clock starts when the page has loaded' : undefined}
       className={cn(
         'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-black tabular-nums',
-        stopped ? 'bg-[#EEF0F8] text-[#3c4a9e]' : paused ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' : 'bg-[#14153b] text-white',
+        stopped ? 'bg-[#EEF0F8] text-[#3c4a9e]' : paused ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' : waiting ? 'bg-[#EEF0F8] text-[#5f6178]' : 'bg-[#14153b] text-white',
       )}
     >
-      {paused && !stopped ? <PauseCircle className="size-3.5" aria-hidden /> : <span className={cn('size-1.5 rounded-full', stopped ? 'bg-[#5B6BC0]' : 'animate-pulse bg-[#f2b705]')} aria-hidden />}
+      {paused && !stopped ? (
+        <PauseCircle className="size-3.5" aria-hidden />
+      ) : waiting && !stopped ? (
+        <Loader2 className="size-3.5 animate-spin" aria-hidden />
+      ) : (
+        <span className={cn('size-1.5 rounded-full', stopped ? 'bg-[#5B6BC0]' : 'animate-pulse bg-[#f2b705]')} aria-hidden />
+      )}
       {clock(seconds)}
     </span>
   )
@@ -214,7 +228,7 @@ function Quickest({ people }: { people: FastPerson[] }) {
   return (
     <div className="flex items-center gap-3 overflow-x-auto rounded-2xl bg-white px-4 py-3 ring-1 ring-[#E6E8F0]">
       <span className="flex shrink-0 items-center gap-1.5 text-xs font-black tracking-[0.08em] text-[#5f6178] uppercase">
-        <Trophy className="size-4 text-[#f2b705]" aria-hidden /> Quickest
+        <Trophy className="size-4 text-[#f2b705]" aria-hidden /> Quickest 5/5
       </span>
       {people.slice(0, 3).map((f, i) => (
         <span key={i} className={cn('flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm', f.mine ? 'bg-[#FFF6DC] font-extrabold' : 'bg-[#F7F8FB] font-semibold')}>
@@ -249,8 +263,9 @@ function FactsStep({
   const count = acked.filter(Boolean).length
   const all = count === facts.length
   return (
-    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
-      <header className="flex items-center gap-3 bg-[#14153b] px-4 py-3.5 text-white sm:px-5">
+    // No overflow-hidden here: it would trap the sticky button bar inside the card.
+    <section className="rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
+      <header className="flex items-center gap-3 rounded-t-2xl bg-[#14153b] px-4 py-3.5 text-white sm:px-5">
         <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f2b705] text-[#14153b]">
           <Lightbulb className="size-5" aria-hidden />
         </span>
@@ -293,10 +308,10 @@ function FactsStep({
           </li>
         ))}
       </ol>
-      <div className="border-t border-[#EEF0F5] p-3 sm:p-4">
-        <button type="button" onClick={onContinue} disabled={!all || busy} className="st-start w-full disabled:opacity-40 disabled:!shadow-none disabled:[animation:none]">
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 rounded-b-2xl border-t border-[#EEF0F5] bg-white/95 p-3 backdrop-blur sm:p-4 lg:bottom-0">
+        <button type="button" onClick={onContinue} disabled={!all || busy} className="st-start !h-12 w-full !rounded-full disabled:opacity-40 disabled:!shadow-none disabled:[animation:none]">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          {all ? finalLabel : `Tick all ${facts.length} to continue`}
+          {all ? finalLabel : `Tick ${facts.length - count} more to continue`}
           {all && !busy && <ArrowRight className="size-4" aria-hidden />}
         </button>
         {error && (
@@ -399,19 +414,60 @@ function ReviewRow({ q, i }: { q: ReviewItem; i: number }) {
   )
 }
 
+/** Where a saved day leads: the next day if it is open, or when it opens. */
+export interface DayAfter {
+  backHref: string
+  /** The next day's page, if it is already open (a catch-up day). */
+  nextHref: string | null
+  /** "Sat, 5 Dec": when the next day opens, if it is not open yet. */
+  nextOpens: string | null
+}
+
+/** The close of a saved day: well done, what comes next, and the way back. */
+function DayComplete({ dayNumber, streak, after }: { dayNumber: number; streak: number; after: DayAfter }) {
+  return (
+    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#5B6BC0] to-[#3c4a9e] p-5 text-white sm:p-6">
+      <span className="pointer-events-none absolute -top-10 -right-8 size-36 rounded-full bg-white/10" aria-hidden />
+      <span className="pointer-events-none absolute -bottom-12 left-1/3 size-28 rounded-full bg-[#f2b705]/20" aria-hidden />
+      <p className="relative text-[11px] font-black tracking-[0.16em] text-[#f2b705] uppercase">Day {dayNumber} complete</p>
+      <p className="relative mt-1 text-2xl leading-tight font-extrabold">{after.nextHref ? 'Nice work. Keep going!' : 'That’s today done. See you tomorrow!'}</p>
+      <p className="relative mt-1.5 text-sm text-white/80">
+        {after.nextHref
+          ? `Day ${dayNumber + 1} is open, so you can catch up now.`
+          : after.nextOpens
+            ? `Day ${dayNumber + 1} opens on ${after.nextOpens}. Come back then to make it ${streak + 1} days in a row.`
+            : 'You have reached the end of the programme.'}
+      </p>
+      <div className="relative mt-4 grid gap-2 sm:grid-cols-2">
+        {after.nextHref && (
+          <Link href={after.nextHref} className="st-start !h-12 !rounded-full">
+            Start day {dayNumber + 1} <ArrowRight className="size-4" aria-hidden />
+          </Link>
+        )}
+        <Link href={after.backHref} className={cn('inline-flex h-12 items-center justify-center rounded-full text-sm font-bold', after.nextHref ? 'bg-white/15 hover:bg-white/20' : 'st-start !rounded-full sm:col-span-2')}>
+          Back to Smart Topics
+        </Link>
+      </div>
+    </section>
+  )
+}
+
 /** Step 3: the quick check, one sentence at a time. Passing 3 of 5 saves the day and stops the clock. */
 function QuizStep({
   dayNumber,
   beforeSubmit,
   onPassed,
-  onDone,
   onBackToNotes,
+  onWaiting,
+  after,
 }: {
   dayNumber: number
   beforeSubmit: () => Promise<void>
   onPassed: () => void
-  onDone: () => void
   onBackToNotes: () => void
+  /** True while the questions load or the answers are being marked: the clock holds. */
+  onWaiting: (waiting: boolean) => void
+  after: DayAfter
 }) {
   const [questions, setQuestions] = useState<QuizQuestion[] | null>(null)
   const [answers, setAnswers] = useState<Record<string, string | number>>({})
@@ -419,6 +475,9 @@ function QuizStep({
   const [result, setResult] = useState<CheckResult | null>(null)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
+
+  const waiting = (!questions && !error) || busy
+  useEffect(() => onWaiting(waiting), [waiting, onWaiting])
 
   const fetchQuestions = useCallback(async () => {
     try {
@@ -566,9 +625,7 @@ function QuizStep({
         </ol>
 
         {result.passed ? (
-          <button type="button" onClick={onDone} className="st-start w-full">
-            Done
-          </button>
+          <DayComplete dayNumber={dayNumber} streak={result.streak} after={after} />
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
             <button type="button" onClick={load} className="st-start w-full">
@@ -630,6 +687,11 @@ function QuizStep({
         </div>
       </header>
 
+      {at === 0 && q.kind === 'blank' && (
+        <p className="flex items-center gap-2 bg-[#FFF6DC] px-4 py-2 text-xs font-semibold text-[#6b4f00] sm:px-5">
+          <PencilLine className="size-3.5 shrink-0" aria-hidden /> Type the missing word in the gap. Small spelling slips are OK.
+        </p>
+      )}
       <div key={q.id} className="animate-in fade-in slide-in-from-right-4 px-4 py-5 duration-300 sm:px-6 sm:py-8">
         {q.kind === 'blank' ? (
           <BlankSentence
@@ -779,8 +841,9 @@ function BankPreview({ bank, editHref }: { bank: BankQuestion[]; editHref?: stri
 /**
  * One day in three steps: READ the notes (one page at a time, with your name on them), tick off the KEY FACTS
  * one by one, then the QUICK CHECK: five sentences with a blank to fill in. Three right saves the day. A clock
- * runs the whole time the day is on screen (shown small once you leave the notes) and stops at the save; the
- * three quickest in the batch win gold, silver and bronze.
+ * runs the whole time the day is on screen, from the moment the first page has loaded (never while something
+ * is still loading), and stops at the save. Among the students who get every answer right, the three quickest
+ * win gold, silver and bronze. Each step's next action sits in the bar pinned to the bottom of the screen.
  */
 export function DayStudy(props: {
   dayNumber: number
@@ -796,6 +859,8 @@ export function DayStudy(props: {
   /** Active seconds already on the clock (so it resumes), or the saved time once the day is saved. */
   initialSeconds: number
   backHref: string
+  /** Where the day leads once saved (defaults to back to the board). */
+  after?: Omit<DayAfter, 'backHref'>
   fastest: FastPerson[]
   /** The student already ticked off every key fact. */
   factsAcknowledged: boolean
@@ -828,17 +893,24 @@ export function DayStudy(props: {
     setStepState(s)
     setVisited((v) => (v[s] ? v : { ...v, [s]: true }))
   }
-  const [reachedEnd, setReachedEnd] = useState(files.length === 0 || saved || Boolean(director) || props.factsAcknowledged)
+  const alreadyRead = files.length === 0 || saved || Boolean(director) || props.factsAcknowledged
+  const [reachedEnd, setReachedEnd] = useState(alreadyRead)
+  const [notesReady, setNotesReady] = useState(files.length === 0)
+  const [quizWaiting, setQuizWaiting] = useState(false)
   const [acked, setAcked] = useState<boolean[]>(() => keyFacts.map(() => props.factsAcknowledged || saved))
   const [factsDone, setFactsDone] = useState(props.factsAcknowledged || saved || keyFacts.length === 0)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const timed = !director && !saved
+  // The clock waits for the first page of the notes, and for the questions to arrive and be marked.
+  const waiting = !notesReady || (step === 'quiz' && quizWaiting)
   const { seconds, paused, flush } = useStudyClock({
     dayNumber,
     enabled: timed,
+    hold: waiting,
     initialSeconds: props.initialSeconds,
   })
+  const after: DayAfter = { backHref: props.backHref, nextHref: props.after?.nextHref ?? null, nextOpens: props.after?.nextOpens ?? null }
 
   useEffect(() => {
     if (!director && !props.checkPassed && !props.isRead)
@@ -851,6 +923,10 @@ export function DayStudy(props: {
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'smooth' })
   }, [step])
+
+  const onReachedEnd = useCallback(() => setReachedEnd(true), [])
+  const onFirstReady = useCallback(() => setNotesReady(true), [])
+  const onQuizWaiting = useCallback((w: boolean) => setQuizWaiting(w), [])
 
   const hasQuiz = props.quizSize > 0 || Boolean(director)
   const done: Record<Step, boolean> = {
@@ -873,8 +949,8 @@ export function DayStudy(props: {
     setBusy(false)
     if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong')
     setSaved(true)
+    // No refresh straight after: it would cancel this move. The board is dynamic, so it arrives fresh anyway.
     router.push(props.backHref)
-    router.refresh()
   }
 
   async function finishFacts() {
@@ -893,16 +969,20 @@ export function DayStudy(props: {
 
   function leaveNotes() {
     void flush()
+    if (saved && !director) return setStep(keyFacts.length > 0 ? 'facts' : 'quiz')
     if (straightToQuiz) return setStep('quiz')
     if (keyFacts.length > 0) return setStep('facts')
     if (hasQuiz) return setStep('quiz')
     void saveWithoutQuiz()
   }
 
-  const timer = director ? null : step !== 'read' || saved ? <MiniTimer seconds={saved && props.saved ? props.initialSeconds : seconds} paused={paused} stopped={saved} /> : null
+  /** What the last page of the notes leads to. */
+  const nextLabel = saved && !director ? (keyFacts.length > 0 ? 'Key facts' : 'My answers') : straightToQuiz || (keyFacts.length === 0 && hasQuiz) ? 'Quick check' : keyFacts.length > 0 ? 'Key facts' : 'Save day'
+
+  const timer = director ? null : <MiniTimer seconds={saved && props.saved ? props.initialSeconds : seconds} paused={paused} stopped={saved} waiting={timed && waiting} />
 
   return (
-    <div className="space-y-4 pb-28 sm:space-y-5">
+    <div className="space-y-4 pb-10 sm:space-y-5">
       {saved && props.saved && (
         <div className="flex items-center gap-3 rounded-2xl bg-[#EEF0F8] px-4 py-3 ring-1 ring-[#C9D0EE]">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#5B6BC0] text-white">
@@ -919,80 +999,35 @@ export function DayStudy(props: {
       <StepRail step={step} done={done} canGo={canGo} onGo={setStep} timer={timer} />
 
       <div hidden={step !== 'read'} className="space-y-4 sm:space-y-5">
-        <Quickest people={props.fastest} />
         {files.length > 0 ? (
-          <NotesViewer files={files} name={props.watermark} onReachedEnd={() => setReachedEnd(true)} />
+          <NotesViewer
+            files={files}
+            name={props.watermark}
+            onReachedEnd={onReachedEnd}
+            onFirstReady={onFirstReady}
+            alreadyRead={alreadyRead}
+            docked
+            finish={{ label: nextLabel, onClick: leaveNotes, busy }}
+          />
         ) : (
-          <p className="rounded-2xl bg-white p-6 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">The handwritten notes for this day are not uploaded yet.</p>
+          <>
+            <p className="rounded-2xl bg-white p-6 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">The handwritten notes for this day are not uploaded yet.</p>
+            <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 lg:bottom-3">
+              <button type="button" onClick={leaveNotes} disabled={busy} className="st-start !h-12 w-full !rounded-full shadow-[0_14px_34px_-14px_rgba(20,21,59,0.5)]">
+                {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+                {nextLabel} <ArrowRight className="size-4" aria-hidden />
+              </button>
+            </div>
+          </>
+        )}
+        {error && (
+          <p role="alert" className="text-center text-sm text-red-700">
+            {error}
+          </p>
         )}
         {props.typedNotes}
         {props.myNotes}
-
-        <div className="sticky bottom-[max(0.75rem,env(safe-area-inset-bottom))] z-10">
-          <div className="flex items-center gap-3 rounded-2xl bg-white/95 px-3 py-2.5 shadow-[0_12px_30px_-14px_rgba(20,21,59,0.45)] ring-1 ring-[#E6E8F0] backdrop-blur sm:px-4">
-            {director ? (
-              <span className="min-w-0 flex-1 truncate text-xs font-semibold text-[#5f6178]">Preview: students see a clock here</span>
-            ) : saved ? (
-              <span className="flex min-w-0 flex-1 items-center gap-2 text-sm font-bold text-[#3c4a9e]">
-                <Check className="size-5 shrink-0" aria-hidden />
-                <span className="truncate">
-                  Saved
-                  {props.initialSeconds > 0 ? ` · ${formatStudyTime(props.initialSeconds)}` : ''}
-                </span>
-              </span>
-            ) : (
-              <span className="flex min-w-0 flex-1 items-center gap-2.5" aria-live="off">
-                <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-full', paused ? 'bg-amber-50 text-amber-700' : 'bg-[#14153b] text-[#f2b705]')}>
-                  {paused ? <PauseCircle className="size-5" aria-hidden /> : <Timer className="size-5" aria-hidden />}
-                </span>
-                <span className="min-w-0">
-                  <span className="st-num block text-xl leading-none font-black">{clock(seconds)}</span>
-                  <span className="mt-0.5 block truncate text-[11px] text-[#5f6178]">
-                    {paused
-                      ? 'Paused · come back to continue'
-                      : straightToQuiz
-                        ? 'Key facts done · on to the quiz'
-                        : reachedEnd
-                          ? keyFacts.length > 0
-                            ? 'Ready for the key facts'
-                            : 'Ready for the quick check'
-                          : 'Read to the last page'}
-                  </span>
-                </span>
-              </span>
-            )}
-            {saved && !director ? (
-              <Link href={props.backHref} className="st-start !h-11 !px-5 !text-sm">
-                Back
-              </Link>
-            ) : (
-              <button
-                type="button"
-                onClick={leaveNotes}
-                disabled={!reachedEnd || busy}
-                className="st-start !h-11 shrink-0 !px-4 !text-sm disabled:opacity-40 disabled:!shadow-none disabled:[animation:none] sm:!px-5"
-              >
-                {straightToQuiz || (keyFacts.length === 0 && hasQuiz) ? (
-                  <>
-                    <span className="hidden sm:inline">Next:</span> Quick check
-                  </>
-                ) : keyFacts.length > 0 ? (
-                  <>
-                    <span className="hidden sm:inline">Next:</span> Key facts
-                  </>
-                ) : (
-                  'Save day'
-                )}
-                <ArrowRight className="size-4" aria-hidden />
-              </button>
-            )}
-          </div>
-          {error && (
-            <p role="alert" className="mt-2 text-center text-sm text-red-700">
-              {error}
-            </p>
-          )}
-        </div>
+        <Quickest people={props.fastest} />
       </div>
 
       {visited.facts && (
@@ -1042,16 +1077,7 @@ export function DayStudy(props: {
               </Link>
             </div>
           ) : (
-            <QuizStep
-              dayNumber={dayNumber}
-              beforeSubmit={() => flush()}
-              onPassed={() => setSaved(true)}
-              onDone={() => {
-                router.push(props.backHref)
-                router.refresh()
-              }}
-              onBackToNotes={() => setStep('read')}
-            />
+            <QuizStep dayNumber={dayNumber} beforeSubmit={() => flush()} onPassed={() => setSaved(true)} onBackToNotes={() => setStep('read')} onWaiting={onQuizWaiting} after={after} />
           )}
         </div>
       )}

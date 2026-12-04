@@ -2,7 +2,7 @@ import { prisma } from '@/lib/db'
 import type { ProgrammeRepository } from '../application/ports'
 import { Prisma } from '@/generated/prisma/client'
 import { readSavedAnswers, type AttemptRow, type SavedAnswer } from '../domain/programme'
-import { tickIncrement } from '../domain/gamification'
+import { racesForSpeed, tickIncrement } from '../domain/gamification'
 import { examSlots, todayInAppZone } from '../domain/schedule'
 
 type AttemptDb = Omit<AttemptRow, 'answers'> & { answers: unknown }
@@ -234,9 +234,8 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     const rows = await prisma.dayCheck.findMany({
       where: { dayNumber, passed: true, studySeconds: { not: null }, enrolment: { programmeId, status: 'active' } },
       orderBy: { studySeconds: 'asc' },
-      take: limit,
-      select: { studySeconds: true, enrolment: { select: { appUserId: true } } },
-    })
+      select: { studySeconds: true, score: true, total: true, enrolment: { select: { appUserId: true } } },
+    }).then((all) => all.filter(racesForSpeed).slice(0, limit))
     const ids = rows.map((r) => r.enrolment.appUserId)
     const people = await prisma.appUser.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })
     const nameOf = new Map(people.map((p) => [p.id, p.name?.trim() || p.email.split('@')[0]]))

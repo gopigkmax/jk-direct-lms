@@ -68,6 +68,29 @@ export async function renderPage(bytes: Uint8Array, contentType: string, filenam
   return sharp(Buffer.from(png)).jpeg({ quality: 82 }).toBuffer()
 }
 
+// Rendered pages, so the second student (and the second look) gets a page without opening the PDF again.
+// A stored file never changes (its key is unique), so a page rendered once stays right. ~200 KB each.
+const pages = new Map<string, Buffer>()
+const PAGES_MAX = 120
+
+/** One page of a stored file as a JPEG, rendered once and then served from memory. */
+export async function renderStoredPage(file: { storageKey: string; contentType: string; filename: string }, index: number): Promise<Buffer | null> {
+  const key = `${file.storageKey}#${index}`
+  const hit = pages.get(key)
+  if (hit) {
+    pages.delete(key)
+    pages.set(key, hit) // most recently used goes last
+    return hit
+  }
+  const bytes = await fetchObjectBytes(file.storageKey)
+  const jpeg = bytes ? await renderPage(bytes, file.contentType, file.filename, index) : null
+  if (jpeg) {
+    pages.set(key, jpeg)
+    if (pages.size > PAGES_MAX) pages.delete(pages.keys().next().value as string)
+  }
+  return jpeg
+}
+
 /** The file as the AI model wants it, or null if it can't be read (too big, HEIC, …). */
 export async function loadLlmFile(file: Pick<StoredFile, 'storageKey' | 'contentType' | 'filename' | 'bytes'>): Promise<LlmFile | null> {
   const type = normalizeFileType(file.contentType, file.filename)

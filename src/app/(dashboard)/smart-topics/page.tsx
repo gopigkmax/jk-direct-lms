@@ -6,6 +6,7 @@ import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { CreateProgrammeForm } from '@/components/smart-topics/manage-forms'
 import { HomeBoard } from '@/components/smart-topics/home-board'
+import { WelcomeTour } from '@/components/smart-topics/welcome-tour'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getDirectorJourney, getJourney, getRevision, listProgrammes, listStudentAnalyses } from '@/modules/mentorship/application/use-cases'
 import { todayInAppZone } from '@/modules/mentorship/domain/schedule'
@@ -72,9 +73,17 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
   const journey = session.user ? await getJourney(programmeRepository, session.user.id, today) : null
   if (journey && session.user) {
     const revision = await getRevision(programmeRepository, session.user.id)
+    const todayNumber = journey.today?.dayNumber ?? null
+    const start =
+      todayNumber && !journey.doneToday
+        ? { href: `${journey.links.dayBase}/${todayNumber}`, label: todayNumber === 1 ? 'Start Day 1' : `Start day ${todayNumber}` }
+        : { href: '/smart-topics', label: 'Got it' }
     return (
       <div>
         {notes}
+        <div className="mb-3 flex justify-end">
+          <WelcomeTour personId={session.user.id} startHref={start.href} startLabel={start.label} />
+        </div>
         <HomeBoard journey={journey} revision={revision} name={(session.user.name ?? session.email ?? '').split(/[ @]/)[0] || undefined} />
       </div>
     )
