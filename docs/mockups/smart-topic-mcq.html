@@ -1,0 +1,491 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Smart Topic day · 10-question MCQ quick check · 5 mockups</title>
+<style>
+  :root {
+    --navy: #14153b; --navy2: #25275e; --blue: #5B6BC0; --blue-d: #3c4a9e; --soft: #EEF0F8; --soft-b: #C9D0EE;
+    --gold: #f2b705; --gold-soft: #FFF6DC; --rose: #E88A9A; --rose-soft: #FCEBEE; --muted: #5f6178; --faint: #8a8a9c;
+    --line: #E6E8F0; --bg: #F7F8FB; --green: #1f9d6a; --green-soft: #E7F6EF; --red: #d0485f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; background: #E9EBF3; color: var(--navy); }
+  button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* page chrome */
+  .top { position: sticky; top: 0; z-index: 50; background: var(--navy); color: #fff; padding: 12px 16px; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+  .brand { font-weight: 900; letter-spacing: .02em; }
+  .brand b { color: var(--gold); }
+  .top h1 { margin: 0; font-size: 15px; font-weight: 700; color: #C9D0EE; flex: 1; min-width: 200px; }
+  .seg { display: inline-flex; background: rgba(255,255,255,.1); border-radius: 999px; padding: 3px; }
+  .seg button { height: 32px; padding: 0 14px; border-radius: 999px; font-size: 13px; font-weight: 800; color: #C9D0EE; }
+  .seg button.on { background: var(--gold); color: var(--navy); }
+  .jump { display: flex; gap: 6px; overflow-x: auto; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); position: sticky; top: 56px; z-index: 40; }
+  .jump a { flex-shrink: 0; text-decoration: none; color: var(--navy); font-size: 13px; font-weight: 800; padding: 7px 12px; border-radius: 999px; background: var(--soft); }
+  .jump a span { color: var(--blue); margin-right: 4px; }
+
+  .mock { max-width: 1100px; margin: 28px auto; padding: 0 16px; scroll-margin-top: 120px; }
+  .compare { scroll-margin-top: 120px; }
+  .jump { scrollbar-width: none; }
+  .mock-head { display: flex; gap: 14px; align-items: flex-start; margin-bottom: 14px; }
+  .mock-no { flex-shrink: 0; width: 44px; height: 44px; border-radius: 14px; background: var(--navy); color: var(--gold); display: grid; place-items: center; font-weight: 900; font-size: 20px; }
+  .mock-head h2 { margin: 2px 0 4px; font-size: 20px; font-weight: 900; }
+  .mock-head p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.45; max-width: 640px; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+  .tags span { font-size: 11.5px; font-weight: 800; padding: 3px 9px; border-radius: 999px; background: #fff; color: var(--blue-d); border: 1px solid var(--soft-b); }
+  .tags span.minus { color: #9e2f45; border-color: #f1c4cd; }
+
+  .stage { display: flex; justify-content: center; padding: 22px 0 6px; }
+  .frame { width: 375px; max-width: 100%; background: var(--bg); border-radius: 30px; padding: 14px 12px 22px; box-shadow: 0 30px 60px -30px rgba(20,21,59,.45), 0 0 0 8px #fff, 0 0 0 9px #d6d9e6; transition: width .3s; }
+  body.desk .frame { width: 720px; border-radius: 18px; padding: 22px 24px 28px; }
+
+  /* the real day chrome: DayHero + StepRail */
+  .hero { position: relative; overflow: hidden; border-radius: 22px; padding: 14px 16px 18px; color: #fff; margin-bottom: 12px;
+    background: radial-gradient(110% 90% at 0% 0%, rgba(242,183,5,.16), transparent 55%), radial-gradient(80% 120% at 100% 100%, rgba(39,87,184,.45), transparent 60%), var(--navy); }
+  .hero .back { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px; border-radius: 999px; background: rgba(255,255,255,.1); font-size: 12.5px; font-weight: 600; color: rgba(255,255,255,.85); }
+  .hero .row { display: flex; align-items: center; gap: 13px; margin-top: 14px; }
+  .daytile { width: 54px; height: 54px; border-radius: 16px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; color: var(--navy); background: linear-gradient(135deg, #ffd75a, #f2b705 55%, #d99a00); }
+  .daytile small { font-size: 9px; font-weight: 900; letter-spacing: .14em; text-transform: uppercase; }
+  .daytile b { font-size: 24px; line-height: 1; font-weight: 900; }
+  .hero .k { font-size: 11px; font-weight: 800; letter-spacing: .16em; color: var(--gold); text-transform: uppercase; }
+  .hero h3 { margin: 2px 0 0; font-size: 22px; line-height: 1.15; font-weight: 900; letter-spacing: -.02em; }
+  body.desk .hero h3 { font-size: 27px; }
+
+  .rail { display: flex; align-items: center; gap: 6px; background: rgba(255,255,255,.96); border-radius: 16px; padding: 6px; box-shadow: 0 8px 24px -16px rgba(20,21,59,.4); border: 1px solid var(--line); margin-bottom: 14px; }
+  .rail ol { display: flex; flex: 1; align-items: center; gap: 4px; margin: 0; padding: 0; list-style: none; min-width: 0; }
+  .rail li { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; height: 40px; border-radius: 12px; font-size: 13px; font-weight: 800; color: var(--blue-d); }
+  .rail li.on { flex: 2.4; background: var(--navy); color: #fff; }
+  .rail li i { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 10px; background: var(--blue); color: #fff; }
+  .rail li.on i { background: var(--gold); color: var(--navy); }
+  .rail li .lbl { display: none; }
+  .rail li.on .lbl, body.desk .rail li .lbl { display: inline; }
+  .timer { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 900; font-size: 13.5px; }
+  .timer::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--gold); animation: pulse 1.4s infinite; }
+  @keyframes pulse { 50% { opacity: .3; } }
+
+  .card { background: #fff; border-radius: 18px; border: 1px solid var(--line); overflow: hidden; }
+  .qtext { font-size: 18px; line-height: 1.35; font-weight: 800; margin: 0; }
+  body.desk .qtext { font-size: 21px; }
+  .letter { flex-shrink: 0; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-size: 12.5px; font-weight: 900; background: var(--bg); color: var(--blue-d); border: 1px solid var(--line); }
+  .gold-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 48px; padding: 0 20px; border-radius: 999px; background: var(--gold); color: var(--navy); font-weight: 900; font-size: 15px; box-shadow: 0 10px 24px -12px rgba(242,183,5,.8); }
+  .gold-btn[disabled] { opacity: .4; box-shadow: none; cursor: not-allowed; }
+  .navy-btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 48px; padding: 0 18px; border-radius: 999px; background: var(--navy); color: #fff; font-weight: 800; font-size: 14.5px; }
+  .ring-btn { width: 48px; height: 48px; flex-shrink: 0; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--line); background: #fff; }
+  .ring-btn[disabled] { opacity: .3; }
+  .anim { animation: slide .28s ease-out; }
+  @keyframes slide { from { opacity: 0; transform: translateX(14px); } to { opacity: 1; transform: none; } }
+  svg { flex-shrink: 0; }
+
+  /* ---------- 1 · Flash card ---------- */
+  .m1-bars { display: grid; grid-template-columns: repeat(10, 1fr); gap: 4px; padding: 14px 16px 0; }
+  .m1-bars span { height: 6px; border-radius: 99px; background: var(--line); transition: background .2s; }
+  .m1-bars span.done { background: var(--blue); }
+  .m1-bars span.cur { background: var(--navy); }
+  .m1-meta { display: flex; justify-content: space-between; align-items: center; padding: 10px 16px 0; font-size: 11.5px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--blue); }
+  .m1-meta em { font-style: normal; color: var(--faint); letter-spacing: 0; text-transform: none; font-weight: 700; }
+  .m1-body { padding: 14px 16px 18px; }
+  .m1-opts { display: grid; gap: 9px; margin-top: 16px; }
+  body.desk .m1-opts { grid-template-columns: 1fr 1fr; }
+  .m1-opt { display: flex; align-items: center; gap: 12px; min-height: 54px; padding: 10px 12px; border-radius: 16px; border: 2px solid var(--line); text-align: left; font-size: 15px; font-weight: 700; background: #fff; transition: all .15s; }
+  .m1-opt:hover { border-color: rgba(91,107,192,.5); }
+  .m1-opt.sel { border-color: var(--blue); background: var(--soft); }
+  .m1-opt.sel .letter { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .m1-foot { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-top: 1px solid #EEF0F5; }
+  .m1-foot .hint { flex: 1; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--faint); }
+
+  /* ---------- 2 · Learn as you go ---------- */
+  .m2-top { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-bottom: 1px solid #EEF0F5; }
+  .m2-top .q { font-size: 11.5px; font-weight: 900; letter-spacing: .12em; color: var(--blue); text-transform: uppercase; }
+  .m2-score { margin-left: auto; display: flex; gap: 6px; }
+  .m2-score span { display: inline-flex; align-items: center; gap: 4px; height: 26px; padding: 0 9px; border-radius: 999px; font-size: 12.5px; font-weight: 900; }
+  .m2-score .r { background: var(--green-soft); color: var(--green); }
+  .m2-score .w { background: var(--rose-soft); color: #9e2f45; }
+  .m2-prog { height: 4px; background: #EEF0F5; }
+  .m2-prog span { display: block; height: 100%; background: var(--gold); transition: width .3s; }
+  .m2-body { padding: 18px 16px; }
+  .m2-opts { display: grid; gap: 9px; margin-top: 16px; }
+  .m2-opt { display: flex; align-items: center; gap: 12px; min-height: 52px; padding: 10px 12px; border-radius: 14px; border: 2px solid var(--line); text-align: left; font-size: 15px; font-weight: 700; background: #fff; }
+  .m2-opt .mark { margin-left: auto; }
+  .m2-opt.right { border-color: var(--green); background: var(--green-soft); }
+  .m2-opt.right .letter { background: var(--green); color: #fff; border-color: var(--green); }
+  .m2-opt.wrong { border-color: var(--red); background: var(--rose-soft); }
+  .m2-opt.wrong .letter { background: var(--red); color: #fff; border-color: var(--red); }
+  .m2-opt.dim { opacity: .45; }
+  .m2-why { margin-top: 14px; display: flex; gap: 10px; padding: 12px 14px; border-radius: 14px; background: var(--gold-soft); color: #6b4f00; font-size: 13.5px; font-weight: 600; line-height: 1.4; }
+  .m2-why b { color: var(--navy); }
+  .m2-foot { padding: 12px 14px; border-top: 1px solid #EEF0F5; }
+  .m2-foot button { width: 100%; }
+  .m2-wait { text-align: center; font-size: 12.5px; font-weight: 700; color: var(--faint); padding: 15px 0; }
+
+  /* ---------- 3 · Game tiles (dark) ---------- */
+  .m3 { border-radius: 22px; color: #fff; padding: 16px; position: relative; overflow: hidden;
+    background: radial-gradient(90% 70% at 100% 0%, rgba(91,107,192,.55), transparent 60%), radial-gradient(70% 60% at 0% 100%, rgba(242,183,5,.14), transparent 60%), var(--navy); }
+  .m3-top { display: flex; align-items: center; gap: 10px; }
+  .m3-q { font-size: 13px; font-weight: 900; color: var(--gold); }
+  .m3-q span { color: rgba(255,255,255,.5); font-weight: 700; }
+  .m3-dots { margin-left: auto; display: flex; gap: 5px; }
+  .m3-dots i { width: 8px; height: 8px; border-radius: 50%; background: rgba(255,255,255,.18); }
+  .m3-dots i.done { background: #9aa6e6; }
+  .m3-dots i.cur { background: var(--gold); width: 20px; border-radius: 99px; }
+  .m3 .qtext { margin-top: 18px; font-size: 20px; min-height: 54px; }
+  .m3-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 18px; }
+  .m3-tile { position: relative; min-height: 96px; border-radius: 18px; padding: 12px; text-align: left; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    background: rgba(255,255,255,.07); border: 1.5px solid rgba(255,255,255,.12); color: #fff; font-weight: 800; font-size: 14.5px; line-height: 1.25; transition: transform .12s, background .15s; }
+  .m3-tile:active { transform: scale(.97); }
+  .m3-tile .lt { width: 28px; height: 28px; border-radius: 10px; display: grid; place-items: center; font-size: 13px; font-weight: 900; color: var(--navy); }
+  .m3-tile:nth-child(1) .lt { background: #9aa6e6; } .m3-tile:nth-child(2) .lt { background: var(--gold); }
+  .m3-tile:nth-child(3) .lt { background: var(--rose); } .m3-tile:nth-child(4) .lt { background: #8fd1c0; }
+  .m3-tile.sel { background: var(--gold); border-color: var(--gold); color: var(--navy); box-shadow: 0 12px 26px -12px rgba(242,183,5,.9); }
+  .m3-tile.sel .lt { background: var(--navy) !important; color: var(--gold); }
+  .m3-foot { display: flex; gap: 10px; margin-top: 18px; }
+  .m3-foot .ring-btn { background: rgba(255,255,255,.08); border-color: rgba(255,255,255,.15); color: #fff; }
+  .m3-foot .gold-btn, .m3-foot .ghost { flex: 1; }
+  .m3-foot .ghost { height: 48px; border-radius: 999px; background: rgba(255,255,255,.1); font-weight: 800; color: rgba(255,255,255,.6); }
+
+  /* ---------- 4 · One sheet ---------- */
+  .m4-list { display: grid; gap: 10px; }
+  .m4-q { background: #fff; border: 1px solid var(--line); border-left: 4px solid var(--line); border-radius: 16px; padding: 14px; transition: border-color .2s; }
+  .m4-q.ok { border-left-color: var(--blue); }
+  .m4-qh { display: flex; gap: 10px; align-items: flex-start; }
+  .m4-n { flex-shrink: 0; width: 26px; height: 26px; border-radius: 8px; display: grid; place-items: center; font-size: 12px; font-weight: 900; background: var(--bg); color: var(--faint); border: 1px solid var(--line); }
+  .m4-q.ok .m4-n { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .m4-qh p { margin: 2px 0 0; font-size: 15px; font-weight: 800; line-height: 1.35; }
+  .m4-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; margin-top: 12px; }
+  .m4-opt { display: flex; align-items: center; gap: 8px; min-height: 42px; padding: 6px 9px; border-radius: 12px; background: var(--bg); border: 1.5px solid transparent; font-size: 13.5px; font-weight: 700; text-align: left; line-height: 1.2; }
+  .m4-opt b { font-size: 11.5px; color: var(--blue); flex-shrink: 0; }
+  .m4-opt.sel { background: var(--soft); border-color: var(--blue); }
+  .m4-opt.sel b { color: var(--navy); }
+  .m4-bar { position: sticky; bottom: 14px; margin-top: 12px; display: flex; align-items: center; gap: 12px; padding: 8px 8px 8px 10px; border-radius: 999px; background: var(--navy); color: #fff; box-shadow: 0 16px 34px -14px rgba(20,21,59,.6); }
+  .m4-bar .count { flex: 1; font-size: 13px; font-weight: 800; }
+  .m4-bar .count span { display: block; font-size: 11px; color: #C9D0EE; font-weight: 600; }
+  .m4-bar .gold-btn { height: 42px; font-size: 14px; padding: 0 16px; }
+
+  /* ---------- 5 · Path ---------- */
+  .m5-track { position: relative; display: flex; justify-content: space-between; align-items: center; padding: 16px 14px 6px; }
+  .m5-track::before { content: ""; position: absolute; left: 28px; right: 46px; top: 50%; margin-top: 5px; height: 3px; background: var(--line); border-radius: 9px; }
+  .m5-track .fill { position: absolute; left: 28px; top: 50%; margin-top: 5px; height: 3px; background: var(--blue); border-radius: 9px; transition: width .3s; }
+  .m5-stop { position: relative; z-index: 1; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 10.5px; font-weight: 900; background: #fff; color: var(--faint); border: 2px solid var(--line); transition: all .2s; }
+  .m5-stop.done { background: var(--blue); border-color: var(--blue); color: #fff; }
+  .m5-stop.cur { width: 32px; height: 32px; font-size: 13px; background: var(--navy); color: #fff; border: 3px solid var(--gold); box-shadow: 0 0 0 4px rgba(242,183,5,.2); }
+  .m5-goal { position: relative; z-index: 1; width: 30px; height: 30px; border-radius: 10px; display: grid; place-items: center; background: linear-gradient(135deg, #ffd75a, #f2b705 55%, #d99a00); color: var(--navy); }
+  body.desk .m5-stop { width: 30px; height: 30px; font-size: 12px; }
+  body.desk .m5-stop.cur { width: 38px; height: 38px; font-size: 14px; }
+  .m5-card { margin-top: 12px; }
+  .m5-label { display: flex; align-items: center; gap: 8px; padding: 14px 16px 0; font-size: 11.5px; font-weight: 900; letter-spacing: .12em; text-transform: uppercase; color: var(--blue); }
+  .m5-body { padding: 10px 16px 6px; }
+  .m5-opts { margin: 14px 0 0; padding: 0; list-style: none; border-top: 1px solid #EEF0F5; }
+  .m5-opt { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 2px; border-bottom: 1px solid #EEF0F5; text-align: left; font-size: 15px; font-weight: 700; }
+  .m5-opt .rad { margin-left: auto; width: 22px; height: 22px; border-radius: 50%; border: 2px solid #cfd3e3; flex-shrink: 0; display: grid; place-items: center; }
+  .m5-opt.sel { color: var(--blue-d); }
+  .m5-opt.sel .rad { border-color: var(--blue); }
+  .m5-opt.sel .rad::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--blue); }
+  .m5-opt.sel .letter { background: var(--blue); color: #fff; border-color: var(--blue); }
+  .m5-foot { display: flex; gap: 10px; padding: 12px 14px 14px; }
+  .m5-foot .navy-btn, .m5-foot .gold-btn { flex: 1; }
+
+  /* ---------- shared result ---------- */
+  .res { border-radius: 20px; padding: 20px; color: #fff; background: var(--navy); position: relative; overflow: hidden; }
+  .res::after { content: ""; position: absolute; right: -40px; top: -40px; width: 150px; height: 150px; border-radius: 50%; background: rgba(242,183,5,.12); }
+  .res .row { display: flex; align-items: center; gap: 16px; }
+  .res .ring { width: 84px; height: 84px; border-radius: 50%; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; background: var(--gold); color: var(--navy); box-shadow: 0 0 0 5px rgba(242,183,5,.3); }
+  .res.fail .ring { background: rgba(255,255,255,.1); color: #fff; box-shadow: 0 0 0 5px rgba(255,255,255,.12); }
+  .res .ring b { font-size: 32px; line-height: 1; font-weight: 900; }
+  .res .ring small { font-size: 11px; font-weight: 800; opacity: .7; }
+  .res .k { font-size: 11px; font-weight: 900; letter-spacing: .16em; text-transform: uppercase; color: var(--gold); }
+  .res .big { font-size: 21px; font-weight: 900; margin-top: 2px; }
+  .res .chips { display: flex; flex-wrap: wrap; gap: 7px; margin-top: 16px; }
+  .res .chips span { height: 30px; display: inline-flex; align-items: center; padding: 0 11px; border-radius: 999px; background: rgba(255,255,255,.1); font-size: 12px; font-weight: 800; }
+  .res-again { margin-top: 12px; width: 100%; }
+  .rev { display: grid; gap: 7px; margin-top: 12px; }
+  .rev div { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; font-size: 13.5px; line-height: 1.35; font-weight: 600; }
+  .rev .y { background: #F0FAF5; border: 1px solid #bfe6d2; }
+  .rev .n { background: #FDF3F5; border: 1px solid #f1c4cd; }
+  .rev i { font-style: normal; flex-shrink: 0; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 900; }
+  .rev .y i { background: var(--green); } .rev .n i { background: var(--red); }
+
+  .compare { max-width: 1100px; margin: 36px auto 60px; padding: 0 16px; }
+  .compare table { width: 100%; border-collapse: collapse; background: #fff; border-radius: 16px; overflow: hidden; font-size: 13.5px; }
+  .compare-wrap { overflow-x: auto; border-radius: 16px; border: 1px solid var(--line); }
+  .compare th, .compare td { padding: 11px 12px; text-align: left; border-bottom: 1px solid #EEF0F5; white-space: nowrap; }
+  .compare th { background: var(--navy); color: #fff; font-size: 12px; letter-spacing: .04em; }
+  .compare td:first-child { font-weight: 800; }
+  .compare h2 { font-size: 20px; font-weight: 900; margin: 0 0 12px; }
+</style>
+</head>
+<body>
+  <div class="top">
+    <span class="brand">JK DI<b>RE</b>CT</span>
+    <h1>Smart Topic day · 10-question MCQ quick check · 5 options</h1>
+    <div class="seg" role="group" aria-label="Screen size">
+      <button class="on" data-view="phone">Phone</button>
+      <button data-view="desk">Desktop</button>
+    </div>
+  </div>
+  <nav class="jump">
+    <a href="#m1"><span>1</span>Flash card</a>
+    <a href="#m2"><span>2</span>Learn as you go</a>
+    <a href="#m3"><span>3</span>Game tiles</a>
+    <a href="#m4"><span>4</span>One sheet</a>
+    <a href="#m5"><span>5</span>Path to the finish</a>
+    <a href="#compare"><span>≡</span>Side by side</a>
+  </nav>
+
+  <div id="mocks"></div>
+
+  <section class="compare" id="compare">
+    <h2>Side by side</h2>
+    <div class="compare-wrap">
+      <table>
+        <tr><th>Mockup</th><th>Taps per question</th><th>Shows right answer</th><th>Feel</th><th>Retry stays a real test</th></tr>
+        <tr><td>1 · Flash card</td><td>1 (moves on by itself)</td><td>At the end</td><td>Light, fastest</td><td>Yes</td></tr>
+        <tr><td>2 · Learn as you go</td><td>2 (answer, Next)</td><td>Straight away, with why</td><td>Teaching</td><td>No – answers seen before saving</td></tr>
+        <tr><td>3 · Game tiles</td><td>2 (tile, Next)</td><td>At the end</td><td>Dark game, like the board</td><td>Yes</td></tr>
+        <tr><td>4 · One sheet</td><td>1, all on one page</td><td>At the end</td><td>Worksheet, quick to scan</td><td>Yes</td></tr>
+        <tr><td>5 · Path to the finish</td><td>2 (answer, Next)</td><td>At the end</td><td>Calm, journey map</td><td>Yes</td></tr>
+      </table>
+    </div>
+  </section>
+
+<script>
+const QS = [
+  { q: 'Who was the first president of the SNDP Yogam, founded in 1903?', o: ['Sree Narayana Guru', 'Ayyankali', 'Chattampi Swamikal', 'Dr. Palpu'], a: 0, why: 'The Guru was president; Kumaranasan was its first secretary.' },
+  { q: 'In which year did the Vaikom Satyagraha begin?', o: ['1921', '1924', '1931', '1936'], a: 1, why: 'It began on 30 March 1924 and lasted over 600 days.' },
+  { q: 'Who led the Villuvandi Samaram (bullock-cart protest)?', o: ['K. Kelappan', 'Pandit K. P. Karuppan', 'Ayyankali', 'Vagbhatananda'], a: 2, why: 'In 1893 Ayyankali rode a bullock cart on a road closed to his community.' },
+  { q: 'The Temple Entry Proclamation of Travancore was issued in', o: ['1924', '1932', '1936', '1947'], a: 2, why: 'Sree Chithira Thirunal issued it on 12 November 1936.' },
+  { q: '"One caste, one religion, one God for man" was said by', o: ['Chattampi Swamikal', 'Sree Narayana Guru', 'Ayya Vaikundar', 'Brahmananda Swami Sivayogi'], a: 1, why: 'It is the best-known line of Sree Narayana Guru.' },
+  { q: 'Who wrote "Vedadhikara Nirupanam"?', o: ['Chattampi Swamikal', 'Sree Narayana Guru', 'Vagbhatananda', 'Poikayil Appachan'], a: 0, why: 'Chattampi Swamikal argued all castes may study the Vedas.' },
+  { q: 'Who led the Guruvayur Satyagraha of 1931?', o: ['A. K. Gopalan', 'K. Kelappan', 'T. K. Madhavan', 'Mannathu Padmanabhan'], a: 1, why: 'Kelappan led it and fasted for 12 days in 1932.' },
+  { q: 'Who founded the Atmavidya Sangham?', o: ['Vagbhatananda', 'Sahodaran Ayyappan', 'Mannathu Padmanabhan', 'V. T. Bhattathiripad'], a: 0, why: 'Vagbhatananda founded it in 1917.' },
+  { q: 'The Aruvippuram consecration took place in', o: ['1878', '1888', '1898', '1903'], a: 1, why: 'Sree Narayana Guru consecrated a Shiva idol there in 1888.' },
+  { q: 'Who is known as "Kerala Gandhi"?', o: ['K. Kelappan', 'K. P. Kesava Menon', 'T. K. Madhavan', 'A. K. Gopalan'], a: 0, why: 'K. Kelappan earned the name for his Gandhian work.' },
+]
+const N = QS.length
+const PASS = 6
+const L = ['A', 'B', 'C', 'D']
+
+const I = {
+  check: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  x: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>',
+  right: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></svg>',
+  left: '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+  back: '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>',
+  trophy: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9H4a2 2 0 0 1 0-4h2M18 9h2a2 2 0 0 0 0-4h-2M4 22h16M10 14.7V17c0 .6-.5 1-1 1.2C7.9 18.8 7 20.2 7 22M14 14.7V17c0 .6.5 1 1 1.2 1.1.6 2 2 2 3.8M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>',
+  bulb: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 14c.2-1 .7-1.7 1.5-2.5A6 6 0 1 0 6 8c0 1 .2 2.2 1.5 3.5.7.7 1.3 1.5 1.5 2.5M9 18h6M10 22h4"/></svg>',
+  undo: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>',
+}
+
+const META = [
+  { id: 'm1', name: 'Flash card', how: 'One question on a clean card. Tap an answer and it slides to the next one by itself, so 10 questions take 10 taps. The ten bars on top show how far you are. The right answers show only at the end.', plus: ['Fewest taps', 'Calmest look', 'Same card style as Key facts'], minus: ['A slip moves on (← goes back)'] },
+  { id: 'm2', name: 'Learn as you go', how: 'Tap an answer and it marks it on the spot: green or red, the right one shown, and one line on why. Then Next. A running ✓ / ✗ count sits in the top bar.', plus: ['Teaches while it tests', 'Feels like a tutor'], minus: ['Answers are seen before the day is saved, so a retry is easier'] },
+  { id: 'm3', name: 'Game tiles', how: 'The quiz turns into the dark navy game panel of the Smart Topics board. Four big coloured tiles in a 2×2 grid; the chosen tile lights up gold. Gold dots count the questions.', plus: ['Most "game" feel', 'Matches the board and Day hero', 'Big thumb targets'], minus: ['Long options wrap in the tiles'] },
+  { id: 'm4', name: 'One sheet', how: 'All 10 questions on one scrolling page, like a worksheet. Options sit as small chips, two per row. A navy bar pinned to the bottom counts answers and holds Check.', plus: ['See everything at once', 'Easy to change an answer'], minus: ['Longest page on a phone', 'Least focused'] },
+  { id: 'm5', name: 'Path to the finish', how: 'A row of ten stops runs to a gold trophy, like the journey map. The question card below lists the options as a clean list with a radio on the right. Tap any stop to jump.', plus: ['Clear sense of progress', 'Tap a stop to jump', 'Quiet, readable'], minus: ['Two taps per question'] },
+]
+
+const S = META.map(() => ({ at: 0, ans: Array(N).fill(null), done: false }))
+
+function chrome(body) {
+  return `
+    <header class="hero">
+      <span class="back">${I.back} Smart Topics</span>
+      <div class="row">
+        <span class="daytile"><small>Day</small><b class="num">12</b></span>
+        <div><div class="k">Kerala PSC · History</div><h3>Kerala Renaissance</h3></div>
+      </div>
+    </header>
+    <div class="rail">
+      <ol>
+        <li><i>${I.check.replace(/16/g, 11)}</i><span class="lbl">Notes</span></li>
+        <li><i>${I.check.replace(/16/g, 11)}</i><span class="lbl">Key facts</span></li>
+        <li class="on"><i>3</i><span class="lbl">Quick check</span></li>
+      </ol>
+      <span class="timer num">06:42</span>
+    </div>
+    ${body}`
+}
+
+function result(k) {
+  const s = S[k]
+  const right = s.ans.filter((a, i) => a === QS[i].a).length
+  const pass = right >= PASS
+  return `
+    <section class="res ${pass ? '' : 'fail'}">
+      <div class="row">
+        <span class="ring num"><b>${right}</b><small>of ${N}</small></span>
+        <div>
+          <div class="k">${pass ? 'Day saved' : 'Not yet'}</div>
+          <div class="big">${pass ? '+' + (50 + right * 5 - (N - right) * 2) + ' points' : 'You need ' + PASS + ' right'}</div>
+        </div>
+      </div>
+      ${pass ? '<div class="chips"><span>⏱ 6m 42s</span><span>🔥 12 days in a row</span></div>' : ''}
+    </section>
+    <div class="rev">
+      ${QS.map((q, i) => {
+        const ok = s.ans[i] === q.a
+        return `<div class="${ok ? 'y' : 'n'}"><i>${ok ? '✓' : '✕'}</i><span><b class="num">${i + 1}.</b> ${q.q}${pass ? ` <b style="color:#14604a">${q.o[q.a]}</b>` : ''}</span></div>`
+      }).join('')}
+    </div>
+    <button class="gold-btn res-again" data-k="${k}" data-act="reset">${I.undo} ${pass ? 'See it again' : 'Try again'}</button>`
+}
+
+const R = [
+  // 1 · Flash card
+  (s) => {
+    const q = QS[s.at]
+    const last = s.at === N - 1
+    const all = s.ans.every((a) => a !== null)
+    return `<section class="card">
+      <div class="m1-bars">${QS.map((_, i) => `<span class="${i === s.at ? 'cur' : s.ans[i] !== null ? 'done' : ''}"></span>`).join('')}</div>
+      <div class="m1-meta"><span class="num">Question ${s.at + 1} of ${N}</span><em>Tap an answer</em></div>
+      <div class="m1-body anim" key="${s.at}">
+        <p class="qtext">${q.q}</p>
+        <div class="m1-opts">${q.o.map((o, i) => `<button class="m1-opt ${s.ans[s.at] === i ? 'sel' : ''}" data-act="pick" data-i="${i}"><span class="letter">${L[i]}</span>${o}</button>`).join('')}</div>
+      </div>
+      <div class="m1-foot">
+        <button class="ring-btn" data-act="prev" ${s.at === 0 ? 'disabled' : ''} aria-label="Previous">${I.left}</button>
+        ${last && all ? `<button class="gold-btn" style="flex:1" data-act="finish">${I.check} Check my answers</button>` : `<span class="hint num">${s.ans.filter((a) => a !== null).length} of ${N} answered</span><span style="width:48px"></span>`}
+      </div>
+    </section>`
+  },
+  // 2 · Learn as you go
+  (s) => {
+    const q = QS[s.at]
+    const given = s.ans[s.at]
+    const shown = given !== null
+    const r = s.ans.filter((a, i) => a !== null && a === QS[i].a).length
+    const w = s.ans.filter((a, i) => a !== null && a !== QS[i].a).length
+    const last = s.at === N - 1
+    return `<section class="card">
+      <div class="m2-top"><span class="q num">${s.at + 1} / ${N}</span>
+        <div class="m2-score"><span class="r num">${I.check.replace(/16/g, 12)} ${r}</span><span class="w num">${I.x.replace(/16/g, 12)} ${w}</span></div></div>
+      <div class="m2-prog"><span style="width:${((s.at + (shown ? 1 : 0)) / N) * 100}%"></span></div>
+      <div class="m2-body anim">
+        <p class="qtext">${q.q}</p>
+        <div class="m2-opts">${q.o.map((o, i) => {
+          let c = ''
+          if (shown) c = i === q.a ? 'right' : i === given ? 'wrong' : 'dim'
+          const mark = shown && i === q.a ? `<span class="mark" style="color:var(--green)">${I.check}</span>` : shown && i === given ? `<span class="mark" style="color:var(--red)">${I.x}</span>` : ''
+          return `<button class="m2-opt ${c}" data-act="pick" data-i="${i}" ${shown ? 'disabled' : ''}><span class="letter">${L[i]}</span>${o}${mark}</button>`
+        }).join('')}</div>
+        ${shown ? `<div class="m2-why">${I.bulb}<span><b>${given === q.a ? 'Right!' : 'Answer: ' + q.o[q.a] + '.'}</b> ${q.why}</span></div>` : ''}
+      </div>
+      <div class="m2-foot">${shown ? (last ? `<button class="gold-btn" data-act="finish">${I.trophy} See my score</button>` : `<button class="navy-btn" data-act="next">Next question ${I.right}</button>`) : '<div class="m2-wait">Pick one answer</div>'}</div>
+    </section>`
+  },
+  // 3 · Game tiles
+  (s) => {
+    const q = QS[s.at]
+    const last = s.at === N - 1
+    const all = s.ans.every((a) => a !== null)
+    const chosen = s.ans[s.at] !== null
+    return `<section class="m3">
+      <div class="m3-top"><span class="m3-q num">Q${s.at + 1} <span>/ ${N}</span></span>
+        <div class="m3-dots">${QS.map((_, i) => `<i class="${i === s.at ? 'cur' : s.ans[i] !== null ? 'done' : ''}"></i>`).join('')}</div></div>
+      <div class="anim"><p class="qtext">${q.q}</p>
+      <div class="m3-grid">${q.o.map((o, i) => `<button class="m3-tile ${s.ans[s.at] === i ? 'sel' : ''}" data-act="pick" data-i="${i}"><span class="lt">${L[i]}</span>${o}</button>`).join('')}</div></div>
+      <div class="m3-foot">
+        <button class="ring-btn" data-act="prev" ${s.at === 0 ? 'disabled' : ''} aria-label="Previous">${I.left}</button>
+        ${last && all ? `<button class="gold-btn" data-act="finish">${I.check} Check my answers</button>` : chosen && !last ? `<button class="gold-btn" data-act="next">Next ${I.right}</button>` : `<button class="ghost" disabled>${last ? 'Answer every question' : 'Pick a tile'}</button>`}
+      </div>
+    </section>`
+  },
+  // 4 · One sheet
+  (s) => {
+    const n = s.ans.filter((a) => a !== null).length
+    const pct = (n / N) * 100
+    return `<div class="m4-list">${QS.map((q, qi) => `
+      <article class="m4-q ${s.ans[qi] !== null ? 'ok' : ''}">
+        <div class="m4-qh"><span class="m4-n num">${s.ans[qi] !== null ? I.check.replace(/16/g, 12) : qi + 1}</span><p>${q.q}</p></div>
+        <div class="m4-opts">${q.o.map((o, i) => `<button class="m4-opt ${s.ans[qi] === i ? 'sel' : ''}" data-act="pick" data-q="${qi}" data-i="${i}"><b>${L[i]}</b>${o}</button>`).join('')}</div>
+      </article>`).join('')}
+      <div class="m4-bar">
+        <svg width="38" height="38" viewBox="0 0 36 36"><circle cx="18" cy="18" r="15" fill="none" stroke="rgba(255,255,255,.15)" stroke-width="4"/><circle cx="18" cy="18" r="15" fill="none" stroke="#f2b705" stroke-width="4" stroke-linecap="round" stroke-dasharray="${(pct / 100) * 94.2} 94.2" transform="rotate(-90 18 18)"/></svg>
+        <div class="count num">${n} of ${N} answered<span>${n === N ? 'All done. Check when ready.' : N - n + ' to go'}</span></div>
+        <button class="gold-btn" data-act="finish" ${n === N ? '' : 'disabled'}>Check</button>
+      </div>
+    </div>`
+  },
+  // 5 · Path
+  (s) => {
+    const q = QS[s.at]
+    const last = s.at === N - 1
+    const all = s.ans.every((a) => a !== null)
+    const doneTo = s.ans.reduce((m, a, i) => (a !== null ? i : m), -1)
+    return `<section class="card">
+      <div class="m5-track">
+        <span class="fill" style="width:calc((100% - 74px) * ${Math.max(0, Math.max(doneTo, s.at)) / N})"></span>
+        ${QS.map((_, i) => `<button class="m5-stop num ${i === s.at ? 'cur' : s.ans[i] !== null ? 'done' : ''}" data-act="go" data-i="${i}" aria-label="Question ${i + 1}">${s.ans[i] !== null && i !== s.at ? '✓' : i + 1}</button>`).join('')}
+        <span class="m5-goal">${I.trophy}</span>
+      </div>
+      <div class="anim">
+        <div class="m5-label num">Question ${s.at + 1}</div>
+        <div class="m5-body"><p class="qtext">${q.q}</p>
+          <ul class="m5-opts">${q.o.map((o, i) => `<li><button class="m5-opt ${s.ans[s.at] === i ? 'sel' : ''}" data-act="pick" data-i="${i}"><span class="letter">${L[i]}</span>${o}<span class="rad"></span></button></li>`).join('')}</ul>
+        </div>
+      </div>
+      <div class="m5-foot">
+        <button class="ring-btn" data-act="prev" ${s.at === 0 ? 'disabled' : ''} aria-label="Previous">${I.left}</button>
+        ${last ? `<button class="gold-btn" data-act="finish" ${all ? '' : 'disabled'}>${all ? I.check + ' Check my answers' : 'Answer every stop'}</button>` : `<button class="navy-btn" data-act="next">Next ${I.right}</button>`}
+      </div>
+    </section>`
+  },
+]
+
+const host = document.getElementById('mocks')
+host.innerHTML = META.map((m, k) => `
+  <section class="mock" id="${m.id}">
+    <div class="mock-head">
+      <span class="mock-no">${k + 1}</span>
+      <div>
+        <h2>${m.name}</h2>
+        <p>${m.how}</p>
+        <div class="tags">${m.plus.map((t) => `<span>+ ${t}</span>`).join('')}${m.minus.map((t) => `<span class="minus">− ${t}</span>`).join('')}</div>
+      </div>
+    </div>
+    <div class="stage"><div class="frame" id="f${k}"></div></div>
+  </section>`).join('')
+
+function draw(k) {
+  const s = S[k]
+  document.getElementById('f' + k).innerHTML = chrome(s.done ? result(k) : R[k](s))
+}
+META.forEach((_, k) => draw(k))
+
+const timers = {}
+document.addEventListener('click', (e) => {
+  const v = e.target.closest('[data-view]')
+  if (v) {
+    document.querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b === v))
+    document.body.classList.toggle('desk', v.dataset.view === 'desk')
+    return
+  }
+  const b = e.target.closest('[data-act]')
+  if (!b || b.disabled) return
+  const frame = b.closest('.frame')
+  const k = frame ? Number(frame.id.slice(1)) : Number(b.dataset.k)
+  const s = S[k]
+  const act = b.dataset.act
+  if (act === 'pick') {
+    const qi = b.dataset.q !== undefined ? Number(b.dataset.q) : s.at
+    s.ans[qi] = Number(b.dataset.i)
+    draw(k)
+    // Flash card: move on by itself a moment after the tap.
+    if (k === 0 && s.at < N - 1) {
+      clearTimeout(timers[k])
+      timers[k] = setTimeout(() => { s.at += 1; draw(k) }, 380)
+    }
+    return
+  }
+  if (act === 'next') s.at = Math.min(N - 1, s.at + 1)
+  if (act === 'prev') { clearTimeout(timers[k]); s.at = Math.max(0, s.at - 1) }
+  if (act === 'go') s.at = Number(b.dataset.i)
+  if (act === 'finish') { s.done = true; frame.scrollIntoView({ behavior: 'smooth', block: 'start' }) }
+  if (act === 'reset') { S[k] = { at: 0, ans: Array(N).fill(null), done: false } }
+  draw(k)
+})
+</script>
+</body>
+</html>

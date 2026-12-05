@@ -3,10 +3,10 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, Eye, FileText, Image as ImageIcon, Loader2, Minus, Pencil, Plus, RotateCw, Sparkles, Trash2, UploadCloud, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Eye, FileText, Image as ImageIcon, Loader2, Pencil, Plus, RotateCw, Sparkles, Trash2, UploadCloud, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { LocalTime } from '@/components/local-time'
-import { BLANK, blankToWords, canHideWord, moveBlank, resizeBlank, splitAtBlank, wordsToBlank, type BlankWords } from '@/modules/mentorship/domain/blank-answer'
+import { OPTIONS_PER_QUESTION } from '@/modules/mentorship/domain/choice-question'
 import { KEY_FACTS_PER_DAY, QUESTIONS_PER_DAY } from '@/modules/mentorship/domain/day-content'
 import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
 
@@ -20,10 +20,14 @@ export interface DeskFile {
 
 export interface DeskQuestion {
   text: string
-  answer: string
-  acceptedAnswers: string[]
+  options: string[]
+  correctIndex: number
   explanation: string | null
 }
+
+const LETTERS = ['A', 'B', 'C', 'D']
+const emptyQuestion = (): DeskQuestion => ({ text: '', options: Array(OPTIONS_PER_QUESTION).fill(''), correctIndex: -1, explanation: null })
+const isWritten = (q: DeskQuestion) => q.text.trim().length > 0 || q.options.some((o) => o.trim())
 
 interface Upload {
   key: number
@@ -57,22 +61,9 @@ function Panel({ step, title, right, children, tone = 'plain' }: { step: number;
   )
 }
 
-/** The sentence with its gap shown as the answer, highlighted. */
-function BlankPreview({ text, answer }: { text: string; answer: string }) {
-  const { before, after } = splitAtBlank(text)
-  if (!text.includes(BLANK)) return <span className="text-red-700">{text || 'Write the sentence with _____ for the gap'}</span>
-  return (
-    <span>
-      {before}
-      <span className="mx-0.5 rounded-md bg-[#5B6BC0]/12 px-1.5 py-0.5 font-bold text-[#3c4a9e] underline decoration-[#5B6BC0] decoration-2 underline-offset-4">{answer || '?'}</span>
-      {after}
-    </span>
-  )
-}
-
 /**
  * One day of the programme, for the director: its handwritten notes (as many PDFs and photos as the topic
- * needs, added any time ahead of the day), the AI reading ALL of them into 5 key facts and 5 fill-in-the-blank
+ * needs, added any time ahead of the day), the AI reading ALL of them into 5 key facts and 10 multiple-choice
  * questions, and the draft to look over, fix and save.
  */
 export function NotesDesk(props: {
@@ -83,6 +74,8 @@ export function NotesDesk(props: {
   files: DeskFile[]
   keyFacts: string[]
   questions: DeskQuestion[]
+  /** Fill-in-the-blank questions the day still has from before MCQs; reading the notes again replaces them. */
+  oldBlankCount?: number
   aiReadAt: string | null
   /** When staff last saved the day; null while the AI's draft waits to be checked and saved. */
   savedAt: string | null
@@ -204,9 +197,13 @@ export function NotesDesk(props: {
   }
 
   async function save() {
-    const written = questions.filter((q) => q.text.replace(BLANK, '').trim())
-    const unpicked = questions.findIndex((q) => q.text.replace(BLANK, '').trim() && (!q.text.includes(BLANK) || !q.answer.trim()))
-    if (unpicked >= 0) return setMessage({ tone: 'error', text: `Question ${unpicked + 1}: tap the word students must fill in.` })
+    const written = questions.filter(isWritten)
+    const bad = questions.findIndex((q) => isWritten(q) && (!q.text.trim() || q.options.some((o) => !o.trim()) || q.correctIndex < 0))
+    if (bad >= 0) {
+      const q = questions[bad]
+      const what = !q.text.trim() ? 'write the question' : q.options.some((o) => !o.trim()) ? `fill in all ${OPTIONS_PER_QUESTION} options` : 'tick the right option'
+      return setMessage({ tone: 'error', text: `Question ${bad + 1}: ${what}.` })
+    }
     setSaving(true)
     setMessage(null)
     const res = await postJson(
@@ -380,7 +377,7 @@ export function NotesDesk(props: {
             <p className="min-w-0 flex-1 text-sm text-[#3b4057]">
               {files.length === 0
                 ? 'Add the notes first.'
-                : `${KEY_FACTS_PER_DAY} key facts and ${QUESTIONS_PER_DAY} fill-in-the-blank questions, from all ${files.length} ${files.length === 1 ? 'file' : 'files'}, checked twice against the notes.`}
+                : `${KEY_FACTS_PER_DAY} key facts and ${QUESTIONS_PER_DAY} multiple-choice questions, from all ${files.length} ${files.length === 1 ? 'file' : 'files'}, checked twice against the notes.`}
             </p>
             <button type="button" onClick={readWithAi} disabled={busy || locked || files.length === 0} className="pill-btn pill-btn-yellow shrink-0 justify-center disabled:opacity-50">
               {hasDraft ? <RotateCw className="size-4" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
@@ -405,15 +402,22 @@ export function NotesDesk(props: {
         </ol>
 
         <div className="mt-6 mb-2 flex items-end justify-between gap-2">
-          <p className="text-xs font-bold text-[#5f6178]">Fill in the blanks · 3 of 5 right saves the day</p>
-          <span className="st-num text-xs font-bold text-[#8a8a9c]">{questions.filter((q) => q.text.replace(BLANK, '').trim()).length} written</span>
+          <p className="text-xs font-bold text-[#5f6178]">Multiple choice · students get {QUESTIONS_PER_DAY} · 60% right saves the day</p>
+          <span className="st-num text-xs font-bold text-[#8a8a9c]">{questions.filter(isWritten).length} written</span>
         </div>
+        {(props.oldBlankCount ?? 0) > 0 && (
+          <p className="mb-3 rounded-xl bg-[#FFF6DC] px-3.5 py-2.5 text-xs font-semibold text-[#6b4f00]">
+            {props.questions.length > 0
+              ? `This day also has ${props.oldBlankCount} old fill-in-the-blank questions. Students no longer get them; saving the day removes them.`
+              : `This day still has ${props.oldBlankCount} old fill-in-the-blank questions. Read the notes again to get multiple-choice questions.`}
+          </p>
+        )}
         <ol className="space-y-3">
           {questions.map((q, i) => (
             <QuestionRow key={rowKey(i)} n={i + 1} q={q} locked={locked} onChange={(p) => setQ(i, p)} />
           ))}
         </ol>
-        {!locked && <button type="button" onClick={() => { setQuestions((qs) => [...qs, { text: '', answer: '', acceptedAnswers: [], explanation: null }]); touch() }} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-[#3c4a9e] ring-1 ring-[#C9D0EE] hover:bg-[#EEF0F8]">
+        {!locked && <button type="button" onClick={() => { setQuestions((qs) => [...qs, emptyQuestion()]); touch() }} className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-sm font-bold text-[#3c4a9e] ring-1 ring-[#C9D0EE] hover:bg-[#EEF0F8]">
           <Plus className="size-4" aria-hidden /> Add a question
         </button>}
 
@@ -481,58 +485,44 @@ function FactRow({ n, value, locked, onChange }: { n: number; value: string; loc
   )
 }
 
-const smallBtn = 'inline-flex h-8 items-center gap-1 rounded-full bg-white px-2.5 text-xs font-bold text-[#3c4a9e] ring-1 ring-[#C9D0EE] hover:bg-[#EEF0F8] disabled:opacity-30'
-
 /**
- * One fill-in-the-blank question: read it, or edit it in place (pencil). While editing, the sentence is typed in
- * full and each word becomes a chip: tap the word students must fill in, then move the gap or make it longer or
- * shorter word by word. The bin empties the question but keeps its place to write a new one.
+ * One multiple-choice question: read it (the right option ticked), or edit it in place (pencil): the question,
+ * its four options, a tap on the circle beside the right one, and why. The bin empties the question but keeps its
+ * place to write a new one.
  */
 function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; locked: boolean; onChange: (p: Partial<DeskQuestion>) => void }) {
-  const [open, setOpen] = useState(!q.text.replace(BLANK, '').trim())
+  const [open, setOpen] = useState(!isWritten(q))
   const editing = open && !locked
   const setEditing = setOpen
-  const [sentence, setSentence] = useState(() => blankToWords(q.text, q.answer).words.join(' '))
-  const [gap, setGap] = useState(() => {
-    const b = blankToWords(q.text, q.answer)
-    return { start: b.start, end: b.end }
-  })
-  const words = sentence.split(/\s+/).filter(Boolean)
-  const draft: BlankWords = { words, start: gap.start, end: gap.end }
-
-  function apply(next: BlankWords, text = sentence) {
-    setGap({ start: next.start, end: next.end })
-    const out = next.start >= 0 ? wordsToBlank(next) : { text: text.trim(), answer: '' }
-    onChange(out)
-  }
-
-  function typeSentence(text: string) {
-    setSentence(text)
-    // Keep the same word hidden if it is still in the sentence; otherwise ask for a new pick.
-    const ws = text.split(/\s+/).filter(Boolean)
-    const at = q.answer ? text.indexOf(q.answer) : -1
-    const next = at >= 0 ? blankToWords(text.slice(0, at) + BLANK + text.slice(at + q.answer.length), q.answer) : { words: ws, start: -1, end: -1 }
-    apply({ words: ws, start: next.start, end: next.end }, text)
-  }
+  const complete = q.text.trim().length > 0 && q.options.every((o) => o.trim()) && q.correctIndex >= 0
+  const empty = !isWritten(q)
 
   function clear() {
-    setSentence('')
-    setGap({ start: -1, end: -1 })
-    onChange({ text: '', answer: '', acceptedAnswers: [], explanation: null })
+    onChange(emptyQuestion())
     setEditing(true)
   }
 
-  const empty = !sentence.trim()
   return (
     <li className={cn('rounded-xl p-3 ring-1', editing ? 'bg-white ring-[#C9D0EE]' : 'bg-[#F7F8FB] ring-[#EEF0F5]')}>
       <div className="flex items-start gap-2">
         <span className="st-num mt-1.5 shrink-0 text-xs font-black text-[#5B6BC0]">Q{n}</span>
-        <p className="min-w-0 flex-1 py-1 text-sm leading-relaxed">
-          {empty ? <span className="text-[#8a8a9c]">Empty: type a sentence below</span> : <BlankPreview text={q.text} answer={q.answer} />}
-        </p>
+        {editing ? (
+          <textarea
+            value={q.text}
+            rows={2}
+            maxLength={400}
+            autoFocus={!empty}
+            onChange={(e) => onChange({ text: e.target.value })}
+            placeholder="e.g. Who founded the SNDP Yogam?"
+            aria-label={`Question ${n}`}
+            className="min-h-10 min-w-0 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-white px-2.5 py-2 text-sm leading-snug font-semibold focus:border-[#5B6BC0] focus:outline-none"
+          />
+        ) : (
+          <p className="min-w-0 flex-1 py-1 text-sm leading-relaxed font-semibold">{q.text || <span className="font-normal text-[#8a8a9c]">Empty: write a question</span>}</p>
+        )}
         {!locked && <div className="flex shrink-0 items-center">
           {editing ? (
-            <button type="button" onClick={() => setEditing(false)} disabled={empty || gap.start < 0} aria-label={`Done editing question ${n}`} className={cn(iconBtn, 'text-[#3c4a9e] disabled:opacity-30')}>
+            <button type="button" onClick={() => setEditing(false)} disabled={!complete} aria-label={`Done editing question ${n}`} className={cn(iconBtn, 'text-[#3c4a9e] disabled:opacity-30')}>
               <Check className="size-4" aria-hidden />
             </button>
           ) : (
@@ -547,75 +537,55 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
       </div>
 
       {editing ? (
-        <div className="mt-2 space-y-3">
-          <label className="block">
-            <span className="text-[11px] font-bold text-[#5f6178]">The full sentence, with the answer in it</span>
-            <textarea
-              value={sentence}
-              rows={2}
-              maxLength={400}
-              onChange={(e) => typeSentence(e.target.value)}
-              placeholder="e.g. The Nobel Prize was started by Alfred Nobel."
-              className="mt-0.5 w-full resize-y rounded-lg border border-[#E6E8F0] bg-white px-2.5 py-2 text-sm leading-snug focus:border-[#5B6BC0] focus:outline-none"
-            />
-          </label>
-
-          {words.length > 0 && (
-            <div>
-              <p className="text-[11px] font-bold text-[#5f6178]">{gap.start < 0 ? 'Tap the word students must fill in' : 'The highlighted word is the blank'}</p>
-              <div className="mt-1.5 flex flex-wrap gap-1.5">
-                {words.map((w, i) => {
-                  const hidden = gap.start >= 0 && i >= gap.start && i <= gap.end
-                  return (
-                    <button
-                      key={i}
-                      type="button"
-                      disabled={!canHideWord(w)}
-                      onClick={() => apply({ words, start: i, end: i })}
-                      aria-pressed={hidden}
-                      className={cn(
-                        'min-h-8 rounded-lg px-2 text-sm transition',
-                        hidden ? 'bg-[#5B6BC0] font-bold text-white' : 'bg-[#F2F3F8] text-[#14153b] hover:bg-[#DDE2F6]',
-                        'disabled:cursor-default disabled:bg-transparent disabled:text-[#8a8a9c]',
-                      )}
-                    >
-                      {w}
-                    </button>
-                  )
-                })}
-              </div>
-              {gap.start >= 0 && (
-                <div className="mt-2 flex flex-wrap gap-1.5">
-                  <button type="button" onClick={() => apply(moveBlank(draft, -1))} disabled={moveBlank(draft, -1) === draft} className={smallBtn}>
-                    <ArrowLeft className="size-3.5" aria-hidden /> Move left
-                  </button>
-                  <button type="button" onClick={() => apply(moveBlank(draft, 1))} disabled={moveBlank(draft, 1) === draft} className={smallBtn}>
-                    Move right <ArrowRight className="size-3.5" aria-hidden />
-                  </button>
-                  <button type="button" onClick={() => apply(resizeBlank(draft, 1))} disabled={resizeBlank(draft, 1) === draft} className={smallBtn}>
-                    <Plus className="size-3.5" aria-hidden /> One more word
-                  </button>
-                  <button type="button" onClick={() => apply(resizeBlank(draft, -1))} disabled={resizeBlank(draft, -1) === draft} className={smallBtn}>
-                    <Minus className="size-3.5" aria-hidden /> One word less
+        <div className="mt-2 space-y-2 sm:pl-7">
+          <p className="text-[11px] font-bold text-[#5f6178]">{q.correctIndex < 0 ? 'Write four options and tap the circle beside the right one' : 'The ticked option is the right answer'}</p>
+          <div className="grid gap-2 sm:grid-cols-2">
+            {q.options.map((o, i) => {
+              const right = q.correctIndex === i
+              return (
+                <div key={i} className={cn('flex items-center gap-2 rounded-lg border bg-white pr-1 pl-2', right ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-[#E6E8F0] focus-within:border-[#5B6BC0]')}>
+                  <span className="st-num w-3 shrink-0 text-xs font-black text-[#8a8a9c]">{LETTERS[i]}</span>
+                  <input
+                    value={o}
+                    maxLength={160}
+                    onChange={(e) => onChange({ options: q.options.map((x, k) => (k === i ? e.target.value : x)) })}
+                    placeholder={`Option ${LETTERS[i]}`}
+                    aria-label={`Question ${n}, option ${LETTERS[i]}`}
+                    className="h-9 min-w-0 flex-1 bg-transparent text-sm focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => onChange({ correctIndex: i })}
+                    aria-pressed={right}
+                    aria-label={`Option ${LETTERS[i]} is the right answer`}
+                    title="Mark as the right answer"
+                    className={cn('flex size-8 shrink-0 items-center justify-center rounded-full', right ? 'text-emerald-600' : 'text-[#C9CDDC] hover:text-emerald-600')}
+                  >
+                    <span className={cn('flex size-5 items-center justify-center rounded-full border-2', right ? 'border-emerald-600 bg-emerald-600 text-white' : 'border-current')}>
+                      {right && <Check className="size-3" strokeWidth={3} aria-hidden />}
+                    </span>
                   </button>
                 </div>
-              )}
-            </div>
-          )}
-
-          <div className="grid gap-2 sm:grid-cols-2">
-            <label>
-              <span className="text-[11px] font-bold text-[#5f6178]">Also accept (comma between)</span>
-              <input value={q.acceptedAnswers.join(', ')} onChange={(e) => onChange({ acceptedAnswers: e.target.value.split(',').map((x) => x.trimStart()) })} className="mt-0.5 h-9 w-full rounded-lg border border-[#E6E8F0] bg-white px-2.5 text-sm focus:border-[#5B6BC0] focus:outline-none" />
-            </label>
-            <label>
-              <span className="text-[11px] font-bold text-[#5f6178]">Why (shown after answering)</span>
-              <input value={q.explanation ?? ''} onChange={(e) => onChange({ explanation: e.target.value })} className="mt-0.5 h-9 w-full rounded-lg border border-[#E6E8F0] bg-white px-2.5 text-sm focus:border-[#5B6BC0] focus:outline-none" />
-            </label>
+              )
+            })}
           </div>
+          <label className="block">
+            <span className="text-[11px] font-bold text-[#5f6178]">Why (shown once the day is saved)</span>
+            <input value={q.explanation ?? ''} onChange={(e) => onChange({ explanation: e.target.value })} className="mt-0.5 h-9 w-full rounded-lg border border-[#E6E8F0] bg-white px-2.5 text-sm focus:border-[#5B6BC0] focus:outline-none" />
+          </label>
         </div>
       ) : (
-        q.acceptedAnswers.filter(Boolean).length > 0 && <p className="mt-1.5 pl-7 text-[11px] text-[#5f6178]">Also right: {q.acceptedAnswers.filter(Boolean).join(', ')}</p>
+        !empty && (
+          <ul className="mt-1.5 grid gap-1 pl-7 sm:grid-cols-2">
+            {q.options.map((o, i) => (
+              <li key={i} className={cn('flex items-center gap-1.5 rounded-md px-2 py-1 text-xs', q.correctIndex === i ? 'bg-emerald-50 font-bold text-emerald-800' : 'text-[#3b4057]')}>
+                <span className="st-num shrink-0 font-black text-[#8a8a9c]">{LETTERS[i]}</span>
+                <span className="min-w-0 flex-1">{o || '…'}</span>
+                {q.correctIndex === i && <Check className="size-3.5 shrink-0" strokeWidth={3} aria-label="Right answer" />}
+              </li>
+            ))}
+          </ul>
+        )
       )}
     </li>
   )

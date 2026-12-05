@@ -32,10 +32,11 @@ import {
   totalPoints,
   type Medal,
 } from '../domain/gamification'
-import { isBlankRight, normalizeBlankQuestion, type BlankQuestionInput } from '../domain/blank-answer'
+import { isBlankRight } from '../domain/blank-answer'
+import { normalizeChoiceQuestion, type ChoiceQuestionInput } from '../domain/choice-question'
 import { KEY_FACTS_PER_DAY } from '../domain/day-content'
 import { MAX_FILE_BYTES } from '@/modules/ai/domain/files'
-import { pickQuiz, quizSizeFor } from '../domain/quiz'
+import { pickQuiz, quizPool, quizSizeFor } from '../domain/quiz'
 import { analyse, analysisInputFor, type Analysis } from '../domain/analysis'
 import {
   PROGRAMME_DAYS,
@@ -123,26 +124,26 @@ export async function addExamQuestion(repo: ProgrammeRepository, examId: string,
 }
 
 /**
- * The director types a fill-in-the-blank question for a day by hand. The day is created if it does not exist yet.
- * Students get five of a day's questions at random each time they take the quick check.
+ * The director types a multiple-choice question for a day by hand. The day is created if it does not exist yet.
+ * Students get ten of a day's questions at random each time they take the quick check.
  */
-export async function addDayQuestion(repo: ProgrammeRepository, programmeId: string, dayNumber: number, input: BlankQuestionInput) {
+export async function addDayQuestion(repo: ProgrammeRepository, programmeId: string, dayNumber: number, input: ChoiceQuestionInput) {
   if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
   if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) throw new MentorshipNotFoundError('day')
-  const question = normalizeBlankQuestion(input)
+  const question = normalizeChoiceQuestion(input)
   const day = (await repo.findDay(programmeId, dayNumber)) ?? (await repo.upsertDay(programmeId, { dayNumber, title: `Day ${dayNumber}`, titleMl: null, notes: null }))
   return repo.addDayQuestion(day.id, question)
 }
 
 /**
- * The director looked the AI's draft over and saved it, edited: the topic, the key facts and the blank
- * questions, all at once. Every question must be a valid blank (one gap, an answer not already in the sentence).
+ * The director looked the AI's draft over and saved it, edited: the topic, the key facts and the multiple-choice
+ * questions, all at once. Every question needs four different options, one marked right.
  */
 export async function saveDayContent(
   repo: ProgrammeRepository,
   programmeId: string,
   dayNumber: number,
-  input: { title?: string | null; titleMl?: string | null; keyFacts?: string[] | null; questions?: BlankQuestionInput[] | null },
+  input: { title?: string | null; titleMl?: string | null; keyFacts?: string[] | null; questions?: ChoiceQuestionInput[] | null },
 ) {
   if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
   const existing = await repo.findDay(programmeId, dayNumber)
@@ -150,7 +151,7 @@ export async function saveDayContent(
   if (clean.keyFacts.length > KEY_FACTS_PER_DAY) throw new MentorshipValidationError(`keep it to ${KEY_FACTS_PER_DAY} key facts`)
   const questions = (input.questions ?? []).map((q, i) => {
     try {
-      return normalizeBlankQuestion(q)
+      return normalizeChoiceQuestion(q)
     } catch (err) {
       if (err instanceof MentorshipValidationError) throw new MentorshipValidationError(`question ${i + 1}: ${err.message}`)
       throw err
@@ -644,7 +645,7 @@ export async function getDirectorDayView(repo: ProgrammeRepository, programmeId:
     day ? repo.listDayQuestions(day.id) : Promise.resolve([]),
     fastestFor(repo, programmeId, dayNumber, null, today),
   ])
-  const quizSize = quizSizeFor(questions.length)
+  const quizSize = quizSizeFor(quizPool(questions).length)
   return {
     programmeId,
     day: day ? { dayNumber, title: day.title, titleMl: day.titleMl, notes: day.notes, keyFacts: day.keyFacts } : null,
@@ -663,7 +664,7 @@ export async function getDirectorDayView(repo: ProgrammeRepository, programmeId:
     factsAcknowledged: true,
     pointsEarned: null,
     medal: null,
-    review: questions.map(toReview),
+    review: quizPool(questions).map(toReview),
   }
 }
 
@@ -683,7 +684,7 @@ export async function getDayView(repo: ProgrammeRepository, appUserId: string, d
   const day = isDayOpenToStudents(found) ? found : null
   const [files, questions] = day ? await Promise.all([repo.listFiles(day.id), repo.listDayQuestions(day.id)]) : [[], []]
   const fastest = await fastestFor(repo, enrolment.programmeId, dayNumber, appUserId, today)
-  const quizSize = quizSizeFor(questions.length)
+  const quizSize = quizSizeFor(quizPool(questions).length)
   // My speed rank on this day among everyone who has saved it so far, and what the day earned me.
   const rank = dayRanks(passes.filter((p) => p.dayNumber === dayNumber).map((p) => ({ appUserId: p.appUserId, dayNumber, studySeconds: p.studySeconds, score: p.score, total: p.total }))).get(speedKey(dayNumber, appUserId)) ?? null
   const pointsEarned = check?.passed ? dayPoints(check.score, check.total - check.score, speedBonusForRank(rank)) : null
@@ -767,7 +768,7 @@ export interface DayQuiz {
 
 const isBlank = (q: { answer: string | null }) => q.answer !== null
 
-/** The quick check: FIVE random questions from the day's bank, in a fresh order every time, without answers. */
+/** The quick check: TEN random questions from the day's bank, in a fresh order every time, without answers. */
 export async function getDayQuiz(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string, random: () => number = Math.random): Promise<DayQuiz> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   await assertDayOpen(repo, enrolment, dayNumber, today)
@@ -775,7 +776,7 @@ export async function getDayQuiz(repo: ProgrammeRepository, appUserId: string, d
   const bank = day ? await repo.listDayQuestions(day.id) : []
   if (!day || bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
   await assertFactsAcknowledged(repo, enrolment.id, dayNumber, day.keyFacts)
-  const picked = pickQuiz(bank, undefined, random)
+  const picked = pickQuiz(quizPool(bank), undefined, random)
   return {
     questions: picked.map((q) => ({ id: q.id, kind: isBlank(q) ? 'blank' : 'choice', text: q.text, options: isBlank(q) ? [] : q.options })),
     passMark: passMark(picked.length),
@@ -860,7 +861,7 @@ export async function submitDayCheck(
   const given = answers as Record<string, unknown>
   const ids = Object.keys(given)
   const byId = new Map(bank.map((q) => [q.id, q]))
-  if (ids.length !== quizSizeFor(bank.length) || ids.some((id) => !byId.has(id))) {
+  if (ids.length !== quizSizeFor(quizPool(bank).length) || ids.some((id) => !byId.has(id))) {
     throw new MentorshipValidationError('these are not the questions that were asked')
   }
   const quiz = ids.map((id) => byId.get(id)!)

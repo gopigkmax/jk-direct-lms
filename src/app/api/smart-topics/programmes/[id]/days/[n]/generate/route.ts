@@ -9,7 +9,7 @@ import { generateDayContent } from '@/modules/mentorship/application/use-cases'
 // Two careful AI passes over every notes file of the day can take several minutes.
 export const maxDuration = 900
 
-/** The AI reads ALL the day's handwritten notes: topic, 5 key facts and 5 fill-in-the-blank questions. */
+/** The AI reads ALL the day's handwritten notes: topic, 5 key facts and 10 multiple-choice questions. */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string; n: string }> }) {
   try {
     const session = await requirePermission('smart-topic:manage')

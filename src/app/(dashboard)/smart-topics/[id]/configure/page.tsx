@@ -28,7 +28,7 @@ const INK_BG =
 /**
  * Configure a programme: a navy header with four tabs. Notes is a day-by-day desk: pick any of the 90 days
  * (ahead of time), add as many notes files as its topic needs, let the AI read them all, and look over the
- * key facts and fill-in-the-blank questions it drafts.
+ * key facts and multiple-choice questions it drafts.
  */
 export default async function ConfigurePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ tab?: string; day?: string }> }) {
   const session = await getAccessSession()
@@ -94,7 +94,8 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           titleMl={day?.titleMl ?? null}
           files={files.filter((f) => f.appUserId === null).map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, bytes: f.bytes, contentType: f.contentType }))}
           keyFacts={day?.keyFacts ?? []}
-          questions={questions.filter((q) => q.answer !== null).map((q) => ({ text: q.text, answer: q.answer as string, acceptedAnswers: q.acceptedAnswers, explanation: q.explanation }))}
+          questions={questions.filter((q) => q.answer === null).map((q) => ({ text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }))}
+          oldBlankCount={questions.filter((q) => q.answer !== null).length}
           aiReadAt={day?.aiGeneratedAt?.toISOString() ?? null}
           savedAt={day?.savedAt?.toISOString() ?? null}
           version={`${day?.updatedAt?.getTime() ?? 0}-${day?.aiGeneratedAt?.getTime() ?? 0}-${day?.savedAt?.getTime() ?? 0}-${questions.length}`}

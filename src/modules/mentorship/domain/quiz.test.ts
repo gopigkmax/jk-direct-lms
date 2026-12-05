@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { QUIZ_SIZE, pickQuiz, quizSizeFor, shuffle } from './quiz'
+import { QUIZ_SIZE, pickQuiz, quizPool, quizSizeFor, shuffle } from './quiz'
 
 /** A deterministic "random" source so the tests are repeatable. */
 function seeded(seed: number) {
@@ -13,10 +13,10 @@ function seeded(seed: number) {
 describe('daily quiz', () => {
   const bank = Array.from({ length: 12 }, (_, i) => `q${i + 1}`)
 
-  it('picks five different questions from a bigger bank', () => {
+  it('picks ten different questions from a bigger bank', () => {
     const quiz = pickQuiz(bank, QUIZ_SIZE, seeded(7))
-    expect(quiz).toHaveLength(5)
-    expect(new Set(quiz).size).toBe(5)
+    expect(quiz).toHaveLength(10)
+    expect(new Set(quiz).size).toBe(10)
     expect(quiz.every((q) => bank.includes(q))).toBe(true)
   })
 
@@ -29,7 +29,7 @@ describe('daily quiz', () => {
   it('gives every question when the bank is small, and never invents any', () => {
     expect(pickQuiz(['a', 'b', 'c'], 5, seeded(3)).sort()).toEqual(['a', 'b', 'c'])
     expect(pickQuiz([], 5)).toEqual([])
-    expect(quizSizeFor(12)).toBe(5)
+    expect(quizSizeFor(12)).toBe(10)
     expect(quizSizeFor(3)).toBe(3)
     expect(quizSizeFor(0)).toBe(0)
   })
@@ -38,5 +38,15 @@ describe('daily quiz', () => {
     const copy = [...bank]
     shuffle(bank, seeded(5))
     expect(bank).toEqual(copy)
+  })
+})
+
+describe('quizPool', () => {
+  it('asks only the MCQs once a day has any, and the old blanks only when it has nothing else', () => {
+    const blank = { id: 'b', answer: 'x' }
+    const mcq = { id: 'm', answer: null }
+    expect(quizPool([blank, mcq, blank]).map((q) => q.id)).toEqual(['m'])
+    expect(quizPool([blank, blank]).map((q) => q.id)).toEqual(['b', 'b'])
+    expect(quizPool([])).toEqual([])
   })
 })

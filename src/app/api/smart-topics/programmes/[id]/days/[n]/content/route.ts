@@ -5,7 +5,7 @@ import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-
 import { saveDayContent } from '@/modules/mentorship/application/use-cases'
 import type { BlankQuestionInput } from '@/modules/mentorship/domain/blank-answer'
 
-/** The director saves a day's topic, key facts and fill-in-the-blank questions (after looking the AI's draft over). */
+/** The director saves a day's topic, key facts and multiple-choice questions (after looking the AI's draft over). */
 export async function PUT(req: Request, ctx: { params: Promise<{ id: string; n: string }> }) {
   try {
     await requirePermission('smart-topic:manage')
