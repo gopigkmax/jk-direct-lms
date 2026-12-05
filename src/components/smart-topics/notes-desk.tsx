@@ -204,6 +204,11 @@ export function NotesDesk(props: {
       const what = !q.text.trim() ? 'write the question' : q.options.some((o) => !o.trim()) ? `fill in all ${OPTIONS_PER_QUESTION} options` : 'tick the right option'
       return setMessage({ tone: 'error', text: `Question ${bad + 1}: ${what}.` })
     }
+    // Saving replaces every question: on a day that only has the old blanks, that would leave it with no quick check.
+    if (written.length === 0 && (props.oldBlankCount ?? 0) > 0) {
+      const go = window.confirm(`Saving removes this day's ${props.oldBlankCount} old fill-in-the-blank questions, and the day will have no quick check. Press "Read again" first to get MCQs. Save anyway?`)
+      if (!go) return
+    }
     setSaving(true)
     setMessage(null)
     const res = await postJson(

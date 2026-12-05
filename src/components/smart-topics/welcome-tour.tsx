@@ -239,7 +239,7 @@ function ArtPodium() {
         ))}
       </div>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[#5f6178]">
-        <Trophy className="size-3.5 text-[#f2b705]" aria-hidden /> Only 5 out of 5 races for a medal
+        <Trophy className="size-3.5 text-[#f2b705]" aria-hidden /> Only a full score races for a medal
       </p>
     </div>
   )

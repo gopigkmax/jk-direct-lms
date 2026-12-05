@@ -275,6 +275,8 @@ describe('typing quick-check questions by hand', () => {
     expect(quiz.questions[0].options).toHaveLength(4)
     expect(JSON.stringify(quiz)).not.toContain('correctIndex')
     const answers = Object.fromEntries(quiz.questions.map((q) => [q.id, q.text.includes('SNDP') ? 0 : 1]))
+    // the old blanks are never asked, so answers to them are refused
+    await expect(submitDayCheck(repo, 'u1', 1, { d1q0: 'yes', d1q1: 'yes' }, '2026-11-24')).rejects.toThrow(/not the questions/)
     expect(await submitDayCheck(repo, 'u1', 1, answers, '2026-11-24')).toMatchObject({ correct: 2, total: 2, passed: true })
   })
 

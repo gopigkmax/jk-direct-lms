@@ -277,7 +277,7 @@ export interface DayLogEntry {
   title: string | null
   /** Passed the quick check (the day is finished). */
   done: boolean
-  /** Best quick-check score, e.g. 4 of 5; null if not attempted. */
+  /** Best quick-check score, e.g. 7 of 10; null if not attempted. */
   score: number | null
   total: number | null
   /** Seconds from opening the day to the first pass. */
@@ -840,7 +840,7 @@ export interface CheckReview {
 /**
  * Score the quick check. `answers` maps question id to what was typed in the blank (or, for an older choice
  * question, the chosen option). The quiz must be exactly the questions asked (5, or the whole bank when it is
- * smaller), and the key facts must have been ticked off first. Passing (3 of 5) SAVES the day and stops the
+ * smaller), and the key facts must have been ticked off first. Passing (60%: 6 of 10) SAVES the day and stops the
  * clock: the first pass is timed, ranked against the batch, and earns the points. The score that saved the
  * day is the one kept: replaying a saved day changes nothing.
  */
@@ -860,8 +860,10 @@ export async function submitDayCheck(
   if (!answers || typeof answers !== 'object' || Array.isArray(answers)) throw new MentorshipValidationError('answers are required')
   const given = answers as Record<string, unknown>
   const ids = Object.keys(given)
-  const byId = new Map(bank.map((q) => [q.id, q]))
-  if (ids.length !== quizSizeFor(quizPool(bank).length) || ids.some((id) => !byId.has(id))) {
+  // Only questions the quiz can ask count: on a day with MCQs, its old blank questions are never asked.
+  const pool = quizPool(bank)
+  const byId = new Map(pool.map((q) => [q.id, q]))
+  if (ids.length !== quizSizeFor(pool.length) || ids.some((id) => !byId.has(id))) {
     throw new MentorshipValidationError('these are not the questions that were asked')
   }
   const quiz = ids.map((id) => byId.get(id)!)
