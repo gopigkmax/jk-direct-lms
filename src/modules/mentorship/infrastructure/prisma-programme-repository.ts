@@ -108,7 +108,7 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
 
   async saveGeneratedContent(
     dayId: string,
-    data: { keyFacts: string[]; questions: { text: string; answer: string; acceptedAnswers: string[]; explanation: string | null }[]; title: { title: string; titleMl: string | null } | null; saved?: boolean },
+    data: { keyFacts: string[]; questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; title: { title: string; titleMl: string | null } | null; saved?: boolean },
   ) {
     await prisma.$transaction([
       prisma.dayQuestion.deleteMany({ where: { dayId } }),
@@ -136,7 +136,7 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return prisma.dayQuestion.findMany({ where: { dayId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] })
   }
 
-  async addDayQuestion(dayId: string, data: { text: string; answer: string; acceptedAnswers: string[]; explanation: string | null }) {
+  async addDayQuestion(dayId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
     const last = await prisma.dayQuestion.aggregate({ where: { dayId }, _max: { position: true } })
     return prisma.dayQuestion.create({ data: { ...data, dayId, position: (last._max.position ?? 0) + 1 } })
   }

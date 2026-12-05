@@ -10,7 +10,7 @@ const PASS_TIMEOUT_MS = 6 * 60_000
 
 /**
  * Reads ALL of a day's handwritten notes with the AI module, in two careful passes: a first draft of the
- * topic, 5 key facts and 5 fill-in-the-blank questions, then a strict second read of the notes that checks
+ * topic, 5 key facts and 10 multiple-choice questions, then a strict second read of the notes that checks
  * every fact and answer against them and fixes or replaces anything they do not say.
  */
 export const aiDayReader: DayContentReader = {

@@ -50,7 +50,7 @@ export interface ProgrammeRepository {
     data: { dayNumber: number; title: string; titleMl: string | null; notes: string | null; keyFacts?: string[] },
   ): Promise<DayEntity>
   /**
-   * Replace a day's facts and fill-in-the-blank questions; optionally retitle it. `saved`: staff checked and
+   * Replace a day's facts and multiple-choice questions; optionally retitle it. `saved`: staff checked and
    * saved it (stamps savedAt); false for a fresh AI draft, which clears savedAt until staff save it.
    */
   saveGeneratedContent(
@@ -60,7 +60,7 @@ export interface ProgrammeRepository {
   /** Empties a day back to "no topic yet": its title, key facts, questions and AI-read time (its notes are gone). */
   clearDayContent(dayId: string, dayNumber: number): Promise<void>
   listDayQuestions(dayId: string): Promise<DayQuestionRow[]>
-  /** A blank question the director typed by hand (the AI writes the rest). */
+  /** A multiple-choice question the director typed by hand (the AI writes the rest). */
   addDayQuestion(dayId: string, data: DayContent['questions'][number]): Promise<DayQuestionRow>
   /** Removes one quick-check question from a programme's day. False if it is not in this programme. */
   deleteDayQuestion(programmeId: string, questionId: string): Promise<boolean>

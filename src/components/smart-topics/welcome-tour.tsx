@@ -91,7 +91,7 @@ function ArtSteps() {
   const steps = [
     { n: 1, t: 'Notes', sub: 'Read every page' },
     { n: 2, t: 'Key facts', sub: 'Tick each one' },
-    { n: 3, t: 'Quick check', sub: '5 questions' },
+    { n: 3, t: 'Quick check', sub: '10 questions' },
   ]
   return (
     <div className="grid grid-cols-3 gap-2">
@@ -158,19 +158,26 @@ function ArtFacts({ tick }: { tick: number }) {
   )
 }
 
-function ArtQuiz({ typed }: { typed: string }) {
+/** The quick check as an example: a question and four options; after a moment the right one is picked. */
+function ArtQuiz({ picked }: { picked: boolean }) {
+  const options = ['Five', 'Six', 'Seven', 'Eight']
   return (
     <div className={cn(tile, 'p-4')}>
-      <p className="text-[11px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">Example · 1 of 5</p>
-      <p className="mt-2 text-[17px] leading-[2.2] font-bold text-[#14153b]">
-        A week has{' '}
-        <span className="mx-1 inline-block min-w-[7ch] rounded-lg border-b-[3px] border-[#f2b705] bg-[#FFF6DC] px-2 align-middle text-base font-extrabold">
-          <span className="tour-caret">{typed}</span>
-        </span>
-        days.
-      </p>
-      <p className="mt-1 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
-        <Check className="size-3.5" strokeWidth={3} aria-hidden /> 3 of 5 right saves the day
+      <p className="text-[11px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">Example · 1 / 10</p>
+      <p className="mt-1.5 text-[16px] leading-snug font-extrabold text-[#14153b]">How many days does a week have?</p>
+      <div className="mt-2.5 grid grid-cols-2 gap-1.5">
+        {options.map((o, i) => {
+          const on = picked && i === 2
+          return (
+            <span key={o} className={cn('flex items-center gap-2 rounded-xl border-2 px-2 py-1.5 text-sm font-bold transition-colors', on ? 'border-[#5B6BC0] bg-[#EEF0F8]' : 'border-[#E6E8F0]')}>
+              <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black', on ? 'bg-[#5B6BC0] text-white' : 'bg-[#F7F8FB] text-[#3c4a9e]')}>{'ABCD'[i]}</span>
+              {o}
+            </span>
+          )
+        })}
+      </div>
+      <p className="mt-2.5 inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-bold text-emerald-700">
+        <Check className="size-3.5" strokeWidth={3} aria-hidden /> 6 of 10 right saves the day
       </p>
     </div>
   )
@@ -232,7 +239,7 @@ function ArtPodium() {
         ))}
       </div>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-center text-[11px] font-bold text-[#5f6178]">
-        <Trophy className="size-3.5 text-[#f2b705]" aria-hidden /> Only 5 out of 5 races for a medal
+        <Trophy className="size-3.5 text-[#f2b705]" aria-hidden /> Only a full score races for a medal
       </p>
     </div>
   )
@@ -335,10 +342,10 @@ interface Slide {
 
 const SLIDES: Slide[] = [
   { say: `Hi! I'm ${BUDDY}, your study buddy. Smart Topics is ${PROGRAMME_DAYS} days, one PSC topic a day. Let me show you around!`, art: () => <ArtDays /> },
-  { say: 'Every day has three steps: read the notes, tick the key facts, then take a quick check of 5 questions.', art: () => <ArtSteps /> },
+  { say: 'Every day has three steps: read the notes, tick the key facts, then take a quick check of 10 questions.', art: () => <ArtSteps /> },
   { say: 'Read every page. Small print? Pinch, double-tap or tap Full screen. Your name is on every page, so keep the notes to yourself.', art: () => <ArtNotes /> },
   { say: 'Key facts are the must-remember points of the day. Tick each one once you really know it.', art: ({ typed }) => <ArtFacts tick={Math.floor(typed / 28)} /> },
-  { say: 'In the quick check, type the missing word in the gap. Small spelling slips are fine. Get 3 of 5 right and the day is saved!', art: ({ typed }) => <ArtQuiz typed={'seven'.slice(0, Math.max(0, Math.floor((typed - 20) / 4)))} /> },
+  { say: 'In the quick check, pick one of four answers for each question. Get 6 of 10 right and the day is saved!', art: ({ typed }) => <ArtQuiz picked={typed > 40} /> },
   { say: `Every saved day earns points: ${PASS_POINTS} for the day, ${RIGHT_POINTS} for each right answer, minus ${WRONG_PENALTY} for each wrong one.`, art: () => <ArtPoints /> },
   { say: `Bonus! Upload a photo of your own handwritten notes for the day and get ${UPLOAD_POINTS} more points.`, art: () => <ArtUpload /> },
   { say: 'Come back every day to grow your streak. Miss a day and it starts again from zero, but missed days stay open to catch up.', art: () => <ArtStreak /> },

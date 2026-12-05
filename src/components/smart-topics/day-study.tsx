@@ -228,7 +228,7 @@ function Quickest({ people }: { people: FastPerson[] }) {
   return (
     <div className="flex items-center gap-3 overflow-x-auto rounded-2xl bg-white px-4 py-3 ring-1 ring-[#E6E8F0]">
       <span className="flex shrink-0 items-center gap-1.5 text-xs font-black tracking-[0.08em] text-[#5f6178] uppercase">
-        <Trophy className="size-4 text-[#f2b705]" aria-hidden /> Quickest 5/5
+        <Trophy className="size-4 text-[#f2b705]" aria-hidden /> Quickest
       </span>
       {people.slice(0, 3).map((f, i) => (
         <span key={i} className={cn('flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm', f.mine ? 'bg-[#FFF6DC] font-extrabold' : 'bg-[#F7F8FB] font-semibold')}>
@@ -452,7 +452,10 @@ function DayComplete({ dayNumber, streak, after }: { dayNumber: number; streak: 
   )
 }
 
-/** Step 3: the quick check, one sentence at a time. Passing 3 of 5 saves the day and stops the clock. */
+/**
+ * Step 3: the quick check, one question at a time: pick one of four options, then Next. Nothing says right or
+ * wrong until the end, so a retry is still a real test. Passing (60%, 6 of 10) saves the day and stops the clock.
+ */
 function QuizStep({
   dayNumber,
   beforeSubmit,
@@ -663,36 +666,29 @@ function QuizStep({
   // keyboard, the page jumps, and the tap lands on nothing (so it took two or three taps to go on).
   const keepFocus = (e: React.MouseEvent) => e.preventDefault()
 
+  const chosen = filled(q)
+  const progress = (answered / total) * 100
+
   return (
     <section className="relative overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
-      <header className="flex items-center gap-3 border-b border-[#EEF0F5] px-4 py-3 sm:px-5">
-        <span className="shrink-0 text-[11px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">
-          <span className="st-num">{at + 1}</span> of <span className="st-num">{total}</span>
+      <header className="flex items-center gap-3 px-4 py-3 sm:px-5">
+        <span className="text-[11.5px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">
+          <span className="st-num">{at + 1}</span> / <span className="st-num">{total}</span>
         </span>
-        <div className="ml-auto flex items-center" role="tablist" aria-label="Questions">
-          {questions.map((x, i) => (
-            <button
-              key={x.id}
-              type="button"
-              role="tab"
-              aria-selected={i === at}
-              aria-label={`Question ${i + 1}${filled(x) ? ', answered' : ''}`}
-              onMouseDown={keepFocus}
-              onClick={() => !busy && setAt(i)}
-              className="flex h-9 items-center px-1"
-            >
-              <span className={cn('block h-2.5 rounded-full transition-all', i === at ? 'w-6 bg-[#14153b]' : filled(x) ? 'w-2.5 bg-[#5B6BC0]' : 'w-2.5 bg-[#E6E8F0]')} />
-            </button>
-          ))}
-        </div>
+        <span className="st-num ml-auto inline-flex h-7 items-center gap-1.5 rounded-full bg-[#EEF0F8] px-2.5 text-xs font-black text-[#3c4a9e]">
+          <Check className="size-3.5" strokeWidth={3} aria-hidden /> {answered} answered
+        </span>
       </header>
+      <span className="block h-1 bg-[#EEF0F5]" aria-hidden>
+        <span className="block h-full bg-[#f2b705] transition-[width] duration-300" style={{ width: `${progress}%` }} />
+      </span>
 
       {at === 0 && q.kind === 'blank' && (
         <p className="flex items-center gap-2 bg-[#FFF6DC] px-4 py-2 text-xs font-semibold text-[#6b4f00] sm:px-5">
           <PencilLine className="size-3.5 shrink-0" aria-hidden /> Type the missing word in the gap. Small spelling slips are OK.
         </p>
       )}
-      <div key={q.id} className="animate-in fade-in slide-in-from-right-4 px-4 py-5 duration-300 sm:px-6 sm:py-8">
+      <div key={q.id} className="animate-in fade-in slide-in-from-right-4 px-4 py-5 duration-300 sm:px-6 sm:py-6">
         {q.kind === 'blank' ? (
           <BlankSentence
             text={q.text}
@@ -704,26 +700,32 @@ function QuizStep({
           />
         ) : (
           <>
-            <p className="text-lg leading-snug font-bold">{q.text}</p>
-            <div className="mt-4 space-y-2" role="radiogroup">
+            <p className="text-lg leading-snug font-extrabold text-[#14153b] sm:text-xl">{q.text}</p>
+            <div className="mt-4 grid gap-2.5" role="radiogroup" aria-label={`Question ${at + 1}`}>
               {q.options.map((o, oi) => {
-                const chosen = answers[q.id] === oi
+                const on = answers[q.id] === oi
                 return (
                   <button
                     key={oi}
                     type="button"
                     role="radio"
-                    aria-checked={chosen}
+                    aria-checked={on}
+                    disabled={busy}
                     onClick={() => setAnswers((a) => ({ ...a, [q.id]: oi }))}
                     className={cn(
-                      'flex min-h-12 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm',
-                      chosen ? 'border-[#5B6BC0] bg-[#EEF0F8]' : 'border-[#E6E8F0] hover:border-[#5B6BC0]/50',
+                      'flex min-h-[3.25rem] w-full items-center gap-3 rounded-[14px] border-2 px-3 py-2.5 text-left text-[15px] leading-snug font-bold transition-colors',
+                      on ? 'border-[#5B6BC0] bg-[#EEF0F8] text-[#14153b]' : 'border-[#E6E8F0] bg-white text-[#14153b] hover:border-[#5B6BC0]/50',
                     )}
                   >
-                    <span className={cn('st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', chosen ? 'bg-[#5B6BC0] text-white' : 'bg-[#F7F8FB]')}>
+                    <span
+                      className={cn(
+                        'flex size-[30px] shrink-0 items-center justify-center rounded-full text-[12.5px] font-black ring-1',
+                        on ? 'bg-[#5B6BC0] text-white ring-[#5B6BC0]' : 'bg-[#F7F8FB] text-[#3c4a9e] ring-[#E6E8F0]',
+                      )}
+                    >
                       {LETTERS[oi]}
                     </span>
-                    {o}
+                    <span className="min-w-0 flex-1">{o}</span>
                   </button>
                 )
               })}
@@ -744,14 +746,12 @@ function QuizStep({
           <ChevronLeft className="size-5" aria-hidden />
         </button>
         {last && firstEmpty < 0 ? (
-          <button type="button" onMouseDown={keepFocus} onClick={() => void submit()} disabled={busy} aria-busy={busy} className="st-start flex-1 disabled:!shadow-none disabled:[animation:none]">
+          <button type="button" onMouseDown={keepFocus} onClick={() => void submit()} disabled={busy} aria-busy={busy} className="st-start !h-12 flex-1 !rounded-full disabled:!shadow-none disabled:[animation:none]">
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" strokeWidth={3} aria-hidden />}
             {busy ? 'Checking…' : 'Check my answers'}
           </button>
-        ) : last && otherEmpty < 0 ? (
-          <button type="button" disabled className="st-start flex-1 opacity-50 !shadow-none [animation:none]">
-            Type this answer to finish
-          </button>
+        ) : !chosen ? (
+          <p className="flex h-12 flex-1 items-center justify-center text-center text-[13px] font-bold text-[#8a8a9c]">{q.kind === 'blank' ? 'Type your answer' : 'Pick one answer'}</p>
         ) : last ? (
           <button
             type="button"
@@ -769,9 +769,9 @@ function QuizStep({
             type="button"
             onMouseDown={keepFocus}
             onClick={next}
-            className="inline-flex h-12 flex-1 items-center justify-center gap-1 rounded-full bg-[#14153b] text-sm font-bold text-white hover:bg-[#25275e]"
+            className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#14153b] text-sm font-extrabold text-white hover:bg-[#25275e]"
           >
-            Next <ArrowRight className="size-4" aria-hidden />
+            Next question <ArrowRight className="size-4" aria-hidden />
           </button>
         )}
       </footer>
@@ -840,7 +840,7 @@ function BankPreview({ bank, editHref }: { bank: BankQuestion[]; editHref?: stri
 
 /**
  * One day in three steps: READ the notes (one page at a time, with your name on them), tick off the KEY FACTS
- * one by one, then the QUICK CHECK: five sentences with a blank to fill in. Three right saves the day. A clock
+ * one by one, then the QUICK CHECK: ten multiple-choice questions. Six right saves the day. A clock
  * runs the whole time the day is on screen, from the moment the first page has loaded (never while something
  * is still loading), and stops at the save. Among the students who get every answer right, the three quickest
  * win gold, silver and bronze. Each step's next action sits in the bar pinned to the bottom of the screen.

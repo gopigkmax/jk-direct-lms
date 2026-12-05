@@ -4,9 +4,9 @@
  */
 import { PROGRAMME_DAYS, addDays } from './schedule'
 
-/** Questions right needed to finish a day: 3 of 5 (60%, rounded up for fewer). */
+/** Questions right needed to finish a day: 60%, rounded up (6 of 10; 3 of 5 on older days). */
 export function passMark(total: number): number {
-  return total >= 5 ? 3 : Math.max(1, Math.ceil(total * 0.6))
+  return Math.max(1, Math.ceil(total * 0.6))
 }
 
 export function hasPassed(correct: number, total: number): boolean {
