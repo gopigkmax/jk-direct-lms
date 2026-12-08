@@ -1,10 +1,12 @@
 'use client'
 
 import { useRef, useState } from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { FileUp, Loader2, Shuffle, Trash2, TriangleAlert } from 'lucide-react'
+import { FileUp, Library, Loader2, Shuffle, Trash2, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { BankOverview, SplitResult } from '@/modules/mentorship/application/use-cases'
+import type { TopicBankSummary } from '@/modules/mentorship/domain/question-split'
 
 const PHASES = [
   { from: 1, to: 25 },
@@ -149,43 +151,50 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
   )
 }
 
-function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankOverview['topics'][number] }) {
+/** Uploading a topic's question-bank files (one after another) and clearing its spares. */
+function useBankUpload(programmeId: string, dayNumber: number) {
   const router = useRouter()
-  const input = useRef<HTMLInputElement>(null)
   const [step, setStep] = useState<'idle' | 'uploading' | 'reading' | 'clearing'>('idle')
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
-  const endpoint = `/api/smart-topics/programmes/${programmeId}/bank/${t.dayNumber}`
-  const busy = step !== 'idle'
-  const short = t.total > 0 && t.total < t.need
+  const endpoint = `/api/smart-topics/programmes/${programmeId}/bank/${dayNumber}`
 
-  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    setNote(null)
+  async function uploadOne(file: File): Promise<{ added: number; skipped: number }> {
+    const meta = { filename: file.name, contentType: contentTypeOf(file) }
     setStep('uploading')
+    const presign = await fetch(`${endpoint}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, bytes: file.size }) })
+    if (!presign.ok) throw new Error(await errorOf(presign))
+    const signed = (await presign.json()) as { url: string; key: string; requiredHeaders: Record<string, string> }
+    const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
+    if (!put.ok) throw new Error('The upload did not go through. Try again.')
+    setStep('reading')
+    const read = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, key: signed.key }) })
+    if (!read.ok) throw new Error(await errorOf(read))
+    return (await read.json()) as { added: number; skipped: number }
+  }
+
+  async function upload(files: File[]) {
+    if (files.length === 0) return
+    setNote(null)
+    let added = 0
+    let skipped = 0
     try {
-      const meta = { filename: file.name, contentType: contentTypeOf(file) }
-      const presign = await fetch(`${endpoint}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, bytes: file.size }) })
-      if (!presign.ok) throw new Error(await errorOf(presign))
-      const signed = (await presign.json()) as { url: string; key: string; requiredHeaders: Record<string, string> }
-      const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
-      if (!put.ok) throw new Error('The upload did not go through. Try again.')
-      setStep('reading')
-      const read = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, key: signed.key }) })
-      if (!read.ok) throw new Error(await errorOf(read))
-      const out = (await read.json()) as { added: number; skipped: number }
-      setNote({ ok: true, text: `${out.added} added${out.skipped ? ` · ${out.skipped} skipped (no sure answer, not 4 options, or a repeat)` : ''}` })
-      router.refresh()
+      for (const file of files) {
+        const out = await uploadOne(file)
+        added += out.added
+        skipped += out.skipped
+      }
+      setNote({ ok: true, text: `${added} added${skipped ? ` · ${skipped} skipped (no sure answer, not 4 options, or a repeat)` : ''}` })
     } catch (err) {
-      setNote({ ok: false, text: err instanceof Error ? err.message : 'That did not work. Try again.' })
+      const msg = err instanceof Error ? err.message : 'That did not work. Try again.'
+      setNote({ ok: false, text: added ? `${added} added, then: ${msg}` : msg })
     } finally {
       setStep('idle')
+      router.refresh()
     }
   }
 
-  async function clear() {
-    if (!window.confirm(`Remove day ${t.dayNumber}'s ${t.spare} spare questions? Questions already in a quick check or an exam stay.`)) return
+  async function clear(spare: number) {
+    if (!window.confirm(`Remove day ${dayNumber}'s ${spare} spare questions? Questions already in a quick check or an exam stay.`)) return
     setNote(null)
     setStep('clearing')
     try {
@@ -198,6 +207,16 @@ function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankO
       setStep('idle')
     }
   }
+
+  return { step, busy: step !== 'idle', note, upload, clear }
+}
+
+const ACCEPT = 'image/*,application/pdf,.docx,.xlsx,.csv'
+
+function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankOverview['topics'][number] }) {
+  const input = useRef<HTMLInputElement>(null)
+  const { step, busy, note, upload, clear } = useBankUpload(programmeId, t.dayNumber)
+  const short = t.total > 0 && t.total < t.need
 
   return (
     <li className="px-2 py-3">
@@ -217,11 +236,11 @@ function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankO
           </span>
         </span>
         {t.spare > 0 && (
-          <button type="button" onClick={clear} disabled={busy} aria-label={`Remove day ${t.dayNumber}'s spare questions`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
+          <button type="button" onClick={() => clear(t.spare)} disabled={busy} aria-label={`Remove day ${t.dayNumber}'s spare questions`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
             {step === 'clearing' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Trash2 className="size-4" aria-hidden />}
           </button>
         )}
-        <input ref={input} type="file" accept="image/*,application/pdf,.docx,.xlsx,.csv" onChange={onPick} className="sr-only" aria-label={`Question bank file for day ${t.dayNumber}`} />
+        <input ref={input} type="file" multiple accept={ACCEPT} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} className="sr-only" aria-label={`Question bank file for day ${t.dayNumber}`} />
         <button
           type="button"
           disabled={busy}
@@ -238,5 +257,76 @@ function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankO
         </p>
       )}
     </li>
+  )
+}
+
+/**
+ * The same question bank, inside one day of Configure → Notes: this topic's count, its upload (several files at
+ * once, or dropped in), and how many went to the quick check and the exams. Split itself is on the Questions tab.
+ */
+export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; topic: TopicBankSummary }) {
+  const input = useRef<HTMLInputElement>(null)
+  const [dragging, setDragging] = useState(false)
+  const { step, busy, note, upload, clear } = useBankUpload(programmeId, t.dayNumber)
+  const short = t.total > 0 && t.total < t.need
+
+  return (
+    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
+      <header className="flex items-center gap-2.5 border-b border-[#EEF0F5] bg-[#F7F8FB] px-4 py-2.5">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#14153b] text-[#f2b705]">
+          <Library className="size-3.5" aria-hidden />
+        </span>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-extrabold">Question bank</h3>
+        <Link href={`/smart-topics/${programmeId}/configure?tab=bank`} className="text-xs font-bold text-[#5B6BC0] hover:underline">
+          Split on Questions tab
+        </Link>
+      </header>
+      <div className="space-y-3 p-4">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            { n: t.total, label: 'Questions', tone: t.total === 0 ? 'bg-[#F7F8FB] text-[#5f6178]' : short ? 'bg-[#FFF6D6] text-[#6b4d00]' : 'bg-[#5B6BC0] text-white' },
+            { n: t.daily, label: 'Quick check', tone: 'bg-[#EEF0F8] text-[#3c4a9e]' },
+            { n: t.exams, label: 'Exams', tone: 'bg-[#EEF0F8] text-[#3c4a9e]' },
+            { n: t.spare, label: 'Spare', tone: 'bg-[#F7F8FB] text-[#14153b]' },
+          ].map((c) => (
+            <div key={c.label} className={cn('rounded-xl px-3 py-2', c.tone)}>
+              <p className="st-num text-lg leading-none font-black">{c.n}</p>
+              <p className="mt-1 text-[11px] font-bold">{c.label}</p>
+            </div>
+          ))}
+        </div>
+        {short && <p className="text-xs font-semibold text-[#9a6b00]">This topic needs {t.need} to fill its quick check and every exam.</p>}
+
+        <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" aria-label={`Question bank files for day ${t.dayNumber}`} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => input.current?.click()}
+          onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
+          onDragLeave={() => setDragging(false)}
+          onDrop={(e) => { e.preventDefault(); setDragging(false); if (!busy) void upload(Array.from(e.dataTransfer.files)) }}
+          className={cn(
+            'flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center transition disabled:opacity-60',
+            dragging ? 'border-[#5B6BC0] bg-[#EEF0F8]' : 'border-[#C9D0EE] hover:border-[#5B6BC0] hover:bg-[#F7F8FB]',
+          )}
+        >
+          {busy && step !== 'clearing' ? <Loader2 className="size-6 animate-spin text-[#5B6BC0]" aria-hidden /> : <FileUp className="size-6 text-[#5B6BC0]" aria-hidden />}
+          <span className="text-sm font-extrabold">{step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading the questions…' : t.total ? 'Add more questions to this topic' : "Upload this topic's questions"}</span>
+          <span className="text-xs text-[#5f6178]">PDF, photos, Word, Excel or CSV · several at once · drop them here</span>
+        </button>
+
+        {t.spare > 0 && (
+          <button type="button" onClick={() => clear(t.spare)} disabled={busy} className="inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-[13px] font-bold text-[#5f6178] transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
+            {step === 'clearing' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Trash2 className="size-4" aria-hidden />}
+            Remove the {t.spare} spare
+          </button>
+        )}
+        {note && (
+          <p role={note.ok ? 'status' : 'alert'} className={cn('text-sm font-semibold', note.ok ? 'text-emerald-700' : 'text-red-600')}>
+            {note.text}
+          </p>
+        )}
+      </div>
+    </section>
   )
 }

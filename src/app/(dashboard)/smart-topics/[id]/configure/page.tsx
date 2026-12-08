@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { ExamBank } from '@/components/smart-topics/exam-bank'
-import { BankDesk } from '@/components/smart-topics/bank-desk'
+import { BankDesk, DayBankPanel } from '@/components/smart-topics/bank-desk'
+import { summarizeBank } from '@/modules/mentorship/domain/question-split'
 import { DayPicker, type DayReadiness } from '@/components/smart-topics/day-picker'
 import { NotesDesk } from '@/components/smart-topics/notes-desk'
 import { EnrolForm, PublishToggle } from '@/components/smart-topics/manage-forms'
@@ -59,6 +60,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
     const selected = Number.isInteger(asked) && asked >= 1 && asked <= PROGRAMME_DAYS ? asked : firstOpen
     const day = byDay.get(selected) ?? null
     const [files, questions] = day ? await Promise.all([programmeRepository.listFiles(day.id), programmeRepository.listDayQuestions(day.id)]) : [[], []]
+    const bankSummary = summarizeBank(await programmeRepository.listBank(id))[selected - 1]
     const base = `/smart-topics/${id}/configure?tab=notes`
 
     content = (
@@ -88,6 +90,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           </p>
         </aside>
 
+        <div className="min-w-0 space-y-5">
         <NotesDesk
           key={selected}
           programmeId={id}
@@ -103,6 +106,8 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           version={`${day?.updatedAt?.getTime() ?? 0}-${day?.aiGeneratedAt?.getTime() ?? 0}-${day?.savedAt?.getTime() ?? 0}-${questions.length}`}
           base={base}
         />
+        <DayBankPanel key={`bank-${selected}`} programmeId={id} topic={bankSummary} />
+        </div>
       </div>
     )
   } else if (tab === 'bank') {
