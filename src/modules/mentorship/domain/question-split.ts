@@ -1,0 +1,163 @@
+/**
+ * The question bank split — pure, ZERO I/O.
+ *
+ * Staff upload 100–150 ready-made MCQs per topic (one topic per day). The split gives each question ONE use, so
+ * no question is ever asked twice in the programme: the day's quick check, its 5-day exam, the mega exams and
+ * the final all get different questions.
+ *
+ * Per topic:
+ *   daily quick check   10
+ *   5-day exam           5   (5 topics × 5 = a 25-question paper; topics 21–25 and 86–90 have none)
+ *   mega · day 25        4   for topics 1–25                                   → 100
+ *   mega · day 50        3   for the new topics 26–50, 1 for the older 1–25    → 100
+ *   mega · day 75        3   for the new topics 51–75, 1 for the odd topics 1–49 (25 of the 50 older ones) → 100
+ *   final · day 90       1   for every topic, 2 for 81–90 (never in a mega)    → 100
+ *
+ * A topic uses 12–22 questions; the rest stay spare. When a topic has too few, the quick check is filled first,
+ * then the exams in the order students meet them.
+ */
+import { PROGRAMME_DAYS, examSlots } from './schedule'
+
+export const DAILY_PER_TOPIC = 10
+export const WINDOW_PER_TOPIC = 5
+
+/** Most questions one topic's bank may hold. */
+export const MAX_BANK_PER_TOPIC = 300
+
+/** What a bank question is used for: the day's quick check, or the exam that opens on that day. */
+export type BankUse = 'daily' | `exam-${number}`
+
+export const DAILY: BankUse = 'daily'
+export const examUse = (examDay: number): BankUse => `exam-${examDay}`
+
+/** The exam day a use points at, or null for the quick check (or anything unknown). */
+export function examDayOf(use: string | null): number | null {
+  const m = /^exam-(\d+)$/.exec(use ?? '')
+  return m ? Number(m[1]) : null
+}
+
+/** How many questions one topic gives to a mega exam or the final (the 100-question papers). */
+export function megaShare(examDay: number, topic: number): number {
+  if (topic < 1 || topic > examDay) return 0
+  switch (examDay) {
+    case 25:
+      return 4
+    case 50:
+      return topic > 25 ? 3 : 1
+    case 75:
+      return topic > 50 ? 3 : topic % 2 === 1 ? 1 : 0
+    case 90:
+      return topic > 80 ? 2 : 1
+    default:
+      return 0
+  }
+}
+
+export interface Quota {
+  use: BankUse
+  count: number
+}
+
+/** Everything one topic gives, in the order it is filled: the quick check, then each exam by day. */
+export function quotasFor(topic: number): Quota[] {
+  const out: Quota[] = [{ use: DAILY, count: DAILY_PER_TOPIC }]
+  for (const slot of examSlots()) {
+    if (topic < slot.coversFrom || topic > slot.coversTo) continue
+    const count = slot.kind === 'window' ? WINDOW_PER_TOPIC : megaShare(slot.dayNumber, topic)
+    if (count > 0) out.push({ use: examUse(slot.dayNumber), count })
+  }
+  return out
+}
+
+/** How many questions one topic needs in all (its spare questions are what is left over). */
+export function topicNeed(topic: number): number {
+  return quotasFor(topic).reduce((n, q) => n + q.count, 0)
+}
+
+/** How many questions an exam gets from the bank once every topic it covers is full. */
+export function examPaperSize(examDay: number): number {
+  let n = 0
+  for (let t = 1; t <= PROGRAMME_DAYS; t++) n += quotasFor(t).find((q) => q.use === examUse(examDay))?.count ?? 0
+  return n
+}
+
+export interface BankItem {
+  id: string
+  dayNumber: number
+  /** null = spare. */
+  use: string | null
+}
+
+export interface Shortfall {
+  dayNumber: number
+  use: BankUse
+  missing: number
+}
+
+export interface SplitPlan {
+  /** Spare questions that now get a use. Questions that already have one are never moved. */
+  assign: { id: string; dayNumber: number; use: BankUse }[]
+  /** Places that could not be filled because the topic ran out (only topics that have a bank). */
+  short: Shortfall[]
+}
+
+/** Fisher–Yates with an injectable random source. */
+function shuffled<T>(items: readonly T[], random: () => number): T[] {
+  const out = [...items]
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1))
+    ;[out[i], out[j]] = [out[j], out[i]]
+  }
+  return out
+}
+
+/**
+ * Give spare questions a use, topic by topic, up to each quota. Only fills what is still missing, so it can be run
+ * again after more questions are uploaded. `locked` uses (an exam students have already sat) get nothing new.
+ */
+export function planSplit(bank: readonly BankItem[], opts: { locked?: ReadonlySet<string>; random?: () => number } = {}): SplitPlan {
+  const locked = opts.locked ?? new Set<string>()
+  const random = opts.random ?? Math.random
+  const assign: SplitPlan['assign'] = []
+  const short: Shortfall[] = []
+  for (let topic = 1; topic <= PROGRAMME_DAYS; topic++) {
+    const mine = bank.filter((q) => q.dayNumber === topic)
+    if (mine.length === 0) continue
+    const spare = shuffled(
+      mine.filter((q) => q.use === null),
+      random,
+    )
+    for (const { use, count } of quotasFor(topic)) {
+      if (locked.has(use)) continue
+      const have = mine.filter((q) => q.use === use).length
+      let need = Math.max(0, count - have)
+      while (need > 0 && spare.length > 0) {
+        assign.push({ id: spare.shift()!.id, dayNumber: topic, use })
+        need -= 1
+      }
+      if (need > 0) short.push({ dayNumber: topic, use, missing: need })
+    }
+  }
+  return { assign, short }
+}
+
+export interface TopicBankSummary {
+  dayNumber: number
+  total: number
+  daily: number
+  exams: number
+  spare: number
+  /** What the topic needs in all (quick check + its exams). */
+  need: number
+}
+
+/** Per topic: how many questions it has, and how many went to the quick check, the exams, or are spare. */
+export function summarizeBank(bank: readonly BankItem[]): TopicBankSummary[] {
+  return Array.from({ length: PROGRAMME_DAYS }, (_, i) => {
+    const dayNumber = i + 1
+    const mine = bank.filter((q) => q.dayNumber === dayNumber)
+    const daily = mine.filter((q) => q.use === DAILY).length
+    const exams = mine.filter((q) => examDayOf(q.use) !== null).length
+    return { dayNumber, total: mine.length, daily, exams, spare: mine.length - daily - exams, need: topicNeed(dayNumber) }
+  })
+}

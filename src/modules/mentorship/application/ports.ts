@@ -29,6 +29,31 @@ export interface StoredFile extends DayFileEntity {
   dayNumber: number
 }
 
+/** A question in a topic's bank (see domain/question-split). `use` null = spare. */
+export interface BankQuestionRow {
+  id: string
+  programmeId: string
+  dayNumber: number
+  text: string
+  options: string[]
+  correctIndex: number
+  explanation: string | null
+  use: string | null
+  createdAt: Date
+}
+
+export type NewChoiceQuestion = { text: string; options: string[]; correctIndex: number; explanation: string | null }
+
+/** What one run of the split writes, all at once. */
+export interface SplitWrite {
+  /** Bank questions that get their use. */
+  assign: { id: string; use: string }[]
+  /** Quick-check questions per day: `replace` swaps out what the day had (AI drafts), else they are added. */
+  daily: { dayId: string; replace: boolean; questions: NewChoiceQuestion[] }[]
+  /** Questions added to the end of each exam. */
+  exams: { examId: string; questions: NewChoiceQuestion[] }[]
+}
+
 export interface ProgrammeRepository {
   listProgrammes(opts: { includeDrafts: boolean }): Promise<(ProgrammeEntity & { students: number; daysFilled: number })[]>
   findProgramme(id: string): Promise<ProgrammeEntity | null>
@@ -55,7 +80,8 @@ export interface ProgrammeRepository {
    */
   saveGeneratedContent(
     dayId: string,
-    data: { keyFacts: string[]; questions: DayContent['questions']; title: { title: string; titleMl: string | null } | null; saved?: boolean },
+    /** `questions: null` keeps the day's quick check as it is (a topic whose questions come from the bank). */
+    data: { keyFacts: string[]; questions: DayContent['questions'] | null; title: { title: string; titleMl: string | null } | null; saved?: boolean },
   ): Promise<void>
   /** Empties a day back to "no topic yet": its title, key facts, questions and AI-read time (its notes are gone). */
   clearDayContent(dayId: string, dayNumber: number): Promise<void>
@@ -90,6 +116,19 @@ export interface ProgrammeRepository {
   findExam(id: string): Promise<ExamEntity | null>
   listQuestions(examId: string): Promise<QuestionRow[]>
   addQuestion(examId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<QuestionRow>
+
+  /** Every question in a programme's banks, topic by topic. */
+  listBank(programmeId: string): Promise<BankQuestionRow[]>
+  addBankQuestions(programmeId: string, dayNumber: number, questions: NewChoiceQuestion[]): Promise<number>
+  /** Removes a topic's SPARE bank questions (ones already in a quick check or exam stay). Returns how many went. */
+  removeSpareBank(programmeId: string, dayNumber: number): Promise<number>
+  /** Writes one split in a single transaction. */
+  applySplit(write: SplitWrite): Promise<void>
+
+  /** Seconds a student has spent on a timed exam so far (0 if not started). */
+  getExamSeconds(examId: string, enrolmentId: string): Promise<number>
+  /** Adds a heartbeat's seconds to a timed exam's clock (never more than really elapsed); returns the new total. */
+  addExamSeconds(examId: string, enrolmentId: string, requestedSeconds: number, now: Date): Promise<number>
 
   findPersonByEmail(email: string): Promise<PersonRef | null>
   findActiveEnrolment(appUserId: string): Promise<EnrolmentEntity | null>

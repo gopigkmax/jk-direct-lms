@@ -1,21 +1,23 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, BookOpenCheck, ClipboardList, Settings2, Users } from 'lucide-react'
+import { ArrowLeft, BookOpenCheck, ClipboardList, Library, Settings2, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { ExamBank } from '@/components/smart-topics/exam-bank'
+import { BankDesk } from '@/components/smart-topics/bank-desk'
 import { DayPicker, type DayReadiness } from '@/components/smart-topics/day-picker'
 import { NotesDesk } from '@/components/smart-topics/notes-desk'
 import { EnrolForm, PublishToggle } from '@/components/smart-topics/manage-forms'
 import { ProgrammeSettings } from '@/components/smart-topics/programme-settings'
 import { StudentTracker } from '@/components/smart-topics/student-tracker'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { listStudentTracks } from '@/modules/mentorship/application/use-cases'
+import { getBankOverview, listStudentTracks } from '@/modules/mentorship/application/use-cases'
 import { PROGRAMME_DAYS, todayInAppZone } from '@/modules/mentorship/domain/schedule'
 
 const TABS = [
   { key: 'notes', label: 'Notes', icon: BookOpenCheck },
+  { key: 'bank', label: 'Questions', icon: Library },
   { key: 'exams', label: 'Exams', icon: ClipboardList },
   { key: 'students', label: 'Students', icon: Users },
   { key: 'settings', label: 'Settings', icon: Settings2 },
@@ -26,7 +28,7 @@ const INK_BG =
   'bg-[#14153b] bg-[radial-gradient(110%_90%_at_0%_0%,rgba(242,183,5,0.14),transparent_55%),radial-gradient(80%_120%_at_100%_100%,rgba(39,87,184,0.45),transparent_60%)]'
 
 /**
- * Configure a programme: a navy header with four tabs. Notes is a day-by-day desk: pick any of the 90 days
+ * Configure a programme: a navy header with five tabs (Questions is the per-topic question bank and its split). Notes is a day-by-day desk: pick any of the 90 days
  * (ahead of time), add as many notes files as its topic needs, let the AI read them all, and look over the
  * key facts and multiple-choice questions it drafts.
  */
@@ -103,6 +105,8 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
         />
       </div>
     )
+  } else if (tab === 'bank') {
+    content = <BankDesk programmeId={id} overview={await getBankOverview(programmeRepository, id)} />
   } else if (tab === 'exams') {
     content = <ExamBank programmeId={id} exams={await programmeRepository.listExams(id)} />
   } else if (tab === 'students') {
@@ -142,8 +146,8 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           <p className="mt-4 text-[11px] font-bold tracking-[0.18em] text-[#f2b705] uppercase">Configure · Smart Topics</p>
           <h1 className="mt-0.5 text-[26px] leading-tight font-black tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-[32px]">{programme.title}</h1>
         </div>
-        {/* Four tabs: four equal cells on phones (icon over label) so none hides off the edge. */}
-        <nav className="mt-4 grid grid-cols-4 gap-1 px-3 pb-3 sm:flex sm:px-5" aria-label="Configure sections">
+        {/* Five tabs: five equal cells on phones (icon over label) so none hides off the edge. */}
+        <nav className="mt-4 grid grid-cols-5 gap-1 px-3 pb-3 sm:flex sm:px-5" aria-label="Configure sections">
           {TABS.map((t) => (
             <Link
               key={t.key}

@@ -19,6 +19,8 @@ import { cn } from '@/lib/utils'
  *
  * The player only collects answers; `onFinish` sends them (and shows the result). With `secondsLeft` the
  * clock counts down and hands the paper in at zero; without it the clock just shows the time taken.
+ * With `pauseWhenHidden` the countdown runs only while the page is on screen (the mega exams), and
+ * `onActiveSeconds` reports the seconds that ran, so the server's clock pauses too.
  */
 
 export interface PlayerQuestion {
@@ -71,6 +73,8 @@ export function ExamPlayer({
   note,
   finishLabel = 'Finish',
   confirmText,
+  pauseWhenHidden = false,
+  onActiveSeconds,
 }: {
   title: string
   questions: PlayerQuestion[]
@@ -86,6 +90,10 @@ export function ExamPlayer({
   finishLabel?: string
   /** Extra line in the Finish confirmation, e.g. "You only get one attempt." */
   confirmText?: string
+  /** The countdown stops while the page is hidden or closed, and goes on when the student comes back. */
+  pauseWhenHidden?: boolean
+  /** Seconds the clock ran since the last report (about every 15 s, and when the page is hidden). */
+  onActiveSeconds?: (seconds: number) => void
 }) {
   const n = questions.length
   /** Questions are shown in blocks on desktop: tens for a short paper, twenty-fives for a long one. */
@@ -170,20 +178,62 @@ export function ExamPlayer({
   useEffect(() => {
     finishRef.current = finish
   }, [finish])
+  const reportRef = useRef(onActiveSeconds)
   useEffect(() => {
-    const started = Date.now()
+    reportRef.current = onActiveSeconds
+  }, [onActiveSeconds])
+  useEffect(() => {
+    // Time counts only while the page is on screen when the exam pauses: `ran` is the seconds counted so far.
+    let last = Date.now()
+    let ran = 0
+    let unreported = 0
+    const onScreen = () => !pauseWhenHidden || document.visibilityState === 'visible'
+    const count = () => {
+      const now = Date.now()
+      if (onScreen()) {
+        ran += (now - last) / 1000
+        unreported += (now - last) / 1000
+      }
+      last = now
+    }
+    const report = () => {
+      const whole = Math.floor(unreported)
+      if (whole > 0 && reportRef.current) {
+        unreported -= whole
+        reportRef.current(whole)
+      }
+    }
     const tick = () => {
-      if (secondsLeft === undefined) return setClock(Math.round((Date.now() - started) / 1000))
-      const s = Math.max(0, secondsLeft - Math.round((Date.now() - started) / 1000))
+      count()
+      if (secondsLeft === undefined) return setClock(Math.round(ran))
+      const s = Math.max(0, secondsLeft - Math.round(ran))
       setClock(s)
       if (s === 0 && !autoSent.current) {
         autoSent.current = true
         void finishRef.current()
       }
     }
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        // It was on screen until now: count up to here, report, then stop counting.
+        const now = Date.now()
+        ran += (now - last) / 1000
+        unreported += (now - last) / 1000
+        last = now
+        report()
+      } else last = Date.now()
+    }
     const t = setInterval(tick, 1000)
-    return () => clearInterval(t)
-  }, [secondsLeft])
+    const r = setInterval(report, 15_000)
+    if (pauseWhenHidden) document.addEventListener('visibilitychange', onVisibility)
+    return () => {
+      clearInterval(t)
+      clearInterval(r)
+      if (pauseWhenHidden) document.removeEventListener('visibilitychange', onVisibility)
+      count()
+      report()
+    }
+  }, [secondsLeft, pauseWhenHidden])
 
   /** What a question's square shows, ignoring which one is on screen. */
   const baseMark = useCallback((i: number): Exclude<Mark, 'current'> => (review[i] ? 'review' : answers[i] !== null ? 'answered' : seen[i] && i !== at ? 'skipped' : 'fresh'), [review, answers, seen, at])

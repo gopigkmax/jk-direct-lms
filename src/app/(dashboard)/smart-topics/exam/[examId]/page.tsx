@@ -62,7 +62,7 @@ export default async function ExamPage({ params }: { params: Promise<{ examId: s
         <span className="eyebrow">Exam</span>
         <h1 className="mt-2 text-3xl font-bold tracking-tight">{exam.slot.title}</h1>
       </header>
-      <ExamRunner examId={exam.examId} title={exam.slot.title} questions={exam.questions} daysLeft={exam.daysLeft} />
+      <ExamRunner examId={exam.examId} title={exam.slot.title} questions={exam.questions} daysLeft={exam.daysLeft} secondsLeft={exam.secondsLeft} />
     </div>
   )
 }

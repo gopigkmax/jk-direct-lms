@@ -110,6 +110,7 @@ function fakeRepo(options: Options = {}) {
           ? { id, dayId: 'd9', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k9', programmeId: 'p1', dayNumber: 9 }
           : null,
     saveGeneratedContent: async (_d: string, data: unknown) => void generated.push(data),
+    listBank: async () => [],
     listExams: async () => [{ id: 'e5', programmeId: 'p1', dayNumber: 5, questionCount: 2 }],
     findExam: async (id: string) => (id === 'e5' ? { id: 'e5', programmeId: 'p1', dayNumber: 5 } : null),
     listQuestions: async () => examQs,

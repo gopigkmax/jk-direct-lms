@@ -6,8 +6,11 @@
 import type { LlmFile } from '@/modules/ai/domain/files'
 import { normalizeReadQuestions, type ReadPaper, type ReadQuestion } from '../domain/paper-reading'
 
+/** What a paper is read from: the file itself (PDF, photo), or the text taken out of a Word / Excel / CSV file. */
+export type PaperSource = LlmFile | { text: string }
+
 export interface QuestionPaperReader {
-  read(input: { label: string; file: LlmFile }, actorId: string | null): Promise<ReadPaper>
+  read(input: { label: string; file?: LlmFile; text?: string }, actorId: string | null): Promise<ReadPaper>
 }
 
 export class QuestionPaperValidationError extends Error {
@@ -19,13 +22,14 @@ export class QuestionPaperValidationError extends Error {
 
 export async function readQuestionPaper(
   reader: QuestionPaperReader,
-  file: LlmFile | null,
+  source: PaperSource | null,
   target: { label: string; existingTexts: string[]; room: number },
   actorId: string | null,
 ): Promise<{ questions: ReadQuestion[]; skipped: number }> {
-  if (!file) throw new QuestionPaperValidationError('the paper could not be opened for reading (use a PDF, JPG or PNG)')
+  if (!source) throw new QuestionPaperValidationError('the paper could not be opened for reading (use a PDF, photo, Word, Excel or CSV file)')
+  if ('text' in source && !source.text.trim()) throw new QuestionPaperValidationError('no text could be found in that file')
   if (target.room <= 0) throw new QuestionPaperValidationError('this exam already has as many questions as it can hold')
-  const raw = await reader.read({ label: target.label, file }, actorId)
+  const raw = await reader.read('text' in source ? { label: target.label, text: source.text } : { label: target.label, file: source }, actorId)
   const out = normalizeReadQuestions(raw, target.existingTexts, target.room)
   if (out.questions.length === 0) {
     throw new QuestionPaperValidationError(

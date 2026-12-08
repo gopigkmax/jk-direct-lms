@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db'
-import type { ProgrammeRepository } from '../application/ports'
+import type { ProgrammeRepository, SplitWrite } from '../application/ports'
 import { Prisma } from '@/generated/prisma/client'
 import { readSavedAnswers, type AttemptRow, type SavedAnswer } from '../domain/programme'
 import { racesForSpeed, tickIncrement } from '../domain/gamification'
@@ -108,11 +108,13 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
 
   async saveGeneratedContent(
     dayId: string,
-    data: { keyFacts: string[]; questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; title: { title: string; titleMl: string | null } | null; saved?: boolean },
+    data: { keyFacts: string[]; questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[] | null; title: { title: string; titleMl: string | null } | null; saved?: boolean },
   ) {
+    const questions = data.questions
     await prisma.$transaction([
-      prisma.dayQuestion.deleteMany({ where: { dayId } }),
-      prisma.dayQuestion.createMany({ data: data.questions.map((q, i) => ({ ...q, dayId, position: i + 1 })) }),
+      ...(questions
+        ? [prisma.dayQuestion.deleteMany({ where: { dayId } }), prisma.dayQuestion.createMany({ data: questions.map((q, i) => ({ ...q, dayId, position: i + 1 })) })]
+        : []),
       prisma.programmeDay.update({
         where: { id: dayId },
         data: {
@@ -266,6 +268,55 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   async addQuestion(examId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
     const last = await prisma.programmeQuestion.aggregate({ where: { examId }, _max: { position: true } })
     return prisma.programmeQuestion.create({ data: { ...data, examId, position: (last._max.position ?? 0) + 1 } })
+  }
+
+  listBank(programmeId: string) {
+    return prisma.topicQuestion.findMany({ where: { programmeId }, orderBy: [{ dayNumber: 'asc' }, { createdAt: 'asc' }] })
+  }
+
+  async addBankQuestions(programmeId: string, dayNumber: number, questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]) {
+    const res = await prisma.topicQuestion.createMany({ data: questions.map((q) => ({ ...q, programmeId, dayNumber })) })
+    return res.count
+  }
+
+  async removeSpareBank(programmeId: string, dayNumber: number) {
+    const res = await prisma.topicQuestion.deleteMany({ where: { programmeId, dayNumber, use: null } })
+    return res.count
+  }
+
+  async applySplit(write: SplitWrite) {
+    await prisma.$transaction(
+      async (tx) => {
+        for (const d of write.daily) {
+          let start = 0
+          if (d.replace) await tx.dayQuestion.deleteMany({ where: { dayId: d.dayId } })
+          else start = (await tx.dayQuestion.aggregate({ where: { dayId: d.dayId }, _max: { position: true } }))._max.position ?? 0
+          await tx.dayQuestion.createMany({ data: d.questions.map((q, i) => ({ ...q, dayId: d.dayId, position: start + i + 1 })) })
+        }
+        for (const e of write.exams) {
+          const start = (await tx.programmeQuestion.aggregate({ where: { examId: e.examId }, _max: { position: true } }))._max.position ?? 0
+          await tx.programmeQuestion.createMany({ data: e.questions.map((q, i) => ({ ...q, examId: e.examId, position: start + i + 1 })) })
+        }
+        const byUse = new Map<string, string[]>()
+        for (const a of write.assign) byUse.set(a.use, [...(byUse.get(a.use) ?? []), a.id])
+        // `use: null` in the filter: a question that got a use in the meantime is never given a second one.
+        for (const [use, ids] of byUse) await tx.topicQuestion.updateMany({ where: { id: { in: ids }, use: null }, data: { use } })
+      },
+      { timeout: 60_000 },
+    )
+  }
+
+  async getExamSeconds(examId: string, enrolmentId: string) {
+    const r = await prisma.examStart.findUnique({ where: { examId_enrolmentId: { examId, enrolmentId } }, select: { activeSeconds: true } })
+    return r?.activeSeconds ?? 0
+  }
+
+  async addExamSeconds(examId: string, enrolmentId: string, requestedSeconds: number, now: Date) {
+    const where = { examId_enrolmentId: { examId, enrolmentId } }
+    const row = await prisma.examStart.upsert({ where, create: { examId, enrolmentId, lastTickAt: now }, update: {} })
+    const add = tickIncrement(requestedSeconds, row.lastTickAt ? now.getTime() - row.lastTickAt.getTime() : null)
+    const updated = await prisma.examStart.update({ where, data: { activeSeconds: { increment: add }, lastTickAt: now }, select: { activeSeconds: true } })
+    return updated.activeSeconds
   }
 
   async findPersonByEmail(email: string) {

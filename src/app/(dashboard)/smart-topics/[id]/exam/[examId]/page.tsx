@@ -7,7 +7,7 @@ import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { QuestionForm } from '@/components/smart-topics/manage-forms'
 import { QuestionPaperImport } from '@/components/exam-papers/question-paper-import'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { slotForDay } from '@/modules/mentorship/domain/schedule'
+import { examQuestionTarget, slotForDay } from '@/modules/mentorship/domain/schedule'
 
 /** An exam's questions. Back goes where the director came from: Configure's Exams tab (`?from=configure`), or else the Smart Topics board. */
 export default async function EditExamPage({ params, searchParams }: { params: Promise<{ id: string; examId: string }>; searchParams: Promise<{ from?: string }> }) {
@@ -26,7 +26,8 @@ export default async function EditExamPage({ params, searchParams }: { params: P
       <BackBar href={fromConfigure ? `/smart-topics/${id}/configure?tab=exams` : `/smart-topics?p=${id}`} label={fromConfigure ? 'Exams' : 'Smart Topics'} />
       <h1 className="mt-2 text-3xl font-bold tracking-tight">{slot.title}</h1>
       <p className="mb-6 text-sm text-muted-foreground">
-        Opens on day {slot.dayNumber} and stays open {slot.windowDays} days. Covers days {slot.coversFrom} to {slot.coversTo}. {questions.length} questions so far.
+        Opens on day {slot.dayNumber} and stays open {slot.windowDays} days. Covers days {slot.coversFrom} to {slot.coversTo}. {questions.length} of {examQuestionTarget(slot.kind)} questions
+        {slot.minutes ? ` · ${slot.minutes} minutes` : ''} · +1 right, −⅓ wrong. The Question bank tab fills this exam.
       </p>
 
       <div className="mb-6 space-y-3">

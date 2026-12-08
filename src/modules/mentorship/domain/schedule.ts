@@ -5,8 +5,12 @@
  * because admissions arrive on different dates. Every 5th day an exam opens:
  *
  *   day  5, 10, 15, 20, 30, 35, …  → "window"  (covers its own 5 days)
- *   day 25, 50, 75                 → "mega"    (covers its own 25 days)
+ *   day 25, 50, 75                 → "mega"    (covers EVERY day so far: 1–25, 1–50, 1–75)
  *   day 90                         → "final"   (covers all 90 days)
+ *
+ * The four megas (25, 50, 75, 90) are full Kerala PSC papers: 100 questions in 90 minutes, +1 for a right
+ * answer, −⅓ for a wrong one, 0 for one left blank. The 5-day exams have 25 questions, the same marking and
+ * no time limit.
  *
  * An exam opens when the student reaches its day and stays open for a few days
  * (`windowDays`); after that it is "missed". One attempt only, and the answers
@@ -31,19 +35,24 @@ export interface ExamSlot {
   /** Days the exam stays open, counting the day it opens. */
   windowDays: number
   title: string
+  /** Time allowed in minutes (the megas: 90), or null for no limit. */
+  minutes: number | null
 }
 
 const WINDOW_DAYS: Record<ExamKind, number> = { window: 3, mega: 5, final: 7 }
+
+/** Minutes a mega or the final gives for its 100 questions. */
+export const MEGA_EXAM_MINUTES = 90
 
 /** Every exam in the programme, in order: 17 windows/megas + the final. */
 export function examSlots(): ExamSlot[] {
   const slots: ExamSlot[] = []
   for (let d = 5; d <= PROGRAMME_DAYS; d += 5) {
     const kind: ExamKind = d === PROGRAMME_DAYS ? 'final' : d % 25 === 0 ? 'mega' : 'window'
-    const coversFrom = kind === 'final' ? 1 : kind === 'mega' ? d - 24 : d - 4
+    const coversFrom = kind === 'window' ? d - 4 : 1
     const title =
       kind === 'final' ? 'Final mega exam' : kind === 'mega' ? `Mega exam · days ${coversFrom}–${d}` : `Exam window · days ${coversFrom}–${d}`
-    slots.push({ dayNumber: d, kind, coversFrom, coversTo: d, windowDays: WINDOW_DAYS[kind], title })
+    slots.push({ dayNumber: d, kind, coversFrom, coversTo: d, windowDays: WINDOW_DAYS[kind], title, minutes: kind === 'window' ? null : MEGA_EXAM_MINUTES })
   }
   return slots
 }
@@ -168,5 +177,5 @@ export function journeyHeadline(currentDay: number): string {
 
 /** How many questions an exam should have before students reach it (shown to the director). */
 export function examQuestionTarget(kind: ExamKind): number {
-  return kind === 'final' ? 40 : kind === 'mega' ? 25 : 10
+  return kind === 'window' ? 25 : 100
 }
