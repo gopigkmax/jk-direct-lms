@@ -15,15 +15,6 @@ const PHASES = [
   { from: 76, to: 90 },
 ]
 
-const PLAN = [
-  { label: 'Quick check', value: '10' },
-  { label: '5-day exam', value: '5' },
-  { label: 'Mega · day 25', value: '4' },
-  { label: 'Mega · day 50', value: '3 new · 1 old' },
-  { label: 'Mega · day 75', value: '3 new · 0–1 old' },
-  { label: 'Final · day 90', value: '1 · 2 for 81–90' },
-]
-
 /** Phones and Windows often send a spreadsheet or CSV with a generic or odd type: go by the extension. */
 const TYPE_BY_EXT: Record<string, string> = {
   pdf: 'application/pdf',
@@ -103,14 +94,6 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
           ))}
         </div>
 
-        <div className="mt-4 grid grid-cols-2 gap-x-4 gap-y-1.5 rounded-2xl bg-white/5 p-3 text-[12px] sm:grid-cols-3">
-          {PLAN.map((p) => (
-            <p key={p.label} className="flex justify-between gap-2">
-              <span className="text-white/65">{p.label}</span>
-              <span className="font-bold text-[#f2b705]">{p.value}</span>
-            </p>
-          ))}
-        </div>
 
         {result && (
           <p role="status" className="mt-4 rounded-xl bg-emerald-400/15 px-3 py-2 text-sm font-semibold text-emerald-200">
