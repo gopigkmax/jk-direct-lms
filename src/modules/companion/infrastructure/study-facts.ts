@@ -8,7 +8,7 @@ import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
 import { subjectRepository } from '@/modules/subjects/infrastructure/prisma-subject-repository'
 import { listSubjectCards } from '@/modules/subjects/application/use-cases'
 import type { StudyFacts } from '../application/ports'
-import { behindToday, contentPlan, studentVibe, weakSubjects, weakTopics, type DayScore, type PoolQuestion, type StudentVibe } from '../domain/companion'
+import { bankQuestionUsable, behindToday, contentPlan, studentVibe, weakSubjects, weakTopics, type DayScore, type PoolQuestion, type StudentVibe } from '../domain/companion'
 
 /**
  * What Mithra reads from the rest of the app, through those modules' own use-cases where they have
@@ -31,12 +31,6 @@ async function classProgramme() {
   return [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
 }
 
-/** A question-bank question may be practised once it can no longer spoil an exam still to come. */
-function usableNow(use: string | null, currentDay: number): boolean {
-  if (!use || use === 'daily') return true
-  const m = /^exam-(\d+)$/.exec(use)
-  return m ? Number(m[1]) < currentDay : false
-}
 
 /** The class programme's students, read once for the staff cards. */
 async function classToday(today: string) {
@@ -162,7 +156,8 @@ export const studyFacts: StudyFacts = {
         use: true,
       },
     })
-    const pool: PoolQuestion[] = rows.filter((r) => usableNow(r.use, journey.currentDay))
+    const taken = new Set(journey.exams.filter((e) => e.attempt).map((e) => e.slot.dayNumber))
+    const pool: PoolQuestion[] = rows.filter((r) => bankQuestionUsable(r.use, journey.currentDay, taken))
     return {
       pool,
       weakDays: weakTopics(dayScores(journey), 10).map((w) => w.dayNumber),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   AWAY_DAYS,
+  bankQuestionUsable,
   behindToday,
   cleanMessage,
   assistantSystemPrompt,
@@ -126,6 +127,18 @@ describe('quiz', () => {
   })
   it('skips broken questions', () => {
     expect(pickQuiz([{ ...q('x', 1), correctIndex: 9 }], [], fixed).questions).toEqual([])
+  })
+  it('keeps exam questions out until that exam can no longer be spoiled', () => {
+    const none = new Set<number>()
+    expect(bankQuestionUsable(null, 3, none)).toBe(true)
+    expect(bankQuestionUsable('daily', 3, none)).toBe(true)
+    // Day 25 is a mega exam with a 5-day window: open on days 25–29.
+    expect(bankQuestionUsable('exam-25', 20, none)).toBe(false)
+    expect(bankQuestionUsable('exam-25', 26, none)).toBe(false)
+    expect(bankQuestionUsable('exam-25', 26, new Set([25]))).toBe(true)
+    expect(bankQuestionUsable('exam-25', 30, none)).toBe(true)
+    expect(bankQuestionUsable('exam-7', 30, none)).toBe(false)
+    expect(bankQuestionUsable('junk', 30, none)).toBe(false)
   })
 })
 

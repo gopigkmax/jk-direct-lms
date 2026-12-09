@@ -14,6 +14,8 @@
  * professional assistant with a light, friendly touch.
  */
 
+import { examState, slotForDay } from '@/modules/mentorship/domain/schedule'
+
 export type CompanionMode = 'coach' | 'assistant'
 
 export type CompanionAuthor = 'me' | 'mithra'
@@ -279,6 +281,20 @@ export function weakAreasText(w: WeakAreas): string {
 }
 
 // ── quiz ─────────────────────────────────────────────────────────────────────
+
+/**
+ * May a question-bank question go into the practice quiz (which shows the answers)? Daily questions
+ * always. One kept for an exam (`exam-<day>`) only once it can no longer spoil that exam for this
+ * student: they have taken it, or its window has closed. Never while the exam is locked or open.
+ */
+export function bankQuestionUsable(use: string | null, currentDay: number, takenExamDays: ReadonlySet<number>): boolean {
+  if (!use || use === 'daily') return true
+  const m = /^exam-(\d+)$/.exec(use)
+  const slot = m ? slotForDay(Number(m[1])) : null
+  if (!slot) return false
+  const state = examState(slot, currentDay, takenExamDays.has(slot.dayNumber))
+  return state === 'taken' || state === 'missed'
+}
 
 export interface PoolQuestion {
   id: string
