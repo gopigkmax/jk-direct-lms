@@ -64,7 +64,7 @@ export default async function PurchasesPage() {
             Nothing is on sale yet. New items will appear here.
           </p>
         ) : (
-          <ul className="grid gap-4 sm:grid-cols-2">
+          <ul className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
             {products.map((p) => (
               <li key={p.id} className={cn(card, 'flex flex-col gap-3 overflow-hidden p-0')}>
                 <div className="bg-linear-to-br from-[#FFF2D4] to-white px-4 pt-4 pb-1">

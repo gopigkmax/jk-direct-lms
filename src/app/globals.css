@@ -84,6 +84,8 @@
   --font-serif: 'Fraunces', Georgia, serif;
   --font-ml: 'Manjari', 'Noto Sans Malayalam', sans-serif;
   --font-display: 'Satoshi', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  /* The menu's type: the glass top bar and the phone dock (src/components/app-shell/app-nav.tsx). */
+  --font-nav: 'Figtree', 'Satoshi', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --color-yellow: #f2b705;
   --color-blue: #2757b8;
   --color-ink: #14153b;
@@ -234,13 +236,13 @@
  * The one bottom banner slot (src/components/pwa/bottom-banner.tsx). On a phone
  * the banner is full width, so it sits above the MetaBuilder chat launcher
  * (pinned 16px off the bottom-right corner); from `sm` it is a narrow centred
- * card clear of the corner. Below `lg` it also clears the arc menu's
- * half-circle at the bottom centre (src/components/app-shell/arc-menu.tsx), so
- * it drops to the bottom edge only from `lg`, where the sidebar is the menu. A @utility (not inline classes) so
+ * card clear of the corner. Below `lg` it also clears the floating dock at the
+ * bottom (src/components/app-shell/app-nav.tsx), so it drops to the bottom edge
+ * only from `lg`, where the top bar is the menu. A @utility (not inline classes) so
  * utility ordering can never flip the two values.
  */
 @utility banner-slot {
-  bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  bottom: calc(6.25rem + env(safe-area-inset-bottom));
   @media (width >= 64rem) {
     bottom: 0;
   }
@@ -446,28 +448,567 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   .live-dot, .ticker > ul, .wave { animation: none; }
 }
 
-/* ─── Sidebar motion ─────────────────────────────────────────────────────────
- * .nav-item fades and slides in, one after another (--i is its place);
-
- * .nav-marker grows the gold edge in. All of it stops for less motion. */
-.nav-item {
-  animation: nav-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
-  animation-delay: calc(var(--i, 0) * 35ms + 60ms);
+/* ─── The menu: liquid glass on a night sky ──────────────────────────────────
+ * The top bar and the phone dock (src/components/app-shell/app-nav.tsx). Plain
+ * CSS on purpose: the menu looks the same in light and dark mode, so it must stay
+ * out of the generated dark theme (dark-theme.css re-colours Tailwind colour classes).
+ *
+ * --bar-h is the top bar's height; what is sticky under it, or drops down from
+ * it, offsets by it (plus --view-as-h). */
+:root {
+  --bar-h: 4.75rem;
 }
-@keyframes nav-in {
-  from { opacity: 0; transform: translateX(-8px); }
-  to { opacity: 1; transform: none; }
+@media (width >= 64rem) {
+  :root {
+    --bar-h: 6rem;
+  }
 }
-.nav-marker {
-  animation: nav-marker 0.35s cubic-bezier(0.22, 1, 0.36, 1) both;
+/* The glass's light follows the cursor: registered so the position eases instead of jumping. */
+@property --mx {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: 12%;
 }
-@keyframes nav-marker {
-  from { transform: translateY(-50%) scaleY(0); }
-  to { transform: translateY(-50%) scaleY(1); }
+@property --my {
+  syntax: '<length-percentage>';
+  inherits: true;
+  initial-value: -30%;
 }
 @media (prefers-reduced-motion: reduce) {
-  .nav-item, .nav-marker { animation: none; }
+  .nav-lens,
+  .lglass::after {
+    transition: none !important;
+  }
+}
+@layer components {
+  .nav-night {
+    background:
+      radial-gradient(55% 140% at 0% 0%, rgba(242, 183, 5, 0.22), transparent 60%),
+      radial-gradient(60% 160% at 100% 100%, rgba(91, 107, 192, 0.6), transparent 60%),
+      radial-gradient(40% 140% at 60% 0%, rgba(60, 74, 158, 0.45), transparent 70%),
+      #0e0f2e;
+  }
+  /* A pane of liquid glass: frosted, with a soft sheen from the top left and a deep shadow. No outline
+     or rim of any kind: the user asked for no white lines. */
+  .lglass {
+    position: relative;
+    isolation: isolate;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.07));
+    -webkit-backdrop-filter: blur(28px) saturate(170%);
+    backdrop-filter: blur(28px) saturate(170%);
+    box-shadow:
+      inset 0 -14px 24px -16px rgba(255, 255, 255, 0.08),
+      0 18px 40px -22px rgba(0, 0, 0, 0.75);
+  }
+  /* The same glass, tinted with the night: for the dock, which floats over light pages. */
+  .lglass-night {
+    background:
+      radial-gradient(60% 140% at 0% 0%, rgba(242, 183, 5, 0.2), transparent 60%),
+      radial-gradient(70% 160% at 100% 100%, rgba(91, 107, 192, 0.55), transparent 60%),
+      linear-gradient(180deg, rgba(30, 32, 78, 0.82), rgba(14, 15, 46, 0.88));
+  }
+  /* The sheen. It sits where --mx/--my say: the bar moves them with the cursor, so a soft light
+     follows the pointer across the glass, easing after it (they are registered below to animate). */
+  .lglass::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(260px 160px at var(--mx) var(--my), rgba(255, 255, 255, 0.17), transparent 70%);
+    transition: --mx 0.45s cubic-bezier(0.22, 1, 0.36, 1), --my 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    pointer-events: none;
+  }
+  /* A tab in the bar: text on the glass, above the lens. The open one is bold with a gold icon. */
+  .nav-tab {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    height: 2.875rem;
+    padding: 0 1.05rem;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 500;
+    letter-spacing: -0.005em;
+    white-space: nowrap;
+    color: rgba(255, 255, 255, 0.74);
+    transition: color 0.25s;
+  }
+  .nav-tab:hover,
+  .nav-tab[data-lens] {
+    color: #fff;
+  }
+  .nav-tab .nav-ico {
+    display: none;
+    width: 19px;
+    height: 19px;
+    flex-shrink: 0;
+    transition: color 0.25s, transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  .nav-tab[data-lens] .nav-ico {
+    transform: scale(1.1);
+  }
+  .nav-tab[aria-current='page'] {
+    font-weight: 700;
+    color: #fff;
+  }
+  .nav-tab[aria-current='page'] .nav-ico {
+    display: block;
+    color: #f2b705;
+  }
+  /* The liquid lens: one drop of blue glass that flows to the tab under the cursor and back to the
+     open tab. Its two edges move at different speeds (--tl, --tr: the leading edge first), so it
+     stretches as it travels and settles with a little overshoot, like liquid. */
+  .nav-lens {
+    position: absolute;
+    top: 0.25rem;
+    bottom: 0.25rem;
+    left: var(--l, 0);
+    right: var(--r, 100%);
+    border-radius: 999px;
+    background:
+      radial-gradient(120% 160% at 22% -10%, rgba(255, 255, 255, 0.5), transparent 42%),
+      radial-gradient(90% 120% at 90% 120%, rgba(242, 183, 5, 0.35), transparent 55%),
+      linear-gradient(135deg, #8d9ae8 0%, #5b6bc0 48%, #3c4a9e 100%);
+    box-shadow:
+      0 12px 28px -10px rgba(91, 107, 192, 0.95),
+      inset 0 -8px 14px -8px rgba(14, 15, 46, 0.55);
+    opacity: 0;
+    transition:
+      left var(--tl, 0.45s) cubic-bezier(0.3, 1.35, 0.5, 1),
+      right var(--tr, 0.45s) cubic-bezier(0.3, 1.35, 0.5, 1),
+      opacity 0.25s;
+    pointer-events: none;
+  }
+  .nav-lens[data-on] {
+    opacity: 1;
+  }
+  @media (width >= 80rem) {
+    .nav-tab {
+      padding: 0 1.25rem;
+    }
+    .nav-tab .nav-ico {
+      display: block;
+    }
+  }
+  /* A round glass button in the bar (Settings, the bell). */
+  .glass-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    flex-shrink: 0;
+    border-radius: 999px;
+    color: #fff;
+    transition: transform 0.15s, background-color 0.2s;
+  }
+  .glass-btn:active {
+    transform: scale(0.95);
+  }
+  .glass-btn[aria-expanded='true'],
+  .glass-btn[aria-current='page'] {
+    background: #f2b705;
+    color: #14153b;
+  }
+  /* A place on the phone dock: icon on a pill (a white lens when open) and its name. */
+  .dock-item {
+    display: flex;
+    width: 3.75rem;
+    flex-direction: column;
+    align-items: center;
+    gap: 0.3rem;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 11px;
+    font-weight: 500;
+    line-height: 1;
+  }
+  .dock-item .dock-pill {
+    display: flex;
+    height: 1.875rem;
+    width: 3rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+    color: #fff;
+    transition: background-color 0.2s, color 0.2s;
+  }
+  .dock-item[aria-current='page'] {
+    color: #fff;
+    font-weight: 700;
+  }
+  .dock-item[aria-current='page'] .dock-pill {
+    color: #5b6bc0;
+    background: linear-gradient(180deg, #ffffff, #e6e9fa);
+    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+  }
 
+  /* ─── Mithra, the companion (src/components/companion) ─────────────────────
+   * Drawn like a messaging app: a navy header, a lavender wall with a soft dot
+   * texture, white bubbles from Mithra and lilac ones from the person. The same
+   * in both themes (dark mode has its own set below), as plain CSS the generated dark theme never
+   * re-colours. */
+  .mithra-window {
+    color: #1a1b3a;
+    background: #ece9f6;
+    box-shadow: 0 30px 70px -20px rgba(14, 15, 46, 0.45);
+  }
+  .mithra-head {
+    color: #fff;
+    background: #1a1b3a;
+  }
+  .mithra-status {
+    color: #8fe0b0;
+  }
+  .mithra-wall {
+    background-color: #ece9f6;
+    background-image: radial-gradient(rgba(91, 107, 192, 0.12) 1px, transparent 1.4px);
+    background-size: 16px 16px;
+  }
+  .mithra-foot {
+    background: #ece9f6;
+  }
+  .mithra-day {
+    color: #5d6185;
+    background: rgba(255, 255, 255, 0.8);
+  }
+  .mithra-sub {
+    color: #5d6185;
+  }
+  .mithra-gold {
+    color: #b07a00;
+  }
+  .mithra-time {
+    font-size: 10.5px;
+    color: #8a8daa;
+  }
+  .mithra-out .mithra-time {
+    color: #5d6185;
+  }
+  .mithra-tick {
+    color: #5b6bc0;
+  }
+  .mithra-in {
+    color: #1a1b3a;
+    background: #fff;
+    box-shadow: 0 1px 1px rgba(26, 27, 58, 0.06);
+  }
+  .mithra-out {
+    color: #1a1b3a;
+    background: #d9ddfa;
+    box-shadow: 0 1px 1px rgba(26, 27, 58, 0.06);
+  }
+  .mithra-card {
+    background: #f4f5fb;
+  }
+  .mithra-warn {
+    background: #fff4d6;
+  }
+  .mithra-warn-ink {
+    color: #8a5a00;
+  }
+  .mithra-pill-warn {
+    color: #9a2a3e;
+    background: #fde8ec;
+  }
+  /* The quick buttons above the message box. */
+  .mithra-chip {
+    height: 2.125rem;
+    padding: 0 0.9rem;
+    border-radius: 999px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #3c4a9e;
+    background: #fff;
+    box-shadow: 0 1px 2px rgba(26, 27, 58, 0.08);
+    transition: background 0.15s;
+  }
+  .mithra-chip:hover {
+    background: #f4f5fb;
+  }
+  .mithra-chip:disabled {
+    opacity: 0.5;
+  }
+  /* Buttons inside a message. */
+  .mithra-btn {
+    height: 2.125rem;
+    padding: 0 0.8rem;
+    border-radius: 10px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    background: #5b6bc0;
+  }
+  .mithra-btn:hover {
+    background: #4d5cb0;
+  }
+  .mithra-btn:disabled {
+    opacity: 0.5;
+  }
+  .mithra-btn-soft {
+    color: #3c4a9e;
+    background: #eceefb;
+  }
+  .mithra-btn-soft:hover {
+    background: #e0e3f8;
+  }
+  .mithra-input {
+    color: #1a1b3a;
+    background: #fff;
+  }
+  .mithra-input::placeholder {
+    color: #6b6f93;
+  }
+  .mithra-send,
+  .mithra-icon-btn {
+    display: flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border-radius: 999px;
+  }
+  .mithra-send {
+    width: 42px;
+    height: 42px;
+    color: #fff;
+    background: #5b6bc0;
+  }
+  .mithra-send:disabled {
+    opacity: 0.45;
+  }
+  .mithra-icon-btn {
+    width: 2.25rem;
+    height: 2.25rem;
+    color: #c9cff5;
+  }
+  .mithra-icon-btn:hover {
+    background: rgba(255, 255, 255, 0.08);
+  }
+  /* Icon buttons inside the white message box. */
+  .mithra-icon-btn-dark {
+    color: #6b6f93;
+  }
+  .mithra-icon-btn-dark:hover {
+    color: #3c4a9e;
+    background: #f4f5fb;
+  }
+  .mithra-icon-btn-dark[aria-expanded='true'] {
+    color: #fff;
+    background: #5b6bc0;
+  }
+  .mithra-icon-btn-dark:disabled {
+    opacity: 0.4;
+  }
+  .mithra-attach {
+    color: #3c4a9e;
+    background: rgba(91, 107, 192, 0.14);
+  }
+  .mithra-send-rec {
+    background: #c2455d;
+  }
+  .mithra-rec {
+    width: 9px;
+    height: 9px;
+    border-radius: 999px;
+    background: #c2455d;
+    animation: mithra-rec 1.2s ease-in-out infinite;
+  }
+  .mithra-opt {
+    color: #1a1b3a;
+    background: #f4f5fb;
+  }
+  .mithra-opt:not(:disabled):hover {
+    background: #eceefb;
+  }
+  .mithra-opt-right {
+    color: #fff;
+    background: #2f9e6b;
+  }
+  .mithra-opt-wrong {
+    color: #fff;
+    background: #c2455d;
+  }
+  .mithra-textarea::placeholder {
+    color: #6b6f93;
+  }
+  /* A thin scrollbar that sits on the wall instead of a grey OS track. */
+  .mithra-wall {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(91, 107, 192, 0.35) transparent;
+  }
+
+  /* Dark mode: the same chat on deep navy — a dim dotted wall, navy bubbles from
+   * Mithra, indigo ones from the person, gold kept for highlights. */
+  .dark .mithra-window {
+    color: #e6e8fb;
+    background: #12132f;
+    box-shadow:
+      0 0 0 1px rgba(201, 207, 245, 0.1),
+      0 30px 70px -20px rgba(0, 0, 0, 0.7);
+  }
+  .dark .mithra-head {
+    background: #0b0c24;
+    box-shadow: inset 0 -1px 0 rgba(201, 207, 245, 0.08);
+  }
+  .dark .mithra-wall {
+    background-color: #12132f;
+    background-image: radial-gradient(rgba(201, 207, 245, 0.07) 1px, transparent 1.4px);
+    scrollbar-color: rgba(201, 207, 245, 0.22) transparent;
+  }
+  .dark .mithra-foot {
+    background: #12132f;
+    box-shadow: inset 0 1px 0 rgba(201, 207, 245, 0.06);
+  }
+  .dark .mithra-day {
+    color: #a9addb;
+    background: rgba(31, 33, 80, 0.9);
+  }
+  .dark .mithra-sub {
+    color: #a9addb;
+  }
+  .dark .mithra-gold {
+    color: #f0c25a;
+  }
+  .dark .mithra-time {
+    color: #8185b5;
+  }
+  .dark .mithra-out .mithra-time {
+    color: #c3c8f2;
+  }
+  .dark .mithra-tick {
+    color: #a9b4ff;
+  }
+  .dark .mithra-in {
+    color: #e6e8fb;
+    background: #1e2050;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  }
+  .dark .mithra-out {
+    color: #fff;
+    background: #3d4796;
+    box-shadow: 0 1px 1px rgba(0, 0, 0, 0.25);
+  }
+  .dark .mithra-card {
+    background: #171940;
+  }
+  .dark .mithra-warn {
+    background: rgba(240, 194, 90, 0.12);
+  }
+  .dark .mithra-warn-ink {
+    color: #f0c25a;
+  }
+  .dark .mithra-pill-warn {
+    color: #ffb3c0;
+    background: rgba(194, 69, 93, 0.22);
+  }
+  .dark .mithra-chip {
+    color: #c9cff5;
+    background: #1e2050;
+    box-shadow: 0 0 0 1px rgba(201, 207, 245, 0.1);
+  }
+  .dark .mithra-chip:hover {
+    background: #272a62;
+  }
+  .dark .mithra-btn {
+    background: #5b6bc0;
+  }
+  .dark .mithra-btn:hover {
+    background: #6b7bd0;
+  }
+  .dark .mithra-btn-soft {
+    color: #c9cff5;
+    background: rgba(91, 107, 192, 0.22);
+  }
+  .dark .mithra-btn-soft:hover {
+    background: rgba(91, 107, 192, 0.32);
+  }
+  .dark .mithra-input {
+    color: #e6e8fb;
+    background: #1e2050;
+    box-shadow: 0 0 0 1px rgba(201, 207, 245, 0.08);
+  }
+  .dark .mithra-input::placeholder,
+  .dark .mithra-textarea::placeholder {
+    color: #8185b5;
+  }
+  .dark .mithra-icon-btn-dark {
+    color: #a9addb;
+  }
+  .dark .mithra-icon-btn-dark:hover {
+    color: #fff;
+    background: #272a62;
+  }
+  .dark .mithra-icon-btn-dark[aria-expanded='true'] {
+    color: #fff;
+    background: #5b6bc0;
+  }
+  .dark .mithra-attach {
+    color: #c9cff5;
+    background: rgba(91, 107, 192, 0.25);
+  }
+  .dark .mithra-opt {
+    color: #e6e8fb;
+    background: #1e2050;
+  }
+  .dark .mithra-opt:not(:disabled):hover {
+    background: #272a62;
+  }
+  .dark .mithra-launcher {
+    filter: drop-shadow(0 14px 22px rgba(0, 0, 0, 0.6));
+  }
+  .mithra-launcher {
+    filter: drop-shadow(0 14px 22px rgba(46, 56, 140, 0.55));
+  }
+  .mithra-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: #c9cff5;
+    animation: mithra-dot 1s ease-in-out infinite;
+  }
+  .mithra-float {
+    animation: mithra-float 4s ease-in-out infinite;
+  }
+  .mithra-ring {
+    transform-box: view-box;
+    transform-origin: 100px 108px;
+    animation: mithra-ring 6s ease-in-out infinite;
+  }
+  .mithra-blink {
+    transform-box: view-box;
+    transform-origin: 100px 101px;
+    animation: mithra-blink 5s infinite;
+  }
+}
+@keyframes mithra-rec {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+@keyframes mithra-dot {
+  0%, 60%, 100% { transform: translateY(0); opacity: 0.5; }
+  30% { transform: translateY(-4px); opacity: 1; }
+}
+@keyframes mithra-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+@keyframes mithra-ring {
+  0%, 100% { transform: rotate(0deg); }
+  50% { transform: rotate(7deg); }
+}
+@keyframes mithra-blink {
+  0%, 92%, 100% { transform: scaleY(1); }
+  95% { transform: scaleY(0.1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mithra-float,
+  .mithra-ring,
+  .mithra-blink,
+  .mithra-dot {
+    animation: none;
+  }
 }
 
 /* ─── Opening screen: JK DIRECT in a gold sheen ─────────────────────────────

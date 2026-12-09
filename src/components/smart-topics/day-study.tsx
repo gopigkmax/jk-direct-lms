@@ -180,7 +180,7 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
     { key: 'quiz', label: 'Quick check', short: 'Quiz' },
   ]
   return (
-    <div className="sticky top-[calc(var(--view-as-h,0px)+3.75rem)] z-10 lg:top-[calc(var(--view-as-h,0px)+0.75rem)] flex items-center gap-1.5 rounded-2xl bg-white/95 p-1.5 shadow-[0_8px_24px_-16px_rgba(20,21,59,0.4)] ring-1 ring-[#E6E8F0] backdrop-blur sm:gap-2">
+    <div className="sticky top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.5rem)] z-10 flex items-center gap-1.5 rounded-2xl bg-white/95 p-1.5 shadow-[0_8px_24px_-16px_rgba(20,21,59,0.4)] ring-1 ring-[#E6E8F0] backdrop-blur sm:gap-2">
       <ol className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
         {steps.map((s, i) => {
           const on = s.key === step

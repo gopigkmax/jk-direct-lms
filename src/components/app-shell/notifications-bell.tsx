@@ -68,12 +68,11 @@ const KICKER = { notes: 'Notes', students: 'Students', exam: 'Exam', revise: 'Re
 const KICKER_TONE = { blue: 'text-[#3c4a9e]', rose: 'text-[#b3263a]', gold: 'text-[#8a6500]' } as const
 
 /**
- * The notifications bell. `sidebar` (desktop, lg+): a button beside the brand at the top of the
- * sidebar; the list opens next to the sidebar. `header` (phones and tablets): a button in the top bar;
- * the list drops down under the bar, full width. The badge counts reminders not seen yet, and those
+ * The notifications bell: a glass button in the top bar (app-nav.tsx). The list drops down under the
+ * bar, full width on phones and tablets, a card at the right from lg. The badge counts reminders not seen yet, and those
  * carry a dot in the list; each one opens its screen.
  */
-export function NotificationsBell({ variant }: { variant: 'sidebar' | 'header' }) {
+export function NotificationsBell() {
   const pathname = usePathname()
   const feed = useSyncExternalStore(subscribe, () => snapshot, () => EMPTY)
   const [open, setOpen] = useState(false)
@@ -105,24 +104,21 @@ export function NotificationsBell({ variant }: { variant: 'sidebar' | 'header' }
     }
     setOpen(!open)
   }
-  const side = variant === 'sidebar'
   const count = feed.items.length
 
   return (
-    <div className={side ? 'shrink-0' : 'lg:hidden'}>
+    <div className="shrink-0">
       <button
         type="button"
         onClick={toggle}
         aria-expanded={open}
         aria-label={unseen.length ? `Notifications, ${unseen.length} new` : 'Notifications'}
-        className={cn(
-          'relative flex size-9 items-center justify-center rounded-full ring-1 transition active:scale-95',
-          open ? 'bg-[#f2b705] text-[#14153b] ring-[#f2b705]' : 'bg-white/[0.08] text-white/85 ring-white/15 hover:bg-white/[0.14] hover:text-white',
-        )}
+        // The glass look is in globals.css (.lglass .glass-btn): the same in light and dark mode.
+        className="lglass glass-btn"
       >
-        <Bell className="size-[19px]" weight={open || unseen.length ? 'fill' : 'duotone'} />
+        <Bell className="size-5" weight={open || unseen.length ? 'fill' : 'duotone'} />
         {unseen.length > 0 && !open && (
-          <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#f2b705] px-1 text-[10px] font-extrabold text-[#14153b] ring-2 ring-[#14153b]">
+          <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold" style={{ background: '#f2b705', color: '#14153b' }}>
             {unseen.length > 9 ? '9+' : unseen.length}
           </span>
         )}
@@ -134,21 +130,19 @@ export function NotificationsBell({ variant }: { variant: 'sidebar' | 'header' }
           tabIndex={-1}
           aria-label="Close"
           onClick={close}
-          className={cn('absolute inset-0 transition-opacity duration-200', side ? 'bg-[#0b0c24]/15' : 'bg-[#0b0c24]/45 backdrop-blur-[2px]', open ? 'opacity-100' : 'opacity-0')}
-          // Phones: the dim starts under the top bar, so the bar (and this bell, to close) stays sharp.
-          style={side ? undefined : { top: 'calc(var(--view-as-h, 0px) + 3.5rem)' }}
+          className={cn('absolute inset-0 bg-[#0b0c24]/45 backdrop-blur-[2px] transition-opacity duration-200', open ? 'opacity-100' : 'opacity-0')}
+          // The dim starts under the top bar, so the bar (and this bell, to close) stays sharp.
+          style={{ top: 'calc(var(--view-as-h, 0px) + var(--bar-h))' }}
         />
         <div
           role="dialog"
           aria-label="Notifications"
           className={cn(
-            'absolute flex flex-col overflow-hidden bg-white transition-[transform,opacity] duration-200 ease-out',
-            side
-              ? 'left-[16.75rem] w-[24rem] origin-top-left rounded-2xl shadow-[0_24px_60px_-24px_rgba(20,21,59,0.45)] ring-1 ring-[#E6E8F0]'
-              : 'inset-x-0 rounded-b-3xl shadow-[0_24px_40px_-20px_rgba(20,21,59,0.5)]',
-            side ? (open ? 'scale-100 opacity-100' : 'scale-[0.97] opacity-0') : open ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0',
+            'absolute inset-x-0 flex flex-col overflow-hidden rounded-b-3xl bg-white shadow-[0_24px_40px_-20px_rgba(20,21,59,0.5)] transition-[transform,opacity] duration-200 ease-out',
+            'lg:inset-x-auto lg:right-4 lg:mt-2 lg:w-[24rem] lg:rounded-3xl lg:ring-1 lg:ring-[#E6E8F0]',
+            open ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0',
           )}
-          style={side ? { top: 'calc(var(--view-as-h, 0px) + 1rem)', maxHeight: 'calc(100dvh - var(--view-as-h, 0px) - 2rem)' } : { top: 'calc(var(--view-as-h, 0px) + 3.5rem)', maxHeight: 'calc(100dvh - var(--view-as-h, 0px) - 8rem)' }}
+          style={{ top: 'calc(var(--view-as-h, 0px) + var(--bar-h))', maxHeight: 'calc(100dvh - var(--view-as-h, 0px) - var(--bar-h) - 6rem)' }}
         >
           <div className="flex items-center gap-2 border-b border-[#EEF0F5] py-3 pr-3 pl-5">
             <h2 className="text-[17px] font-extrabold tracking-[-0.01em] text-[#14153b]">Notifications</h2>

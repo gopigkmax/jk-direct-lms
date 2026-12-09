@@ -12,7 +12,11 @@ import { PrismaClient } from '@/generated/prisma/client'
  * A single PrismaClient is memoized on `globalThis` so Next's dev hot-reload
  * (and Railway's single long-lived process) don't leak a new connection pool.
  */
-const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
+// One client per generated PrismaClient class: after `db:generate` the dev server loads a NEW class,
+// and a client kept from before it has no new models (`prisma.newModel` is undefined). Keying by the
+// class gives the new code a fresh client with no restart; code still on the old class keeps its own.
+// Production only ever has one class, so one client.
+const globalForPrisma = globalThis as unknown as { prismaByClass?: WeakMap<object, PrismaClient> }
 
 /**
  * Constructed lazily on first use — never at import. Server Components, route
@@ -21,7 +25,9 @@ const globalForPrisma = globalThis as unknown as { prisma?: PrismaClient }
  * connection check fires only when a query is actually issued.
  */
 function getPrisma(): PrismaClient {
-  if (globalForPrisma.prisma) return globalForPrisma.prisma
+  const clients = (globalForPrisma.prismaByClass ??= new WeakMap())
+  const cached = clients.get(PrismaClient)
+  if (cached) return cached
 
   const connectionString = process.env.DATABASE_URL
   if (!connectionString) {
@@ -33,7 +39,7 @@ function getPrisma(): PrismaClient {
     log: ['error', 'warn'],
   })
 
-  globalForPrisma.prisma = client
+  clients.set(PrismaClient, client)
   return client
 }
 

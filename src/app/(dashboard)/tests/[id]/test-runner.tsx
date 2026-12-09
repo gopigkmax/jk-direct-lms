@@ -74,7 +74,7 @@ export function TestRunner({ testId, questions }: { testId: string; questions: P
           </Button>
         </div>
       ) : (
-        <div className="sticky top-14 z-10 rounded-2xl border bg-background/95 p-3 backdrop-blur">
+        <div className="sticky top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.5rem)] z-10 rounded-2xl border bg-background/95 p-3 backdrop-blur">
           <div className="flex items-center justify-between text-xs font-semibold">
             <span>
               {answered} of {questions.length} answered

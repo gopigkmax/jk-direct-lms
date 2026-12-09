@@ -929,3 +929,22 @@ model ExamPaperAttempt {
   @@index([appUserId])
   @@map("exam_paper_attempt")
 }
+
+// ─── JK Direct LMS: Mithra, the companion ────────────────────────────────────
+// One chat thread per person with their companion (src/modules/companion). `author` is 'me' (the
+// person) or 'mithra'. `kind` says how the app draws it: plain text, or a card the app built from its
+// own data with no AI (quiz, weak areas, today's topic, who's behind, welcome back). `usedAi` marks
+// the replies the AI wrote: they are what the daily limit counts. People are soft references.
+model CompanionMessage {
+  id        String   @id @default(cuid())
+  appUserId String
+  author    String // me | mithra
+  kind      String   @default("text")
+  body      String
+  data      Json?
+  usedAi    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([appUserId, createdAt])
+  @@map("companion_message")
+}

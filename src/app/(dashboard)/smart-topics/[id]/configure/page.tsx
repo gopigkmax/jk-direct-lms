@@ -65,7 +65,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
 
     content = (
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-        <aside className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] lg:sticky lg:top-20">
+        <aside className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] lg:sticky lg:top-[calc(var(--view-as-h,0px)+var(--bar-h)+1rem)]">
           <div className="mb-3 grid grid-cols-4 gap-1.5 text-center">
             {[
               { n: counts.ready, label: 'Saved', tone: 'bg-[#5B6BC0] text-white' },
