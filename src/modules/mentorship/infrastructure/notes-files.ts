@@ -110,3 +110,34 @@ export async function loadLlmFile(file: Pick<StoredFile, 'storageKey' | 'content
   const bytes = await fetchObjectBytes(file.storageKey)
   return bytes ? { bytes, contentType: type, fileName: file.filename } : null
 }
+
+const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
+const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+const OFFICE_BY_EXT: Record<string, string> = { docx: DOCX, xlsx: XLSX, csv: 'text/csv', txt: 'text/plain' }
+
+/** Most text one Word / Excel / CSV file may hand the AI (about 400 questions' worth). */
+const MAX_PAPER_TEXT = 200_000
+
+/**
+ * A question-bank file as the AI reads it: a PDF or photo goes as itself; a Word or Excel file is opened with
+ * mupdf and its text taken out (no fonts needed, so Malayalam survives); a CSV is read as text. Null if it
+ * can't be read (an old .doc, too big, missing).
+ */
+export async function loadPaperSource(file: Pick<StoredFile, 'storageKey' | 'contentType' | 'filename' | 'bytes'>): Promise<LlmFile | { text: string } | null> {
+  const ext = file.filename.toLowerCase().split('.').pop() ?? ''
+  const type = OFFICE_BY_EXT[ext] ?? normalizeFileType(file.contentType, file.filename)
+  if (type !== DOCX && type !== XLSX && type !== 'text/csv' && type !== 'text/plain') return loadLlmFile(file)
+  if (file.bytes > MAX_FILE_BYTES) return null
+  const bytes = await fetchObjectBytes(file.storageKey)
+  if (!bytes) return null
+  if (type === 'text/csv' || type === 'text/plain') return { text: new TextDecoder().decode(bytes).slice(0, MAX_PAPER_TEXT) }
+  try {
+    const m = await loadMuPdf()
+    const doc = m.Document.openDocument(bytes, type)
+    const pages: string[] = []
+    for (let i = 0; i < doc.countPages(); i++) pages.push(doc.loadPage(i).toStructuredText("preserve-whitespace").asText())
+    return { text: pages.join('\n').slice(0, MAX_PAPER_TEXT) }
+  } catch {
+    return null
+  }
+}

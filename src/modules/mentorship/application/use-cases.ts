@@ -36,7 +36,7 @@ import { isBlankRight } from '../domain/blank-answer'
 import { normalizeChoiceQuestion, type ChoiceQuestionInput } from '../domain/choice-question'
 import { KEY_FACTS_PER_DAY } from '../domain/day-content'
 import { MAX_FILE_BYTES } from '@/modules/ai/domain/files'
-import { pickQuiz, quizPool, quizSizeFor } from '../domain/quiz'
+import { pickQuiz, quizPool, quizSizeFor, shuffle } from '../domain/quiz'
 import { analyse, analysisInputFor, type Analysis } from '../domain/analysis'
 import {
   PROGRAMME_DAYS,
@@ -55,7 +55,8 @@ import {
   type ExamSlot,
   type ExamState,
 } from '../domain/schedule'
-import type { DayContentReader, ProgrammeRepository, StoredFile } from './ports'
+import { DAILY, MAX_BANK_PER_TOPIC, examDayOf, planSplit, summarizeBank, type Shortfall, type TopicBankSummary } from '../domain/question-split'
+import type { DayContentReader, NewChoiceQuestion, ProgrammeRepository, SplitWrite, StoredFile } from './ports'
 
 // ── director: programme, days, questions, enrolment ─────────────────────────
 
@@ -244,8 +245,10 @@ export async function generateDayContent(
     if (retitle) await repo.upsertDay(programmeId, { dayNumber, title: retitle.title, titleMl: retitle.titleMl ?? day.titleMl, notes: day.notes })
     return { title: retitle?.title ?? day.title, keyFacts: 0, questions: 0, files: stored.length, source: content.source ?? 'ai' }
   }
-  await repo.saveGeneratedContent(day.id, { keyFacts: content.keyFacts, questions: content.questions, title: retitle })
-  return { title: retitle?.title ?? day.title, keyFacts: content.keyFacts.length, questions: content.questions.length, files: stored.length, source: content.source ?? 'ai' }
+  // A topic whose quick check comes from the uploaded bank keeps it: the AI only fills days with no bank questions.
+  const fromBank = (await repo.listBank(programmeId)).some((q) => q.dayNumber === dayNumber && q.use === DAILY)
+  await repo.saveGeneratedContent(day.id, { keyFacts: content.keyFacts, questions: fromBank ? null : content.questions, title: retitle })
+  return { title: retitle?.title ?? day.title, keyFacts: content.keyFacts.length, questions: fromBank ? 0 : content.questions.length, files: stored.length, source: content.source ?? 'ai' }
 }
 
 // ── student: the journey ────────────────────────────────────────────────────
@@ -1053,6 +1056,8 @@ export interface TakeableExam {
   examId: string
   slot: ExamSlot
   daysLeft: number
+  /** A timed exam (the megas): seconds left on the clock, which runs only while the exam is on screen. Null = no limit. */
+  secondsLeft: number | null
   questions: { id: string; text: string; options: string[] }[]
 }
 
@@ -1069,19 +1074,39 @@ async function openExam(repo: ProgrammeRepository, appUserId: string, examId: st
 
 /** Questions WITHOUT answers; only while the window is open and not yet taken. */
 export async function getExamForTaking(repo: ProgrammeRepository, appUserId: string, examId: string, today: string): Promise<TakeableExam> {
-  const { exam, slot, state, currentDay } = await openExam(repo, appUserId, examId, today)
+  const { enrolment, exam, slot, state, currentDay } = await openExam(repo, appUserId, examId, today)
   if (state === 'locked') throw new MentorshipValidationError(`This exam opens on day ${slot.dayNumber}`)
   if (state === 'missed') throw new MentorshipValidationError('This exam window has closed')
   if (state === 'taken') throw new MentorshipConflictError('You have already taken this exam')
   const questions = await repo.listQuestions(examId)
   if (questions.length === 0) throw new MentorshipValidationError('Your teacher is still preparing this exam')
+  const limit = examSecondsLimit(slot)
   return {
     programmeId: exam.programmeId,
     examId,
     slot,
     daysLeft: windowDaysLeft(slot, currentDay),
+    secondsLeft: limit === null ? null : Math.max(0, limit - (await repo.getExamSeconds(examId, enrolment.id))),
     questions: questions.map((q) => ({ id: q.id, text: q.text, options: q.options })),
   }
+}
+
+/** A timed exam's limit in seconds, or null for none. */
+export function examSecondsLimit(slot: Pick<ExamSlot, 'minutes'>): number | null {
+  return slot.minutes === null ? null : slot.minutes * 60
+}
+
+/**
+ * The heartbeat of a timed exam: while the exam is on screen the page reports the seconds that passed. Leaving the
+ * page stops the heartbeat, so the clock pauses. Returns the seconds left (null for an exam with no limit).
+ */
+export async function tickExam(repo: ProgrammeRepository, appUserId: string, examId: string, seconds: unknown, today: string, now: Date = new Date()): Promise<{ secondsLeft: number | null }> {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) throw new MentorshipValidationError('seconds must be a number')
+  const { enrolment, slot, state } = await openExam(repo, appUserId, examId, today)
+  const limit = examSecondsLimit(slot)
+  if (limit === null || state !== 'open') return { secondsLeft: limit === null ? null : 0 }
+  const used = await repo.addExamSeconds(examId, enrolment.id, seconds, now)
+  return { secondsLeft: Math.max(0, limit - used) }
 }
 
 export interface ExamResult {
@@ -1239,4 +1264,135 @@ export async function importExamQuestions(
   const { questions, skipped } = await read({ label: title, existingTexts: existing.map((q) => q.text), room: MAX_EXAM_QUESTIONS - existing.length })
   for (const q of questions) await repo.addQuestion(examId, q)
   return { added: questions.length, skipped, title }
+}
+
+// ── the question bank: ready-made MCQs per topic, split so none repeats ─────
+
+/** Where a topic's uploaded question-bank files live in the bucket. */
+export const bankFolder = (programmeId: string, dayNumber: number) => `smart-topics/${programmeId}/bank/day-${dayNumber}`
+
+function assertTopic(dayNumber: number) {
+  if (!Number.isInteger(dayNumber) || dayNumber < 1 || dayNumber > PROGRAMME_DAYS) throw new MentorshipValidationError(`topic must be a day from 1 to ${PROGRAMME_DAYS}`)
+}
+
+/**
+ * Staff uploaded a file of ready-made MCQs for a topic: `read` turns it into clean questions (the AI, behind a
+ * port) and they join the topic's bank as spares. A question already in any of the programme's banks is skipped,
+ * so the same question can't end up in two places.
+ */
+export async function importBankQuestions(
+  repo: ProgrammeRepository,
+  programmeId: string,
+  dayNumber: number,
+  storageKey: string,
+  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: NewChoiceQuestion[]; skipped: number }>,
+): Promise<{ added: number; skipped: number; total: number }> {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  assertTopic(dayNumber)
+  if (!storageKey.startsWith(bankFolder(programmeId, dayNumber) + '/')) throw new MentorshipValidationError('that upload does not belong to this topic')
+  const bank = await repo.listBank(programmeId)
+  const mine = bank.filter((q) => q.dayNumber === dayNumber).length
+  const room = MAX_BANK_PER_TOPIC - mine
+  if (room <= 0) throw new MentorshipValidationError(`this topic already holds ${MAX_BANK_PER_TOPIC} questions`)
+  const day = await repo.findDay(programmeId, dayNumber)
+  const label = day && !/^Day \d+$/.test(day.title) ? `Day ${dayNumber}: ${day.title}` : `Day ${dayNumber} question bank`
+  const { questions, skipped } = await read({ label, existingTexts: bank.map((q) => q.text), room })
+  const added = await repo.addBankQuestions(programmeId, dayNumber, questions)
+  return { added, skipped, total: mine + added }
+}
+
+/** Clear a topic's spare questions (a wrong upload). Questions already in a quick check or an exam stay. */
+export async function clearSpareBank(repo: ProgrammeRepository, programmeId: string, dayNumber: number): Promise<{ removed: number }> {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  assertTopic(dayNumber)
+  return { removed: await repo.removeSpareBank(programmeId, dayNumber) }
+}
+
+export interface BankOverview {
+  topics: (TopicBankSummary & { title: string | null })[]
+  /** Questions in all the banks, and how many have a use. */
+  total: number
+  used: number
+  /** Topics that have a bank. */
+  topicsWithBank: number
+  /** Spares waiting to be split into places that are still empty. */
+  toSplit: number
+  /** Places the banks are too small to fill. */
+  short: Shortfall[]
+}
+
+/** The Bank tab: every topic's count, and what the next split would do. */
+export async function getBankOverview(repo: ProgrammeRepository, programmeId: string): Promise<BankOverview> {
+  const [bank, days, locked] = await Promise.all([repo.listBank(programmeId), repo.listDays(programmeId), lockedExamUses(repo, programmeId)])
+  const titles = new Map(days.map((d) => [d.dayNumber, /^Day \d+$/.test(d.title) ? null : d.title]))
+  const dry = planSplit(bank, { locked, random: () => 0 })
+  const topics = summarizeBank(bank).map((t) => ({ ...t, title: titles.get(t.dayNumber) ?? null }))
+  return {
+    topics,
+    total: bank.length,
+    used: bank.filter((q) => q.use !== null).length,
+    topicsWithBank: topics.filter((t) => t.total > 0).length,
+    toSplit: dry.assign.length,
+    short: dry.short,
+  }
+}
+
+/** Exams students have already sat: their papers are final, so the split adds nothing to them. */
+async function lockedExamUses(repo: ProgrammeRepository, programmeId: string): Promise<Set<string>> {
+  const exams = await repo.listExams(programmeId)
+  const counts = await Promise.all(exams.map((e) => repo.countExamAttempts(e.id)))
+  return new Set(exams.filter((_, i) => counts[i] > 0).map((e) => `exam-${e.dayNumber}`))
+}
+
+export interface SplitResult {
+  /** Questions that got a use in this run. */
+  assigned: number
+  /** Days whose quick check got questions, and exams that got questions. */
+  days: number
+  exams: number
+  short: Shortfall[]
+}
+
+/**
+ * Split the banks: each spare question gets ONE use (a day's quick check, or one exam) following the plan in
+ * domain/question-split, and is copied there. Only what is still missing is filled, so running it again after more
+ * uploads tops up; nothing already placed moves. A day's AI-drafted quick check is replaced the first time its
+ * topic's bank questions arrive. An exam students have sat is never changed. Each exam's new questions are mixed.
+ */
+export async function splitQuestionBank(repo: ProgrammeRepository, programmeId: string, random: () => number = Math.random): Promise<SplitResult> {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  const bank = await repo.listBank(programmeId)
+  if (bank.length === 0) throw new MentorshipValidationError('upload the question banks first')
+  const [exams, locked] = await Promise.all([repo.listExams(programmeId), lockedExamUses(repo, programmeId)])
+  const examByDay = new Map(exams.map((e) => [e.dayNumber, e]))
+  const plan = planSplit(bank, { locked, random })
+  const byId = new Map(bank.map((q) => [q.id, q]))
+  const copy = (id: string): NewChoiceQuestion => {
+    const q = byId.get(id)!
+    return { text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }
+  }
+
+  const write: SplitWrite = { assign: [], daily: [], exams: [] }
+  const dailyByTopic = new Map<number, string[]>()
+  const byExam = new Map<number, string[]>()
+  for (const a of plan.assign) {
+    if (a.use === DAILY) dailyByTopic.set(a.dayNumber, [...(dailyByTopic.get(a.dayNumber) ?? []), a.id])
+    else {
+      const d = examDayOf(a.use)
+      if (d !== null && examByDay.has(d)) byExam.set(d, [...(byExam.get(d) ?? []), a.id])
+    }
+  }
+  for (const [topic, ids] of dailyByTopic) {
+    const day = (await repo.findDay(programmeId, topic)) ?? (await repo.upsertDay(programmeId, { dayNumber: topic, title: `Day ${topic}`, titleMl: null, notes: null }))
+    const hadBankDaily = bank.some((q) => q.dayNumber === topic && q.use === DAILY)
+    write.daily.push({ dayId: day.id, replace: !hadBankDaily, questions: ids.map(copy) })
+    for (const id of ids) write.assign.push({ id, use: DAILY })
+  }
+  for (const [d, ids] of byExam) {
+    const mixed = shuffle(ids, random)
+    write.exams.push({ examId: examByDay.get(d)!.id, questions: mixed.map(copy) })
+    for (const id of mixed) write.assign.push({ id, use: `exam-${d}` })
+  }
+  if (write.assign.length > 0) await repo.applySplit(write)
+  return { assigned: write.assign.length, days: write.daily.length, exams: write.exams.length, short: plan.short }
 }

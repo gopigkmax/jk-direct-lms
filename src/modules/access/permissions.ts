@@ -121,6 +121,12 @@ export const PERMISSIONS = [
     implies: ['exam-paper:view'],
   },
   {
+    key: 'companion:use',
+    label: 'Chat with Mithra',
+    group: 'Study',
+    description: 'Open Mithra, the companion: ask doubts, take quick quizzes, see weak areas. With “See the class’s progress” it also answers about the class.',
+  },
+  {
     key: 'progress:view',
     label: 'See progress',
     group: 'Study',

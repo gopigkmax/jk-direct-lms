@@ -23,8 +23,8 @@ describe('schedule', () => {
     expect(slots.map((s) => s.dayNumber)).toEqual(Array.from({ length: 18 }, (_, i) => (i + 1) * 5))
     expect(slots.filter((s) => s.kind === 'mega').map((s) => s.dayNumber)).toEqual([25, 50, 75])
     expect(slots.filter((s) => s.kind === 'final').map((s) => s.dayNumber)).toEqual([90])
-    expect(slotForDay(10)).toMatchObject({ kind: 'window', coversFrom: 6, coversTo: 10 })
-    expect(slotForDay(50)).toMatchObject({ kind: 'mega', coversFrom: 26, coversTo: 50 })
+    expect(slotForDay(10)).toMatchObject({ kind: 'window', coversFrom: 6, coversTo: 10, minutes: null })
+    expect(slotForDay(50)).toMatchObject({ kind: 'mega', coversFrom: 1, coversTo: 50, minutes: 90 })
     expect(slotForDay(90)).toMatchObject({ kind: 'final', coversFrom: 1, coversTo: 90 })
   })
 
@@ -97,6 +97,6 @@ describe('schedule', () => {
 describe('exam question targets', () => {
   it('asks for more questions on bigger exams', async () => {
     const { examQuestionTarget } = await import('./schedule')
-    expect([examQuestionTarget('window'), examQuestionTarget('mega'), examQuestionTarget('final')]).toEqual([10, 25, 40])
+    expect([examQuestionTarget('window'), examQuestionTarget('mega'), examQuestionTarget('final')]).toEqual([25, 100, 100])
   })
 })

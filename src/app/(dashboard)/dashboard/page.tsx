@@ -1,4 +1,5 @@
 import { ArrowRight } from 'lucide-react'
+import { ExamCalendar, LibraryTeaser, NeedsNudge, NinetyDays, TopPerformers, type CalendarExam, type RankedStudent } from '@/components/home/side-panels'
 import { ClipboardText, Megaphone } from '@phosphor-icons/react/dist/ssr'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
@@ -45,10 +46,10 @@ const NEWS_PHOTOS = {
 const photo = (src: string) => (existsSync(path.join(process.cwd(), 'public', src)) ? src : null)
 
 /**
- * Home: a greeting, then two columns. Main: PSC updates (the lead box — live, sliding, over an exam
- * photo), this week's tasks, the Smart Topics banner and, for staff, every student's progress. Side:
- * current affairs (a smaller live sliding box), the Smart Topics figures and chart in one compact
- * card, and the next exam.
+ * Home: a greeting, then three columns across the full width (two on a laptop). Left: the next exam
+ * and current affairs (a live sliding box). Main: PSC updates (the lead box — live, sliding, over an
+ * exam photo), the Smart Topics banner and this week's tasks (for staff, every student's progress).
+ * Right: the Smart Topics figures and chart in one compact card, and shortcuts to the other modules.
  * Students see their own figures; staff see the class's. Phones stack it all, PSC news first.
  * The news is gathered from the source feeds whenever Home is opened and a feed is due (after the
  * page is sent, so it never slows Home down), and open pages re-read it every few minutes.
@@ -110,9 +111,25 @@ export default async function HomePage() {
 
   const board = isStaff ? await staffBoard(today) : await studentBoard(session.user?.id ?? null, today)
 
-  // Two columns from `lg`. Below that the column wrappers are `contents`, so every block is one item
-  // of a single column and `order-*` puts them in reading order: PSC, current affairs, tasks, Smart Topics…
+  // Phones: one column; the column wrappers are `contents`, so every block is one item of it and
+  // `order-*` puts them in reading order: PSC, current affairs, the exam, tasks, Smart Topics…
+  // lg: two columns — the main one (spanning both rows) and a side one holding the left and right
+  // stacks one under the other. xl: three columns across the full width — left (exam, current
+  // affairs), main (PSC, Smart Topics, tasks, exam calendar), right (figures, ranks or 90 days, Library).
   const reset = 'lg:order-none'
+  // The exams after the next one (which has its own card), for the calendar under the week's tasks.
+  const later: CalendarExam[] = updates.exams
+    .filter((e) => e.examOn >= today && e.id !== upcoming?.id)
+    .sort((a, b) => a.examOn.localeCompare(b.examOn))
+    .slice(0, 10)
+    .map((e) => ({
+      id: e.id,
+      title: e.title,
+      place: e.place,
+      month: fmt(e.examOn, { month: 'short' }).toUpperCase(),
+      day: fmt(e.examOn, { day: 'numeric' }),
+      daysLeft: daysUntil(today, e.examOn),
+    }))
   return (
     <div className="space-y-6">
       <LiveRefresh />
@@ -123,11 +140,28 @@ export default async function HomePage() {
       />
       <AgentNotes place="dashboard" label="Home" />
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
-        {/* Main column */}
-        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-7">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[320px_minmax(0,1fr)_340px] 2xl:grid-cols-[360px_minmax(0,1fr)_380px]">
+        {/* Left column */}
+        <div className="contents lg:col-start-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-5 xl:col-start-1">
+          <div className={cn('order-3', reset)}>
+            <NextExamCard exam={exam} />
+          </div>
           <NewsCarousel
-            className={cn('order-1 lg:min-h-[20rem]', reset)}
+            className={cn('order-2 lg:min-h-[22rem]', reset)}
+            title="Current affairs"
+            kind="affairs"
+            stories={affairs}
+            image={photo(NEWS_PHOTOS.affairs)}
+            tint="#1d3f87"
+            empty="Current affairs will appear here through the day."
+          />
+          {board.left && <div className={cn('order-8 flex flex-col gap-5', reset)}>{board.left}</div>}
+        </div>
+
+        {/* Main column */}
+        <div className="contents lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-7 xl:col-start-2 xl:row-span-1">
+          <NewsCarousel
+            className={cn('order-1 lg:min-h-[22rem]', reset)}
             title="PSC updates"
             kind="psc"
             stories={psc}
@@ -137,7 +171,6 @@ export default async function HomePage() {
             malayalam
             empty="PSC news will appear here as Kerala PSC publishes it."
           />
-          <div className={cn('order-4 min-w-0', reset)}>{board.tasks}</div>
           {/* An enrolled student: today's topic comes first, right under the greeting. */}
           <section className={cn('min-w-0', board.studyFirst ? 'order-0 lg:-order-1' : cn('order-5', reset))}>
             <SectionHead title="Smart Topics">
@@ -145,22 +178,11 @@ export default async function HomePage() {
             </SectionHead>
             {board.hero}
           </section>
+          <div className={cn('order-4 min-w-0', reset)}>{board.tasks}</div>
         </div>
 
-        {/* Side column */}
-        <div className="contents lg:flex lg:min-w-0 lg:flex-col lg:gap-5">
-          <NewsCarousel
-            className={cn('order-2 lg:min-h-[20rem]', reset)}
-            title="Current affairs"
-            kind="affairs"
-            stories={affairs}
-            image={photo(NEWS_PHOTOS.affairs)}
-            tint="#1d3f87"
-            empty="Current affairs will appear here through the day."
-          />
-          <div className={cn('order-3', reset)}>
-            <NextExamCard exam={exam} />
-          </div>
+        {/* Right column */}
+        <div className="contents lg:col-start-2 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-5 xl:col-start-3 xl:row-start-1">
           {board.figures.length > 0 && (
             <section className={cn(card, 'order-6 p-4', reset)}>
               <h2 className="mb-3 text-base font-extrabold tracking-tight">{board.chartTitle}</h2>
@@ -170,8 +192,15 @@ export default async function HomePage() {
               </div>
             </section>
           )}
+          {board.right && <div className={cn('order-7 flex flex-col gap-5', reset)}>{board.right}</div>}
+          <div className={cn('order-9', reset)}>
+            <LibraryTeaser />
+          </div>
         </div>
       </div>
+
+      {/* Under all three columns, full width: the coming exams, two rows of five on a wide screen. */}
+      {later.length > 0 && <ExamCalendar exams={later} />}
     </div>
   )
 }
@@ -190,6 +219,10 @@ interface Board {
   tasks: React.ReactNode
   /** A student with a programme under way: Smart Topics leads the page. */
   studyFirst?: boolean
+  /** Boxes for the foot of the left column (staff: who needs a nudge). */
+  left?: React.ReactNode
+  /** Boxes for the right column, under the figures: the student's 90 days, or the top performers. */
+  right?: React.ReactNode
 }
 
 /** The week's task cards: one swipeable row on phones (instead of a tall 2×2 block), four across from md. */
@@ -329,7 +362,9 @@ async function studentBoard(me: string | null, today: string): Promise<Board> {
     </section>
   )
 
-  return { hero, figures, chartTitle: 'Your statistics', chart, tasks, studyFirst: Boolean(started) }
+  const right = started ? <NinetyDays days={started.days.map((d) => ({ dayNumber: d.dayNumber, state: d.state }))} /> : null
+
+  return { hero, figures, chartTitle: 'Your statistics', chart, tasks, studyFirst: Boolean(started), right }
 }
 
 function analysisOf(j: Journey): Analysis {
@@ -501,6 +536,10 @@ async function staffBoard(today: string): Promise<Board> {
     },
   ]
 
+  const ranked: RankedStudent[] = analyses
+    .filter((x) => x.analysis.score !== null)
+    .map((x) => ({ id: x.appUserId, name: x.name, score: Math.round(x.analysis.score ?? 0), attendancePct: x.analysis.attendancePct, missed: x.analysis.missed }))
+
   const tasksSection = week && (
     <section>
       <SectionHead title="This week's tasks">
@@ -531,5 +570,7 @@ async function staffBoard(today: string): Promise<Board> {
     chartTitle: 'Class statistics',
     chart,
     tasks: tasksSection,
+    right: <TopPerformers students={ranked} />,
+    left: <NeedsNudge students={ranked} />,
   }
 }

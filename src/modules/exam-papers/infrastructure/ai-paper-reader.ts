@@ -33,7 +33,7 @@ export const loadPaperFile: PaperFileLoader = async (paper) => {
 
 /** The AI copies an uploaded paper's MCQs for one of the app's own exams (weekly exam, Smart Topics exam). */
 export const aiQuestionPaperReader: QuestionPaperReader = {
-  async read({ label, file }, actorId) {
+  async read({ label, file, text }, actorId) {
     const { data } = await askForObject(
       { llm, usage: aiUsageWriter },
       { feature: 'question_paper_read', actorId },
@@ -41,8 +41,11 @@ export const aiQuestionPaperReader: QuestionPaperReader = {
         schema: ReadPaperSchema,
         name: 'question_paper',
         system: readQuestionPaperSystemPrompt(label),
-        user: 'Copy the questions from the attached paper.',
-        files: [file],
+        // A Word / Excel / CSV file arrives as its text (the paper is then below, not attached).
+        user: text ? `Copy the questions from this paper. Its text was taken from a document or spreadsheet, so a question and its options may be split across cells or lines:
+
+${text}` : 'Copy the questions from the attached paper.',
+        files: file ? [file] : [],
       },
     )
     return data

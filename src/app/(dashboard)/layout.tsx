@@ -7,14 +7,13 @@ import { listUsers } from '@/modules/access/application/use-cases'
 import { listRoles } from '@/modules/access/application/role-use-cases'
 import { isSuperAdminRole } from '@/modules/access/domain/access-role'
 import { ViewAsBar } from '@/components/view-as-bar'
-import { Sidebar, MobileBar } from '@/components/app-shell/app-nav'
-import { ArcMenu } from '@/components/app-shell/arc-menu'
+import { Dock, TopBar } from '@/components/app-shell/app-nav'
 import { INTELLIGENCE_IN_MENU, MODULES } from '@/components/app-shell/modules'
 import { PageContainer } from '@/components/page-container'
 import { UpdatePrompt } from '@/components/pwa/update-prompt'
 import { PushSync } from '@/components/pwa/notifications-toggle'
+import { Companion } from '@/components/companion/companion'
 import { BUILD_ID } from '@/modules/pwa/build-id'
-import { AccountMenu } from '@/components/account-menu'
 
 import { NoAccessScreen } from './no-access'
 
@@ -47,32 +46,33 @@ export default async function DashboardLayout({
   const isSuperAdmin = session.isSuperAdmin
   // Intelligence is off the menus for now (INTELLIGENCE_IN_MENU in modules.ts).
   const canSeeIntelligence = INTELLIGENCE_IN_MENU && sessionCan(session, 'intelligence:view')
+  const canUseCompanion = sessionCan(session, 'companion:use')
   const viewAs = await viewAsBarProps(session)
   const nav = {
-    // The menus (sidebar and phone dial) show these; a module marked offMenu is left out of both.
+    // The menus (top bar tabs and phone dock) show these; a module marked offMenu is left out of both.
     allowed: MODULES.filter((m) => !m.offMenu && (!m.permission || sessionCan(session, m.permission))).map((m) => m.href),
     isSuperAdmin,
     canSeeIntelligence,
-    account: <AccountRow name={session.user?.name ?? session.email ?? ''} />,
   }
 
   return (
-    // `--view-as-h` reserves room for the "view as" band; anything sticky offsets by it.
-    <div className="min-h-screen"style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
+    // `--view-as-h` reserves room for the "view as" band; anything sticky offsets by it (and by `--bar-h`, the top bar).
+    <div className="min-h-screen" style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
       {viewAs && <ViewAsBar {...viewAs} />}
-      <Sidebar {...nav} />
-      <MobileBar name={session.user?.name ?? ''} email={session.email ?? ''} canOpenSettings={nav.allowed.includes('/settings')} />
-      <div className="lg:pl-64">
-        {/* Below lg the arc menu sits at the bottom centre: leave room so it never covers the last thing on a page. */}
-        <main className="app-ui pt-6 pb-24 sm:pt-8 lg:pb-10">
-          <PageContainer className="max-w-6xl">{children}</PageContainer>
-        </main>
-      </div>
+      <TopBar {...nav} name={session.user?.name ?? ''} email={session.email ?? ''} canOpenSettings={nav.allowed.includes('/settings')} canUseCompanion={canUseCompanion} />
+      {/* Below lg the dock floats at the bottom: leave room so it never covers the last thing on a page. */}
+      <main className="app-ui pt-6 pb-32 sm:pt-8 lg:pb-10">
+        {/* Full width, no cap: the pages fill the screen edge to edge (with a gutter) and lay
+            their content out in columns on wide screens instead of leaving empty sides. */}
+        <PageContainer className="max-w-none lg:px-8 2xl:px-12">{children}</PageContainer>
+      </main>
       {/* The one bottom banner: "new version" when this page is behind the
           deployed build, else the install hint, else the notifications offer. */}
       <UpdatePrompt buildId={BUILD_ID} />
-      {/* Phones and tablets: the menu, a half-circle at the bottom that opens into a dial. */}
-      <ArcMenu allowed={nav.allowed} isSuperAdmin={isSuperAdmin} canSeeIntelligence={canSeeIntelligence} />
+      {/* Phones and tablets: the menu, a floating glass dock with the logo in its middle. */}
+      <Dock {...nav} />
+      {/* Mithra, the companion: its round button and chat window (phones open it from the top bar). */}
+      {canUseCompanion && <Companion />}
       {/* Re-binds this device's push subscription to whoever is signed in. */}
       <PushSync />
     </div>
@@ -96,18 +96,4 @@ async function viewAsBarProps(session: AccessSession) {
     people,
     roles: roleOptions,
   }
-}
-
-function AccountRow({ name }: { name: string }) {
-  return (
-    <div className="flex items-center gap-3 text-white">
-      <span className="flex size-8 shrink-0 items-center justify-center rounded-full ring-2 ring-[#f2b705]/50">
-        <AccountMenu />
-      </span>
-      <span className="min-w-0 leading-tight">
-        <span className="block truncate text-sm font-semibold text-white">{name}</span>
-        <span className="block text-[11px] text-white/45">Account & settings</span>
-      </span>
-    </div>
-  )
 }

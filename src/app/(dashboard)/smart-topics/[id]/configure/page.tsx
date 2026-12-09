@@ -1,21 +1,24 @@
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowLeft, BookOpenCheck, ClipboardList, Settings2, Users } from 'lucide-react'
+import { ArrowLeft, BookOpenCheck, ClipboardList, Library, Settings2, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { ExamBank } from '@/components/smart-topics/exam-bank'
+import { BankDesk, DayBankPanel } from '@/components/smart-topics/bank-desk'
+import { summarizeBank } from '@/modules/mentorship/domain/question-split'
 import { DayPicker, type DayReadiness } from '@/components/smart-topics/day-picker'
 import { NotesDesk } from '@/components/smart-topics/notes-desk'
 import { EnrolForm, PublishToggle } from '@/components/smart-topics/manage-forms'
 import { ProgrammeSettings } from '@/components/smart-topics/programme-settings'
 import { StudentTracker } from '@/components/smart-topics/student-tracker'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { listStudentTracks } from '@/modules/mentorship/application/use-cases'
+import { getBankOverview, listStudentTracks } from '@/modules/mentorship/application/use-cases'
 import { PROGRAMME_DAYS, todayInAppZone } from '@/modules/mentorship/domain/schedule'
 
 const TABS = [
   { key: 'notes', label: 'Notes', icon: BookOpenCheck },
+  { key: 'bank', label: 'Questions', icon: Library },
   { key: 'exams', label: 'Exams', icon: ClipboardList },
   { key: 'students', label: 'Students', icon: Users },
   { key: 'settings', label: 'Settings', icon: Settings2 },
@@ -26,7 +29,7 @@ const INK_BG =
   'bg-[#14153b] bg-[radial-gradient(110%_90%_at_0%_0%,rgba(242,183,5,0.14),transparent_55%),radial-gradient(80%_120%_at_100%_100%,rgba(39,87,184,0.45),transparent_60%)]'
 
 /**
- * Configure a programme: a navy header with four tabs. Notes is a day-by-day desk: pick any of the 90 days
+ * Configure a programme: a navy header with five tabs (Questions is the per-topic question bank and its split). Notes is a day-by-day desk: pick any of the 90 days
  * (ahead of time), add as many notes files as its topic needs, let the AI read them all, and look over the
  * key facts and multiple-choice questions it drafts.
  */
@@ -57,11 +60,12 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
     const selected = Number.isInteger(asked) && asked >= 1 && asked <= PROGRAMME_DAYS ? asked : firstOpen
     const day = byDay.get(selected) ?? null
     const [files, questions] = day ? await Promise.all([programmeRepository.listFiles(day.id), programmeRepository.listDayQuestions(day.id)]) : [[], []]
+    const bankSummary = summarizeBank(await programmeRepository.listBank(id))[selected - 1]
     const base = `/smart-topics/${id}/configure?tab=notes`
 
     content = (
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-        <aside className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] lg:sticky lg:top-20">
+        <aside className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] lg:sticky lg:top-[calc(var(--view-as-h,0px)+var(--bar-h)+1rem)]">
           <div className="mb-3 grid grid-cols-4 gap-1.5 text-center">
             {[
               { n: counts.ready, label: 'Saved', tone: 'bg-[#5B6BC0] text-white' },
@@ -86,6 +90,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           </p>
         </aside>
 
+        <div className="min-w-0 space-y-5">
         <NotesDesk
           key={selected}
           programmeId={id}
@@ -101,8 +106,12 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           version={`${day?.updatedAt?.getTime() ?? 0}-${day?.aiGeneratedAt?.getTime() ?? 0}-${day?.savedAt?.getTime() ?? 0}-${questions.length}`}
           base={base}
         />
+        <DayBankPanel key={`bank-${selected}`} programmeId={id} topic={bankSummary} />
+        </div>
       </div>
     )
+  } else if (tab === 'bank') {
+    content = <BankDesk programmeId={id} overview={await getBankOverview(programmeRepository, id)} />
   } else if (tab === 'exams') {
     content = <ExamBank programmeId={id} exams={await programmeRepository.listExams(id)} />
   } else if (tab === 'students') {
@@ -142,8 +151,8 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           <p className="mt-4 text-[11px] font-bold tracking-[0.18em] text-[#f2b705] uppercase">Configure · Smart Topics</p>
           <h1 className="mt-0.5 text-[26px] leading-tight font-black tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-[32px]">{programme.title}</h1>
         </div>
-        {/* Four tabs: four equal cells on phones (icon over label) so none hides off the edge. */}
-        <nav className="mt-4 grid grid-cols-4 gap-1 px-3 pb-3 sm:flex sm:px-5" aria-label="Configure sections">
+        {/* Five tabs: five equal cells on phones (icon over label) so none hides off the edge. */}
+        <nav className="mt-4 grid grid-cols-5 gap-1 px-3 pb-3 sm:flex sm:px-5" aria-label="Configure sections">
           {TABS.map((t) => (
             <Link
               key={t.key}

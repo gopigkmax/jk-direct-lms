@@ -57,6 +57,22 @@ const BELONGS_TO: { test: RegExp; href: string }[] = [
   { test: /^\/updates(\/|$)/, href: '/settings' },
 ]
 
+/** The phone dock's own places, in order; everything else fans out from the logo in its middle. */
+const DOCK_FIRST = ['/dashboard', '/smart-topics', '/tasks', '/progress']
+const DOCK_SLOTS = 4
+
+/**
+ * Splits the menu (hrefs in menu order) for the phone dock: up to four go on the dock, the
+ * preferred places first, topped up from the rest so the dock is never half empty; the others
+ * (Purchases, Settings…) go in the fan above the logo. Settings is the last to be promoted.
+ */
+export function splitForDock(hrefs: readonly string[]): { dock: string[]; fan: string[] } {
+  const preferred = DOCK_FIRST.filter((h) => hrefs.includes(h))
+  const others = hrefs.filter((h) => !preferred.includes(h)).sort((a, b) => Number(a === '/settings') - Number(b === '/settings'))
+  const picked = new Set([...preferred, ...others].slice(0, DOCK_SLOTS))
+  return { dock: hrefs.filter((h) => picked.has(h)), fan: hrefs.filter((h) => !picked.has(h)) }
+}
+
 /** Which menu entry a page sits under: the one to highlight. */
 export function activeModuleHref(pathname: string): string | null {
   const special = BELONGS_TO.find((b) => b.test.test(pathname))

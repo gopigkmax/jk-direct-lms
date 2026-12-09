@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useCallback, useState } from 'react'
 import type { ExamResult } from '@/modules/mentorship/application/use-cases'
 import { ExamPlayer } from '@/components/exam-player/exam-player'
 import { ExamResultView } from './exam-result'
@@ -14,9 +14,19 @@ interface Q {
 /**
  * A Smart Topics exam in the app's exam screen: one attempt, results hidden until Finish, then the answer
  * key and explanations appear (ExamResultView). Answers are kept in the browser across a reload.
+ * A mega exam has a clock (`secondsLeft`, from the server) that runs only while the exam is on screen: the
+ * page reports the seconds that ran, so leaving the page pauses it and coming back carries on.
  */
-export function ExamRunner({ examId, title, questions, daysLeft }: { examId: string; title: string; questions: Q[]; daysLeft: number }) {
+export function ExamRunner({ examId, title, questions, daysLeft, secondsLeft }: { examId: string; title: string; questions: Q[]; daysLeft: number; secondsLeft: number | null }) {
   const [result, setResult] = useState<ExamResult | null>(null)
+
+  const reportSeconds = useCallback(
+    (seconds: number) => {
+      // keepalive: the last report goes out even when the page is being closed.
+      void fetch(`/api/smart-topics/exams/${examId}/tick`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ seconds }), keepalive: true }).catch(() => {})
+    },
+    [examId],
+  )
 
   async function submit(answers: (number | null)[]) {
     const res = await fetch(`/api/smart-topics/exams/${examId}/attempts`, {
@@ -40,7 +50,14 @@ export function ExamRunner({ examId, title, questions, daysLeft }: { examId: str
       questions={questions}
       onFinish={submit}
       storageKey={`st-exam:${examId}`}
-      note={`One attempt only · closes in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} · results appear after you finish`}
+      secondsLeft={secondsLeft ?? undefined}
+      pauseWhenHidden={secondsLeft !== null}
+      onActiveSeconds={secondsLeft !== null ? reportSeconds : undefined}
+      note={
+        secondsLeft !== null
+          ? `${questions.length} questions · +1 right, −⅓ wrong, 0 blank · the clock pauses if you leave this page · one attempt only`
+          : `One attempt only · +1 right, −⅓ wrong, 0 blank · closes in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'} · results appear after you finish`
+      }
       confirmText="You only get one attempt, so you can't change your answers after this."
     />
   )

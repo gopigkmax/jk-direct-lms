@@ -295,9 +295,10 @@ model Programme {
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
-  days       ProgrammeDay[]
-  exams      ProgrammeExam[]
-  enrolments Enrolment[]
+  days           ProgrammeDay[]
+  exams          ProgrammeExam[]
+  enrolments     Enrolment[]
+  topicQuestions TopicQuestion[]
 
   @@map("programme")
 }
@@ -348,9 +349,10 @@ model ProgrammeExam {
   dayNumber   Int // opens when the student reaches this day (5, 10 … 90)
   createdAt   DateTime @default(now())
 
-  programme Programme           @relation(fields: [programmeId], references: [id], onDelete: Cascade)
-  questions ProgrammeQuestion[]
-  attempts  ExamAttempt[]
+  programme  Programme           @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  questions  ProgrammeQuestion[]
+  attempts   ExamAttempt[]
+  examStarts ExamStart[]
 
   @@unique([programmeId, dayNumber])
   @@map("programme_exam")
@@ -380,11 +382,12 @@ model Enrolment {
   status      String   @default("active") // active | ended
   createdAt   DateTime @default(now())
 
-  programme Programme     @relation(fields: [programmeId], references: [id], onDelete: Cascade)
-  reads     DayRead[]
-  attempts  ExamAttempt[]
-  dayChecks DayCheck[]
-  dayStarts DayStart[]
+  programme  Programme     @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+  reads      DayRead[]
+  attempts   ExamAttempt[]
+  dayChecks  DayCheck[]
+  dayStarts  DayStart[]
+  examStarts ExamStart[]
 
   @@unique([programmeId, appUserId])
   @@index([appUserId])
@@ -419,6 +422,43 @@ model ExamAttempt {
 
   @@unique([examId, enrolmentId])
   @@map("exam_attempt")
+}
+
+// A topic's question bank: the 100–150 ready-made MCQs staff upload for a day's topic. The split
+// (src/modules/mentorship/domain/question-split.ts) gives each question ONE use, so nothing repeats:
+// `use` = 'daily' (copied into the day's quick check) or 'exam-<day>' (copied into that exam);
+// null = spare, not used anywhere yet. A used question is never given a second use.
+model TopicQuestion {
+  id           String   @id @default(cuid())
+  programmeId  String
+  dayNumber    Int // the topic: 1..90
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  use          String?
+  createdAt    DateTime @default(now())
+
+  programme Programme @relation(fields: [programmeId], references: [id], onDelete: Cascade)
+
+  @@index([programmeId, dayNumber])
+  @@map("topic_question")
+}
+
+// A student's clock on a timed exam (the mega exams). It runs only while the exam is on screen: the page
+// sends a heartbeat that adds to activeSeconds, so leaving the page pauses it.
+model ExamStart {
+  examId        String
+  enrolmentId   String
+  activeSeconds Int       @default(0)
+  lastTickAt    DateTime?
+  startedAt     DateTime  @default(now())
+
+  exam      ProgrammeExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  enrolment Enrolment     @relation(fields: [enrolmentId], references: [id], onDelete: Cascade)
+
+  @@id([examId, enrolmentId])
+  @@map("exam_start")
 }
 
 // The daily quick check: 5 fill-in-the-blank questions per day, drafted by the AI
@@ -581,7 +621,7 @@ model WeeklyTask {
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
-  week      TaskWeek       @relation(fields: [weekId], references: [id], onDelete: Cascade)
+  week      TaskWeek        @relation(fields: [weekId], references: [id], onDelete: Cascade)
   files     TaskFile[]
   reviews   TaskReview[]
   questions TaskQuestion[]
@@ -695,7 +735,9 @@ model NewsItem {
   @@map("news_item")
 }
 
-/** Every story link the gatherer has already looked at, kept or not — so it is never offered twice. */
+/**
+ * Every story link the gatherer has already looked at, kept or not — so it is never offered twice.
+ */
 model NewsSeen {
   url    String   @id
   seenAt DateTime @default(now())
@@ -703,7 +745,9 @@ model NewsSeen {
   @@map("news_seen")
 }
 
-/** When each news source was last checked, and how it went. */
+/**
+ * When each news source was last checked, and how it went.
+ */
 model NewsSource {
   id        String    @id // a key from src/modules/updates/domain/gather.ts (SOURCES)
   checkedAt DateTime?
@@ -752,10 +796,10 @@ model SubjectNote {
 }
 
 model SubjectQuiz {
-  id         String   @id @default(cuid())
-  subjectKey String
-  title      String
-  published  Boolean  @default(false) // drafts are seen by staff only
+  id           String   @id @default(cuid())
+  subjectKey   String
+  title        String
+  published    Boolean  @default(false) // drafts are seen by staff only
   // 'staff' (the subject's quizzes) or 'practice' (an AI quiz one student made for themself, seen only by them)
   kind         String   @default("staff")
   ownerId      String? // app_user id; set on practice quizzes
@@ -884,4 +928,23 @@ model ExamPaperAttempt {
   @@index([examId, appUserId])
   @@index([appUserId])
   @@map("exam_paper_attempt")
+}
+
+// ─── JK Direct LMS: Mithra, the companion ────────────────────────────────────
+// One chat thread per person with their companion (src/modules/companion). `author` is 'me' (the
+// person) or 'mithra'. `kind` says how the app draws it: plain text, or a card the app built from its
+// own data with no AI (quiz, weak areas, today's topic, who's behind, welcome back). `usedAi` marks
+// the replies the AI wrote: they are what the daily limit counts. People are soft references.
+model CompanionMessage {
+  id        String   @id @default(cuid())
+  appUserId String
+  author    String // me | mithra
+  kind      String   @default("text")
+  body      String
+  data      Json?
+  usedAi    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([appUserId, createdAt])
+  @@map("companion_message")
 }

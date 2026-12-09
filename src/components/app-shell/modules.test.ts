@@ -1,5 +1,24 @@
 import { describe, expect, it } from 'vitest'
-import { activeModuleHref } from './modules'
+import { activeModuleHref, splitForDock } from './modules'
+
+describe('the phone dock', () => {
+  const all = ['/dashboard', '/smart-topics', '/tasks', '/purchases', '/progress', '/settings']
+
+  it('keeps Home, Smart Topics, Tasks and Progress on the dock, in menu order, and fans out the rest', () => {
+    expect(splitForDock(all)).toEqual({ dock: ['/dashboard', '/smart-topics', '/tasks', '/progress'], fan: ['/purchases', '/settings'] })
+  })
+
+  it('tops the dock up from the rest when someone cannot see a preferred place, Settings last', () => {
+    expect(splitForDock(['/dashboard', '/purchases', '/progress', '/settings', '/intelligence'])).toEqual({
+      dock: ['/dashboard', '/purchases', '/progress', '/intelligence'],
+      fan: ['/settings'],
+    })
+  })
+
+  it('needs no fan when everything fits', () => {
+    expect(splitForDock(['/dashboard', '/purchases'])).toEqual({ dock: ['/dashboard', '/purchases'], fan: [] })
+  })
+})
 
 describe('which menu entry a page sits under', () => {
   it('keeps the Smart Topics screens under Smart Topics', () => {
