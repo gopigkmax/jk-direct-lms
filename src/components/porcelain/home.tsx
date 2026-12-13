@@ -19,7 +19,6 @@ export interface HomeData {
   canPost: boolean
   podium: { title: string; people: PodiumPerson[]; href: string; empty: string }
   photo: string | null
-  credit: { text: string; href: string }
 }
 
 /**
@@ -71,9 +70,6 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
               <>
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img src={data.photo} alt="" className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-20 blur-[1px]" />
-                <a href={data.credit.href} target="_blank" rel="noreferrer" className="absolute top-1.5 right-4 text-[9px] font-semibold text-fg-2 hover:underline">
-                  {data.credit.text}
-                </a>
               </>
             )}
             <p className="flex min-h-0 flex-1 flex-col items-center justify-center pt-1">

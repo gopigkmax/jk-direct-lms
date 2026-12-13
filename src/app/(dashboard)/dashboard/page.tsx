@@ -25,9 +25,8 @@ import { partOfDay } from '@/components/home/home-blocks'
 
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
-/** Optional backdrop photo for the exam card, with the credit its CC licence requires (public/home/CREDITS.md). */
+/** Optional backdrop photo for the exam card. Its CC licence requires a credit: it is in the account menu (public/home/CREDITS.md). */
 const EXAM_PHOTO = '/home/psc-exam.jpg'
-const EXAM_CREDIT = { text: 'Photo: Yann, CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Exams_in_Jaura,_India.jpg' }
 
 const SHORT: Record<TaskKind, string> = { current_affairs: 'Current affairs', maths: 'Maths', vocabulary: 'Vocabulary', exam: 'Weekly exam' }
 
@@ -88,7 +87,6 @@ export default async function HomePage() {
     news,
     canPost: sessionCan(session, 'update:manage'),
     photo: existsSync(path.join(process.cwd(), 'public', EXAM_PHOTO)) ? EXAM_PHOTO : null,
-    credit: EXAM_CREDIT,
   }
 
   return (
