@@ -10,11 +10,11 @@ export function SmartTopicsMissed({ summary, who, linkDays }: { summary: MissedS
   const n = summary.missed.length
   return (
     <div>
-      <p className="mb-2 flex items-center gap-1.5 text-base font-extrabold">
+      <p className="mb-2 flex items-center gap-1.5 text-base font-semibold">
         <CalendarX className="size-4 text-[#b3263a]" aria-hidden /> Smart Topics
       </p>
       <div className="rounded-xl bg-[#FDECEE] px-3 py-2.5 text-[#b3263a]">
-        <b className="block text-xl leading-tight font-extrabold tabular-nums">{n}</b>
+        <b className="block text-xl leading-tight font-semibold tabular-nums">{n}</b>
         <span className="text-[11.5px] font-bold opacity-80">
           {n === 1 ? 'day missed' : 'days missed'} · {summary.currentDay < 1 ? 'not started yet' : `day ${Math.min(summary.currentDay, 90)} of 90`}
         </span>
@@ -26,7 +26,7 @@ export function SmartTopicsMissed({ summary, who, linkDays }: { summary: MissedS
           {summary.missed.map((d) => {
             const body = (
               <>
-                <span className="w-14 shrink-0 text-xs font-extrabold tabular-nums text-[#b3263a]">Day {d.dayNumber}</span>
+                <span className="w-14 shrink-0 text-xs font-semibold tabular-nums text-[#b3263a]">Day {d.dayNumber}</span>
                 <span className="min-w-0 flex-1 truncate text-sm">{d.title ?? 'Topic'}</span>
               </>
             )

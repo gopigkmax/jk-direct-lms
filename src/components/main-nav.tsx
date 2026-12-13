@@ -59,7 +59,7 @@ function NavLinks({
             {link === intelLink && <MetaBuilderMark size={16} className="mr-1.5 inline-block align-[-3px]" />}
             {link.label}
             {link === intelLink && unread > 0 && (
-              <span className="ml-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[10px] font-semibold leading-none text-primary">
+              <span className="ml-1.5 inline-flex min-w-[1.25rem] items-center justify-center rounded-full bg-primary/10 px-1.5 py-0.5 text-[11px] font-semibold leading-none text-primary">
                 {unread > 99 ? '99+' : unread}
               </span>
             )}

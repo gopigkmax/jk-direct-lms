@@ -60,13 +60,13 @@ export function TestRunner({ testId, questions }: { testId: string; questions: P
   return (
     <div className="space-y-5">
       {result ? (
-        <div className="rounded-3xl bg-gradient-to-br from-[#14153b] to-[#2757b8] p-6 text-center text-white">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#f2b705]">Your score</p>
-          <p className="mt-1 text-5xl font-extrabold">
+        <div className="rounded-3xl bg-lilac p-6 text-center text-fg">
+          <p className="text-xs font-semibold text-fg">Your score</p>
+          <p className="mt-1 text-5xl font-semibold">
             {result.score}
-            <span className="text-2xl font-semibold text-white/70"> / {result.total}</span>
+            <span className="text-2xl font-semibold text-fg-2"> / {result.total}</span>
           </p>
-          <p className="mt-2 text-sm text-white/80">
+          <p className="mt-2 text-sm text-fg-2">
             {result.correct} right · {result.wrong} wrong · {result.unanswered} skipped
           </p>
           <Button onClick={retake} className="mt-4 bg-[#f2b705] text-[#14153b] hover:bg-[#f2b705]/90">
@@ -148,7 +148,7 @@ export function TestRunner({ testId, questions }: { testId: string; questions: P
           <Button
             onClick={submit}
             disabled={submitting || answered === 0}
-            className="h-12 w-full bg-[#14153b] text-base font-semibold text-white hover:bg-[#2757b8]"
+            className="h-12 w-full bg-night text-base font-semibold text-on-night hover:opacity-90"
           >
             {submitting ? 'Submitting…' : 'Submit test'}
           </Button>

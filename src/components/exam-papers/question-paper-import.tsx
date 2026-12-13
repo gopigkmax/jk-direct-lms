@@ -58,7 +58,7 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
         type="button"
         disabled={busy || disabled}
         onClick={() => input.current?.click()}
-        className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-[#14153b] px-4 text-sm font-bold text-white transition hover:bg-[#25275e] disabled:opacity-60"
+        className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90 disabled:opacity-60"
       >
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
         {step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading the questions…' : 'Choose paper'}

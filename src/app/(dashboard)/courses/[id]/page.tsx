@@ -20,22 +20,22 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
 
   return (
     <div className="space-y-8">
-      <section className="rounded-3xl bg-gradient-to-br from-[#14153b] to-[#2757b8] p-6 text-white sm:p-8">
-        <Link href="/courses" className="inline-flex items-center text-sm text-white/70 hover:text-white">
+      <section className="rounded-3xl bg-lilac p-6 text-fg sm:p-8">
+        <Link href="/courses" className="inline-flex items-center text-sm text-fg-2 hover:text-fg">
           <ChevronLeft className="size-4" aria-hidden /> All courses
         </Link>
         <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
             <h1 className="text-2xl font-bold sm:text-3xl">{course.title}</h1>
-            {course.description && <p className="mt-1 text-sm text-white/80">{course.description}</p>}
+            {course.description && <p className="mt-1 text-sm text-fg-2">{course.description}</p>}
             <p className="mt-3 flex flex-wrap gap-2 text-xs font-semibold">
-              <span className="rounded-full bg-white/15 px-3 py-1">{lessons.length} classes</span>
+              <span className="rounded-full bg-surface/70 px-3 py-1">{lessons.length} classes</span>
               <span className="rounded-full bg-[#f2b705] px-3 py-1 text-[#14153b]">{tests.length} mock tests</span>
             </p>
           </div>
           {canManage && (
             <div className="flex items-center gap-2">
-              <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-semibold">
+              <span className="rounded-full bg-surface/70 px-3 py-1 text-xs font-semibold">
                 {course.published ? 'Live' : 'Draft'}
               </span>
               <PublishToggle courseId={course.id} published={course.published} />
@@ -66,7 +66,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
                         href={l.videoUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex h-10 items-center gap-2 rounded-full bg-[#14153b] px-4 text-sm font-semibold text-white transition hover:bg-[#2757b8]"
+                        className="inline-flex h-10 items-center gap-2 rounded-full bg-night px-4 text-sm font-semibold text-on-night transition hover:opacity-90"
                       >
                         <PlayCircle className="size-4" aria-hidden /> Watch class
                       </a>
@@ -102,7 +102,7 @@ export default async function CoursePage({ params }: { params: Promise<{ id: str
                 href={`/tests/${t.id}`}
                 className="flex items-center gap-3 rounded-2xl border bg-card p-4 shadow-sm transition hover:-translate-y-0.5 hover:shadow-lg"
               >
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#14153b] text-[#f2b705]">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-night text-on-night">
                   <ClipboardList className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0">

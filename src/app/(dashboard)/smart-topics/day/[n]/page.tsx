@@ -35,12 +35,12 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
   }
   if (!view) {
     return (
-      <div className="mx-auto mt-6 max-w-md rounded-3xl bg-white p-8 text-center ring-1 ring-[#E6E8F0]">
-        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#14153b] text-[#f2b705]">
+      <div className="mx-auto mt-6 max-w-md rounded-3xl bg-surface p-8 text-center shadow-soft">
+        <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-night text-on-night">
           <Lock className="size-5" aria-hidden />
         </span>
-        <h1 className="mt-3 text-xl font-extrabold">Not open yet</h1>
-        <p className="mt-1 text-sm text-[#5f6178]">{problem}.</p>
+        <h1 className="mt-3 text-xl font-semibold">Not open yet</h1>
+        <p className="mt-1 text-sm text-[#5a6b65]">{problem}.</p>
         <Link href="/smart-topics" className="st-start mt-5 inline-flex !h-11 !px-6 !text-sm">
           Back to Smart Topics
         </Link>
@@ -62,8 +62,31 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
         : null
 
   return (
-    <div className="mx-auto max-w-2xl">
+    <div className="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
+      <div className="space-y-3 lg:sticky lg:top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.75rem)]">
       <DayHero dayNumber={dayNumber} title={view.day?.title ?? 'Topic coming soon'} sub={formatDate(view.date)} back={{ href: backHref, label: 'Smart Topics' }} chip={chip} />
+      <nav className="flex items-center justify-between gap-3 text-sm font-bold" aria-label="Day navigation">
+        {prev ? (
+          <Link href={`/smart-topics/day/${prev}`} className="inline-flex h-10 items-center gap-1 rounded-full bg-surface px-4 shadow-soft hover:bg-[#f4f8f6]">
+            <ChevronLeft className="size-4" aria-hidden /> Day {prev}
+          </Link>
+        ) : (
+          <span />
+        )}
+        {next ? (
+          <Link href={`/smart-topics/day/${next}`} className="inline-flex h-10 items-center gap-1 rounded-full bg-surface px-4 shadow-soft hover:bg-[#f4f8f6]">
+            Day {next} <ChevronRight className="size-4" aria-hidden />
+          </Link>
+        ) : (
+          nextLocked && (
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-right text-xs text-[#5a6b65] sm:text-sm">
+              <Lock className="size-4" aria-hidden /> {nextLocked}
+            </span>
+          )
+        )}
+      </nav>
+      </div>
+      <div className="min-w-0">
 
       {view.day ? (
         <DayStudy
@@ -72,11 +95,11 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           files={view.teacherFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount }))}
           watermark={watermarkName(session)}
           keyFacts={view.day.keyFacts}
-          typedNotes={view.day.notes ? <section className="rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] sm:p-6"><NotesMarkdown>{view.day.notes}</NotesMarkdown></section> : null}
+          typedNotes={view.day.notes ? <section className="rounded-3xl bg-surface p-4 shadow-soft sm:p-6"><NotesMarkdown>{view.day.notes}</NotesMarkdown></section> : null}
           myNotes={
-            <section className="rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] sm:p-5">
-              <h2 className="text-base font-extrabold">My notes</h2>
-              <p className="mt-0.5 mb-3 text-sm text-[#5f6178]">Upload your own handwritten notes for +5 points (once a day).</p>
+            <section className="rounded-3xl bg-surface p-4 shadow-soft sm:p-5">
+              <h2 className="text-base font-semibold">My notes</h2>
+              <p className="mt-0.5 mb-3 text-sm text-[#5a6b65]">Upload your own handwritten notes for +5 points (once a day).</p>
               {view.myFiles.length > 0 && (
                 <div className="mb-3">
                   <MyNotesViewer files={view.myFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount }))} name={watermarkName(session)} />
@@ -98,29 +121,10 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           savedReview={view.savedReview ?? null}
         />
       ) : (
-        <p className="rounded-2xl bg-white p-6 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">Your teacher is still preparing this day. Check back soon.</p>
+        <p className="rounded-3xl bg-surface p-6 text-sm text-[#5a6b65] shadow-soft">Your teacher is still preparing this day. Check back soon.</p>
       )}
+      </div>
 
-      <nav className="mt-6 flex items-center justify-between gap-3 border-t border-[#E6E8F0] pt-4 text-sm font-bold sm:mt-8" aria-label="Day navigation">
-        {prev ? (
-          <Link href={`/smart-topics/day/${prev}`} className="inline-flex h-10 items-center gap-1 rounded-full bg-white px-4 ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]">
-            <ChevronLeft className="size-4" aria-hidden /> Day {prev}
-          </Link>
-        ) : (
-          <span />
-        )}
-        {next ? (
-          <Link href={`/smart-topics/day/${next}`} className="inline-flex h-10 items-center gap-1 rounded-full bg-white px-4 ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]">
-            Day {next} <ChevronRight className="size-4" aria-hidden />
-          </Link>
-        ) : (
-          nextLocked && (
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-right text-xs text-[#5f6178] sm:text-sm">
-              <Lock className="size-4" aria-hidden /> {nextLocked}
-            </span>
-          )
-        )}
-      </nav>
     </div>
   )
 }

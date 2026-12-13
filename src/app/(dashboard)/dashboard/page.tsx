@@ -1,58 +1,44 @@
-import { ArrowRight } from 'lucide-react'
-import { ExamCalendar, LibraryTeaser, NeedsNudge, NinetyDays, TopPerformers, type CalendarExam, type RankedStudent } from '@/components/home/side-panels'
-import { ClipboardText, Megaphone } from '@phosphor-icons/react/dist/ssr'
-import { getAccessSession, sessionCan } from '@/modules/access/session'
-import { AgentNotes } from '@/components/intel/agent-notes'
-import { Hero, HeroAction, MetaChip, MoreLink, RingFigures, SHORT_NAME, SectionHead, TaskCard, TopBar, card, partOfDay, type RingFigure } from '@/components/home/home-blocks'
-import { cn } from '@/lib/utils'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { after } from 'next/server'
-import { NewsCarousel, type CarouselStory } from '@/components/home/news-carousel'
+import { getAccessSession, sessionCan } from '@/modules/access/session'
+import { AgentNotes } from '@/components/intel/agent-notes'
 import { LiveRefresh } from '@/components/home/live-refresh'
-import { NextExamCard, type NextExamView } from '@/components/home/exam-updates'
+import { PorcelainHome, type HomeData } from '@/components/porcelain/home'
+import type { PaperTileData } from '@/components/porcelain/paper-tile'
+import { Sym } from '@/components/porcelain/ui'
 import { gatherNews } from '@/modules/updates/application/gather'
 import { gatherDeps } from '@/modules/updates/infrastructure/news-sources'
 import { syncExamProgramme } from '@/modules/updates/application/exam-programme'
 import { programmeDeps } from '@/modules/updates/infrastructure/psc-exam-programme'
-import type { NewsItemEntity } from '@/modules/updates/domain/updates'
-import { StatsChart, type ChartSeries } from '@/components/home/stats-chart'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { getJourney, listProgrammes, listStudentAnalyses, percent, type Journey } from '@/modules/mentorship/application/use-cases'
-import { analyse, type Analysis } from '@/modules/mentorship/domain/analysis'
+import { getJourney, listProgrammes, listStudentAnalyses, percent } from '@/modules/mentorship/application/use-cases'
 import { classSummary } from '@/modules/mentorship/domain/class-summary'
 import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { getStaffBoard, getStudentBoard, joinedOn, type StudentBoardWeek } from '@/modules/tasks/application/use-cases'
-import { TASK_KIND_INFO, addDays, dateInIst, weekLabel } from '@/modules/tasks/domain/task'
+import { TASK_KIND_INFO, dateInIst, type TaskKind } from '@/modules/tasks/domain/task'
 import { updatesRepository } from '@/modules/updates/infrastructure/prisma-updates-repository'
 import { getHomeUpdates } from '@/modules/updates/application/use-cases'
-import { age, daysUntil, nextExam } from '@/modules/updates/domain/updates'
+import { daysUntil, nextExam } from '@/modules/updates/domain/updates'
+import { partOfDay } from '@/components/home/home-blocks'
 
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
-const COLORS = {
-  blue: '#2757b8',
-  violet: '#6a46c8',
-  green: '#16825d',
-  orange: '#e0531c',
-  gold: '#d98a00',
-}
 
-/** Optional backdrop photos for the two news boxes; drop a licensed photo at this path to use it. */
-const NEWS_PHOTOS = {
-  psc: '/home/psc-exam.jpg',
-  affairs: '/home/current-affairs.jpg',
-} as const
-const photo = (src: string) => (existsSync(path.join(process.cwd(), 'public', src)) ? src : null)
+/** Optional backdrop photo for the exam card, with the credit its CC licence requires (public/home/CREDITS.md). */
+const EXAM_PHOTO = '/home/psc-exam.jpg'
+const EXAM_CREDIT = { text: 'Photo: Yann, CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Exams_in_Jaura,_India.jpg' }
+
+const SHORT: Record<TaskKind, string> = { current_affairs: 'Current affairs', maths: 'Maths', vocabulary: 'Vocabulary', exam: 'Weekly exam' }
+
+/** The parts of Home that differ between a student and staff. */
+type Board = Pick<HomeData, 'banner' | 'ring' | 'tiles' | 'noTiles' | 'chart' | 'podium'>
 
 /**
- * Home: a greeting, then three columns across the full width (two on a laptop). Left: the next exam
- * and current affairs (a live sliding box). Main: PSC updates (the lead box — live, sliding, over an
- * exam photo), the Smart Topics banner and this week's tasks (for staff, every student's progress).
- * Right: the Smart Topics figures and chart in one compact card, and shortcuts to the other modules.
- * Students see their own figures; staff see the class's. Phones stack it all, PSC news first.
- * The news is gathered from the source feeds whenever Home is opened and a feed is due (after the
- * page is sent, so it never slows Home down), and open pages re-read it every few minutes.
+ * Home, in the Porcelain look: today's topic on a green banner, the ring and the next exam beside it;
+ * the week's papers and a small chart; the news and the top three. Students see their own figures,
+ * staff the class's. The news is gathered from the source feeds whenever Home is opened and a feed is
+ * due (after the page is sent, so it never slows Home down), and open pages re-read it every few minutes.
  */
 export default async function HomePage() {
   const session = await getAccessSession()
@@ -60,11 +46,6 @@ export default async function HomePage() {
   const now = new Date()
   const today = dateInIst(now)
   const name = (session.user?.name ?? session.email ?? 'there').split(/[ @]/)[0]
-  const dateParts = {
-    weekday: fmt(today, { weekday: 'long' }),
-    day: fmt(today, { day: 'numeric' }),
-    month: fmt(today, { month: 'short' }).toUpperCase(),
-  }
   const isStaff = sessionCan(session, 'task:manage') || sessionCan(session, 'smart-topic:manage') || sessionCan(session, 'update:manage')
 
   // Fresh news (sources checked in the last 20 minutes are skipped) and the exam calendar from Kerala PSC's
@@ -85,492 +66,197 @@ export default async function HomePage() {
   if (!emptyNews) after(() => fetchNews())
   if (!emptyExam) after(() => fetchExams())
 
-  const story = (n: NewsItemEntity): CarouselStory => ({
-    id: n.id,
-    category: n.category,
-    title: n.title,
-    summary: n.summary,
-    link: n.link,
-    age: age(n.publishedAt, now),
-    source: n.source ?? null,
-  })
-  const psc = updates.psc.map(story)
-  const affairs = updates.affairs.map(story)
+  // Two of each first, so neither side crowds the other out; the rest follow and scroll inside the box.
+  const rows = (items: typeof updates.psc, tag: 'PSC' | 'News') => items.map((n) => ({ id: n.id, tag, title: n.title, link: n.link, source: n.source ?? null, ml: tag === 'PSC' }))
+  const psc = rows(updates.psc, 'PSC')
+  const affairs = rows(updates.affairs, 'News')
+  const news = [...psc.slice(0, 2), ...affairs.slice(0, 2), ...psc.slice(2), ...affairs.slice(2)]
+
   const upcoming = nextExam(updates.exams, today)
-  const exam: NextExamView | null = upcoming
-    ? {
-        title: upcoming.title,
-        place: upcoming.place,
-        note: upcoming.note,
-        month: fmt(upcoming.examOn, { month: 'short' }).toUpperCase(),
-        day: fmt(upcoming.examOn, { day: 'numeric' }),
-        weekday: fmt(upcoming.examOn, { weekday: 'short' }).toUpperCase(),
-        daysLeft: daysUntil(today, upcoming.examOn),
-      }
-    : null
+  const canPapers = sessionCan(session, 'exam-paper:view')
+  const greeting = `Good ${partOfDay(now)}, ${name} · ${fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}`
+  const board = isStaff ? await staffBoard(today, greeting, sessionCan(session, 'smart-topic:manage')) : await studentBoard(session.user?.id ?? null, today, greeting)
 
-  const board = isStaff ? await staffBoard(today) : await studentBoard(session.user?.id ?? null, today)
-
-  // Phones: one column; the column wrappers are `contents`, so every block is one item of it and
-  // `order-*` puts them in reading order: PSC, current affairs, the exam, tasks, Smart Topics…
-  // lg: two columns — the main one (spanning both rows) and a side one holding the left and right
-  // stacks one under the other. xl: three columns across the full width — left (exam, current
-  // affairs), main (PSC, Smart Topics, tasks, exam calendar), right (figures, ranks or 90 days, Library).
-  const reset = 'lg:order-none'
-  // The exams after the next one (which has its own card), for the calendar under the week's tasks.
-  const later: CalendarExam[] = updates.exams
-    .filter((e) => e.examOn >= today && e.id !== upcoming?.id)
-    .sort((a, b) => a.examOn.localeCompare(b.examOn))
-    .slice(0, 10)
-    .map((e) => ({
-      id: e.id,
-      title: e.title,
-      place: e.place,
-      month: fmt(e.examOn, { month: 'short' }).toUpperCase(),
-      day: fmt(e.examOn, { day: 'numeric' }),
-      daysLeft: daysUntil(today, e.examOn),
-    }))
-  return (
-    <div className="space-y-6">
-      <LiveRefresh />
-      <TopBar
-        name={name}
-        part={partOfDay(now)}
-        date={dateParts}
-      />
-      <AgentNotes place="dashboard" label="Home" />
-
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:items-start xl:grid-cols-[320px_minmax(0,1fr)_340px] 2xl:grid-cols-[360px_minmax(0,1fr)_380px]">
-        {/* Left column */}
-        <div className="contents lg:col-start-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-5 xl:col-start-1">
-          <div className={cn('order-3', reset)}>
-            <NextExamCard exam={exam} />
-          </div>
-          <NewsCarousel
-            className={cn('order-2 lg:min-h-[22rem]', reset)}
-            title="Current affairs"
-            kind="affairs"
-            stories={affairs}
-            image={photo(NEWS_PHOTOS.affairs)}
-            tint="#1d3f87"
-            empty="Current affairs will appear here through the day."
-          />
-          {board.left && <div className={cn('order-8 flex flex-col gap-5', reset)}>{board.left}</div>}
-        </div>
-
-        {/* Main column */}
-        <div className="contents lg:col-start-1 lg:row-span-2 lg:row-start-1 lg:flex lg:min-w-0 lg:flex-col lg:gap-7 xl:col-start-2 xl:row-span-1">
-          <NewsCarousel
-            className={cn('order-1 lg:min-h-[22rem]', reset)}
-            title="PSC updates"
-            kind="psc"
-            stories={psc}
-            image={photo(NEWS_PHOTOS.psc)}
-            imageCredit={PHOTO_CREDITS.psc}
-            tint="#14153b"
-            malayalam
-            empty="PSC news will appear here as Kerala PSC publishes it."
-          />
-          {/* An enrolled student: today's topic comes first, right under the greeting. */}
-          <section className={cn('min-w-0', board.studyFirst ? 'order-0 lg:-order-1' : cn('order-5', reset))}>
-            <SectionHead title="Smart Topics">
-              <MoreLink href="/smart-topics">Open Smart Topics</MoreLink>
-            </SectionHead>
-            {board.hero}
-          </section>
-          <div className={cn('order-4 min-w-0', reset)}>{board.tasks}</div>
-        </div>
-
-        {/* Right column */}
-        <div className="contents lg:col-start-2 lg:row-start-2 lg:flex lg:min-w-0 lg:flex-col lg:gap-5 xl:col-start-3 xl:row-start-1">
-          {board.figures.length > 0 && (
-            <section className={cn(card, 'order-6 p-4', reset)}>
-              <h2 className="mb-3 text-base font-extrabold tracking-tight">{board.chartTitle}</h2>
-              <RingFigures items={board.figures} />
-              <div className="mt-4">
-                <StatsChart series={board.chart} bare />
-              </div>
-            </section>
-          )}
-          {board.right && <div className={cn('order-7 flex flex-col gap-5', reset)}>{board.right}</div>}
-          <div className={cn('order-9', reset)}>
-            <LibraryTeaser />
-          </div>
-        </div>
-      </div>
-
-      {/* Under all three columns, full width: the coming exams, two rows of five on a wide screen. */}
-      {later.length > 0 && <ExamCalendar exams={later} />}
-    </div>
-  )
-}
-
-/** Credits the CC licences require for the backdrop photos (see public/home/CREDITS.md). */
-const PHOTO_CREDITS = {
-  psc: { text: 'Yann · CC BY-SA 4.0', href: 'https://commons.wikimedia.org/wiki/File:Exams_in_Jaura,_India.jpg' },
-}
-
-interface Board {
-  hero: React.ReactNode
-  figures: RingFigure[]
-  chartTitle: string
-  chart: ChartSeries[]
-  /** This week's tasks section. */
-  tasks: React.ReactNode
-  /** A student with a programme under way: Smart Topics leads the page. */
-  studyFirst?: boolean
-  /** Boxes for the foot of the left column (staff: who needs a nudge). */
-  left?: React.ReactNode
-  /** Boxes for the right column, under the figures: the student's 90 days, or the top performers. */
-  right?: React.ReactNode
-}
-
-/** The week's task cards: one swipeable row on phones (instead of a tall 2×2 block), four across from md. */
-const taskRow = '-mx-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-1 pt-1 pb-2 [scrollbar-width:none] md:mx-0 md:grid md:grid-cols-4 md:overflow-visible md:px-0 md:pt-0 md:pb-0 [&::-webkit-scrollbar]:hidden'
-
-const minutes = (sec: number) => {
-  const m = Math.round(sec / 60)
-  return m >= 60 ? `${(m / 60).toFixed(1).replace(/\.0$/, '')}h` : `${m}m`
-}
-
-/* ── students: their own day, figures and chart ───────────────────────────── */
-
-async function studentBoard(me: string | null, today: string): Promise<Board> {
-  const waitingHero = <Hero eyebrow="Smart Topics" title="Your 90 days start soon — your coordinator will add you to a programme." />
-  if (!me)
-    return {
-      hero: waitingHero,
-      figures: [],
-      chartTitle: 'Your statistics',
-      chart: [],
-      tasks: null,
-    }
-
-  const [journey, weeks] = await Promise.all([getJourney(programmeRepository, me, today), getStudentBoard(taskRepository, me, today, await joinedOn(taskRepository, me))])
-  const week = weeks.find((w) => w.tag === 'this') ?? null
-  const started = journey && journey.currentDay >= 1 ? journey : null
-  const a = started ? analysisOf(started) : null
-
-  let hero = waitingHero
-  if (started) {
-    const dayNumber = started.today?.dayNumber ?? Math.min(started.currentDay, PROGRAMME_DAYS)
-    const title = started.days[dayNumber - 1]?.title ?? 'Topic coming soon'
-    hero = (
-      <Hero
-        eyebrow={`Smart Topics · Day ${dayNumber} of ${PROGRAMME_DAYS}`}
-        title={title}
-        ring={{
-          value: started.readCount,
-          total: PROGRAMME_DAYS,
-          big: started.readCount,
-          small: `of ${PROGRAMME_DAYS} done`,
-        }}
-        actions={
-          <>
-            <HeroAction href={`${started.links.dayBase}/${dayNumber}`} primary>
-              {started.doneToday ? "Review today's topic" : "Start today's topic"} <ArrowRight className="size-4" aria-hidden />
-            </HeroAction>
-            <HeroAction href="/smart-topics">My progress</HeroAction>
-          </>
-        }
-      />
-    )
+  const data: HomeData = {
+    ...board,
+    exam: {
+      days: upcoming ? daysUntil(today, upcoming.examOn) : null,
+      title: upcoming ? upcoming.title : 'No exam date yet',
+      date: upcoming ? fmt(upcoming.examOn, { weekday: 'short', day: 'numeric', month: 'short' }) : null,
+      action: canPapers ? { href: '/exams', label: 'Previous year papers' } : { href: '/smart-topics', label: 'Open Smart Topics' },
+    },
+    news,
+    canPost: sessionCan(session, 'update:manage'),
+    photo: existsSync(path.join(process.cwd(), 'public', EXAM_PHOTO)) ? EXAM_PHOTO : null,
+    credit: EXAM_CREDIT,
   }
 
-  const accuracy = a?.quickCheckPct != null ? Math.round(a.quickCheckPct) : null
-  const streak = started?.streak ?? 0
-  const figures: RingFigure[] = [
-    {
-      value: started?.readCount ?? 0,
-      total: PROGRAMME_DAYS,
-      big: `${started?.readCount ?? 0}`,
-      unit: `/${PROGRAMME_DAYS}`,
-      label: 'Smart Topics completed',
-      color: COLORS.blue,
-    },
-    {
-      value: week?.done ?? 0,
-      total: week?.cards.length ?? 0,
-      big: `${week?.done ?? 0}/${week?.cards.length ?? 0}`,
-      label: 'Weekly tasks done',
-      color: COLORS.violet,
-    },
-    {
-      value: accuracy ?? 0,
-      total: 100,
-      big: accuracy !== null ? `${accuracy}%` : '–',
-      label: 'Quiz accuracy',
-      color: COLORS.green,
-    },
-    {
-      value: Math.min(streak, 7),
-      total: 7,
-      big: `${streak}`,
-      unit: streak === 1 ? 'day' : 'days',
-      label: 'Daily streak',
-      color: COLORS.orange,
-    },
-  ]
+  return (
+    <>
+      <LiveRefresh />
+      <PorcelainHome data={data}>
+        <AgentNotes place="dashboard" label="Home" />
+      </PorcelainHome>
+    </>
+  )
+}
+
+/* ── students: their own topic, papers and scores ─────────────────────────── */
+
+async function studentBoard(me: string | null, today: string, greeting: string): Promise<Board> {
+  const [journey, weeks] = me
+    ? await Promise.all([getJourney(programmeRepository, me, today), joinedOn(taskRepository, me).then((j) => getStudentBoard(taskRepository, me, today, j))])
+    : [null, [] as StudentBoardWeek[]]
+  const week = weeks.find((w) => w.tag === 'this') ?? null
+  const started = journey && journey.currentDay >= 1 ? journey : null
+  const day = started ? (started.today?.dayNumber ?? Math.min(started.currentDay, PROGRAMME_DAYS)) : null
+  const left = week ? week.cards.filter((c) => c.mark === 'open').length : 0
+
+  const banner: Board['banner'] =
+    started && day
+      ? {
+          eyebrow: greeting,
+          title: started.days[day - 1]?.title ?? 'Topic coming soon',
+          sub: `${started.programme.title} · Day ${day} of ${PROGRAMME_DAYS}`,
+          facts: [
+            { icon: <Sym name="local_fire_department" />, text: `${started.streak}-day streak` },
+            { icon: <Sym name="task_alt" />, text: left ? `${left} ${left === 1 ? 'task' : 'tasks'} left this week` : 'Tasks all done' },
+          ],
+          primary: { href: `${started.links.dayBase}/${day}`, label: started.doneToday ? "Review today's topic" : "Open today's topic" },
+          secondary: { href: '/tasks', label: 'My tasks' },
+        }
+      : { eyebrow: greeting, title: 'Your 90 days start soon', sub: 'Your coordinator will add you to a programme.', primary: { href: '/smart-topics', label: 'Open Smart Topics' } }
 
   // dayLog is newest first; the chart reads oldest → newest.
-  const log = started ? [...started.dayLog].reverse() : []
-  const timed = log.filter((d) => d.studySeconds !== null).slice(-7)
-  const checked = log.filter((d) => d.score !== null && d.total).slice(-7)
-  const exams = (a?.exams ?? []).filter((e) => e.pct !== null).slice(-7)
-  const chart: ChartSeries[] = [
-    {
-      key: 'time',
-      label: 'Study time',
-      empty: 'Finish a topic to see your study time.',
-      points: timed.map((d) => ({
-        label: `D${d.dayNumber}`,
-        value: (d.studySeconds ?? 0) / 60,
-        display: minutes(d.studySeconds ?? 0),
-      })),
-    },
-    {
-      key: 'quiz',
-      label: 'Quiz scores',
-      max: 100,
-      empty: 'Take a quick check to see your scores.',
-      points: checked.map((d) => ({
-        label: `D${d.dayNumber}`,
-        value: percent(d.score ?? 0, d.total ?? 0),
-        display: `${percent(d.score ?? 0, d.total ?? 0)}%`,
-      })),
-    },
-    {
-      key: 'exams',
-      label: 'Exams',
-      max: 100,
-      empty: 'Your exam scores will show here.',
-      points: exams.map((e) => ({
-        label: `D${e.dayNumber}`,
-        value: e.pct ?? 0,
-        display: `${Math.round(e.pct ?? 0)}%`,
-      })),
-    },
-  ]
+  const scores = (started ? [...started.dayLog].reverse() : [])
+    .filter((d) => d.score !== null && d.total)
+    .slice(-14)
+    .map((d) => percent(d.score ?? 0, d.total ?? 0))
+  const average = scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null
 
-  const tasks = week && (
-    <section>
-      <SectionHead title="This week's tasks">
-        <MetaChip>{weekLabel(week.week.startsOn)}</MetaChip>
-        <MoreLink href="/tasks">All tasks</MoreLink>
-      </SectionHead>
-      <div className={taskRow}>{studentTaskCards(week, today)}</div>
-    </section>
-  )
-
-  const right = started ? <NinetyDays days={started.days.map((d) => ({ dayNumber: d.dayNumber, state: d.state }))} /> : null
-
-  return { hero, figures, chartTitle: 'Your statistics', chart, tasks, studyFirst: Boolean(started), right }
-}
-
-function analysisOf(j: Journey): Analysis {
-  return analyse({
-    currentDay: j.currentDay,
-    days: j.days.map((d) => {
-      const log = j.dayLog.find((l) => l.dayNumber === d.dayNumber)
-      return {
-        dayNumber: d.dayNumber,
-        done: d.state === 'read',
-        score: log?.score ?? null,
-        total: log?.total ?? null,
-        studySeconds: log?.studySeconds ?? null,
-        notesSaved: log?.notesSaved ?? false,
-      }
-    }),
-    exams: j.exams.map((e) => ({
-      dayNumber: e.slot.dayNumber,
-      kind: e.slot.kind,
-      state: e.state,
-      attempt: e.attempt,
-    })),
+  const tiles: PaperTileData[] = (week?.cards ?? []).map(({ task, progress, mark }) => {
+    const exam = TASK_KIND_INFO[task.kind].mode === 'exam'
+    const score = progress.score ? percent(progress.score.score, progress.score.total) : null
+    const action =
+      progress.score ? 'See answers' : progress.status === 'overdue' ? 'Upload late' : mark === 'done' || mark === 'missed' ? 'View' : progress.status === 'upcoming' ? 'Opens soon' : progress.status === 'in_progress' ? 'Continue exam' : exam ? 'Start exam' : progress.fileCount ? 'Add pages' : 'Upload'
+    return {
+      kind: task.kind,
+      href: `/tasks/${task.id}`,
+      title: SHORT[task.kind],
+      due: exam ? `Opens ${fmt(task.opensOn, { weekday: 'long' })}` : `Due ${fmt(task.dueOn, { weekday: 'long' })}`,
+      figure: score !== null ? `${score}%` : mark === 'done' ? '✓' : mark === 'missed' ? '✗' : exam ? `${task.durationMinutes ?? 30}` : `${progress.fileCount}`,
+      caption: score !== null ? 'scored' : mark === 'done' ? 'sent in' : mark === 'missed' ? 'missed' : exam ? 'minutes, one attempt' : progress.fileCount === 1 ? 'file sent' : 'files sent',
+      pct: mark === 'done' ? 100 : progress.fileCount ? 60 : 0,
+      action,
+      badge: progress.status === 'redo' ? 'Redo' : undefined,
+    }
   })
-}
 
-/** The week's tasks as cards, each with one short status. */
-function studentTaskCards(w: StudentBoardWeek, today: string) {
-  return w.cards.map(({ task, progress, mark }) => {
-    const isExam = TASK_KIND_INFO[task.kind].mode === 'exam'
-    const weekday = fmt(isExam ? task.opensOn : task.dueOn, {
-      weekday: 'long',
-    })
-    let status: string
-    let tone: 'plain' | 'good' | 'bad' | 'warn' = 'plain'
-    let bar = 0
-    if (mark === 'done') {
-      status = progress.score ? `Scored ${percent(progress.score.score, progress.score.total)}%` : progress.status === 'done' ? 'Checked' : 'Sent for checking'
-      tone = 'good'
-      bar = 100
-    } else if (mark === 'missed') {
-      status = 'Missed'
-      tone = 'bad'
-    } else if (progress.status === 'redo') {
-      status = 'Redo asked'
-      tone = 'bad'
-      bar = 50
-    } else if (progress.status === 'in_progress') {
-      status = 'In progress'
-      tone = 'warn'
-      bar = 50
-    } else if (task.dueOn === today) {
-      status = isExam ? 'Today' : 'Due today'
-      tone = 'warn'
-    } else status = isExam ? `Opens ${weekday}` : `Due ${weekday}`
-    return <TaskCard key={task.id} href={`/tasks/${task.id}`} kind={task.kind} title={task.title} status={status} statusTone={tone} progress={bar} mark={mark} />
-  })
-}
-
-/* ── staff: the class's day, figures, chart and student list ──────────────── */
-
-async function staffBoard(today: string): Promise<Board> {
-  const [tasks, programmes] = await Promise.all([getStaffBoard(taskRepository, today), listProgrammes(programmeRepository, { canManage: true })])
-  const week = tasks.weeks.find((w) => w.tag === 'this')
-  const toCheck = week?.summaries.reduce((n, s) => n + s.toCheck, 0) ?? 0
-  // The programme the class is in: the published one with the most students.
-  const programme = [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
-  const analyses = programme ? await listStudentAnalyses(programmeRepository, programme.id, today) : []
-  const cls = classSummary(analyses)
-  const taskCount = week?.summaries.length ?? 0
-
-  const hero = (
-    <Hero
-      eyebrow={programme ? `Smart Topics · ${programme.title}` : 'Smart Topics'}
-      title={
-        !programme ? (
-          'Create the first programme in Smart Topics to follow the class here.'
-        ) : cls.started === 0 ? (
-          'No students have started yet.'
-        ) : (
-          <>
-            <span className="text-[#f2b705]">{cls.doneToday}</span> of {cls.started} students finished today&apos;s topic
-          </>
-        )
-      }
-      ring={
-        cls.started > 0
-          ? {
-              value: cls.doneToday,
-              total: cls.started,
-              big: `${percent(cls.doneToday, cls.started)}%`,
-              small: 'done today',
-            }
-          : undefined
-      }
-      actions={
-        <>
-          <HeroAction href="/tasks" primary>
-            <ClipboardText weight="fill" className="size-4" aria-hidden />
-            Check papers
-            {toCheck > 0 && <span className="rounded-full bg-[#14153b] px-1.5 text-[11px] text-[#f2b705]">{toCheck}</span>}
-          </HeroAction>
-          <HeroAction href="/updates">
-            <Megaphone weight="fill" className="size-4" aria-hidden />
-            Post an update
-          </HeroAction>
-        </>
-      }
-    />
-  )
-
-  const students = tasks.students.length
-  const weekComplete = taskCount ? tasks.students.filter((s) => (tasks.thisWeekByStudent[s.id] ?? 0) >= taskCount).length : 0
-  const figures: RingFigure[] = [
-    {
-      value: cls.doneToday,
-      total: cls.started,
-      big: `${cls.doneToday}/${cls.started}`,
-      label: 'Finished today’s topic',
-      color: COLORS.blue,
-    },
-    {
-      value: weekComplete,
-      total: students,
-      big: `${weekComplete}/${students}`,
-      label: 'Finished all weekly tasks',
-      color: COLORS.violet,
-    },
-    {
-      value: cls.avgAttendance ?? 0,
-      total: 100,
-      big: cls.avgAttendance !== null ? `${cls.avgAttendance}%` : '–',
-      label: 'Average attendance',
-      color: COLORS.green,
-    },
-    {
-      value: cls.regular,
-      total: cls.started,
-      big: `${cls.regular}/${cls.started}`,
-      label: 'Regular (5+ of 7 days)',
-      color: COLORS.orange,
-    },
-  ]
-
-  const chart: ChartSeries[] = [
-    {
-      key: 'topics',
-      label: 'Smart Topics',
-      empty: 'Daily completions will show here.',
-      points: cls.started
-        ? cls.activity.map((n, i) => ({
-            label: fmt(addDays(today, i - (cls.activity.length - 1)), {
-              weekday: 'short',
-            }).slice(0, 2),
-            value: n,
-            display: `${n}`,
-          }))
-        : [],
-    },
-    {
-      key: 'tasks',
-      label: 'Weekly tasks',
-      max: 100,
-      empty: 'This week’s hand-ins will show here.',
-      points: (week?.summaries ?? []).map((s) => ({
-        label: SHORT_NAME[s.task.kind].split(' ')[0],
-        value: percent(s.handedIn, s.students),
-        display: `${s.handedIn}/${s.students}`,
-      })),
-    },
-  ]
-
-  const ranked: RankedStudent[] = analyses
-    .filter((x) => x.analysis.score !== null)
-    .map((x) => ({ id: x.appUserId, name: x.name, score: Math.round(x.analysis.score ?? 0), attendancePct: x.analysis.attendancePct, missed: x.analysis.missed }))
-
-  const tasksSection = week && (
-    <section>
-      <SectionHead title="This week's tasks">
-        <MetaChip>{weekLabel(week.week.startsOn)}</MetaChip>
-        <MoreLink href="/tasks">All tasks</MoreLink>
-      </SectionHead>
-      <div className={taskRow}>
-        {week.summaries.map((s) => (
-          <TaskCard
-            key={s.task.id}
-            href={`/tasks/${s.task.id}`}
-            kind={s.task.kind}
-            title={s.task.title}
-            status={`${s.handedIn} of ${s.students} handed in`}
-            statusTone={s.students > 0 && s.handedIn === s.students ? 'good' : 'plain'}
-            progress={percent(s.handedIn, s.students)}
-            badge={s.toCheck > 0 ? `${s.toCheck} to check` : undefined}
-          />
-        ))}
-      </div>
-    </section>
-  )
-
+  const ranked = started?.ranking.top.filter((r) => r.points > 0).slice(0, 3) ?? []
 
   return {
-    hero,
-    figures,
-    chartTitle: 'Class statistics',
-    chart,
-    tasks: tasksSection,
-    right: <TopPerformers students={ranked} />,
-    left: <NeedsNudge students={ranked} />,
+    banner,
+    ring: {
+      title: `Your ${PROGRAMME_DAYS} days`,
+      value: started?.readCount ?? 0,
+      total: PROGRAMME_DAYS,
+      caption: `of ${PROGRAMME_DAYS} days done`,
+      action: { href: '/smart-topics', label: 'My plan' },
+    },
+    tiles,
+    noTiles: 'No tasks set this week yet.',
+    chart: { title: 'Your quiz scores', big: average !== null ? `${average}%` : '–', caption: scores.length ? `average of your last ${scores.length} quick checks` : 'no quick checks yet', values: scores, empty: 'Take a quick check to see your scores here.' },
+    podium: {
+      title: 'Top students',
+      people: ranked.map((r) => ({ name: r.id === me ? 'You' : r.name.split(' ')[0], value: `${r.points}` })),
+      href: '/smart-topics#rank',
+      empty: 'Finish a day to appear here.',
+    },
+  }
+}
+
+/* ── staff: the class's topic, papers and ranks ───────────────────────────── */
+
+async function staffBoard(today: string, greeting: string, canEdit: boolean): Promise<Board> {
+  const [tasks, programmes] = await Promise.all([getStaffBoard(taskRepository, today), listProgrammes(programmeRepository, { canManage: true })])
+  const week = tasks.weeks.find((w) => w.tag === 'this')
+  // The programme the class is in: the published one with the most students.
+  const programme = [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
+  const [analyses, days] = programme ? await Promise.all([listStudentAnalyses(programmeRepository, programme.id, today), programmeRepository.listDays(programme.id)]) : [[], []]
+  const cls = classSummary(analyses)
+
+  // The latest day written is where the class is (the same rule as the director's Smart Topics board).
+  const row = days.reduce<(typeof days)[number] | null>((a, d) => (a && a.dayNumber >= d.dayNumber ? a : d), null)
+  const day = row ? Math.min(row.dayNumber, PROGRAMME_DAYS) : null
+  const [questions, notes] = row ? await Promise.all([programmeRepository.listDayQuestions(row.id), programmeRepository.teacherFiles(row.id)]) : [[], []]
+
+  const banner: Board['banner'] =
+    programme && row && day
+      ? {
+          eyebrow: greeting,
+          title: row.title || 'Topic coming soon',
+          sub: `${programme.title} · Latest day, ${day} of ${PROGRAMME_DAYS}`,
+          facts: [
+            { icon: <Sym name="menu_book" />, text: `${notes.length} note ${notes.length === 1 ? 'file' : 'files'}` },
+            { icon: <Sym name="quiz" />, text: `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}` },
+            ...(cls.avgAttendance !== null ? [{ icon: <Sym name="military_tech" />, text: `Attendance ${cls.avgAttendance}%` }] : []),
+          ],
+          primary: { href: `/smart-topics/${programme.id}/day/${day}`, label: 'Open the latest day' },
+          secondary: canEdit ? { href: `/smart-topics/${programme.id}/day/${day}/edit`, label: 'Edit notes and quiz' } : undefined,
+        }
+      : {
+          eyebrow: greeting,
+          title: programme ? 'The programme has not started yet' : 'Create your first programme',
+          sub: programme?.title,
+          primary: { href: '/smart-topics', label: 'Open Smart Topics' },
+        }
+
+  const tiles: PaperTileData[] = (week?.summaries ?? []).map((s) => {
+    const exam = TASK_KIND_INFO[s.task.kind].mode === 'exam'
+    return {
+      kind: s.task.kind,
+      href: `/tasks/${s.task.id}`,
+      title: SHORT[s.task.kind],
+      due: exam ? `Opens ${fmt(s.task.opensOn, { weekday: 'long' })}` : `Due ${fmt(s.task.dueOn, { weekday: 'long' })}`,
+      figure: `${s.handedIn}`,
+      caption: `of ${s.students} ${exam ? 'sat' : 'handed in'}`,
+      pct: percent(s.handedIn, s.students),
+      action: exam ? 'Manage exam' : s.toCheck > 0 ? `Check ${s.toCheck} ${s.toCheck === 1 ? 'paper' : 'papers'}` : 'View papers',
+    }
+  })
+
+  const top = analyses
+    .filter((x) => x.analysis.score !== null)
+    .sort((a, b) => (b.analysis.score ?? 0) - (a.analysis.score ?? 0))
+    .slice(0, 3)
+
+  const activity = cls.activity
+  const daily = activity.length ? Math.round(activity.reduce((a, b) => a + b, 0) / activity.length) : 0
+
+  return {
+    banner,
+    ring: {
+      title: 'Finished today',
+      value: cls.doneToday,
+      total: cls.started,
+      caption: `of ${cls.started} students`,
+      action: { href: '/smart-topics#analysis-more', label: 'Class analysis' },
+    },
+    tiles,
+    noTiles: 'No tasks set this week yet.',
+    chart: {
+      title: 'Class activity',
+      big: cls.started ? `${daily}` : '–',
+      caption: 'finished a day, on average, last 14 days',
+      values: cls.started ? activity : [],
+      empty: 'Daily completions will show here.',
+      badge: cls.started ? `${cls.regular} regular` : undefined,
+    },
+    podium: {
+      title: 'Top students',
+      people: top.map((x) => ({ name: x.name.split(' ')[0], value: `${Math.round(x.analysis.score ?? 0)}` })),
+      href: '/smart-topics#analysis-more',
+      empty: 'Scores appear once students start.',
+    },
   }
 }

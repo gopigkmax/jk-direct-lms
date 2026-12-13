@@ -53,7 +53,7 @@ export default async function SettingsPage() {
                       <Sparkles className="size-5" aria-hidden />
                     </span>
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-[15px] font-extrabold">{p.title}</span>
+                      <span className="block truncate text-[15px] font-semibold">{p.title}</span>
                       <span className="block text-xs font-semibold text-muted-foreground">
                         {p.students} {p.students === 1 ? 'student' : 'students'} · {p.daysFilled} of 90 days ready{!p.published && ' · draft'}
                       </span>
@@ -66,7 +66,7 @@ export default async function SettingsPage() {
                     <Link href={`/smart-topics/${p.id}/configure`} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#EEF0F8] text-sm font-bold transition hover:bg-[#E3E6F2]">
                       <Settings2 className="size-4" aria-hidden /> Configure
                     </Link>
-                    <Link href={`/smart-topics/${p.id}/configure?tab=notes`} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-[#14153b] text-sm font-bold text-white transition hover:bg-[#1f2a78]">
+                    <Link href={`/smart-topics/${p.id}/configure?tab=notes`} className="inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-night text-sm font-bold text-on-night transition hover:opacity-90">
                       <Upload className="size-4" aria-hidden /> Upload notes
                     </Link>
                   </span>
@@ -120,7 +120,7 @@ function Group({ title, items }: { title: string; items: Item[] }) {
                 <i.icon className="size-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-extrabold">{i.t}</span>
+                <span className="block text-[15px] font-semibold">{i.t}</span>
                 <span className="block text-xs text-muted-foreground">{i.d}</span>
               </span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" aria-hidden />

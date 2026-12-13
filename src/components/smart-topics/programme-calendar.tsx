@@ -18,7 +18,7 @@ const TONE: Record<CalendarMark['tone'], string> = {
   missed: 'bg-[#E88A9A] text-white',
   today: 'bg-[#f2b705] text-[#14153b]',
   ready: 'bg-[#DDE2F6] text-[#3c4a9e]',
-  empty: 'bg-white text-[#8a8a9c] ring-1 ring-[#E6E8F0]',
+  empty: 'bg-surface text-[#8a8a9c] shadow-soft',
   ahead: 'text-[#5f6178]',
 }
 const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
@@ -57,7 +57,7 @@ export function ProgrammeCalendar({ marks, today, legend }: { marks: CalendarMar
         <button type="button" className={arrow} onClick={() => setMonth(month - 1)} disabled={month <= first} aria-label="Previous month">
           <ChevronLeft className="size-4" />
         </button>
-        <p className="text-base font-extrabold">
+        <p className="text-base font-semibold">
           {MONTHS[m]} {year}
         </p>
         <button type="button" className={arrow} onClick={() => setMonth(month + 1)} disabled={month >= last} aria-label="Next month">

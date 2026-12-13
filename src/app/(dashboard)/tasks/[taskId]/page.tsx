@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
-import { Board, card } from '@/components/app-shell/module-ui'
+import { card } from '@/components/app-shell/module-ui'
 import {
   Avatar,
   Countdown,
@@ -35,10 +35,10 @@ import type { TaskWithWeek } from '@/modules/tasks/application/ports'
 import { TASK_KIND_INFO, TaskNotFoundError, dateInIst, defaultTaskBrief, daysBetween, isHandedIn, shortDate, weekLabel } from '@/modules/tasks/domain/task'
 import { bucketOf, classCounts, dateProgress, matchesFilter, nextToCheck, parseClassFilter, scoreBands, type ClassFilter } from '@/modules/tasks/domain/class-view'
 
-const GREEN = '#16a34a'
-const GOLD = '#e9a514'
-const RED = '#e0533d'
-const GREY = '#c9ccd9'
+const GREEN = '#0e9f6e'
+const GOLD = '#ff8a3d'
+const RED = '#f0507b'
+const GREY = '#c6d3ce'
 
 export default async function TaskPage({ params, searchParams }: { params: Promise<{ taskId: string }>; searchParams: Promise<{ student?: string; show?: string }> }) {
   const session = await getAccessSession()
@@ -65,11 +65,11 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
 function Gone() {
   return (
     <div className={cn(card, 'mx-auto max-w-md p-6 text-center')}>
-      <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#EEF0F5] text-[#5f6178]">
+      <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#e9f0ed] text-[#5a6b65]">
         <Lock className="size-6" aria-hidden />
       </span>
-      <p className="mt-3 font-extrabold">This task is not available</p>
-      <Link href="/tasks" className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-[#14153b] px-4 text-sm font-bold text-white">
+      <p className="mt-3 font-semibold">This task is not available</p>
+      <Link href="/tasks" className="mt-3 inline-flex h-10 items-center gap-1.5 rounded-full bg-night px-4 text-sm font-bold text-on-night">
         <ArrowLeft className="size-4" aria-hidden /> Back to tasks
       </Link>
     </div>
@@ -81,7 +81,7 @@ function Gone() {
 const isExamTask = (task: TaskWithWeek) => TASK_KIND_INFO[task.kind].mode === 'exam'
 
 /** The task's hero: its sticker, week, title, due day, and a few facts along the bottom. */
-function TaskHero({ task, back, today, right }: { task: TaskWithWeek; back: { href: string; label: string }; today: string; right?: React.ReactNode }) {
+function TaskHero({ task, back, today, right, slim }: { task: TaskWithWeek; back: { href: string; label: string }; today: string; right?: React.ReactNode; slim?: boolean }) {
   const exam = isExamTask(task)
   const facts = exam
     ? [
@@ -99,7 +99,7 @@ function TaskHero({ task, back, today, right }: { task: TaskWithWeek; back: { hr
       <DetailHero
         back={back}
         hex={ACCENT[task.kind].ring}
-        art={<KindIcon kind={task.kind} className="size-14 sm:size-16" />}
+        art={<KindIcon kind={task.kind} className={slim ? 'size-9' : 'size-12 sm:size-14'} />}
         eyebrow={`Weekly tasks · ${weekLabel(task.week.startsOn)}`}
         title={task.title}
         sub={
@@ -108,11 +108,15 @@ function TaskHero({ task, back, today, right }: { task: TaskWithWeek; back: { hr
           </span>
         }
         right={right}
-        chips={facts.map((f) => (
-          <HeroChip key={f.text} icon={f.icon}>
-            {f.text}
-          </HeroChip>
-        ))}
+        chips={
+          slim
+            ? undefined
+            : facts.map((f) => (
+                <HeroChip key={f.text} icon={f.icon}>
+                  {f.text}
+                </HeroChip>
+              ))
+        }
       />
       <AgentNotes place="task" id={task.id} label={`${task.title} · ${weekLabel(task.week.startsOn)}`} kindLabel="Task" permission="task:view" />
     </>
@@ -126,7 +130,7 @@ function TaskDates({ task, today }: { task: TaskWithWeek; today: string }) {
   const label = before ? 'Not open yet' : daysLeft > 1 ? `${daysLeft} days left` : daysLeft === 1 ? '1 day left' : daysLeft === 0 ? 'Due today' : 'Closed'
   return (
     <DateTrack
-      hex={daysLeft < 0 ? '#9a9db0' : ACCENT[task.kind].ring}
+      hex={daysLeft < 0 ? '#94a39d' : ACCENT[task.kind].ring}
       fraction={fraction}
       todayLabel={label}
       start={{ label: 'Opens', date: shortDate(task.opensOn) }}
@@ -147,30 +151,42 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
 
   if (isExamTask(task)) {
     const exam = await getStudentExam(taskRepository, taskId, me, new Date())
+    const running = exam.state === 'running'
     return (
-      <div className={cn('mx-auto', exam.state === 'running' ? 'max-w-5xl' : 'max-w-3xl')}>
-        <TaskHero task={task} back={back} today={today} right={exam.state === 'running' ? undefined : right} />
-        <div className="space-y-4">
-          {task.note && exam.state !== 'running' && (
-            <Window title="Portions covered" hex={hex}>
-              <p className="text-sm whitespace-pre-line">{task.note}</p>
-            </Window>
-          )}
-          {exam.state === 'done' && <ExamResult result={exam.result} />}
-          {exam.state === 'running' && <ExamRunner taskId={task.id} title={task.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
-          {exam.state === 'ready' && (
-            <Window title="Ready when you are" hex={hex}>
-              <StartExam taskId={task.id} questionCount={exam.questionCount} minutes={task.durationMinutes ?? 30} />
-            </Window>
-          )}
-          {(exam.state === 'upcoming' || exam.state === 'missed' || exam.state === 'not_ready') && (
-            <EmptyState
-              art={<span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#9a9db0' : hex }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
-              title={exam.state === 'upcoming' ? `Opens on ${shortDate(task.opensOn)}` : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}
-              sub={exam.state === 'upcoming' ? `${task.durationMinutes ?? 30} minutes, one attempt` : undefined}
-            />
-          )}
-        </div>
+      <div className={cn(running && 'mx-auto max-w-5xl')}>
+        <TaskHero task={task} back={back} today={today} right={running ? undefined : right} slim={running} />
+        {exam.state === 'running' ? (
+          <ExamRunner taskId={task.id} title={task.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />
+        ) : (
+          <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+            <div className="min-w-0 space-y-4">
+              {exam.state === 'done' && <ExamResult result={exam.result} />}
+              {exam.state === 'ready' && (
+                <Window title="Ready when you are" hex={hex}>
+                  <StartExam taskId={task.id} questionCount={exam.questionCount} minutes={task.durationMinutes ?? 30} />
+                </Window>
+              )}
+              {(exam.state === 'upcoming' || exam.state === 'missed' || exam.state === 'not_ready') && (
+                <EmptyState
+                  className="bg-surface"
+                  art={<span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#94a39d' : hex }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
+                  title={exam.state === 'upcoming' ? `Opens on ${shortDate(task.opensOn)}` : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}
+                  sub={exam.state === 'upcoming' ? `${task.durationMinutes ?? 30} minutes, one attempt` : undefined}
+                />
+              )}
+            </div>
+            <div className="min-w-0 space-y-4">
+              {task.note && (
+                <Window title="Portions covered" hex={hex}>
+                  <p className="text-sm whitespace-pre-line">{task.note}</p>
+                </Window>
+              )}
+              <Window title="Dates" hex={hex}>
+                <TaskDates task={task} today={today} />
+              </Window>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
@@ -178,46 +194,35 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
   const locked = progress.review?.status === 'checked'
   const opened = progress.status !== 'upcoming'
   const pages = files.reduce((n, f) => n + f.pageCount, 0)
-  const side = (
-    <>
-      <SideBlock title="Your progress">
-        <Steps hex={hex} steps={journey(task, progress, files.length, today)} />
-      </SideBlock>
-      <SideBlock title="Dates">
-        <TaskDates task={task} today={today} />
-      </SideBlock>
-    </>
-  )
   return (
     <div>
       <TaskHero task={task} back={back} today={today} right={right} />
-      <Board side={side}>
-        {progress.review && (
-          <div className={cn('flex gap-3 rounded-2xl p-4 ring-1', progress.review.status === 'redo' ? 'bg-red-50 ring-red-200' : 'bg-emerald-50 ring-emerald-200')}>
-            <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-white', progress.review.status === 'redo' ? 'bg-red-500' : 'bg-emerald-600')}>
-              {progress.review.status === 'redo' ? <RotateCcw className="size-5" aria-hidden /> : <CheckCircle2 className="size-5" aria-hidden />}
-            </span>
-            <div className="min-w-0">
-              <p className="font-extrabold">{progress.review.status === 'redo' ? 'Your teacher asked for a redo' : 'Checked by your teacher'}</p>
-              {progress.review.remark && <p className="mt-0.5 text-sm">“{progress.review.remark}”</p>}
-            </div>
+      {progress.review && (
+        <div className={cn('mb-4 flex gap-3 rounded-2xl p-4 ring-1', progress.review.status === 'redo' ? 'bg-red-50 ring-red-200' : 'bg-emerald-50 ring-emerald-200')}>
+          <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-white', progress.review.status === 'redo' ? 'bg-red-500' : 'bg-emerald-600')}>
+            {progress.review.status === 'redo' ? <RotateCcw className="size-5" aria-hidden /> : <CheckCircle2 className="size-5" aria-hidden />}
+          </span>
+          <div className="min-w-0">
+            <p className="font-semibold">{progress.review.status === 'redo' ? 'Your teacher asked for a redo' : 'Checked by your teacher'}</p>
+            {progress.review.remark && <p className="mt-0.5 text-sm">“{progress.review.remark}”</p>}
           </div>
-        )}
-
+        </div>
+      )}
+      <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_20rem]">
         <Window title="What to write" hex={hex} right={task.note ? 'From your teacher' : undefined}>
-          <p className="text-[15px] leading-relaxed font-semibold whitespace-pre-line text-[#14153b]">{task.note || defaultTaskBrief(task)}</p>
-          <ol className="mt-4 grid gap-2 sm:grid-cols-3">
+          <p className="text-[15px] leading-relaxed font-semibold whitespace-pre-line text-[#13231e]">{task.note || defaultTaskBrief(task)}</p>
+          <ol className="mt-4 grid gap-2">
             {[
               { icon: PenLine, text: 'Write it by hand on paper' },
               { icon: Camera, text: 'Photograph each page, or make one PDF' },
               { icon: Upload, text: `Upload it here ${task.dueOn === today ? 'today' : `by ${shortDate(task.dueOn)}`}` },
             ].map((s, i) => (
-              <li key={s.text} className="flex items-center gap-2.5 rounded-xl bg-[#F7F8FB] px-3 py-2.5 text-[13px] font-semibold ring-1 ring-[#EEF0F5]">
+              <li key={s.text} className="flex items-center gap-2.5 rounded-xl bg-[#f4f8f6] px-3 py-2.5 text-[13px] font-semibold">
                 <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', ACCENT[task.kind].soft, ACCENT[task.kind].text)}>
                   <s.icon className="size-4" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="st-num mr-1 text-[#8a8a9c]">{i + 1}.</span>
+                  <span className="st-num mr-1 text-[#83938d]">{i + 1}.</span>
                   {s.text}
                 </span>
               </li>
@@ -245,7 +250,16 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
             </div>
           )}
         </Window>
-      </Board>
+
+        <div className={cn(card, 'min-w-0 space-y-5 p-5 lg:col-span-2 xl:col-span-1')}>
+          <SideBlock title="Your progress">
+            <Steps hex={hex} steps={journey(task, progress, files.length, today)} />
+          </SideBlock>
+          <SideBlock title="Dates">
+            <TaskDates task={task} today={today} />
+          </SideBlock>
+        </div>
+      </div>
     </div>
   )
 }
@@ -303,14 +317,14 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
       {next && (
         <Link
           href={`${base}?student=${next.id}`}
-          className="group flex items-center gap-3 rounded-2xl p-3.5 text-white shadow-[0_12px_24px_-14px_rgba(20,21,59,.8)] transition hover:brightness-110"
-          style={{ background: `linear-gradient(135deg, #14153b, ${hex})` }}
+          className="group flex items-center gap-3 rounded-2xl p-3.5 text-white transition hover:brightness-110"
+          style={{ background: hex }}
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
             <Inbox className="size-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-extrabold">Check next paper</span>
+            <span className="block text-sm font-semibold">Check next paper</span>
             <span className="block text-xs text-white/75">
               {counts.to_check} waiting · {rows.find((r) => r.person.id === next.id)?.person.name ?? 'next student'}
             </span>
@@ -327,7 +341,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
                 <ul className="mt-3 space-y-1.5">
                   {ranked.map((r, i) => (
                     <li key={r.person.id} className="flex items-center gap-2.5 text-sm">
-                      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black', i === 0 ? 'bg-[#f2b705] text-[#14153b]' : i === 1 ? 'bg-[#d9dce6] text-[#14153b]' : 'bg-[#e8c39e] text-[#5a3410]')}>{i + 1}</span>
+                      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', i === 0 ? 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]' : i === 1 ? 'bg-[#d5e0db] text-[#13231e]' : 'bg-[#e8c39e] text-[#5a3410]')}>{i + 1}</span>
                       <span className="min-w-0 flex-1 truncate font-semibold">{r.person.name ?? r.person.email}</span>
                       <ScorePill pct={pctOf(r.progress)} />
                     </li>
@@ -336,7 +350,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
               )}
             </>
           ) : (
-            <p className="text-sm text-[#5f6178]">No one has sat it yet.</p>
+            <p className="text-sm text-[#5a6b65]">No one has sat it yet.</p>
           )}
         </SideBlock>
       ) : (
@@ -351,9 +365,6 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
           />
         </SideBlock>
       )}
-      <SideBlock title="Dates">
-        <TaskDates task={task} today={today} />
-      </SideBlock>
     </>
   )
 
@@ -365,7 +376,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
         today={today}
         right={<RingCard hex={hex} fraction={rows.length ? handedIn / rows.length : 0} center={`${rows.length ? Math.round((handedIn / rows.length) * 100) : 0}%`} title={`${handedIn} of ${rows.length}`} sub={exam ? 'have sat it' : 'handed in'} />}
       />
-      <Board side={side}>
+      <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
           <StatTile hex={hex} icon={Users} label={exam ? 'Sat' : 'Handed in'} value={`${handedIn}/${rows.length}`} fraction={rows.length ? handedIn / rows.length : 0} />
           {exam ? (
@@ -382,30 +393,73 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
           <StatTile hex={RED} icon={Hourglass} label="Not yet" value={counts.not_yet} sub={daysBetween(task.dueOn, today) > 0 ? 'past the due day' : whenLabel(task, today)} />
         </div>
 
-        <details className={cn(card, 'group overflow-hidden')}>
-          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `${hex}1a`, color: hex }}>
-              <CalendarDays className="size-4" aria-hidden />
-            </span>
-            <span className="min-w-0 flex-1">
-              <span className="block text-[15px] font-extrabold">Dates & note</span>
-              <span className="block truncate text-xs font-semibold text-[#5f6178]">
-                {shortDate(task.opensOn)} → {shortDate(task.dueOn)}
-                {task.note ? ` · ${task.note}` : ' · no note'}
-              </span>
-            </span>
-            <span className="hidden rounded-full bg-[#EEF0F8] px-3 py-1 text-xs font-bold text-[#5f6178] sm:inline group-open:hidden">Edit</span>
-            <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
-          </summary>
-          <div className="border-t border-[#EEF0F5] p-4 sm:p-5">
-            <TaskSettingsForm taskId={task.id} isExam={exam} initial={task} />
+        <div className={cn('grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_21rem]', exam && 'xl:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_21rem]')}>
+          <div className="min-w-0">
+        <Window title="Students" hex={hex} right={`${handedIn}/${rows.length}`} bodyClassName="p-0 sm:p-0">
+          {rows.length === 0 ? (
+            <div className="p-4 sm:p-5">
+              <EmptyState
+                art={
+                  <span className="flex size-12 items-center justify-center rounded-2xl" style={{ background: `${hex}1a`, color: hex }}>
+                    <Users className="size-6" aria-hidden />
+                  </span>
+                }
+                title="No students yet"
+                sub="Give people a role that can see weekly tasks, and they show up here."
+              />
+            </div>
+          ) : (
+            <>
+              <div className="border-b border-[#e9f0ed] px-4 pt-3 pb-2 sm:px-5">
+                <FilterTabs hex={hex} items={tabs} />
+              </div>
+              {shown.length === 0 ? (
+                <p className="p-6 text-center text-sm font-semibold text-[#5a6b65]">No one here.</p>
+              ) : (
+                <ul className="divide-y divide-[#e9f0ed] xl:max-h-[max(16rem,calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-27rem))] xl:overflow-y-auto">
+                  {shown.map(({ person, progress }) => {
+                    const name = person.name ?? person.email
+                    const detail = progress.fileCount ? `${progress.fileCount} ${progress.fileCount === 1 ? 'file' : 'files'}` : progress.score ? `${progress.score.score}/${progress.score.total} marks` : person.name ? person.email : ''
+                    const toCheck = bucketOf(progress.status) === 'to_check'
+                    const inner = (
+                      <>
+                        <Avatar name={name} hex={hex} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-bold">{name}</span>
+                          {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
+                        </span>
+                        {progress.score && <ScorePill pct={pctOf(progress)} />}
+                        {toCheck ? (
+                          <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold text-white" style={{ background: hex }}>
+                            Check <ArrowRight className="size-3.5" aria-hidden />
+                          </span>
+                        ) : (
+                          <StatusChip status={progress.status} />
+                        )}
+                      </>
+                    )
+                    return (
+                      <li key={person.id}>
+                        {!exam && progress.fileCount > 0 ? (
+                          <Link href={`${base}?student=${person.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-[#f4f8f6] sm:px-5">
+                            {inner}
+                          </Link>
+                        ) : (
+                          <div className="flex items-center gap-3 px-4 py-3 sm:px-5">{inner}</div>
+                        )}
+                      </li>
+                    )
+                  })}
+                </ul>
+              )}
+            </>
+          )}
+        </Window>
           </div>
-        </details>
-
-        {exam && (
-          <Window title="Questions" hex={hex} right={questions.length}>
+          {exam && <div className="min-w-0">
+          <Window title="Questions" hex={hex} right={questions.length} bodyClassName="xl:max-h-[max(16rem,calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-27rem))] xl:overflow-y-auto">
             {questions.length > 0 && (
-              <ol className="mb-4 divide-y divide-[#EEF0F5] overflow-hidden rounded-xl ring-1 ring-[#EEF0F5]">
+              <ol className="mb-4 divide-y divide-[#e9f0ed] overflow-hidden rounded-xl ring-1 ring-[#e9f0ed]">
                 {questions.map((q, i) => (
                   <li key={q.id} className="flex items-start gap-3 p-3">
                     <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white', a.solid)}>{i + 1}</span>
@@ -424,7 +478,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
               <div className="space-y-3">
                 <QuestionPaperImport endpoint={`/api/tasks/${task.id}/question-paper`} />
                 <details className="rounded-xl border border-dashed border-border">
-                  <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#2757b8] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
+                  <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#0b7a55] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
                   <div className="p-3 pt-0">
                     <QuestionForm taskId={task.id} />
                   </div>
@@ -436,69 +490,32 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
               </p>
             )}
           </Window>
-        )}
+          </div>}
+          <div className={cn('min-w-0 space-y-4 lg:col-start-2 lg:row-start-1', exam && 'xl:col-start-3')}>
+            <div className={cn(card, 'space-y-5 p-5')}>{side}</div>
+        <details className={cn(card, 'group overflow-hidden')}>
+          <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `${hex}1a`, color: hex }}>
+              <CalendarDays className="size-4" aria-hidden />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block text-[15px] font-semibold">Dates & note</span>
+              <span className="block truncate text-xs font-semibold text-[#5a6b65]">
+                {shortDate(task.opensOn)} → {shortDate(task.dueOn)}
+                {task.note ? ` · ${task.note}` : ' · no note'}
+              </span>
+            </span>
+            <span className="hidden rounded-full bg-[#eaf4f0] px-3 py-1 text-xs font-bold text-[#5a6b65] sm:inline group-open:hidden">Edit</span>
+            <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
+          </summary>
+          <div className="border-t border-[#e9f0ed] p-4 sm:p-5">
+            <TaskSettingsForm taskId={task.id} isExam={exam} initial={task} />
+          </div>
+        </details>
 
-        <Window title="Students" hex={hex} right={`${handedIn}/${rows.length}`} bodyClassName="p-0 sm:p-0">
-          {rows.length === 0 ? (
-            <div className="p-4 sm:p-5">
-              <EmptyState
-                art={
-                  <span className="flex size-12 items-center justify-center rounded-2xl" style={{ background: `${hex}1a`, color: hex }}>
-                    <Users className="size-6" aria-hidden />
-                  </span>
-                }
-                title="No students yet"
-                sub="Give people a role that can see weekly tasks, and they show up here."
-              />
-            </div>
-          ) : (
-            <>
-              <div className="border-b border-[#EEF0F5] px-4 pt-3 pb-2 sm:px-5">
-                <FilterTabs hex={hex} items={tabs} />
-              </div>
-              {shown.length === 0 ? (
-                <p className="p-6 text-center text-sm font-semibold text-[#5f6178]">No one here.</p>
-              ) : (
-                <ul className="divide-y divide-[#EEF0F5]">
-                  {shown.map(({ person, progress }) => {
-                    const name = person.name ?? person.email
-                    const detail = progress.fileCount ? `${progress.fileCount} ${progress.fileCount === 1 ? 'file' : 'files'}` : progress.score ? `${progress.score.score}/${progress.score.total} marks` : person.name ? person.email : ''
-                    const toCheck = bucketOf(progress.status) === 'to_check'
-                    const inner = (
-                      <>
-                        <Avatar name={name} hex={hex} />
-                        <span className="min-w-0 flex-1">
-                          <span className="block truncate text-sm font-bold">{name}</span>
-                          {detail && <span className="block truncate text-xs text-muted-foreground">{detail}</span>}
-                        </span>
-                        {progress.score && <ScorePill pct={pctOf(progress)} />}
-                        {toCheck ? (
-                          <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-extrabold text-white" style={{ background: hex }}>
-                            Check <ArrowRight className="size-3.5" aria-hidden />
-                          </span>
-                        ) : (
-                          <StatusChip status={progress.status} />
-                        )}
-                      </>
-                    )
-                    return (
-                      <li key={person.id}>
-                        {!exam && progress.fileCount > 0 ? (
-                          <Link href={`${base}?student=${person.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-[#F7F8FC] sm:px-5">
-                            {inner}
-                          </Link>
-                        ) : (
-                          <div className="flex items-center gap-3 px-4 py-3 sm:px-5">{inner}</div>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              )}
-            </>
-          )}
-        </Window>
-      </Board>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
@@ -532,62 +549,60 @@ async function StaffReview({ taskId, studentId, today }: { taskId: string; stude
   const navBtn = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-full px-4 text-sm font-bold transition'
 
   return (
-    <div className="mx-auto max-w-4xl">
+    <div>
       <TaskHero task={task} back={{ href: base, label: 'All students' }} today={today} />
-      <div className="space-y-4">
-        <section className={cn(card, 'flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:p-5')}>
-          <div className="flex min-w-0 flex-1 items-center gap-3">
-            <Avatar name={name} hex={hex} size="lg" />
-            <div className="min-w-0 flex-1">
-              <p className="truncate text-lg font-extrabold">{name}</p>
-              <p className="text-xs font-semibold text-muted-foreground">
-                {files.length} {files.length === 1 ? 'file' : 'files'} · {pageCount} {pageCount === 1 ? 'page' : 'pages'}
-                {files[0] && ` · sent ${shortDate(dateInIst(files[0].createdAt))}`}
-                {sent.length > 1 && at >= 0 && ` · paper ${at + 1} of ${sent.length}`}
-              </p>
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
+        <Window title="Pages" hex={hex} right={pageCount} className="min-w-0">
+          {files.length > 0 ? <FilePages files={files} large /> : <EmptyState art={<FileText className="size-8 text-[#94a39d]" aria-hidden />} title="Nothing handed in yet" />}
+        </Window>
+
+        {/* On a phone the two cards sit around the pages: who it is above, the verdict pinned below. */}
+        <div className="contents lg:sticky lg:top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.75rem)] lg:block lg:space-y-4">
+          <section className={cn(card, 'order-first space-y-3 p-4 sm:p-5')}>
+            <div className="flex min-w-0 items-center gap-3">
+              <Avatar name={name} hex={hex} size="lg" />
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-lg font-semibold">{name}</p>
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {files.length} {files.length === 1 ? 'file' : 'files'} · {pageCount} {pageCount === 1 ? 'page' : 'pages'}
+                  {files[0] && ` · sent ${shortDate(dateInIst(files[0].createdAt))}`}
+                  {sent.length > 1 && at >= 0 && ` · paper ${at + 1} of ${sent.length}`}
+                </p>
+              </div>
             </div>
             <StatusChip status={progress.status} />
-          </div>
-          <div className="grid grid-cols-2 gap-2 sm:flex">
-            {prev ? (
-              <Link href={`${base}?student=${prev.person.id}`} className={cn(navBtn, 'bg-[#EEF0F8] text-[#14153b] hover:bg-[#E3E6F2]')}>
-                <ArrowLeft className="size-4" aria-hidden /> Previous
-              </Link>
-            ) : (
-              <span className={cn(navBtn, 'bg-[#F4F5F9] text-[#b8bbc9]')}>
-                <ArrowLeft className="size-4" aria-hidden /> Previous
-              </span>
+            <div className="grid grid-cols-2 gap-2">
+              {prev ? (
+                <Link href={`${base}?student=${prev.person.id}`} className={cn(navBtn, 'bg-[#eaf4f0] text-[#13231e] hover:bg-[#dcebe5]')}>
+                  <ArrowLeft className="size-4" aria-hidden /> Previous
+                </Link>
+              ) : (
+                <span className={cn(navBtn, 'bg-[#f1f6f4] text-[#b3c0bb]')}>
+                  <ArrowLeft className="size-4" aria-hidden /> Previous
+                </span>
+              )}
+              {next ? (
+                <Link href={`${base}?student=${next.id}`} className={cn(navBtn, 'bg-night text-on-night hover:opacity-90')}>
+                  Next{waiting ? ` (${waiting})` : ''} <ArrowRight className="size-4" aria-hidden />
+                </Link>
+              ) : (
+                <span className={cn(navBtn, 'bg-emerald-50 text-emerald-700')}>
+                  <CheckCircle2 className="size-4" aria-hidden /> All checked
+                </span>
+              )}
+            </div>
+            {progress.review?.remark && (
+              <p className="rounded-2xl bg-[#f4f8f6] px-4 py-3 text-sm">
+                <span className="font-bold">Your last remark: </span>“{progress.review.remark}”
+              </p>
             )}
-            {next ? (
-              <Link href={`${base}?student=${next.id}`} className={cn(navBtn, 'text-white hover:brightness-110')} style={{ background: hex }}>
-                Next to check{waiting ? ` (${waiting})` : ''} <ArrowRight className="size-4" aria-hidden />
-              </Link>
-            ) : (
-              <span className={cn(navBtn, 'bg-emerald-50 text-emerald-700')}>
-                <CheckCircle2 className="size-4" aria-hidden /> All checked
-              </span>
-            )}
-          </div>
-        </section>
-
-        {progress.review?.remark && (
-          <p className="rounded-2xl bg-[#FAFBFE] px-4 py-3 text-sm ring-1 ring-[#EEF0F5]">
-            <span className="font-bold">Your last remark: </span>“{progress.review.remark}”
-          </p>
-        )}
-
-        <Window title="Pages" hex={hex} right={pageCount}>
-          {files.length > 0 ? (
-            <FilePages files={files} large />
-          ) : (
-            <EmptyState art={<FileText className="size-8 text-[#9a9db0]" aria-hidden />} title="Nothing handed in yet" />
+          </section>
+          {files.length > 0 && (
+            <div className="sticky bottom-3 z-10 rounded-3xl bg-surface p-3 shadow-soft sm:p-4 lg:static">
+              <ReviewForm taskId={task.id} appUserId={person.id} current={progress.review} />
+            </div>
           )}
-        </Window>
-        {files.length > 0 && (
-          <div className="sticky bottom-3 z-10 rounded-2xl bg-white p-3 shadow-[0_0_0_1px_#e6e8f0,0_18px_40px_-16px_rgba(20,21,59,0.45)] sm:p-4">
-            <ReviewForm taskId={task.id} appUserId={person.id} current={progress.review} />
-          </div>
-        )}
+        </div>
       </div>
     </div>
   )

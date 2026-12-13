@@ -53,14 +53,14 @@ export default async function PeoplePage() {
   const side = (
     <>
       <div>
-        <p className="text-base font-extrabold">Today</p>
+        <p className="text-base font-semibold">Today</p>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           <Figure value={`${cls.doneToday}/${cls.started}`} label="Logged topic" tone="blue" />
           <Figure value={`${weekComplete}/${rows.length}`} label="All tasks in" tone="violet" />
         </div>
       </div>
       <div>
-        <p className="text-base font-extrabold">The class</p>
+        <p className="text-base font-semibold">The class</p>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           <Figure value={rows.length} label="Students" tone="slate" />
           <Figure value={cls.regular} label="Regular" tone="green" />

@@ -50,7 +50,7 @@ export function ExamBank({ programmeId, exams }: { programmeId: string; exams: B
                       {s.kind !== 'window' && <Trophy className="size-4 shrink-0 text-[#2757b8]" aria-hidden />}
                       <span className="min-w-0 flex-1 truncate text-sm font-semibold">{s.title}</span>
                       <span className="hidden h-2 w-24 overflow-hidden rounded-full bg-[#14153b]/10 sm:block" aria-hidden>
-                        <span className={cn('block h-full rounded-full', ready ? 'bg-[#2757b8]' : 'bg-[#14153b]')} style={{ width: `${Math.min(100, (e.questionCount / target) * 100)}%` }} />
+                        <span className={cn('block h-full rounded-full', ready ? 'bg-[#2757b8]' : 'bg-night')} style={{ width: `${Math.min(100, (e.questionCount / target) * 100)}%` }} />
                       </span>
                       <span className={cn('st-num w-14 shrink-0 text-right text-sm font-bold', e.questionCount === 0 && 'text-red-600')}>
                         {e.questionCount}

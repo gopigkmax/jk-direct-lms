@@ -29,14 +29,14 @@ export default async function CoursesPage() {
 
   return (
     <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#14153b] via-[#1d2260] to-[#2757b8] p-6 text-white sm:p-10">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-48 rounded-full bg-[#f2b705]/25 blur-2xl" />
+      <section className="relative overflow-hidden rounded-3xl bg-lilac p-6 text-fg sm:p-10">
+        <div className="pointer-events-none absolute -right-10 -top-10 size-48 rounded-full bg-surface/60 blur-2xl" />
         <div className="relative max-w-xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-[#f2b705]">JK Direct · Smart Class</p>
+          <p className="text-[13px] font-medium text-sub">JK Direct · Smart Class</p>
           <h1 className="mt-2 text-3xl font-bold leading-tight sm:text-4xl">
             {firstName ? `Hi ${firstName}, ` : ''}your direct route to a rank.
           </h1>
-          <p className="mt-2 text-sm text-white/80">Watch classes, study the materials and practise with mock tests.</p>
+          <p className="mt-2 text-sm text-fg-2">Watch classes, study the materials and practise with mock tests.</p>
         </div>
       </section>
 

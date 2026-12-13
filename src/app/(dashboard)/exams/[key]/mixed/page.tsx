@@ -38,7 +38,7 @@ export default async function MixedQuizPage({ params }: { params: Promise<{ key:
           <>
             <Chip>{quiz.questions.length} random questions</Chip>
             <Chip>From every year</Chip>
-            <a href={`${back}/mixed`} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#14153b] px-3 text-xs font-bold text-white hover:bg-[#1f2a78]">
+            <a href={`${back}/mixed`} className="inline-flex h-7 items-center gap-1.5 rounded-full bg-night px-3 text-xs font-bold text-on-night hover:opacity-90">
               <Shuffle className="size-3.5" aria-hidden /> New set
             </a>
           </>
@@ -46,7 +46,7 @@ export default async function MixedQuizPage({ params }: { params: Promise<{ key:
       />
       <AgentNotes place="exam-mixed" id={key} label={`${quiz.exam.name} mixed quiz`} kindLabel="Mixed quiz" permission="exam-paper:view" />
       {quiz.questions.length === 0 ? (
-        <EmptyState art={<Shuffle className="size-8 text-[#c2412d]" aria-hidden />} title="No questions yet" className="bg-white" />
+        <EmptyState art={<Shuffle className="size-8 text-[#d23c66]" aria-hidden />} title="No questions yet" className="bg-surface" />
       ) : (
         <QuizPlayer
           key={quiz.questions.map((q) => q.id).join()}

@@ -30,7 +30,7 @@ function Pillar({ s, index, staff }: { s: SubjectCard; index: number; staff: boo
           <span className="flex size-11 items-center justify-center rounded-2xl bg-white/[0.16] ring-1 ring-white/25 backdrop-blur-sm">
             <SubjectIconGlyph icon={s.icon} />
           </span>
-          {s.bestAvg !== null && !staff && <span className="rounded-full bg-white px-2 py-0.5 text-[11px] font-extrabold" style={{ color: look.hex }}>{s.bestAvg}%</span>}
+          {s.bestAvg !== null && !staff && <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold" style={{ color: look.hex }}>{s.bestAvg}%</span>}
         </span>
         <span className="mt-auto">
           <span className={cn('display block text-[17px] leading-[1.1] font-bold drop-shadow-sm sm:text-lg', s.key === 'malayalam' && 'ml text-[20px] tracking-normal')}>{s.name}</span>
@@ -46,7 +46,7 @@ function Pillar({ s, index, staff }: { s: SubjectCard; index: number; staff: boo
           </span>
           {progress !== null && (
             <span className="mt-2 block h-1 overflow-hidden rounded-full bg-white/20">
-              <span className="block h-full rounded-full bg-white" style={{ width: `${progress}%` }} />
+              <span className="block h-full rounded-full bg-surface" style={{ width: `${progress}%` }} />
             </span>
           )}
         </span>
@@ -56,7 +56,7 @@ function Pillar({ s, index, staff }: { s: SubjectCard; index: number; staff: boo
         <Link href={`/subjects/${s.key}?tab=notes`} className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-white/[0.16] text-[12px] font-bold ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-white/25" aria-label={`${s.name} notes`}>
           <FileText className="size-3.5" aria-hidden /> Notes
         </Link>
-        <Link href={`/subjects/${s.key}?tab=quizzes`} className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-white text-[12px] font-bold transition hover:brightness-95" style={{ color: look.hex }} aria-label={`${s.name} quizzes`}>
+        <Link href={`/subjects/${s.key}?tab=quizzes`} className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-surface text-[12px] font-bold transition hover:brightness-95" style={{ color: look.hex }} aria-label={`${s.name} quizzes`}>
           <ListChecks className="size-3.5" aria-hidden /> Quiz
         </Link>
       </div>
@@ -85,7 +85,7 @@ export function SubjectsBrowser({ subjects, staff }: { subjects: SubjectCard[]; 
         <label className="relative block sm:max-w-sm">
           <Search className="pointer-events-none absolute top-1/2 left-3.5 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
           <span className="sr-only">Search subjects</span>
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search subjects" className="h-11 w-full rounded-full bg-white pr-4 pl-10 text-sm shadow-[0_1px_3px_rgba(20,21,59,0.06)] ring-1 ring-[#ece6d6] outline-none focus:ring-2 focus:ring-[#14153b]/25" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search subjects" className="h-11 w-full rounded-full bg-surface pr-4 pl-10 text-sm shadow-[0_1px_3px_rgba(20,21,59,0.06)] ring-1 ring-[#e6e7ef] outline-none focus:ring-2 focus:ring-[#14153b]/25" />
         </label>
         <div className="-mx-4 flex gap-1.5 overflow-x-auto px-4 pb-1 [scrollbar-width:none] sm:mx-0 sm:flex-wrap sm:px-0 [&::-webkit-scrollbar]:hidden" role="tablist" aria-label="Areas">
           {(['All', ...SUBJECT_GROUPS] as const).map((g) => (
@@ -97,7 +97,7 @@ export function SubjectsBrowser({ subjects, staff }: { subjects: SubjectCard[]; 
               onClick={() => setGroup(g)}
               className={cn(
                 'inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-xs font-bold transition',
-                g === group ? 'bg-[#14153b] text-white' : 'bg-white text-muted-foreground ring-1 ring-[#ece6d6] hover:text-foreground',
+                g === group ? 'bg-night text-on-night' : 'bg-surface text-muted-foreground ring-1 ring-[#e6e7ef] hover:text-foreground',
               )}
             >
               {g !== 'All' && <span className={cn('size-2 rounded-full', GROUP_LOOK[g].solid)} aria-hidden />}
@@ -108,7 +108,7 @@ export function SubjectsBrowser({ subjects, staff }: { subjects: SubjectCard[]; 
       </div>
 
       {shown.length === 0 ? (
-        <p className="rounded-[22px] bg-white p-8 text-center text-sm text-muted-foreground ring-1 ring-[#ece6d6]">No subject matches “{q}”.</p>
+        <p className="rounded-[22px] bg-surface p-8 text-center text-sm text-muted-foreground ring-1 ring-[#e6e7ef]">No subject matches “{q}”.</p>
       ) : (
         groups.map((g) => (
           <section key={g}>

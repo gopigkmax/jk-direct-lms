@@ -1,11 +1,12 @@
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Books } from '@/components/app-shell/art'
 
-const INK_BG =
-  'bg-[#14153b] bg-[radial-gradient(110%_90%_at_0%_0%,rgba(242,183,5,0.16),transparent_55%),radial-gradient(80%_120%_at_100%_100%,rgba(39,87,184,0.45),transparent_60%)]'
-
-/** The top of a day: back link, the day number as a gold tile, the topic, and a status chip. */
+/**
+ * The head of a day: back link, the day number, the topic and a status chip, on the green band. From
+ * `lg` it stands as a tall card beside the day's steps.
+ */
 export function DayHero({
   dayNumber,
   title,
@@ -22,36 +23,38 @@ export function DayHero({
   action?: React.ReactNode
 }) {
   return (
-    <header className={cn('relative mb-4 overflow-hidden rounded-3xl px-4 pt-4 pb-5 text-white shadow-[0_18px_40px_-24px_rgba(20,21,59,0.8)] sm:mb-5 sm:px-6 sm:pt-5', INK_BG)}>
+    <header className="relative isolate overflow-hidden rounded-[1.75rem] p-4 text-white max-sm:rounded-[1.25rem] max-sm:p-3 sm:p-6 lg:pb-36" style={{ background: 'linear-gradient(150deg,#063a2b,#0e9f6e)' }}>
+      <span className="pointer-events-none absolute -top-20 -right-16 -z-10 size-56 rounded-full bg-white/[0.07]" aria-hidden />
+      <Books className="pointer-events-none absolute -right-3 -bottom-2 -z-10 w-28 opacity-30 max-sm:hidden sm:w-36 lg:opacity-70" />
       <div className="flex items-center justify-between gap-3">
-        <Link href={back.href} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-semibold text-white/85 ring-1 ring-white/15 hover:bg-white/15 hover:text-white">
+        <Link href={back.href} className="inline-flex h-9 items-center gap-1.5 rounded-full border border-white/30 bg-white/15 px-3.5 text-[13px] font-bold text-white">
           <ArrowLeft className="size-3.5" aria-hidden /> {back.label}
         </Link>
         {action}
       </div>
-      <div className="mt-4 flex items-center gap-3.5">
-        <span className="flex size-14 shrink-0 flex-col items-center justify-center rounded-2xl bg-linear-to-br from-[#ffd75a] via-[#f2b705] to-[#d99a00] text-[#14153b] shadow-[0_8px_20px_-8px_rgba(242,183,5,0.6)]">
-          <span className="text-[9px] leading-none font-black tracking-[0.14em] uppercase">Day</span>
-          <span className="st-num text-2xl leading-none font-black">{dayNumber}</span>
+      <div className="mt-4 flex items-center gap-3.5 max-sm:mt-2 max-sm:gap-2.5 lg:flex-col lg:items-start">
+        <span className="flex size-14 shrink-0 flex-col max-sm:size-11 max-sm:rounded-xl items-center justify-center rounded-2xl bg-surface text-fg">
+          <span className="text-[11px] leading-none font-bold">Day</span>
+          <span className="st-num text-xl leading-none font-extrabold">{dayNumber}</span>
         </span>
-        <div className="min-w-0 flex-1">
+        <div className="min-w-0 flex-1 lg:flex-none">
           <div className="flex flex-wrap items-center gap-2">
-            {sub && <p className="text-[11px] font-bold tracking-[0.16em] text-[#f2b705] uppercase">{sub}</p>}
+            {sub && <p className="text-[13px] font-semibold text-[#a9eed3]">{sub}</p>}
             {chip && (
               <span
                 className={cn(
-                  'rounded-full px-2 py-0.5 text-[10.5px] font-black',
-                  chip.tone === 'gold' && 'bg-[#f2b705] text-[#14153b]',
-                  chip.tone === 'blue' && 'bg-[#5B6BC0] text-white',
-                  chip.tone === 'rose' && 'bg-[#E88A9A] text-white',
-                  chip.tone === 'plain' && 'bg-white/10 text-white/80',
+                  'rounded-full px-2 py-0.5 text-[11px] font-bold',
+                  chip.tone === 'gold' && 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]',
+                  chip.tone === 'blue' && 'bg-white/20 text-white',
+                  chip.tone === 'rose' && 'bg-[#d23c66] text-white',
+                  chip.tone === 'plain' && 'bg-surface text-fg',
                 )}
               >
                 {chip.label}
               </span>
             )}
           </div>
-          <h1 className="mt-0.5 text-[22px] leading-tight font-black tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[28px]">{title}</h1>
+          <h1 className="mt-1 text-[22px] leading-tight max-sm:mt-0.5 max-sm:text-lg max-sm:leading-snug font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere] sm:text-[28px]">{title}</h1>
         </div>
       </div>
     </header>

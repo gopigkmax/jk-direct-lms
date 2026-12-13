@@ -255,7 +255,7 @@ export function Companion() {
           <header className="mithra-head flex items-center gap-2.5 pt-[max(0.75rem,env(safe-area-inset-top))] pr-3 pb-3 pl-3.5">
             <MithraAvatar size={40} mood={busy ? 'thinking' : mood} animated />
             <div className="min-w-0 flex-1">
-              <p className="text-base leading-tight font-extrabold">Mithra</p>
+              <p className="text-base leading-tight font-semibold">Mithra</p>
               <p className="mithra-status text-xs">{busy ? 'typing…' : listening ? 'listening…' : 'online'}</p>
             </div>
             <button type="button" onClick={() => setBig((b) => !b)} aria-label={big ? 'Make smaller' : 'Make bigger'} className="mithra-icon-btn hidden lg:flex">
@@ -621,7 +621,7 @@ function QuizCard({ data }: { data: unknown }) {
     return (
       <div className="mithra-card mt-2.5 flex flex-col items-center gap-1 rounded-2xl p-4 text-center">
         <MithraAvatar size={44} mood={great ? 'cheering' : 'listening'} />
-        <p className="text-lg font-extrabold">
+        <p className="text-lg font-semibold">
           {score} of {qs.length}
         </p>
         <p className="mithra-sub text-[13px]">

@@ -72,7 +72,7 @@ export function AppearancePicker() {
             <span className="mt-3 flex items-center gap-2.5">
               <o.icon className={cn('size-5 shrink-0', on ? 'text-[#5B6BC0]' : 'text-[#5f6178]')} aria-hidden />
               <span className="min-w-0 flex-1">
-                <span className="block text-[15px] font-extrabold">{o.label}</span>
+                <span className="block text-[15px] font-semibold">{o.label}</span>
                 <span className="block text-xs text-muted-foreground">{o.sub}</span>
               </span>
               <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full', on ? 'bg-[#5B6BC0] text-white' : 'ring-2 ring-[#e6e8f0]')}>
@@ -87,7 +87,7 @@ export function AppearancePicker() {
 }
 
 const LOOK = {
-  light: { page: '#fbf5e8', card: '#ffffff', side: '#14153b', line: '#e6e8f0', blue: '#5b6bc0' },
+  light: { page: '#f4f4f8', card: '#ffffff', side: '#14153b', line: '#e6e8f0', blue: '#5b6bc0' },
   dark: { page: '#0e0f26', card: '#181a3a', side: '#0a0b1f', line: '#2b2e5a', blue: '#8592e6' },
 }
 

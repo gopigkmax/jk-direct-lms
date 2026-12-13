@@ -11,7 +11,7 @@ export function DayPicker({ base, selected, status }: { base: string; selected: 
     <div className="space-y-2.5">
       {blocks.map((days, b) => (
         <div key={b}>
-          <p className="mb-1 text-[10.5px] font-bold tracking-[0.14em] text-[#8a8a9c] uppercase">
+          <p className="mb-1 text-[11px] font-bold text-[#83938d]">
             Days {days[0]}–{days[9]}
           </p>
           <div className="grid grid-cols-5 gap-1.5 sm:grid-cols-10 lg:grid-cols-5 xl:grid-cols-10">
@@ -27,17 +27,17 @@ export function DayPicker({ base, selected, status }: { base: string; selected: 
                   aria-current={on ? 'true' : undefined}
                   title={`Day ${n}${s === 'ready' ? ' · saved' : s === 'draft' ? ' · read, not saved yet' : s === 'notes' ? ' · notes not read yet' : ' · no notes'}${exam ? ` · ${exam.title}` : ''}`}
                   className={cn(
-                    'st-num relative flex h-10 items-center justify-center rounded-xl text-[13px] font-extrabold transition',
-                    s === 'ready' && 'bg-[#5B6BC0] text-white hover:bg-[#4a59ad]',
-                    s === 'draft' && 'bg-[#f2b705]/25 text-[#14153b] hover:bg-[#f2b705]/35',
-                    s === 'notes' && 'bg-[#DDE2F6] text-[#3c4a9e] hover:bg-[#C9D0EE]',
-                    s === 'empty' && 'bg-white text-[#8a8a9c] ring-1 ring-[#E6E8F0] hover:ring-[#5B6BC0]/60',
-                    on && 'z-10 scale-105 ring-[3px] ring-[#f2b705] ring-offset-2 ring-offset-white',
+                    'st-num relative flex h-10 items-center justify-center rounded-xl text-[13px] font-semibold transition',
+                    s === 'ready' && 'bg-[#0e9f6e] text-white hover:bg-[#0c8a5f]',
+                    s === 'draft' && 'bg-[#ff8a3d]/25 text-[#13231e] hover:bg-[#ff8a3d]/35',
+                    s === 'notes' && 'bg-[#d3ede2] text-[#0b7a55] hover:bg-[#bfe3d3]',
+                    s === 'empty' && 'bg-surface text-[#83938d] shadow-soft hover:ring-[#0e9f6e]/60',
+                    on && 'z-10 scale-105 ring-[3px] ring-[#ff8a3d] ring-offset-2 ring-offset-white',
                   )}
                 >
                   {n}
-                  {s === 'notes' && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-[#f2b705]" aria-hidden />}
-                  {exam && <span className={cn('absolute inset-x-2 bottom-1 h-[3px] rounded-full', exam.kind === 'window' ? 'bg-[#14153b]/30' : 'bg-[#f2b705]')} aria-hidden />}
+                  {s === 'notes' && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-[#ff8a3d]" aria-hidden />}
+                  {exam && <span className={cn('absolute inset-x-2 bottom-1 h-[3px] rounded-full', exam.kind === 'window' ? 'bg-[#13231e]/30' : 'bg-[#ff8a3d]')} aria-hidden />}
                 </Link>
               )
             })}

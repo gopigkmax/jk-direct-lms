@@ -12,7 +12,7 @@ const DIFFS = [
   { v: 'hard', label: 'Hard' },
 ] as const
 const COUNTS: Record<Mode, number[]> = { draft: [5, 10, 15, 20, 25], practice: [5, 10] }
-const select = 'h-10 w-full rounded-xl border border-border bg-white px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
+const select = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
 
 /**
  * Make a quiz from notes with AI. Staff ('draft') get an unpublished quiz to check;
@@ -61,14 +61,14 @@ export function GenerateQuiz({
 
   if (notes.length === 0) return null
   return (
-    <div className="overflow-hidden rounded-[20px] bg-white ring-1 ring-[#ece6d6]">
-      <div className="flex items-center gap-2.5 bg-linear-to-r from-[#14153b] to-[#2a2c6b] px-4 py-3 text-white">
-        <span className="flex size-8 items-center justify-center rounded-xl bg-[#f2b705] text-[#14153b]">
+    <div className="overflow-hidden rounded-[20px] bg-surface ring-1 ring-[#e6e7ef]">
+      <div className="flex items-center gap-2.5 bg-lilac px-4 py-3 text-fg">
+        <span className="flex size-8 items-center justify-center rounded-xl bg-surface text-fg">
           <Sparkles className="size-4" aria-hidden />
         </span>
         <p className="flex-1 text-sm font-bold">{mode === 'draft' ? 'Draft a quiz with AI' : 'Practice quiz with AI'}</p>
         {mode === 'practice' && leftToday !== undefined && (
-          <span className="rounded-full bg-white/15 px-2.5 py-1 text-[11px] font-bold">{leftToday} left today</span>
+          <span className="rounded-full bg-surface px-2.5 py-1 text-[11px] font-bold">{leftToday} left today</span>
         )}
       </div>
       <div className="space-y-3 p-4">
@@ -106,7 +106,7 @@ export function GenerateQuiz({
                   aria-checked={difficulty === d.v}
                   disabled={busy}
                   onClick={() => setDifficulty(d.v)}
-                  className={cn('h-8 rounded-lg text-xs font-bold transition', difficulty === d.v ? 'bg-white text-foreground shadow-sm' : 'text-muted-foreground')}
+                  className={cn('h-8 rounded-lg text-xs font-bold transition', difficulty === d.v ? 'bg-surface text-foreground shadow-sm' : 'text-muted-foreground')}
                 >
                   {d.label}
                 </button>
@@ -157,7 +157,7 @@ export function DeletePracticeQuiz({ quizId, backHref }: { quizId: string; backH
         if (res.ok) router.push(backHref)
         else setBusy(false)
       }}
-      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-white px-3 text-xs font-semibold text-muted-foreground hover:text-red-600"
+      className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border bg-surface px-3 text-xs font-semibold text-muted-foreground hover:text-red-600"
     >
       {busy ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Trash2 className="size-3.5" aria-hidden />} Remove
     </button>

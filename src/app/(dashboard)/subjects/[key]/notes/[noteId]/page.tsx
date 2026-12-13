@@ -43,7 +43,7 @@ export default async function SubjectNotePage({ params }: { params: Promise<{ ke
               <Link
                 href={noteHref(n.id)}
                 aria-current={n.id === note.id ? 'page' : undefined}
-                className={cn('flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm transition', n.id === note.id ? 'font-extrabold text-white' : 'font-semibold hover:bg-[#F7F8FC]')}
+                className={cn('flex items-center gap-2.5 rounded-xl px-2 py-1.5 text-sm transition', n.id === note.id ? 'font-semibold text-white' : 'font-semibold hover:bg-[#F7F8FC]')}
                 style={n.id === note.id ? { background: hex } : undefined}
               >
                 <span className="size-2 shrink-0 rounded-full" style={{ background: n.id === note.id ? '#fff' : hex }} aria-hidden />
@@ -55,7 +55,7 @@ export default async function SubjectNotePage({ params }: { params: Promise<{ ke
       </SideBlock>
     ) : undefined
 
-  const navBtn = 'flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-white p-3 text-sm font-bold shadow-[0_0_0_1px_#e6e8f0] transition hover:-translate-y-0.5'
+  const navBtn = 'flex min-w-0 flex-1 items-center gap-2 rounded-3xl bg-surface p-3 text-sm font-bold shadow-soft transition hover:-translate-y-0.5'
   return (
     <div>
       <SubjectHead
@@ -63,7 +63,7 @@ export default async function SubjectNotePage({ params }: { params: Promise<{ ke
         back={`/subjects/${key}?tab=notes`}
         backLabel={subject.name}
         title={note.title}
-        right={staff ? <DeleteNote noteId={note.id} after={`/subjects/${key}?tab=notes`} /> : undefined}
+        right={staff ? <span className="flex rounded-full bg-surface p-0.5"><DeleteNote noteId={note.id} after={`/subjects/${key}?tab=notes`} /></span> : undefined}
         chips={
           <>
             <HeroChip icon={kind.icon}>{kind.text}</HeroChip>

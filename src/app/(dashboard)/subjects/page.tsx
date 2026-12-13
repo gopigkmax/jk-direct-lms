@@ -34,7 +34,7 @@ export default async function SubjectsPage() {
   const side = (
     <>
       <div>
-        <p className="text-base font-extrabold">{staff ? 'In the library' : 'My study'}</p>
+        <p className="text-base font-semibold">{staff ? 'In the library' : 'My study'}</p>
         <div className="mt-2 grid grid-cols-3 gap-1.5">
           <Figure value={staff ? subjects.length : `${taken}/${quizzes}`} label={staff ? 'Subjects' : 'Quizzes'} tone="green" />
           <Figure value={notes} label="Notes" tone="slate" />
@@ -42,7 +42,7 @@ export default async function SubjectsPage() {
         </div>
       </div>
       <div>
-        <p className="mb-2 text-base font-extrabold">By area</p>
+        <p className="mb-2 text-base font-semibold">By area</p>
         <ul className="space-y-3">
           {areas.map((a) => {
             const pct = a.quizzes ? Math.round((a.taken / a.quizzes) * 100) : 0

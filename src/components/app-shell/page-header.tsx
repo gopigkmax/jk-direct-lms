@@ -38,7 +38,7 @@ export function StickerCard({
 /** "Sample data" ribbon: the module UIs are built ahead of their data. */
 export function SampleNote() {
   return (
-    <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-dashed border-[#e3d9bb] bg-[#fffdf5] px-3 py-1 text-xs text-muted-foreground">
+    <p className="mb-6 inline-flex items-center gap-2 rounded-full border border-dashed border-[#e6e7ef] bg-[#f4f4f8] px-3 py-1 text-xs text-muted-foreground">
       <span className="size-1.5 rounded-full bg-[#f2b705]" aria-hidden />
       Preview with sample content. Real data arrives as each module is built.
     </p>
@@ -47,8 +47,8 @@ export function SampleNote() {
 
 export function ProgressBar({ value, className = '' }: { value: number; className?: string }) {
   return (
-    <div className={`h-2.5 overflow-hidden rounded-full border border-[#14153b]/20 bg-[#fff1bf] ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
-      <div className="h-full rounded-full bg-[#14153b]" style={{ width: `${value}%` }} />
+    <div className={`h-2.5 overflow-hidden rounded-full border border-[#14153b]/20 bg-[#fde8ae] ${className}`} role="progressbar" aria-valuenow={value} aria-valuemin={0} aria-valuemax={100}>
+      <div className="h-full rounded-full bg-night" style={{ width: `${value}%` }} />
     </div>
   )
 }

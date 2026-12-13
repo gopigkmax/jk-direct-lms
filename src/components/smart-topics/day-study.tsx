@@ -156,8 +156,8 @@ function MiniTimer({ seconds, paused, stopped, waiting }: { seconds: number; pau
       aria-label={waiting ? 'The clock starts when the page has loaded' : `Time on this day ${clock(seconds)}`}
       title={waiting ? 'The clock starts when the page has loaded' : undefined}
       className={cn(
-        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-black tabular-nums',
-        stopped ? 'bg-[#EEF0F8] text-[#3c4a9e]' : paused ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' : waiting ? 'bg-[#EEF0F8] text-[#5f6178]' : 'bg-[#14153b] text-white',
+        'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold tabular-nums',
+        stopped ? 'bg-[#eaf4f0] text-[#0b7a55]' : paused ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' : waiting ? 'bg-[#eaf4f0] text-[#5a6b65]' : 'bg-night text-on-night',
       )}
     >
       {paused && !stopped ? (
@@ -165,7 +165,7 @@ function MiniTimer({ seconds, paused, stopped, waiting }: { seconds: number; pau
       ) : waiting && !stopped ? (
         <Loader2 className="size-3.5 animate-spin" aria-hidden />
       ) : (
-        <span className={cn('size-1.5 rounded-full', stopped ? 'bg-[#5B6BC0]' : 'animate-pulse bg-[#f2b705]')} aria-hidden />
+        <span className={cn('size-1.5 rounded-full', stopped ? 'bg-[#0e9f6e]' : 'animate-pulse bg-[#ff8a3d]')} aria-hidden />
       )}
       {clock(seconds)}
     </span>
@@ -180,7 +180,7 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
     { key: 'quiz', label: 'Quick check', short: 'Quiz' },
   ]
   return (
-    <div className="sticky top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.5rem)] z-10 flex items-center gap-1.5 rounded-2xl bg-white/95 p-1.5 shadow-[0_8px_24px_-16px_rgba(20,21,59,0.4)] ring-1 ring-[#E6E8F0] backdrop-blur sm:gap-2">
+    <div className="sticky top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.5rem)] z-10 flex items-center gap-1.5 rounded-2xl bg-surface p-1.5 shadow-[0_8px_24px_-16px_rgba(16,40,32,0.4)] ring-1 ring-[#e2ebe7] backdrop-blur sm:gap-2">
       <ol className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
         {steps.map((s, i) => {
           const on = s.key === step
@@ -194,15 +194,15 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
                 aria-current={on ? 'step' : undefined}
                 aria-label={s.label}
                 className={cn(
-                  'flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] font-extrabold transition sm:px-2',
-                  on ? 'bg-[#14153b] text-white' : ok ? 'text-[#3c4a9e] hover:bg-[#EEF0F8]' : 'text-[#8a8a9c] hover:bg-[#F7F8FB]',
+                  'flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] font-semibold transition sm:px-2',
+                  on ? 'bg-night text-on-night' : ok ? 'text-[#0b7a55] hover:bg-[#eaf4f0]' : 'text-[#83938d] hover:bg-[#f4f8f6]',
                   'disabled:cursor-not-allowed disabled:hover:bg-transparent',
                 )}
               >
                 <span
                   className={cn(
-                    'flex size-5 shrink-0 items-center justify-center rounded-full text-[10px]',
-                    on ? 'bg-[#f2b705] text-[#14153b]' : ok ? 'bg-[#5B6BC0] text-white' : 'bg-[#EEF0F5] text-[#8a8a9c]',
+                    'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px]',
+                    on ? 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]' : ok ? 'bg-[#0e9f6e] text-white' : 'bg-[#e9f0ed] text-[#83938d]',
                   )}
                 >
                   {ok && !on ? <Check className="size-3" strokeWidth={3} aria-hidden /> : i + 1}
@@ -212,7 +212,7 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
                   <span className="hidden sm:inline">{s.label}</span>
                 </span>
               </button>
-              {i < steps.length - 1 && <span className="h-px w-2 shrink-0 bg-[#E6E8F0] sm:w-4" aria-hidden />}
+              {i < steps.length - 1 && <span className="h-px w-2 shrink-0 bg-[#e2ebe7] sm:w-4" aria-hidden />}
             </li>
           )
         })}
@@ -226,16 +226,16 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
 function Quickest({ people }: { people: FastPerson[] }) {
   if (people.length === 0) return null
   return (
-    <div className="flex items-center gap-3 overflow-x-auto rounded-2xl bg-white px-4 py-3 ring-1 ring-[#E6E8F0]">
-      <span className="flex shrink-0 items-center gap-1.5 text-xs font-black tracking-[0.08em] text-[#5f6178] uppercase">
-        <Trophy className="size-4 text-[#f2b705]" aria-hidden /> Quickest
+    <div className="flex items-center gap-3 overflow-x-auto rounded-3xl bg-surface px-4 py-3 shadow-soft">
+      <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#5a6b65]">
+        <Trophy className="size-4 text-[#ff8a3d]" aria-hidden /> Quickest
       </span>
       {people.slice(0, 3).map((f, i) => (
-        <span key={i} className={cn('flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm', f.mine ? 'bg-[#FFF6DC] font-extrabold' : 'bg-[#F7F8FB] font-semibold')}>
+        <span key={i} className={cn('flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm', f.mine ? 'bg-[#fff0e2] font-semibold' : 'bg-[#f4f8f6] font-semibold')}>
           {f.medal ? <MedalBadge medal={f.medal} size="sm" /> : <span className="size-5" />}
           {f.mine ? 'You' : f.name}
           <StreakFire streak={f.streak} showCount={false} />
-          <span className="st-num text-xs font-bold text-[#5f6178]">{formatStudyTime(f.seconds)}</span>
+          <span className="st-num text-xs font-bold text-[#5a6b65]">{formatStudyTime(f.seconds)}</span>
         </span>
       ))}
     </div>
@@ -264,21 +264,21 @@ function FactsStep({
   const all = count === facts.length
   return (
     // No overflow-hidden here: it would trap the sticky button bar inside the card.
-    <section className="rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
-      <header className="flex items-center gap-3 rounded-t-2xl bg-[#14153b] px-4 py-3.5 text-white sm:px-5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f2b705] text-[#14153b]">
+    <section className="rounded-3xl bg-surface shadow-soft">
+      <header className="flex items-center gap-3 rounded-t-2xl bg-lilac px-4 py-3.5 text-fg sm:px-5">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#ff8a3d] text-[color:var(--pc-on-color)]">
           <Lightbulb className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg leading-tight font-extrabold">Must remember</h2>
-          <p className="text-xs text-white/65">Tick each one once you know it</p>
+          <h2 className="text-lg leading-tight font-semibold">Must remember</h2>
+          <p className="text-xs text-fg-2">Tick each one once you know it</p>
         </div>
-        <span className="st-num shrink-0 text-sm font-black text-[#f2b705]">
+        <span className="st-num shrink-0 text-sm font-semibold text-fg">
           {count}/{facts.length}
         </span>
       </header>
-      <span className="block h-1 bg-[#EEF0F5]">
-        <span className="block h-full bg-[#f2b705] transition-all duration-300" style={{ width: `${(count / Math.max(1, facts.length)) * 100}%` }} />
+      <span className="block h-1 bg-[#e9f0ed]">
+        <span className="block h-full bg-[#ff8a3d] transition-all duration-300" style={{ width: `${(count / Math.max(1, facts.length)) * 100}%` }} />
       </span>
       <ol className="space-y-2.5 p-3 sm:p-4">
         {facts.map((f, i) => (
@@ -289,26 +289,26 @@ function FactsStep({
               aria-pressed={acked[i]}
               className={cn(
                 'flex w-full items-start gap-3 rounded-xl p-3.5 text-left ring-1 transition sm:p-4',
-                acked[i] ? 'bg-[#EEF0F8] ring-[#5B6BC0]/40' : 'bg-white ring-[#E6E8F0] hover:ring-[#5B6BC0]/60',
+                acked[i] ? 'bg-[#eaf4f0] ring-[#0e9f6e]/40' : 'bg-surface ring-[#e2ebe7] hover:ring-[#0e9f6e]/60',
               )}
             >
               <span
                 className={cn(
-                  'st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-black',
-                  acked[i] ? 'bg-[#5B6BC0] text-white' : 'bg-[#F7F8FB] text-[#3c4a9e] ring-1 ring-[#E6E8F0]',
+                  'st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
+                  acked[i] ? 'bg-[#0e9f6e] text-white' : 'bg-[#f4f8f6] text-[#0b7a55] ring-1 ring-[#e2ebe7]',
                 )}
               >
                 {acked[i] ? <Check className="size-4 animate-[st-pop_0.3s_ease-out]" strokeWidth={3} aria-hidden /> : i + 1}
               </span>
-              <span className="ml min-w-0 flex-1 text-[15px] leading-snug font-semibold text-[#14153b]">{f}</span>
-              <span className={cn('mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold', acked[i] ? 'bg-white text-[#3c4a9e]' : 'bg-[#14153b] text-white')}>
+              <span className="ml min-w-0 flex-1 text-[15px] leading-snug font-semibold text-[#13231e]">{f}</span>
+              <span className={cn('mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold', acked[i] ? 'bg-surface text-[#0b7a55]' : 'bg-night text-on-night')}>
                 {acked[i] ? 'Got it' : 'Tick'}
               </span>
             </button>
           </li>
         ))}
       </ol>
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 rounded-b-2xl border-t border-[#EEF0F5] bg-white/95 p-3 backdrop-blur sm:p-4 lg:bottom-0">
+      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 rounded-b-2xl border-t border-[#e9f0ed] bg-surface p-3 backdrop-blur sm:p-4 lg:bottom-0">
         <button type="button" onClick={onContinue} disabled={!all || busy} className="st-start !h-12 w-full !rounded-full disabled:opacity-40 disabled:!shadow-none disabled:[animation:none]">
           {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
           {all ? finalLabel : `Tick ${facts.length - count} more to continue`}
@@ -360,7 +360,7 @@ function BlankSentence({
         maxLength={120}
         placeholder="type here"
         style={{ width: `${Math.max(7, Math.min(22, value.length + 2))}ch` }}
-        className="mx-1 inline-block h-10 max-w-full rounded-lg border-b-[3px] border-[#5B6BC0] bg-[#EEF0F8] px-2 align-middle text-base font-extrabold text-[#14153b] placeholder:font-semibold placeholder:text-[#8a8a9c] focus:border-[#f2b705] focus:bg-[#FFF6DC] focus:outline-none sm:text-lg"
+        className="mx-1 inline-block h-10 max-w-full rounded-lg border-b-[3px] border-[#0e9f6e] bg-[#eaf4f0] px-2 align-middle text-base font-semibold text-[#13231e] placeholder:font-semibold placeholder:text-[#83938d] focus:border-[#ff8a3d] focus:bg-[#fff0e2] focus:outline-none sm:text-lg"
       />
       {after}
     </p>
@@ -382,7 +382,7 @@ function ReviewRow({ q, i }: { q: ReviewItem; i: number }) {
           {q.right ? <Check className="size-3.5" strokeWidth={3} aria-label="Right" /> : <X className="size-3.5" strokeWidth={3} aria-label="Wrong" />}
         </span>
         <div className="min-w-0 flex-1 text-sm leading-relaxed">
-          <span className="st-num mr-1.5 font-black text-[#8a8a9c]">{i + 1}.</span>
+          <span className="st-num mr-1.5 font-semibold text-[#83938d]">{i + 1}.</span>
           {q.kind === 'blank' ? (
             <>
               {before}
@@ -407,7 +407,7 @@ function ReviewRow({ q, i }: { q: ReviewItem; i: number }) {
               {hidden && ' · the right answer shows once you save the day'}
             </p>
           )}
-          {q.explanation && <p className="mt-1.5 text-xs text-[#5f6178]">{q.explanation}</p>}
+          {q.explanation && <p className="mt-1.5 text-xs text-[#5a6b65]">{q.explanation}</p>}
         </div>
       </div>
     </li>
@@ -426,11 +426,11 @@ export interface DayAfter {
 /** The close of a saved day: well done, what comes next, and the way back. */
 function DayComplete({ dayNumber, streak, after }: { dayNumber: number; streak: number; after: DayAfter }) {
   return (
-    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#5B6BC0] to-[#3c4a9e] p-5 text-white sm:p-6">
+    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0e9f6e] to-[#0b7a55] p-5 text-white sm:p-6">
       <span className="pointer-events-none absolute -top-10 -right-8 size-36 rounded-full bg-white/10" aria-hidden />
-      <span className="pointer-events-none absolute -bottom-12 left-1/3 size-28 rounded-full bg-[#f2b705]/20" aria-hidden />
-      <p className="relative text-[11px] font-black tracking-[0.16em] text-[#f2b705] uppercase">Day {dayNumber} complete</p>
-      <p className="relative mt-1 text-2xl leading-tight font-extrabold">{after.nextHref ? 'Nice work. Keep going!' : 'That’s today done. See you tomorrow!'}</p>
+      <span className="pointer-events-none absolute -bottom-12 left-1/3 size-28 rounded-full bg-[#ff8a3d]/20" aria-hidden />
+      <p className="relative text-[11px] font-semibold text-[#ff8a3d]">Day {dayNumber} complete</p>
+      <p className="relative mt-1 text-2xl leading-tight font-semibold">{after.nextHref ? 'Nice work. Keep going!' : 'That’s today done. See you tomorrow!'}</p>
       <p className="relative mt-1.5 text-sm text-white/80">
         {after.nextHref
           ? `Day ${dayNumber + 1} is open, so you can catch up now.`
@@ -568,7 +568,7 @@ function QuizStep({
     )
   if (!questions)
     return (
-      <p className="flex items-center justify-center gap-3 rounded-2xl bg-white py-14 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">
+      <p className="flex items-center justify-center gap-3 rounded-3xl bg-surface py-14 text-sm text-[#5a6b65] shadow-soft">
         <Loader2 className="size-5 animate-spin" aria-hidden /> Getting your questions…
       </p>
     )
@@ -577,24 +577,24 @@ function QuizStep({
     const wrong = result.total - result.correct
     return (
       <div className="space-y-4">
-        <section className={cn('relative overflow-hidden rounded-2xl p-5 text-white sm:p-6', result.passed ? 'bg-[#14153b]' : 'bg-[#3b4057]')}>
+        <section className={cn('relative overflow-hidden rounded-[1.9rem] p-5 sm:p-6', result.passed ? 'bg-sage text-fg' : 'bg-blush text-fg')}>
           <div className="flex items-center gap-4">
             <span
               className={cn(
                 'st-num flex size-20 shrink-0 flex-col items-center justify-center rounded-full ring-4',
-                result.passed ? 'bg-[#f2b705] text-[#14153b] ring-[#f2b705]/30' : 'bg-white/10 text-white ring-white/15',
+                result.passed ? 'bg-night text-on-night ring-surface' : 'bg-surface text-fg ring-surface',
               )}
             >
-              <span className="text-3xl leading-none font-black">{result.correct}</span>
+              <span className="text-3xl leading-none font-semibold">{result.correct}</span>
               <span className="text-[11px] font-bold opacity-70">of {result.total}</span>
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-[11px] font-bold tracking-[0.16em] text-[#f2b705] uppercase">{result.passed ? 'Day saved' : 'Not yet'}</p>
-              <p className="mt-0.5 text-xl leading-tight font-extrabold">
+              <p className="text-[13px] font-medium text-sub">{result.passed ? 'Day saved' : 'Not yet'}</p>
+              <p className="mt-0.5 text-xl leading-tight font-semibold">
                 {result.passed ? (result.justPassed ? `+${result.pointsEarned} points` : 'Already saved') : `You need ${result.passMark} right`}
               </p>
               {result.passed && result.justPassed && (
-                <p className="st-num mt-1 text-xs text-white/70">
+                <p className="st-num mt-1 text-xs text-fg-2">
                   {PASS_POINTS} for the day + {RIGHT_POINTS}×{result.correct} right{wrong > 0 ? ` − ${WRONG_PENALTY}×${wrong} wrong` : ''}
                   {result.speedBonus > 0 ? ` + ${result.speedBonus} speed` : ''}
                 </p>
@@ -605,15 +605,15 @@ function QuizStep({
           {result.passed && (
             <div className="mt-4 flex flex-wrap gap-2">
               {result.studySeconds !== null && (
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold">
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold">
                   <Timer className="size-3.5" aria-hidden /> {formatStudyTime(result.studySeconds)}
                 </span>
               )}
-              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-xs font-bold">
-                <Flame className={cn('size-3.5', result.streak >= 5 && 'fill-[#f2b705] text-[#e0533d]')} aria-hidden /> {result.streak} {result.streak === 1 ? 'day' : 'days'} in a row
+              <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold">
+                <Flame className={cn('size-3.5', result.streak >= 5 && 'fill-[#ff8a3d] text-[#f0507b]')} aria-hidden /> {result.streak} {result.streak === 1 ? 'day' : 'days'} in a row
               </span>
               {result.medal && (
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f2b705] px-3 text-xs font-black text-[#14153b]">
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#ff8a3d] px-3 text-xs font-semibold text-[color:var(--pc-on-color)]">
                   {MEDAL_NAME[result.medal]} · #{result.fastestRank} quickest so far
                 </span>
               )}
@@ -637,7 +637,7 @@ function QuizStep({
             <button
               type="button"
               onClick={onBackToNotes}
-              className="inline-flex h-[3.25rem] items-center justify-center gap-1.5 rounded-full text-sm font-bold ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]"
+              className="inline-flex h-[3.25rem] items-center justify-center gap-1.5 rounded-full text-sm font-bold ring-1 ring-[#e2ebe7] hover:bg-[#f4f8f6]"
             >
               <ChevronLeft className="size-4" aria-hidden /> Back to the notes
             </button>
@@ -670,21 +670,21 @@ function QuizStep({
   const progress = (answered / total) * 100
 
   return (
-    <section className="relative overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
+    <section className="relative overflow-hidden rounded-3xl bg-surface shadow-soft">
       <header className="flex items-center gap-3 px-4 py-3 sm:px-5">
-        <span className="text-[11.5px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">
+        <span className="text-[11.5px] font-semibold text-[#0e9f6e]">
           <span className="st-num">{at + 1}</span> / <span className="st-num">{total}</span>
         </span>
-        <span className="st-num ml-auto inline-flex h-7 items-center gap-1.5 rounded-full bg-[#EEF0F8] px-2.5 text-xs font-black text-[#3c4a9e]">
+        <span className="st-num ml-auto inline-flex h-7 items-center gap-1.5 rounded-full bg-[#eaf4f0] px-2.5 text-xs font-semibold text-[#0b7a55]">
           <Check className="size-3.5" strokeWidth={3} aria-hidden /> {answered} answered
         </span>
       </header>
-      <span className="block h-1 bg-[#EEF0F5]" aria-hidden>
-        <span className="block h-full bg-[#f2b705] transition-[width] duration-300" style={{ width: `${progress}%` }} />
+      <span className="block h-1 bg-[#e9f0ed]" aria-hidden>
+        <span className="block h-full bg-[#ff8a3d] transition-[width] duration-300" style={{ width: `${progress}%` }} />
       </span>
 
       {at === 0 && q.kind === 'blank' && (
-        <p className="flex items-center gap-2 bg-[#FFF6DC] px-4 py-2 text-xs font-semibold text-[#6b4f00] sm:px-5">
+        <p className="flex items-center gap-2 bg-[#fff0e2] px-4 py-2 text-xs font-semibold text-[#8a4708] sm:px-5">
           <PencilLine className="size-3.5 shrink-0" aria-hidden /> Type the missing word in the gap. Small spelling slips are OK.
         </p>
       )}
@@ -700,7 +700,7 @@ function QuizStep({
           />
         ) : (
           <>
-            <p className="text-lg leading-snug font-extrabold text-[#14153b] sm:text-xl">{q.text}</p>
+            <p className="text-lg leading-snug font-semibold text-[#13231e] sm:text-xl">{q.text}</p>
             <div className="mt-4 grid gap-2.5" role="radiogroup" aria-label={`Question ${at + 1}`}>
               {q.options.map((o, oi) => {
                 const on = answers[q.id] === oi
@@ -714,13 +714,13 @@ function QuizStep({
                     onClick={() => setAnswers((a) => ({ ...a, [q.id]: oi }))}
                     className={cn(
                       'flex min-h-[3.25rem] w-full items-center gap-3 rounded-[14px] border-2 px-3 py-2.5 text-left text-[15px] leading-snug font-bold transition-colors',
-                      on ? 'border-[#5B6BC0] bg-[#EEF0F8] text-[#14153b]' : 'border-[#E6E8F0] bg-white text-[#14153b] hover:border-[#5B6BC0]/50',
+                      on ? 'border-[#0e9f6e] bg-[#eaf4f0] text-[#13231e]' : 'border-[#e2ebe7] bg-surface text-[#13231e] hover:border-[#0e9f6e]/50',
                     )}
                   >
                     <span
                       className={cn(
-                        'flex size-[30px] shrink-0 items-center justify-center rounded-full text-[12.5px] font-black ring-1',
-                        on ? 'bg-[#5B6BC0] text-white ring-[#5B6BC0]' : 'bg-[#F7F8FB] text-[#3c4a9e] ring-[#E6E8F0]',
+                        'flex size-[30px] shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold ring-1',
+                        on ? 'bg-[#0e9f6e] text-white ring-[#0e9f6e]' : 'bg-[#f4f8f6] text-[#0b7a55] ring-[#e2ebe7]',
                       )}
                     >
                       {LETTERS[oi]}
@@ -734,14 +734,14 @@ function QuizStep({
         )}
       </div>
 
-      <footer className="flex items-center gap-2 border-t border-[#EEF0F5] p-3 sm:p-4">
+      <footer className="flex items-center gap-2 border-t border-[#e9f0ed] p-3 sm:p-4">
         <button
           type="button"
           onMouseDown={keepFocus}
           onClick={() => setAt(Math.max(0, at - 1))}
           disabled={at === 0 || busy}
           aria-label="Previous question"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB] disabled:opacity-30"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e2ebe7] hover:bg-[#f4f8f6] disabled:opacity-30"
         >
           <ChevronLeft className="size-5" aria-hidden />
         </button>
@@ -751,13 +751,13 @@ function QuizStep({
             {busy ? 'Checking…' : 'Check my answers'}
           </button>
         ) : !chosen ? (
-          <p className="flex h-12 flex-1 items-center justify-center text-center text-[13px] font-bold text-[#8a8a9c]">{q.kind === 'blank' ? 'Type your answer' : 'Pick one answer'}</p>
+          <p className="flex h-12 flex-1 items-center justify-center text-center text-[13px] font-bold text-[#83938d]">{q.kind === 'blank' ? 'Type your answer' : 'Pick one answer'}</p>
         ) : last ? (
           <button
             type="button"
             onMouseDown={keepFocus}
             onClick={next}
-            className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-full bg-[#14153b] px-3 text-sm font-bold text-white hover:bg-[#25275e]"
+            className="inline-flex h-12 min-w-0 flex-1 items-center justify-center gap-1 rounded-full bg-night px-3 text-sm font-bold text-on-night hover:opacity-90"
           >
             <span className="truncate">
               {answered} of {total} answered · go to {otherEmpty + 1}
@@ -769,7 +769,7 @@ function QuizStep({
             type="button"
             onMouseDown={keepFocus}
             onClick={next}
-            className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#14153b] text-sm font-extrabold text-white hover:bg-[#25275e]"
+            className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-night text-sm font-semibold text-on-night hover:opacity-90"
           >
             Next question <ArrowRight className="size-4" aria-hidden />
           </button>
@@ -781,9 +781,9 @@ function QuizStep({
         </p>
       )}
       {busy && (
-        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-white/85 backdrop-blur-[2px]" role="status">
-          <Loader2 className="size-8 animate-spin text-[#5B6BC0]" aria-hidden />
-          <p className="text-sm font-bold text-[#14153b]">Checking your answers…</p>
+        <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface backdrop-blur-[2px]" role="status">
+          <Loader2 className="size-8 animate-spin text-[#0e9f6e]" aria-hidden />
+          <p className="text-sm font-bold text-[#13231e]">Checking your answers…</p>
         </div>
       )}
     </section>
@@ -794,19 +794,19 @@ function QuizStep({
 function BankPreview({ bank, editHref }: { bank: BankQuestion[]; editHref?: string }) {
   const [drawn, setDrawn] = useState(() => pickQuiz(bank))
   return (
-    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
-      <header className="flex items-center gap-3 border-b border-[#EEF0F5] px-4 py-3">
-        <span className="text-[11px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">Preview · nothing is saved</span>
+    <section className="overflow-hidden rounded-3xl bg-surface shadow-soft">
+      <header className="flex items-center gap-3 border-b border-[#e9f0ed] px-4 py-3">
+        <span className="text-[11px] font-semibold text-[#0e9f6e]">Preview · nothing is saved</span>
         <button
           type="button"
           onClick={() => setDrawn(pickQuiz(bank))}
-          className="ml-auto inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-bold ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]"
+          className="ml-auto inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-bold ring-1 ring-[#e2ebe7] hover:bg-[#f4f8f6]"
         >
           <RotateCcw className="size-3.5" aria-hidden /> New draw
         </button>
       </header>
       {drawn.length === 0 ? (
-        <p className="p-5 text-sm text-[#5f6178]">No questions yet. Read the notes with the AI on Configure.</p>
+        <p className="p-5 text-sm text-[#5a6b65]">No questions yet. Read the notes with the AI on Configure.</p>
       ) : (
         <ol className="space-y-2 p-3 sm:p-4">
           {drawn.map((q, i) => (
@@ -828,7 +828,7 @@ function BankPreview({ bank, editHref }: { bank: BankQuestion[]; editHref?: stri
         </ol>
       )}
       {editHref && (
-        <div className="border-t border-[#EEF0F5] p-3">
+        <div className="border-t border-[#e9f0ed] p-3">
           <Link href={editHref} className="pill-btn pill-btn-yellow w-full justify-center">
             <PencilLine className="size-4" aria-hidden /> Edit on Configure
           </Link>
@@ -984,11 +984,11 @@ export function DayStudy(props: {
   return (
     <div className="space-y-4 pb-10 sm:space-y-5">
       {saved && props.saved && (
-        <div className="flex items-center gap-3 rounded-2xl bg-[#EEF0F8] px-4 py-3 ring-1 ring-[#C9D0EE]">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#5B6BC0] text-white">
+        <div className="flex items-center gap-3 rounded-2xl bg-[#eaf4f0] px-4 py-3 ring-1 ring-[#bfe3d3]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0e9f6e] text-white">
             <Check className="size-5" strokeWidth={3} aria-hidden />
           </span>
-          <p className="min-w-0 flex-1 text-sm font-bold text-[#3c4a9e]">
+          <p className="min-w-0 flex-1 text-sm font-bold text-[#0b7a55]">
             Saved · {props.saved.score} of {props.saved.total} right
             {props.saved.points !== null ? ` · ${props.saved.points} points` : ''}
           </p>
@@ -1011,9 +1011,9 @@ export function DayStudy(props: {
           />
         ) : (
           <>
-            <p className="rounded-2xl bg-white p-6 text-sm text-[#5f6178] ring-1 ring-[#E6E8F0]">The handwritten notes for this day are not uploaded yet.</p>
+            <p className="rounded-3xl bg-surface p-6 text-sm text-[#5a6b65] shadow-soft">The handwritten notes for this day are not uploaded yet.</p>
             <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 lg:bottom-3">
-              <button type="button" onClick={leaveNotes} disabled={busy} className="st-start !h-12 w-full !rounded-full shadow-[0_14px_34px_-14px_rgba(20,21,59,0.5)]">
+              <button type="button" onClick={leaveNotes} disabled={busy} className="st-start !h-12 w-full !rounded-full shadow-[0_14px_34px_-14px_rgba(16,40,32,0.5)]">
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                 {nextLabel} <ArrowRight className="size-4" aria-hidden />
               </button>
@@ -1050,13 +1050,13 @@ export function DayStudy(props: {
             <BankPreview bank={props.review ?? []} editHref={props.editHref} />
           ) : savedOnLoad ? (
             <div className="space-y-3">
-              <div className="rounded-2xl bg-white p-5 text-center ring-1 ring-[#E6E8F0]">
-                <p className="text-lg font-extrabold">This day is saved</p>
-                <p className="mt-1 text-sm text-[#5f6178]">
+              <div className="rounded-3xl bg-surface p-5 text-center shadow-soft">
+                <p className="text-lg font-semibold">This day is saved</p>
+                <p className="mt-1 text-sm text-[#5a6b65]">
                   {props.saved ? (
                     <>
                       You scored{' '}
-                      <b className="st-num text-[#14153b]">
+                      <b className="st-num text-[#13231e]">
                         {props.saved.score}/{props.saved.total}
                       </b>
                       .{' '}

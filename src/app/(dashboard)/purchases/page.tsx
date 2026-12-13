@@ -27,14 +27,14 @@ export default async function PurchasesPage() {
   const side = (
     <>
       <div>
-        <p className="text-base font-extrabold">My purchases</p>
+        <p className="text-base font-semibold">My purchases</p>
         <div className="mt-2 grid grid-cols-2 gap-1.5">
           <Figure value={paidIds.size} label="Owned" tone="amber" />
           <Figure value={mine.filter((o) => o.status === 'pending').length} label="Awaiting" tone="slate" />
         </div>
       </div>
       <div>
-        <p className="mb-2 text-base font-extrabold">Have a question?</p>
+        <p className="mb-2 text-base font-semibold">Have a question?</p>
         <EnquiryForm mode="student" products={products.map((p) => ({ id: p.id, title: p.title }))} />
       </div>
     </>
@@ -69,10 +69,10 @@ export default async function PurchasesPage() {
               <li key={p.id} className={cn(card, 'flex flex-col gap-3 overflow-hidden p-0')}>
                 <div className="bg-linear-to-br from-[#FFF2D4] to-white px-4 pt-4 pb-1">
                   <span className="flex items-center justify-between gap-2">
-                    <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-extrabold tracking-wide text-[#a86a00] uppercase shadow-[0_0_0_1px_#f3e2b3]">{KIND_LABEL[p.kind] ?? p.kind}</span>
-                    <span className="text-lg font-black tabular-nums">{formatRupees(p.pricePaise)}</span>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 text-[11px] font-semibold tracking-wide text-[#a86a00] uppercase shadow-[0_0_0_1px_#f3e2b3]">{KIND_LABEL[p.kind] ?? p.kind}</span>
+                    <span className="text-lg font-semibold tabular-nums">{formatRupees(p.pricePaise)}</span>
                   </span>
-                  <h3 className="mt-2.5 text-[15px] font-extrabold">{p.title}</h3>
+                  <h3 className="mt-2.5 text-[15px] font-semibold">{p.title}</h3>
                   {p.description && <p className="mt-1 text-sm text-muted-foreground">{p.description}</p>}
                 </div>
                 <div className="mt-auto px-4 pb-4">

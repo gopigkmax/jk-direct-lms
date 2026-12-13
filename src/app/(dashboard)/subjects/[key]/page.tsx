@@ -18,7 +18,7 @@ import { getPracticeQuizzes, getSubjectNotes, getSubjectQuizzes } from '@/module
 import { SubjectNotFoundError, findSubject } from '@/modules/subjects/domain/subjects'
 
 const dateFmt = new Intl.DateTimeFormat('en-IN', { day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' })
-const row = 'flex items-center gap-3 rounded-2xl bg-white p-3 shadow-[0_0_0_1px_#e6e8f0,0_10px_28px_-22px_rgba(20,21,59,0.35)] transition hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_#d6d9e6,0_14px_28px_-18px_rgba(20,21,59,0.4)] sm:p-3.5'
+const row = 'flex items-center gap-3 rounded-3xl bg-surface p-3 shadow-soft transition hover:-translate-y-0.5 hover:shadow-[0_0_0_1px_#d6d9e6,0_14px_28px_-18px_rgba(20,21,59,0.4)] sm:p-3.5'
 
 /** One subject: its important notes and its quizzes, as two tabs. */
 export default async function SubjectPage({ params, searchParams }: { params: Promise<{ key: string }>; searchParams: Promise<{ tab?: string }> }) {
@@ -63,13 +63,13 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
         )}
       </SideBlock>
       {upNext && (
-        <Link href={`/subjects/${key}/quizzes/${upNext.id}`} className="group flex items-center gap-3 rounded-2xl p-3 text-white transition hover:brightness-110" style={{ background: `linear-gradient(135deg, #14153b, ${look.hex})` }}>
+        <Link href={`/subjects/${key}/quizzes/${upNext.id}`} className="group flex items-center gap-3 rounded-2xl p-3 text-white transition hover:brightness-110" style={{ background: look.hex }}>
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
             <ListChecks className="size-5" weight="fill" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-xs font-bold text-white/70 uppercase">Up next</span>
-            <span className="block truncate text-sm font-extrabold">{upNext.title}</span>
+            <span className="block truncate text-sm font-semibold">{upNext.title}</span>
           </span>
           <ChevronRight className="size-4 shrink-0 transition group-hover:translate-x-0.5" aria-hidden />
         </Link>
@@ -114,7 +114,7 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
       {tab === 'notes' ? (
         <>
           {staff && (
-            <div className="rounded-2xl bg-white p-4 shadow-[0_0_0_1px_#e6e8f0]">
+            <div className="rounded-3xl bg-surface p-4 shadow-soft">
               <AddNotes subjectKey={key} />
             </div>
           )}
@@ -147,7 +147,7 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
       ) : (
         <>
           {staff && (
-            <div className="rounded-2xl bg-white p-4 shadow-[0_0_0_1px_#e6e8f0]">
+            <div className="rounded-3xl bg-surface p-4 shadow-soft">
               <NewQuizForm subjectKey={key} />
             </div>
           )}
@@ -159,12 +159,12 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
               {quizzes.map((q, i) => (
                 <li key={q.id}>
                   <Link href={`/subjects/${key}/quizzes/${q.id}`} className={row}>
-                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-extrabold text-white', look.solid)}>{quizzes.length - i}</span>
+                    <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-sm font-semibold text-white', look.solid)}>{quizzes.length - i}</span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2">
                         <span className="truncate text-[15px] font-bold">{q.title}</span>
-                        {!q.published && <span className="shrink-0 rounded-full bg-[#f2b705]/30 px-1.5 text-[10px] font-bold text-[#6b4f00] uppercase">draft</span>}
-                        {staff && q.generated && <span className="shrink-0 rounded-full bg-[#14153b]/10 px-1.5 text-[10px] font-bold text-[#14153b] uppercase">AI</span>}
+                        {!q.published && <span className="shrink-0 rounded-full bg-[#f2b705]/30 px-1.5 text-[11px] font-bold text-[#6b4f00] uppercase">draft</span>}
+                        {staff && q.generated && <span className="shrink-0 rounded-full bg-[#14153b]/10 px-1.5 text-[11px] font-bold text-[#14153b] uppercase">AI</span>}
                       </span>
                       <span className="block text-xs text-muted-foreground">
                         {q.questionCount} questions
@@ -172,7 +172,7 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
                       </span>
                     </span>
                     {q.best !== null ? (
-                      <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold', q.best >= 70 ? 'bg-emerald-100 text-emerald-800' : q.best >= 40 ? 'bg-[#fff2d4] text-[#7a5a00]' : 'bg-red-100 text-red-700')}>
+                      <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold', q.best >= 70 ? 'bg-emerald-100 text-emerald-800' : q.best >= 40 ? 'bg-[#fff2d4] text-[#7a5a00]' : 'bg-red-100 text-red-700')}>
                         {staff ? `avg ${q.best}%` : `${q.best}%`}
                       </span>
                     ) : (
@@ -185,14 +185,14 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
           )}
           {practice && (
             <section className="space-y-2 pt-2">
-              <h2 className="px-1 text-[11px] font-extrabold tracking-[0.14em] text-muted-foreground uppercase">My practice</h2>
+              <h2 className="px-1 text-[11px] font-semibold text-muted-foreground">My practice</h2>
               <GenerateQuiz mode="practice" subjectKey={key} notes={noteChoices} leftToday={practice.leftToday} />
               {practice.quizzes.length > 0 && (
                 <ul className="space-y-2">
                   {practice.quizzes.map((q) => (
                     <li key={q.id}>
                       <Link href={`/subjects/${key}/quizzes/${q.id}`} className={row}>
-                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#14153b] text-[#f2b705]">
+                        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-night text-on-night">
                           <Sparkle className="size-5" weight="fill" aria-hidden />
                         </span>
                         <span className="min-w-0 flex-1">
@@ -202,7 +202,7 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
                           </span>
                         </span>
                         {q.best !== null ? (
-                          <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-extrabold', q.best >= 70 ? 'bg-emerald-100 text-emerald-800' : q.best >= 40 ? 'bg-[#fff2d4] text-[#7a5a00]' : 'bg-red-100 text-red-700')}>{q.best}%</span>
+                          <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-semibold', q.best >= 70 ? 'bg-emerald-100 text-emerald-800' : q.best >= 40 ? 'bg-[#fff2d4] text-[#7a5a00]' : 'bg-red-100 text-red-700')}>{q.best}%</span>
                         ) : (
                           <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', look.soft, look.text)}>Start</span>
                         )}
@@ -221,5 +221,5 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
 }
 
 function Empty({ icon, text }: { icon: React.ReactNode; text: string }) {
-  return <EmptyState art={icon} title={text} className="bg-white" />
+  return <EmptyState art={icon} title={text} className="bg-surface" />
 }

@@ -80,7 +80,7 @@ export default async function ConfigurePaperPage({ params }: { params: Promise<{
           <div className="space-y-3">
             {paper.storageKey ? (
               <a href={`/api/exam-papers/${paper.id}/file`} target="_blank" rel="noopener" className="flex items-center gap-3 rounded-xl bg-[#FDECEA] p-3 text-sm font-semibold transition hover:bg-[#fbe0dc]">
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white shadow-sm" style={{ color: EXAM_HEX }}>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface shadow-sm" style={{ color: EXAM_HEX }}>
                   <FileText className="size-5" aria-hidden />
                 </span>
                 <span className="min-w-0 flex-1 truncate">{paper.filename ?? 'Paper'}</span>
@@ -96,7 +96,7 @@ export default async function ConfigurePaperPage({ params }: { params: Promise<{
         </Panel>
 
         {questions.length > 0 && !paper.published && (
-          <div className="flex items-start gap-3 rounded-2xl bg-[#14153b] p-4 text-white">
+          <div className="flex items-start gap-3 rounded-2xl bg-lilac p-4 text-fg">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#f2b705] text-[#14153b]">
               <Sparkles className="size-4" aria-hidden />
             </span>
@@ -111,7 +111,7 @@ export default async function ConfigurePaperPage({ params }: { params: Promise<{
             <ol className="mb-4 divide-y divide-[#EEF0F5] overflow-hidden rounded-xl ring-1 ring-[#EEF0F5]">
               {questions.map((q, i) => (
                 <li key={q.id} className="flex items-start gap-3 p-3">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-[#14153b] text-xs font-bold text-white">{i + 1}</span>
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-night text-xs font-bold text-on-night">{i + 1}</span>
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="font-medium">{q.text}</p>
                     <ul className="mt-1.5 grid gap-1 text-xs sm:grid-cols-2">

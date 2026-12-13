@@ -54,7 +54,7 @@ export default async function QuizPage({ params }: { params: Promise<{ key: stri
           back={back}
           backLabel={subject.name}
           title={quiz.title}
-          right={<QuizControls quizId={quiz.id} published={quiz.published} backHref={back} />}
+          right={<div className="rounded-3xl bg-surface p-2"><QuizControls quizId={quiz.id} published={quiz.published} backHref={back} /></div>}
           chips={
             <>
               <HeroChip tone={quiz.published ? 'live' : 'draft'}>{quiz.published ? 'Live' : 'Draft'}</HeroChip>
@@ -68,7 +68,7 @@ export default async function QuizPage({ params }: { params: Promise<{ key: stri
         />
         <Board side={side}>
           {quiz.generated && !quiz.published && (
-            <div className="flex items-start gap-3 rounded-2xl bg-[#14153b] p-4 text-white">
+            <div className="flex items-start gap-3 rounded-2xl bg-lilac p-4 text-fg">
               <span className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-[#f2b705] text-[#14153b]">
                 <Sparkles className="size-4" aria-hidden />
               </span>

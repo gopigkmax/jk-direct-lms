@@ -19,8 +19,8 @@ export function ExamResultView({ result }: { result: ExamResult }) {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-border bg-white p-6 text-center sm:p-8">
-        <p className="text-[11px] font-semibold tracking-[0.12em] text-[#2757b8] uppercase">{result.slot.title}</p>
+      <section className="rounded-2xl border border-border bg-surface p-6 text-center sm:p-8">
+        <p className="text-[11px] font-semibold text-[#2757b8]">{result.slot.title}</p>
         <p className="mt-2 text-6xl font-bold tracking-tight">
           {pct}
           <span className="text-3xl text-muted-foreground">%</span>
@@ -50,7 +50,7 @@ export function ExamResultView({ result }: { result: ExamResult }) {
               type="button"
               onClick={() => setFilter(f)}
               aria-pressed={filter === f}
-              className={cn('rounded-full px-3 py-1.5 capitalize', filter === f ? 'bg-[#14153b] text-white' : 'text-[#14153b]')}
+              className={cn('rounded-full px-3 py-1.5 capitalize', filter === f ? 'bg-night text-on-night' : 'text-[#14153b]')}
             >
               {f}
             </button>

@@ -6,7 +6,7 @@ import { CalendarPlus, Loader2, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CATEGORIES, type NewsKind } from '@/modules/updates/domain/updates'
 
-const field = 'h-10 w-full rounded-xl border border-border bg-white px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
+const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
 const label = 'block text-xs font-semibold text-muted-foreground'
 
 async function send(method: string, url: string, body?: unknown): Promise<string | null> {
@@ -48,7 +48,7 @@ export function NewsForm() {
               setKind(k)
               setV({ ...v, category: CATEGORIES[k][0] })
             }}
-            className={cn('h-9 rounded-lg text-sm font-semibold transition', kind === k ? 'bg-white shadow-sm' : 'text-muted-foreground')}
+            className={cn('h-9 rounded-lg text-sm font-semibold transition', kind === k ? 'bg-surface shadow-sm' : 'text-muted-foreground')}
           >
             {k === 'psc' ? 'PSC news' : 'Current affairs'}
           </button>
@@ -79,7 +79,7 @@ export function NewsForm() {
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#14153b] px-5 text-sm font-semibold text-white disabled:opacity-60">
+      <button type="submit" disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-full bg-night px-5 text-sm font-semibold text-on-night disabled:opacity-60">
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Send className="size-4" aria-hidden />} Post to home
       </button>
     </form>
@@ -128,7 +128,7 @@ export function ExamDateForm({ today }: { today: string }) {
           {error}
         </p>
       )}
-      <button type="submit" disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#14153b] px-5 text-sm font-semibold text-white disabled:opacity-60">
+      <button type="submit" disabled={busy} className="inline-flex h-10 items-center gap-2 rounded-full bg-night px-5 text-sm font-semibold text-on-night disabled:opacity-60">
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <CalendarPlus className="size-4" aria-hidden />} Add to calendar
       </button>
     </form>
