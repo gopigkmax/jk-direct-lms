@@ -153,6 +153,19 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
               Sign out
             </button>
           </nav>
+
+          {/* Credit the licence of the Home exam card's photo requires (public/home/CREDITS.md). */}
+          <p className="border-t border-border px-4 py-2.5 text-[11px] text-fg-2">
+            Exam photo:{' '}
+            <a href="https://commons.wikimedia.org/wiki/File:Exams_in_Jaura,_India.jpg" target="_blank" rel="noreferrer" tabIndex={open ? 0 : -1} className="underline">
+              Yann
+            </a>
+            ,{' '}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noreferrer" tabIndex={open ? 0 : -1} className="underline">
+              CC BY-SA 4.0
+            </a>
+            , shown faded
+          </p>
         </div>
       </div>
     </>
