@@ -72,12 +72,12 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
                 <img src={data.photo} alt="" className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-20 blur-[1px]" />
               </>
             )}
-            <p className="flex min-h-0 flex-1 flex-col items-center justify-center pt-1">
-              <span className={cn('leading-[0.9] font-extrabold tracking-[-0.05em] tabular-nums', exam.days === 0 ? 'text-6xl max-sm:text-4xl' : 'text-[6.5rem] max-sm:text-6xl')} style={{ color: PC.tan }}>
+            <p className="flex flex-1 flex-col items-center justify-center pt-1 xl:min-h-0 xl:[container-type:size]">
+              <span className={cn('font-extrabold tracking-[-0.05em] tabular-nums', exam.days === 0 ? 'text-6xl max-sm:text-4xl' : 'text-[6.5rem] max-sm:text-6xl xl:text-[length:clamp(2.5rem,calc(100cqh_-_5rem),6.5rem)]', 'leading-[0.9]')} style={{ color: PC.tan }}>
                 {exam.days === null ? '–' : exam.days === 0 ? 'Today' : exam.days}
               </span>
-              {exam.days !== null && <span className="mt-1 text-xl font-extrabold max-sm:text-sm">{exam.days === 0 ? 'exam day' : exam.days === 1 ? 'day left' : 'days left'}</span>}
-              <span className="mt-1 line-clamp-2 text-[13px] leading-snug font-bold max-sm:text-[11px]" title={exam.title}>
+              {exam.days !== null && <span className="mt-1 shrink-0 text-xl font-extrabold max-sm:text-sm">{exam.days === 0 ? 'exam day' : exam.days === 1 ? 'day left' : 'days left'}</span>}
+              <span className="mt-1 line-clamp-2 shrink-0 text-[13px] leading-snug font-bold max-sm:text-[11px]" title={exam.title}>
                 {exam.title}
                 {exam.date && ` · ${exam.date}`}
               </span>
