@@ -7,7 +7,7 @@ import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
 import type { ProgressData } from '@/modules/progress/application/student-progress'
 import { BarRow, ChartPlaceholder, DayStrip, EmptyNote, MoreLink, Panel, PanelHead, ScoreBars, ScoreRing, SplitRing, StatTile, TrendChip } from './progress-ui'
 
-const BLUE_HEX = '#5B6BC0'
+const BLUE_HEX = '#0e9f6e'
 
 const examName = (kind: string) => (kind === 'mega' ? 'Mega exam' : kind === 'final' ? 'Final exam' : 'Exam')
 const pctText = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v)}%`)
@@ -24,41 +24,41 @@ export function ProgressView({ enrolled, readCount, analysis, examScores, tasksD
   const days = enrolled ? (readCount ?? 0) : null
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {/* Overall: the ring, what it means, the four figures and the last fortnight */}
       <Panel i={0} className="overflow-hidden p-0 sm:p-0">
-        <div className="flex flex-col gap-6 p-5 sm:p-6 lg:flex-row lg:items-center">
-          <div className="flex items-center gap-5 lg:w-[22rem] lg:shrink-0">
+        <div className="flex flex-col gap-5 p-4 max-sm:gap-3 max-sm:p-3 sm:p-5 lg:flex-row lg:items-center">
+          <div className="flex items-center gap-5 max-sm:gap-3 lg:w-[22rem] lg:shrink-0">
             <ScoreRing value={analysis?.score ?? null} colour={BLUE_HEX} />
             <div className="min-w-0">
-              <p className="text-[11px] font-bold tracking-[0.14em] text-[#3c4a9e] uppercase">Overall</p>
+              <p className="text-[11px] font-bold text-[#0b7a55]">Overall</p>
               {band ? (
-                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-extrabold" style={{ background: `${band.colour}1a`, color: band.colour }}>
+                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold" style={{ background: `${band.colour}1a`, color: band.colour }}>
                   <span className="size-2 rounded-full" style={{ background: band.colour }} aria-hidden />
                   {band.label}
                 </span>
               ) : (
-                <p className="mt-1 text-[15px] font-extrabold">Not started yet</p>
+                <p className="mt-1 text-[15px] font-semibold">Not started yet</p>
               )}
-              <p className="mt-2 text-[13px] leading-snug text-[#5f6178]">{band ? band.note : enrolled ? 'Your reading appears from day 1 of Smart Topics.' : 'Join a Smart Topics programme to see your reading here.'}</p>
+              <p className="mt-2 text-[13px] leading-snug text-[#5a6b65]">{band ? band.note : enrolled ? 'Your reading appears from day 1 of Smart Topics.' : 'Join a Smart Topics programme to see your reading here.'}</p>
             </div>
           </div>
-          <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <StatTile icon={CalendarCheck} label="Days done" value={days === null ? '–' : `${days}/${PROGRAMME_DAYS}`} pct={days === null ? null : (days / PROGRAMME_DAYS) * 100} tint="bg-[#EEF0F8] text-[#3c4a9e]" />
-            <StatTile icon={Target} label="Attendance" value={pctText(analysis?.attendancePct)} pct={analysis?.attendancePct ?? null} tint="bg-[#14153b] text-[#f2b705]" />
-            <StatTile icon={CheckSquareOffset} label="Quick checks" value={pctText(analysis?.quickCheckPct)} pct={analysis?.quickCheckPct ?? null} tint="bg-[#E2F4EC] text-[#16825d]" />
-            <StatTile icon={Timer} label="Time a day" value={analysis?.avgStudySeconds != null ? formatStudyTime(analysis.avgStudySeconds) : '–'} tint="bg-[#FFF2D4] text-[#a86a00]" />
+          <div className="grid flex-1 grid-cols-2 gap-2.5 max-sm:gap-2 sm:grid-cols-4">
+            <StatTile icon={CalendarCheck} label="Days done" value={days === null ? '–' : `${days}/${PROGRAMME_DAYS}`} pct={days === null ? null : (days / PROGRAMME_DAYS) * 100} tint="bg-[#eaf4f0] text-[#0b7a55]" />
+            <StatTile icon={Target} label="Attendance" value={pctText(analysis?.attendancePct)} pct={analysis?.attendancePct ?? null} tint="bg-night text-on-night" />
+            <StatTile icon={CheckSquareOffset} label="Quick checks" value={pctText(analysis?.quickCheckPct)} pct={analysis?.quickCheckPct ?? null} tint="bg-[#dcf2e7] text-[#0b7a55]" />
+            <StatTile icon={Timer} label="Time a day" value={analysis?.avgStudySeconds != null ? formatStudyTime(analysis.avgStudySeconds) : '–'} tint="bg-[#fff0e2] text-[#a8560c]" />
           </div>
         </div>
         {analysis && analysis.recent.length > 0 && (
-          <div className="border-t border-[#EEF0F5] bg-[#FBFCFE] px-5 py-4 sm:px-6">
+          <div className="border-t border-[#e9f0ed] bg-[#f8fbfa] px-5 py-4 sm:px-6">
             <DayStrip recent={analysis.recent} />
           </div>
         )}
       </Panel>
 
       {/* Weekly exams + weekly tasks */}
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid gap-4 lg:grid-cols-3">
         <Panel i={1} className="lg:col-span-2">
           <PanelHead title="Weekly exam scores" sub={examScores.length ? `Your last ${examScores.length} weekly ${examScores.length === 1 ? 'exam' : 'exams'}` : 'One bar for every weekly exam'} right={<TrendChip value={examTrend} />} />
           {examScores.length === 0 ? <ChartPlaceholder icon={ChartBar} title="No exam scores yet" sub="Your weekly exam scores show here after your first exam." /> : <ScoreBars scores={examScores} />}
@@ -69,15 +69,15 @@ export function ProgressView({ enrolled, readCount, analysis, examScores, tasksD
           <div className="flex items-center gap-5">
             <SplitRing done={tasksDone} missed={tasksMissed} />
             <ul className="flex-1 space-y-2">
-              <li className="flex items-center justify-between rounded-xl bg-[#EEF0F8] px-3 py-2.5">
-                <span className="flex items-center gap-2 text-[13px] font-bold text-[#3c4a9e]">
-                  <span className="size-2.5 rounded-full bg-[#5B6BC0]" aria-hidden /> Done
+              <li className="flex items-center justify-between rounded-xl bg-[#eaf4f0] px-3 py-2.5">
+                <span className="flex items-center gap-2 text-[13px] font-bold text-[#0b7a55]">
+                  <span className="size-2.5 rounded-full bg-[#0e9f6e]" aria-hidden /> Done
                 </span>
                 <b className="text-lg leading-none tabular-nums">{tasksDone}</b>
               </li>
-              <li className="flex items-center justify-between rounded-xl bg-[#FDF0F2] px-3 py-2.5">
-                <span className="flex items-center gap-2 text-[13px] font-bold text-[#b3263a]">
-                  <span className="size-2.5 rounded-full bg-[#E88A9A]" aria-hidden /> Missed
+              <li className="flex items-center justify-between rounded-xl bg-[#fde8ee] px-3 py-2.5">
+                <span className="flex items-center gap-2 text-[13px] font-bold text-[#c72f5a]">
+                  <span className="size-2.5 rounded-full bg-[#f0507b]" aria-hidden /> Missed
                 </span>
                 <b className="text-lg leading-none tabular-nums">{tasksMissed}</b>
               </li>
@@ -88,7 +88,7 @@ export function ProgressView({ enrolled, readCount, analysis, examScores, tasksD
       </div>
 
       {/* Smart Topics exams + subject quizzes */}
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
         <Panel i={3}>
           <PanelHead title="Smart Topics exams" sub="The exams in your 90-day programme" right={<TrendChip value={analysis?.examTrend ?? null} />} />
           {smartExams.length === 0 ? (
@@ -98,7 +98,7 @@ export function ProgressView({ enrolled, readCount, analysis, examScores, tasksD
           ) : (
             <div className="-mx-3">
               {smartExams.slice(-6).map((e) => (
-                <BarRow key={e.dayNumber} dot={e.kind === 'mega' || e.kind === 'final' ? 'bg-[#f2b705]' : 'bg-[#5B6BC0]'} name={`${examName(e.kind)} · after day ${e.dayNumber}`} pct={Math.round(e.pct ?? 0)} />
+                <BarRow key={e.dayNumber} dot={e.kind === 'mega' || e.kind === 'final' ? 'bg-[#ff8a3d]' : 'bg-[#0e9f6e]'} name={`${examName(e.kind)} · after day ${e.dayNumber}`} pct={Math.round(e.pct ?? 0)} />
               ))}
             </div>
           )}
@@ -114,7 +114,7 @@ export function ProgressView({ enrolled, readCount, analysis, examScores, tasksD
                 title="No quizzes taken yet"
                 sub="Take a quiz in Subjects to see your scores here."
                 action={
-                  <Link href="/subjects" className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#5B6BC0] px-4 text-[13px] font-bold text-white transition hover:bg-[#3c4a9e]">
+                  <Link href="/subjects" className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0e9f6e] px-4 text-[13px] font-bold text-white transition hover:bg-[#0b7a55]">
                     Open Subjects <ArrowRight className="size-3.5" weight="bold" aria-hidden />
                   </Link>
                 }

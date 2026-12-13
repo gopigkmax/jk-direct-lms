@@ -64,20 +64,20 @@ function Buddy({ talking, className }: { talking: boolean; className?: string })
 
 // ── the pictures, one per slide ───────────────────────────────────────────────
 
-const tile = 'rounded-2xl bg-white shadow-[0_12px_30px_-16px_rgba(20,21,59,0.45)] ring-1 ring-[#E6E8F0]'
+const tile = 'rounded-3xl bg-surface shadow-[0_12px_30px_-16px_rgba(20,21,59,0.45)] shadow-soft'
 
 function ArtDays() {
   return (
     <div className={cn(tile, 'p-4')}>
       <div className="flex items-baseline justify-between">
-        <span className="st-num text-5xl font-black text-[#14153b]">{PROGRAMME_DAYS}</span>
-        <span className="text-xs font-black tracking-[0.14em] text-[#5B6BC0] uppercase">days · 1 topic each</span>
+        <span className="st-num text-5xl font-semibold text-[#14153b]">{PROGRAMME_DAYS}</span>
+        <span className="text-xs font-semibold text-[#5B6BC0]">days · 1 topic each</span>
       </div>
       <div className="mt-3 flex items-end gap-[3px]">
         {Array.from({ length: 30 }, (_, i) => (
           <span
             key={i}
-            className={cn('tour-in block flex-1 rounded-full', i === 0 ? 'h-7 bg-[#f2b705]' : i % 5 === 4 ? 'h-5 bg-[#14153b]' : 'h-3.5 bg-[#C9D0EE]')}
+            className={cn('tour-in block flex-1 rounded-full', i === 0 ? 'h-7 bg-[#f2b705]' : i % 5 === 4 ? 'h-5 bg-night' : 'h-3.5 bg-[#C9D0EE]')}
             style={{ ['--d' as string]: i * 0.25 }}
           />
         ))}
@@ -97,8 +97,8 @@ function ArtSteps() {
     <div className="grid grid-cols-3 gap-2">
       {steps.map((s, i) => (
         <div key={s.n} className={cn(tile, 'tour-in p-3 text-center')} style={{ ['--d' as string]: i * 2 }}>
-          <span className="mx-auto flex size-9 items-center justify-center rounded-full bg-[#14153b] text-sm font-black text-[#f2b705]">{s.n}</span>
-          <p className="mt-2 text-sm leading-tight font-extrabold text-[#14153b]">{s.t}</p>
+          <span className="mx-auto flex size-9 items-center justify-center rounded-full bg-night text-sm font-semibold text-on-night">{s.n}</span>
+          <p className="mt-2 text-sm leading-tight font-semibold text-[#14153b]">{s.t}</p>
           <p className="mt-0.5 text-[11px] text-[#5f6178]">{s.sub}</p>
         </div>
       ))}
@@ -120,9 +120,9 @@ function ArtNotes() {
         ))}
       </div>
       <span className="tour-float absolute top-8 left-[40%] flex size-20 items-center justify-center rounded-full bg-white/70 ring-4 ring-[#5B6BC0] backdrop-blur-[1px]">
-        <span className="text-[11px] font-black text-[#14153b]">Pinch to zoom</span>
+        <span className="text-[11px] font-semibold text-[#14153b]">Pinch to zoom</span>
       </span>
-      <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-[#14153b] px-2.5 py-1 text-[10px] font-bold text-white">
+      <span className="absolute top-2 right-2 inline-flex items-center gap-1 rounded-full bg-night px-2.5 py-1 text-[11px] font-bold text-on-night">
         <Expand className="size-3" aria-hidden /> Full screen
       </span>
       <span className="absolute right-0 bottom-2 left-0 text-center text-[11px] font-semibold text-[#14153b]/20">Your Name · Your Name · Your Name</span>
@@ -134,19 +134,19 @@ function ArtFacts({ tick }: { tick: number }) {
   const facts = ['A week has 7 days', 'The sun rises in the east', 'Water boils at 100 °C']
   return (
     <div className={cn(tile, 'overflow-hidden')}>
-      <div className="flex items-center gap-2 bg-[#14153b] px-3 py-2.5 text-white">
+      <div className="flex items-center gap-2 bg-night px-3 py-2.5 text-on-night">
         <span className="flex size-7 items-center justify-center rounded-lg bg-[#f2b705] text-[#14153b]">
           <Lightbulb className="size-4" aria-hidden />
         </span>
-        <span className="text-sm font-extrabold">Must remember</span>
-        <span className="st-num ml-auto text-xs font-black text-[#f2b705]">{Math.min(tick, 3)}/3</span>
+        <span className="text-sm font-semibold">Must remember</span>
+        <span className="st-num ml-auto text-xs font-semibold text-[#f2b705]">{Math.min(tick, 3)}/3</span>
       </div>
       <ul className="space-y-1.5 p-2.5">
         {facts.map((f, i) => {
           const on = tick > i
           return (
             <li key={f} className={cn('flex items-center gap-2 rounded-lg p-2 text-[13px] font-semibold ring-1 transition', on ? 'bg-[#EEF0F8] ring-[#5B6BC0]/40' : 'ring-[#E6E8F0]')}>
-              <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black', on ? 'bg-[#5B6BC0] text-white' : 'bg-[#F7F8FB] text-[#3c4a9e]')}>
+              <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', on ? 'bg-[#5B6BC0] text-white' : 'bg-[#F7F8FB] text-[#3c4a9e]')}>
                 {on ? <Check className="size-3.5 animate-[st-pop_0.3s_ease-out]" strokeWidth={3} aria-hidden /> : i + 1}
               </span>
               <span className="min-w-0 flex-1 truncate text-[#14153b]">{f}</span>
@@ -163,14 +163,14 @@ function ArtQuiz({ picked }: { picked: boolean }) {
   const options = ['Five', 'Six', 'Seven', 'Eight']
   return (
     <div className={cn(tile, 'p-4')}>
-      <p className="text-[11px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">Example · 1 / 10</p>
-      <p className="mt-1.5 text-[16px] leading-snug font-extrabold text-[#14153b]">How many days does a week have?</p>
+      <p className="text-[11px] font-semibold text-[#5B6BC0]">Example · 1 / 10</p>
+      <p className="mt-1.5 text-[16px] leading-snug font-semibold text-[#14153b]">How many days does a week have?</p>
       <div className="mt-2.5 grid grid-cols-2 gap-1.5">
         {options.map((o, i) => {
           const on = picked && i === 2
           return (
             <span key={o} className={cn('flex items-center gap-2 rounded-xl border-2 px-2 py-1.5 text-sm font-bold transition-colors', on ? 'border-[#5B6BC0] bg-[#EEF0F8]' : 'border-[#E6E8F0]')}>
-              <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-black', on ? 'bg-[#5B6BC0] text-white' : 'bg-[#F7F8FB] text-[#3c4a9e]')}>{'ABCD'[i]}</span>
+              <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', on ? 'bg-[#5B6BC0] text-white' : 'bg-[#F7F8FB] text-[#3c4a9e]')}>{'ABCD'[i]}</span>
               {o}
             </span>
           )
@@ -185,7 +185,7 @@ function ArtQuiz({ picked }: { picked: boolean }) {
 
 function ArtPoints() {
   const chips = [
-    { v: `+${PASS_POINTS}`, t: 'for the day', c: 'bg-[#14153b] text-[#f2b705]' },
+    { v: `+${PASS_POINTS}`, t: 'for the day', c: 'bg-night text-on-night' },
     { v: `+${RIGHT_POINTS}`, t: 'each right answer', c: 'bg-emerald-600 text-white' },
     { v: `−${WRONG_PENALTY}`, t: 'each wrong answer', c: 'bg-[#e0533d] text-white' },
     { v: `+${UPLOAD_POINTS}`, t: 'your own notes', c: 'bg-[#5B6BC0] text-white' },
@@ -194,7 +194,7 @@ function ArtPoints() {
     <div className="grid grid-cols-2 gap-2">
       {chips.map((x, i) => (
         <div key={x.t} className={cn(tile, 'tour-in flex items-center gap-2.5 p-3')} style={{ ['--d' as string]: i * 1.5 }}>
-          <span className={cn('st-num flex h-10 min-w-12 items-center justify-center rounded-xl px-2 text-lg font-black', x.c)}>{x.v}</span>
+          <span className={cn('st-num flex h-10 min-w-12 items-center justify-center rounded-xl px-2 text-lg font-semibold', x.c)}>{x.v}</span>
           <span className="text-xs leading-tight font-bold text-[#14153b]">{x.t}</span>
         </div>
       ))}
@@ -209,10 +209,10 @@ function ArtStreak() {
         <Flame className="size-9 fill-[#f2b705] text-[#e0533d]" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
-        <p className="st-num text-2xl font-black text-[#14153b]">7 days in a row</p>
+        <p className="st-num text-2xl font-semibold text-[#14153b]">7 days in a row</p>
         <div className="mt-2 flex gap-1.5">
           {Array.from({ length: 7 }, (_, i) => (
-            <span key={i} className="tour-in flex size-7 items-center justify-center rounded-full bg-[#f2b705] text-[11px] font-black text-[#14153b]" style={{ ['--d' as string]: i }}>
+            <span key={i} className="tour-in flex size-7 items-center justify-center rounded-full bg-[#f2b705] text-[11px] font-semibold text-[#14153b]" style={{ ['--d' as string]: i }}>
               {i + 1}
             </span>
           ))}
@@ -233,8 +233,8 @@ function ArtPodium() {
       <div className="flex items-end justify-center gap-2">
         {places.map((x, i) => (
           <div key={x.p} className="tour-in flex w-20 flex-col items-center" style={{ ['--d' as string]: i * 2 }}>
-            <span className="st-num mb-1 text-xs font-black text-[#14153b]">+{x.pts}</span>
-            <span className={cn('flex w-full items-start justify-center rounded-t-xl bg-gradient-to-b pt-2 text-xl font-black text-[#14153b]', x.h, x.c)}>{x.p}</span>
+            <span className="st-num mb-1 text-xs font-semibold text-[#14153b]">+{x.pts}</span>
+            <span className={cn('flex w-full items-start justify-center rounded-t-xl bg-gradient-to-b pt-2 text-xl font-semibold text-[#14153b]', x.h, x.c)}>{x.p}</span>
           </div>
         ))}
       </div>
@@ -255,15 +255,15 @@ function ArtLeaderboard() {
     <div className={cn(tile, 'space-y-2 p-3')}>
       {rows.map((r, i) => (
         <div key={r.n} className={cn('tour-in flex items-center gap-2.5 rounded-xl p-2', r.me ? 'bg-[#FFF6DC] ring-1 ring-[#f2b705]/60' : 'bg-[#F7F8FB]')} style={{ ['--d' as string]: i * 2 }}>
-          <span className="st-num w-4 text-center text-sm font-black text-[#5f6178]">{i + 1}</span>
-          <span className={cn('flex size-8 items-center justify-center rounded-full text-sm font-black', r.me ? 'bg-[#14153b] text-[#f2b705]' : 'bg-white text-[#14153b] ring-1 ring-[#E6E8F0]')}>{r.n[0]}</span>
+          <span className="st-num w-4 text-center text-sm font-semibold text-[#5f6178]">{i + 1}</span>
+          <span className={cn('flex size-8 items-center justify-center rounded-full text-sm font-semibold', r.me ? 'bg-night text-on-night' : 'bg-surface text-[#14153b] shadow-soft')}>{r.n[0]}</span>
           <span className="min-w-0 flex-1">
-            <span className="block text-sm font-extrabold text-[#14153b]">{r.n}</span>
+            <span className="block text-sm font-semibold text-[#14153b]">{r.n}</span>
             <span className="mt-1 block h-1.5 rounded-full bg-[#E6E8F0]">
               <span className={cn('block h-full rounded-full', r.me ? 'bg-[#f2b705]' : 'bg-[#5B6BC0]')} style={{ width: r.w }} />
             </span>
           </span>
-          <span className="st-num text-sm font-black text-[#14153b]">{r.p}</span>
+          <span className="st-num text-sm font-semibold text-[#14153b]">{r.p}</span>
         </div>
       ))}
     </div>
@@ -274,7 +274,7 @@ function ArtRevision() {
   return (
     <div className="grid grid-cols-[1fr_auto] gap-2">
       <div className={cn(tile, 'tour-in p-3')}>
-        <p className="flex items-center gap-1.5 text-[11px] font-black tracking-[0.1em] text-[#5B6BC0] uppercase">
+        <p className="flex items-center gap-1.5 text-[11px] font-semibold text-[#5B6BC0]">
           <RotateCcw className="size-3.5" aria-hidden /> Revision
         </p>
         <p className="mt-1.5 text-[13px] leading-snug font-bold text-[#14153b]">
@@ -283,9 +283,9 @@ function ArtRevision() {
         <p className="mt-1 text-[11px] font-bold text-emerald-700">✓ Right: it won’t come back</p>
       </div>
       <div className={cn(tile, 'tour-in flex w-24 flex-col items-center justify-center p-3 text-center')} style={{ ['--d' as string]: 2 }}>
-        <span className="text-[10px] font-black tracking-[0.1em] text-[#5f6178] uppercase">Exam</span>
-        <span className="st-num text-3xl leading-none font-black text-[#14153b]">5</span>
-        <span className="text-[10px] font-bold text-[#5f6178]">after every 5 days</span>
+        <span className="text-[11px] font-semibold text-[#5f6178]">Exam</span>
+        <span className="st-num text-3xl leading-none font-semibold text-[#14153b]">5</span>
+        <span className="text-[11px] font-bold text-[#5f6178]">after every 5 days</span>
       </div>
     </div>
   )
@@ -297,7 +297,7 @@ function ArtTips() {
   return (
     <div className="grid grid-cols-2 gap-2">
       <div className={cn(tile, 'tour-in p-3')}>
-        <p className="text-xs font-black text-emerald-700 uppercase">Do</p>
+        <p className="text-xs font-semibold text-emerald-700 uppercase">Do</p>
         <ul className="mt-1.5 space-y-1.5">
           {dos.map((t) => (
             <li key={t} className="flex gap-1.5 text-[12px] leading-snug font-semibold text-[#14153b]">
@@ -307,7 +307,7 @@ function ArtTips() {
         </ul>
       </div>
       <div className={cn(tile, 'tour-in p-3')} style={{ ['--d' as string]: 2 }}>
-        <p className="text-xs font-black text-[#e0533d] uppercase">Don’t</p>
+        <p className="text-xs font-semibold text-[#e0533d] uppercase">Don’t</p>
         <ul className="mt-1.5 space-y-1.5">
           {donts.map((t) => (
             <li key={t} className="flex gap-1.5 text-[12px] leading-snug font-semibold text-[#14153b]">
@@ -327,9 +327,9 @@ function ArtUpload() {
         <Upload className="size-7" aria-hidden />
       </span>
       <div>
-        <p className="text-sm font-extrabold text-[#14153b]">My notes</p>
+        <p className="text-sm font-semibold text-[#14153b]">My notes</p>
         <p className="text-xs text-[#5f6178]">Photo or PDF of your own handwritten notes</p>
-        <span className="st-num mt-1.5 inline-block rounded-full bg-[#5B6BC0] px-2.5 py-0.5 text-xs font-black text-white">+{UPLOAD_POINTS} points · once a day</span>
+        <span className="st-num mt-1.5 inline-block rounded-full bg-[#5B6BC0] px-2.5 py-0.5 text-xs font-semibold text-white">+{UPLOAD_POINTS} points · once a day</span>
       </div>
     </div>
   )
@@ -455,7 +455,7 @@ export function WelcomeTour({ personId, startHref, startLabel }: { personId: str
           setPaused(false)
           setOpen(true)
         }}
-        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3.5 text-[13px] font-bold text-[#14153b] shadow-sm ring-1 ring-[#E6E8F0] hover:bg-[#F7F8FB]"
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-surface px-3.5 text-[13px] font-bold text-[#14153b] shadow-sm shadow-soft hover:bg-[#F7F8FB]"
       >
         <PlayCircle className="size-4 text-[#5B6BC0]" aria-hidden /> How it works
       </button>
@@ -474,9 +474,9 @@ export function WelcomeTour({ personId, startHref, startLabel }: { personId: str
                   <button key={i} type="button" onClick={() => go(i)} aria-label={`Slide ${i + 1} of ${SLIDES.length}`} className="flex h-4 flex-1 items-center">
                     <span className="tour-bar block h-1 w-full overflow-hidden rounded-full bg-[#14153b]/12" data-paused={paused} style={{ ['--tour-ms' as string]: `${slideMs(s)}ms` }}>
                       {i < at ? (
-                        <span className="block h-full w-full origin-left bg-[#14153b] !animate-none" />
+                        <span className="block h-full w-full origin-left bg-night !animate-none" />
                       ) : i === at ? (
-                        <span key={`${at}-${open}`} className="block h-full w-full origin-left bg-[#14153b]" />
+                        <span key={`${at}-${open}`} className="block h-full w-full origin-left bg-night" />
                       ) : null}
                     </span>
                   </button>
@@ -484,7 +484,7 @@ export function WelcomeTour({ personId, startHref, startLabel }: { personId: str
               </div>
 
               <div className="relative flex items-center gap-2 px-4 pt-2">
-                <span className="text-[11px] font-black tracking-[0.16em] text-[#5B6BC0] uppercase">Welcome to Smart Topics</span>
+                <span className="text-[11px] font-semibold text-[#5B6BC0]">Welcome to Smart Topics</span>
                 <button type="button" onClick={() => setPaused((p) => !p)} aria-label={paused ? 'Play' : 'Pause'} className="ml-auto flex size-9 items-center justify-center rounded-full text-[#14153b] hover:bg-white/70">
                   {paused ? <Play className="size-4" aria-hidden /> : <Pause className="size-4" aria-hidden />}
                 </button>
@@ -502,8 +502,8 @@ export function WelcomeTour({ personId, startHref, startLabel }: { personId: str
               >
                 <div className="flex items-end gap-3">
                   <Buddy talking={talking} className="h-32 w-28 shrink-0 sm:h-36 sm:w-32" />
-                  <div className="relative mb-6 min-h-[7.5rem] flex-1 rounded-2xl rounded-bl-sm bg-white p-3.5 text-[15px] leading-snug font-semibold text-[#14153b] shadow-[0_12px_30px_-16px_rgba(20,21,59,0.45)] ring-1 ring-[#E6E8F0] sm:text-base">
-                    <span className="mb-1 block text-[11px] font-black tracking-[0.12em] text-[#5B6BC0] uppercase">{BUDDY}</span>
+                  <div className="relative mb-6 min-h-[7.5rem] flex-1 rounded-3xl rounded-bl-sm bg-surface p-3.5 text-[15px] leading-snug font-semibold text-[#14153b] shadow-[0_12px_30px_-16px_rgba(20,21,59,0.45)] shadow-soft sm:text-base">
+                    <span className="mb-1 block text-[11px] font-semibold text-[#5B6BC0]">{BUDDY}</span>
                     <span className={cn(talking && 'tour-caret')} aria-live="polite">
                       {shown}
                     </span>
@@ -519,10 +519,10 @@ export function WelcomeTour({ personId, startHref, startLabel }: { personId: str
               </div>
 
               <div className="relative flex items-center gap-2 border-t border-[#14153b]/8 bg-white/70 px-4 pt-3 pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur">
-                <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Previous" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-white text-[#14153b] ring-1 ring-[#E6E8F0] disabled:opacity-30">
+                <button type="button" onClick={() => go(at - 1)} disabled={at === 0} aria-label="Previous" className="flex size-12 shrink-0 items-center justify-center rounded-full bg-surface text-[#14153b] shadow-soft disabled:opacity-30">
                   <ChevronLeft className="size-5" aria-hidden />
                 </button>
-                <span className="st-num w-12 text-center text-xs font-black text-[#5f6178]">
+                <span className="st-num w-12 text-center text-xs font-semibold text-[#5f6178]">
                   {at + 1}/{SLIDES.length}
                 </span>
                 {last ? (
@@ -530,7 +530,7 @@ export function WelcomeTour({ personId, startHref, startLabel }: { personId: str
                     {startLabel} <ArrowRight className="size-4" aria-hidden />
                   </Link>
                 ) : (
-                  <button ref={nextBtn} type="button" onClick={() => go(at + 1)} className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#14153b] text-sm font-bold text-white active:scale-[0.98]">
+                  <button ref={nextBtn} type="button" onClick={() => go(at + 1)} className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-night text-sm font-bold text-on-night active:scale-[0.98]">
                     Next <ArrowRight className="size-4" aria-hidden />
                   </button>
                 )}

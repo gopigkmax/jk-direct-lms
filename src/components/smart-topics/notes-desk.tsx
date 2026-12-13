@@ -50,10 +50,10 @@ async function postJson(url: string, body: unknown, method = 'POST'): Promise<{ 
 /** A window panel: a header bar with a numbered step, then its body. */
 function Panel({ step, title, right, children, tone = 'plain' }: { step: number; title: string; right?: React.ReactNode; children: React.ReactNode; tone?: 'plain' | 'live' }) {
   return (
-    <section className={cn('overflow-hidden rounded-2xl bg-white ring-1', tone === 'live' ? 'ring-[#5B6BC0]/50' : 'ring-[#E6E8F0]')}>
+    <section className={cn('overflow-hidden rounded-2xl bg-surface ring-1', tone === 'live' ? 'ring-[#5B6BC0]/50' : 'ring-[#E6E8F0]')}>
       <header className="flex items-center gap-2.5 border-b border-[#EEF0F5] bg-[#F7F8FB] px-4 py-2.5">
-        <span className="st-num flex size-6 shrink-0 items-center justify-center rounded-full bg-[#14153b] text-[11px] font-black text-[#f2b705]">{step}</span>
-        <h3 className="min-w-0 flex-1 truncate text-sm font-extrabold">{title}</h3>
+        <span className="st-num flex size-6 shrink-0 items-center justify-center rounded-full bg-night text-[11px] font-semibold text-on-night">{step}</span>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h3>
         {right}
       </header>
       <div className="p-4">{children}</div>
@@ -248,29 +248,29 @@ export function NotesDesk(props: {
   return (
     <div className="space-y-4">
       {/* The day's header */}
-      <div className="flex items-center gap-3 rounded-2xl bg-[#14153b] px-4 py-3.5 text-white">
+      <div className="flex items-center gap-3 rounded-2xl bg-lilac px-4 py-3.5 text-fg">
         <Link
           href={`${props.base}&day=${Math.max(1, dayNumber - 1)}`}
           scroll={false}
           aria-label="Previous day"
-          className={cn('flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 hover:bg-white/20', dayNumber === 1 && 'pointer-events-none opacity-30')}
+          className={cn('flex size-9 shrink-0 items-center justify-center rounded-full bg-surface/70 hover:opacity-80', dayNumber === 1 && 'pointer-events-none opacity-30')}
         >
           <ChevronLeft className="size-4" aria-hidden />
         </Link>
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] font-bold tracking-[0.16em] text-[#f2b705] uppercase">Day {dayNumber}</p>
-          <p className="truncate text-lg leading-tight font-extrabold">{props.title && !/^Day \d+$/.test(props.title) ? props.title : 'No topic yet'}</p>
+          <p className="text-[11px] font-bold text-fg">Day {dayNumber}</p>
+          <p className="truncate text-lg leading-tight font-semibold">{props.title && !/^Day \d+$/.test(props.title) ? props.title : 'No topic yet'}</p>
         </div>
         <span
           className={cn(
             'hidden shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold sm:inline',
-            status === 'ready' ? 'bg-[#5B6BC0] text-white' : status === 'draft' || status === 'notes' ? 'bg-[#f2b705] text-[#14153b]' : 'bg-white/10 text-white/70',
+            status === 'ready' ? 'bg-[#5B6BC0] text-white' : status === 'draft' || status === 'notes' ? 'bg-[#f2b705] text-[#14153b]' : 'bg-surface text-fg-2',
           )}
         >
           {status === 'ready' ? (unlocked ? 'Editing' : 'Saved') : status === 'draft' ? 'Not saved' : status === 'notes' ? 'Not read yet' : 'Empty'}
         </span>
         {locked && (
-          <button type="button" onClick={() => setUnlocked(true)} aria-label={`Edit day ${dayNumber}`} title="Edit this day" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20">
+          <button type="button" onClick={() => setUnlocked(true)} aria-label={`Edit day ${dayNumber}`} title="Edit this day" className="flex size-9 shrink-0 items-center justify-center rounded-full bg-surface text-fg hover:opacity-80">
             <Pencil className="size-4" aria-hidden />
           </button>
         )}
@@ -278,7 +278,7 @@ export function NotesDesk(props: {
           href={`${props.base}&day=${Math.min(PROGRAMME_DAYS, dayNumber + 1)}`}
           scroll={false}
           aria-label="Next day"
-          className={cn('flex size-9 shrink-0 items-center justify-center rounded-full bg-white/10 hover:bg-white/20', dayNumber === PROGRAMME_DAYS && 'pointer-events-none opacity-30')}
+          className={cn('flex size-9 shrink-0 items-center justify-center rounded-full bg-surface hover:opacity-80', dayNumber === PROGRAMME_DAYS && 'pointer-events-none opacity-30')}
         >
           <ChevronRight className="size-4" aria-hidden />
         </Link>
@@ -300,8 +300,8 @@ export function NotesDesk(props: {
           <ul className="mb-3 space-y-2">
             {files.map((f, i) => (
               <li key={f.id} className="flex items-center gap-3 rounded-xl bg-[#F7F8FB] px-3 py-2.5">
-                <span className="st-num w-4 shrink-0 text-center text-xs font-black text-[#8a8a9c]">{i + 1}</span>
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-white text-[#5B6BC0] ring-1 ring-[#E6E8F0]">
+                <span className="st-num w-4 shrink-0 text-center text-xs font-semibold text-[#8a8a9c]">{i + 1}</span>
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-[#5B6BC0] shadow-soft">
                   {f.contentType.startsWith('image/') ? <ImageIcon className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -310,7 +310,7 @@ export function NotesDesk(props: {
                     {f.pageCount} {f.pageCount === 1 ? 'page' : 'pages'} · {mb(f.bytes)}
                   </span>
                 </span>
-                <a href={`/api/smart-topics/files/${f.id}`} target="_blank" rel="noreferrer" aria-label={`Open ${f.filename}`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#5f6178] hover:bg-white hover:text-[#14153b]">
+                <a href={`/api/smart-topics/files/${f.id}`} target="_blank" rel="noreferrer" aria-label={`Open ${f.filename}`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#5f6178] hover:bg-surface hover:text-[#14153b]">
                   <Eye className="size-4" aria-hidden />
                 </a>
                 {!locked && <button type="button" onClick={() => remove(f)} disabled={busy || removing === f.id} aria-label={`Remove ${f.filename}`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#5f6178] hover:bg-red-50 hover:text-red-600 disabled:opacity-40">
@@ -336,7 +336,7 @@ export function NotesDesk(props: {
           )}
         >
           <UploadCloud className="size-7 text-[#5B6BC0]" aria-hidden />
-          <span className="text-sm font-extrabold">{files.length ? 'Add more notes to this day' : 'Add the notes for this day'}</span>
+          <span className="text-sm font-semibold">{files.length ? 'Add more notes to this day' : 'Add the notes for this day'}</span>
           <span className="text-xs text-[#5f6178]">PDFs or photos · pick several at once · drop them here</span>
         </button>
         </>}
@@ -363,12 +363,12 @@ export function NotesDesk(props: {
       >
         {reading ? (
           <div className="flex items-center gap-4">
-            <span className="relative flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[#14153b] text-[#f2b705]">
+            <span className="relative flex size-14 shrink-0 items-center justify-center rounded-2xl bg-night text-on-night">
               <Sparkles className="size-6 animate-pulse" aria-hidden />
               <span className="absolute inset-0 animate-ping rounded-2xl ring-2 ring-[#5B6BC0]/40" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
-              <p className="text-sm font-extrabold">
+              <p className="text-sm font-semibold">
                 Reading all {files.length} {files.length === 1 ? 'file' : 'files'}, then checking the draft against them
               </p>
               <p className="st-num mt-0.5 text-xs text-[#5f6178]">{mmss(elapsed)} · usually 2–5 minutes · keep this page open</p>
@@ -396,7 +396,7 @@ export function NotesDesk(props: {
       <Panel step={3} title="Topic, key facts and quick check" right={dirty ? <span className="rounded-full bg-[#f2b705] px-2 py-0.5 text-[11px] font-bold text-[#14153b]">Unsaved</span> : null}>
         <label className="block">
           <span className="text-xs font-bold text-[#5f6178]">Topic</span>
-          <input readOnly={locked} value={title} onChange={(e) => { setTitle(e.target.value); touch() }} placeholder={`Day ${dayNumber}`} className="mt-1 h-10 w-full rounded-xl border border-[#E6E8F0] bg-white px-3 text-sm font-semibold focus:border-[#5B6BC0] focus:outline-none" />
+          <input readOnly={locked} value={title} onChange={(e) => { setTitle(e.target.value); touch() }} placeholder={`Day ${dayNumber}`} className="mt-1 h-10 w-full rounded-xl border border-[#E6E8F0] bg-surface px-3 text-sm font-semibold focus:border-[#5B6BC0] focus:outline-none" />
         </label>
 
         <p className="mt-5 mb-2 text-xs font-bold text-[#5f6178]">Key facts · students tick each one before the quick check</p>
@@ -449,7 +449,7 @@ function padFacts(facts: string[]): string[] {
   return out
 }
 
-const iconBtn = 'flex size-8 shrink-0 items-center justify-center rounded-full text-[#8a8a9c] transition hover:bg-white hover:text-[#14153b]'
+const iconBtn = 'flex size-8 shrink-0 items-center justify-center rounded-full text-[#8a8a9c] transition hover:bg-surface hover:text-[#14153b]'
 
 /** One key fact: read it, or edit it in place (pencil); the bin empties it but keeps its place to write a new one. */
 function FactRow({ n, value, locked, onChange }: { n: number; value: string; locked: boolean; onChange: (v: string) => void }) {
@@ -458,7 +458,7 @@ function FactRow({ n, value, locked, onChange }: { n: number; value: string; loc
   const setEditing = setOpen
   return (
     <li className={cn('flex items-start gap-2.5 rounded-xl px-2 py-1.5', editing ? 'bg-[#F7F8FB] ring-1 ring-[#C9D0EE]' : 'hover:bg-[#F7F8FB]')}>
-      <span className="st-num mt-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#EEF0F8] text-xs font-black text-[#3c4a9e]">{n}</span>
+      <span className="st-num mt-1 flex size-6 shrink-0 items-center justify-center rounded-full bg-[#EEF0F8] text-xs font-semibold text-[#3c4a9e]">{n}</span>
       {editing ? (
         <textarea
           value={value}
@@ -467,7 +467,7 @@ function FactRow({ n, value, locked, onChange }: { n: number; value: string; loc
           autoFocus={!!value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Type a must-remember fact"
-          className="ml min-h-10 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-white px-3 py-2 text-sm leading-snug focus:border-[#5B6BC0] focus:outline-none"
+          className="ml min-h-10 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-surface px-3 py-2 text-sm leading-snug focus:border-[#5B6BC0] focus:outline-none"
         />
       ) : (
         <p className="ml min-w-0 flex-1 py-1 text-sm leading-snug">{value || <span className="text-[#8a8a9c]">No fact</span>}</p>
@@ -508,9 +508,9 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
   }
 
   return (
-    <li className={cn('rounded-xl p-3 ring-1', editing ? 'bg-white ring-[#C9D0EE]' : 'bg-[#F7F8FB] ring-[#EEF0F5]')}>
+    <li className={cn('rounded-xl p-3 ring-1', editing ? 'bg-surface ring-[#C9D0EE]' : 'bg-[#F7F8FB] ring-[#EEF0F5]')}>
       <div className="flex items-start gap-2">
-        <span className="st-num mt-1.5 shrink-0 text-xs font-black text-[#5B6BC0]">Q{n}</span>
+        <span className="st-num mt-1.5 shrink-0 text-xs font-semibold text-[#5B6BC0]">Q{n}</span>
         {editing ? (
           <textarea
             value={q.text}
@@ -520,7 +520,7 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
             onChange={(e) => onChange({ text: e.target.value })}
             placeholder="e.g. Who founded the SNDP Yogam?"
             aria-label={`Question ${n}`}
-            className="min-h-10 min-w-0 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-white px-2.5 py-2 text-sm leading-snug font-semibold focus:border-[#5B6BC0] focus:outline-none"
+            className="min-h-10 min-w-0 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-surface px-2.5 py-2 text-sm leading-snug font-semibold focus:border-[#5B6BC0] focus:outline-none"
           />
         ) : (
           <p className="min-w-0 flex-1 py-1 text-sm leading-relaxed font-semibold">{q.text || <span className="font-normal text-[#8a8a9c]">Empty: write a question</span>}</p>
@@ -548,8 +548,8 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
             {q.options.map((o, i) => {
               const right = q.correctIndex === i
               return (
-                <div key={i} className={cn('flex items-center gap-2 rounded-lg border bg-white pr-1 pl-2', right ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-[#E6E8F0] focus-within:border-[#5B6BC0]')}>
-                  <span className="st-num w-3 shrink-0 text-xs font-black text-[#8a8a9c]">{LETTERS[i]}</span>
+                <div key={i} className={cn('flex items-center gap-2 rounded-lg border bg-surface pr-1 pl-2', right ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-[#E6E8F0] focus-within:border-[#5B6BC0]')}>
+                  <span className="st-num w-3 shrink-0 text-xs font-semibold text-[#8a8a9c]">{LETTERS[i]}</span>
                   <input
                     value={o}
                     maxLength={160}
@@ -576,7 +576,7 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
           </div>
           <label className="block">
             <span className="text-[11px] font-bold text-[#5f6178]">Why (shown once the day is saved)</span>
-            <input value={q.explanation ?? ''} onChange={(e) => onChange({ explanation: e.target.value })} className="mt-0.5 h-9 w-full rounded-lg border border-[#E6E8F0] bg-white px-2.5 text-sm focus:border-[#5B6BC0] focus:outline-none" />
+            <input value={q.explanation ?? ''} onChange={(e) => onChange({ explanation: e.target.value })} className="mt-0.5 h-9 w-full rounded-lg border border-[#E6E8F0] bg-surface px-2.5 text-sm focus:border-[#5B6BC0] focus:outline-none" />
           </label>
         </div>
       ) : (
@@ -584,7 +584,7 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
           <ul className="mt-1.5 grid gap-1 pl-7 sm:grid-cols-2">
             {q.options.map((o, i) => (
               <li key={i} className={cn('flex items-center gap-1.5 rounded-md px-2 py-1 text-xs', q.correctIndex === i ? 'bg-emerald-50 font-bold text-emerald-800' : 'text-[#3b4057]')}>
-                <span className="st-num shrink-0 font-black text-[#8a8a9c]">{LETTERS[i]}</span>
+                <span className="st-num shrink-0 font-semibold text-[#8a8a9c]">{LETTERS[i]}</span>
                 <span className="min-w-0 flex-1">{o || '…'}</span>
                 {q.correctIndex === i && <Check className="size-3.5 shrink-0" strokeWidth={3} aria-label="Right answer" />}
               </li>
@@ -618,7 +618,7 @@ function SaveBar(props: {
             <Check className="size-5" aria-hidden />
           </span>
           <div className="min-w-0">
-            <p className="text-sm font-extrabold text-[#14153b]">Day saved · students see it</p>
+            <p className="text-sm font-semibold text-[#14153b]">Day saved · students see it</p>
             {props.savedAt && (
               <p className="text-xs text-[#5f6178]">
                 Saved <LocalTime value={props.savedAt} />
@@ -626,7 +626,7 @@ function SaveBar(props: {
             )}
           </div>
         </div>
-        <button type="button" onClick={props.onEdit} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-[#3c4a9e] ring-1 ring-[#C9D0EE] hover:bg-[#F7F8FB]">
+        <button type="button" onClick={props.onEdit} className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full bg-surface px-4 text-sm font-bold text-[#3c4a9e] ring-1 ring-[#C9D0EE] hover:bg-[#F7F8FB]">
           <Pencil className="size-3.5" aria-hidden /> Edit day
         </button>
       </div>
@@ -643,7 +643,7 @@ function SaveBar(props: {
           <Pencil className="size-4" aria-hidden />
         </span>
         <div className="min-w-0">
-          <p className="text-sm font-extrabold text-[#14153b]">{heading}</p>
+          <p className="text-sm font-semibold text-[#14153b]">{heading}</p>
           <p className="text-xs leading-snug text-[#5f6178]">{hint}</p>
         </div>
       </div>

@@ -98,7 +98,7 @@ export function ExamResult({ result }: { result: TaskExamResult }) {
   const pct = result.total ? Math.round((result.score / result.total) * 100) : 0
   return (
     <div className="space-y-4">
-      <div className="rounded-2xl border border-border bg-white p-6 text-center">
+      <div className="rounded-2xl border border-border bg-surface p-6 text-center">
         <p className="text-5xl font-bold tracking-tight">
           {pct}
           <span className="text-2xl text-muted-foreground">%</span>
@@ -110,18 +110,18 @@ export function ExamResult({ result }: { result: TaskExamResult }) {
 
       <div className="flex items-center justify-between">
         <h2 className="font-bold">{all ? 'All questions' : `Mistakes (${rows.length - rows.filter((r) => r.right).length})`}</h2>
-        <button type="button" onClick={() => setAll((v) => !v)} className="text-sm font-semibold text-[#2757b8]">
+        <button type="button" onClick={() => setAll((v) => !v)} className="text-sm font-semibold text-[#0b7a55]">
           {all ? 'Show mistakes' : 'Show all'}
         </button>
       </div>
 
-      {shown.length === 0 && <p className="rounded-2xl border border-border bg-white p-5 text-center text-sm text-muted-foreground">No mistakes.</p>}
+      {shown.length === 0 && <p className="rounded-2xl border border-border bg-surface p-5 text-center text-sm text-muted-foreground">No mistakes.</p>}
 
       <ol className="space-y-3">
         {shown.map((q) => (
-          <li key={q.n} className="rounded-2xl border border-border bg-white p-4">
+          <li key={q.n} className="rounded-2xl border border-border bg-surface p-4">
             <p className="font-semibold leading-snug">
-              <span className="mr-2 text-[#2757b8]">{q.n}.</span>
+              <span className="mr-2 text-[#0b7a55]">{q.n}.</span>
               {q.text}
             </p>
             <ul className="mt-3 space-y-1.5">

@@ -51,7 +51,7 @@ export function SubjectHead({
 /** Notes | Quizzes, as a segmented switch of links. */
 export function SubjectTabs({ subjectKey, tab, counts }: { subjectKey: string; tab: 'notes' | 'quizzes'; counts: { notes: number; quizzes: number } }) {
   return (
-    <div className="grid grid-cols-2 gap-1 rounded-2xl bg-white/90 p-1 shadow-[0_0_0_1px_#e6e8f0] backdrop-blur sm:inline-grid sm:w-80" role="tablist">
+    <div className="grid grid-cols-2 gap-1 rounded-3xl bg-surface p-1 shadow-soft backdrop-blur sm:inline-grid sm:w-80" role="tablist">
       {(['notes', 'quizzes'] as const).map((t) => (
         <Link
           key={t}
@@ -59,7 +59,7 @@ export function SubjectTabs({ subjectKey, tab, counts }: { subjectKey: string; t
           role="tab"
           aria-selected={t === tab}
           scroll={false}
-          className={cn('inline-flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-bold transition', t === tab ? 'bg-[#16825d] text-white' : 'text-muted-foreground hover:text-foreground')}
+          className={cn('inline-flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-bold transition', t === tab ? 'bg-[#0b7a55] text-white' : 'text-muted-foreground hover:text-foreground')}
         >
           {t === 'notes' ? 'Important notes' : 'Quizzes'}
           <span className={cn('rounded-full px-1.5 text-[11px]', t === tab ? 'bg-white/15' : 'bg-muted')}>{counts[t]}</span>

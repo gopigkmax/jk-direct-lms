@@ -64,7 +64,7 @@ function Question({ n, mine, compact }: { n: IntelNote; mine: boolean; compact?:
   if (!q) return null
   return (
     <div className="min-w-0">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-primary">{mine ? 'You asked' : `${n.asked_by || 'Someone'} asked`}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-primary">{mine ? 'You asked' : `${n.asked_by || 'Someone'} asked`}</p>
       <h4 className={`font-semibold leading-snug text-foreground [text-wrap:pretty] ${compact ? 'line-clamp-3 text-[13px]' : 'text-[15px]'}`}>{q}</h4>
     </div>
   )
@@ -214,7 +214,7 @@ export function NoteCard({
       {questionOf(n) ? (
         (n.title || n.body) && (
           <div className="space-y-1 border-l-2 border-primary/25 pl-2.5">
-            <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground">Answer</p>
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Answer</p>
             {n.title && <p className="text-[13px] font-semibold leading-snug text-foreground/90 [text-wrap:balance]">{n.title}</p>}
             {n.body && <NoteBody body={n.body} />}
           </div>

@@ -26,7 +26,7 @@ export interface ReviewSource {
   error: string | null
 }
 
-const field = 'h-10 w-full rounded-xl border border-border bg-white px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
+const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
 
 async function send(method: string, url: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
@@ -74,7 +74,7 @@ export function NewsReview({ drafts, sources }: { drafts: ReviewDraft[]; sources
             ['psc', 'PSC'],
             ['affairs', 'Affairs'],
           ] as const).map(([k, label]) => (
-            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('h-9 rounded-lg text-sm font-semibold transition', tab === k ? 'bg-white shadow-sm' : 'text-muted-foreground')}>
+            <button key={k} type="button" role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('h-9 rounded-lg text-sm font-semibold transition', tab === k ? 'bg-surface shadow-sm' : 'text-muted-foreground')}>
               {label} <span className="text-xs text-muted-foreground">{counts[k]}</span>
             </button>
           ))}
@@ -83,7 +83,7 @@ export function NewsReview({ drafts, sources }: { drafts: ReviewDraft[]; sources
           type="button"
           onClick={() => check(true)}
           disabled={checking}
-          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-[#14153b]/15 bg-white px-4 text-sm font-semibold disabled:opacity-60"
+          className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full border border-[#14153b]/15 bg-surface px-4 text-sm font-semibold disabled:opacity-60"
         >
           <RefreshCw className={cn('size-4', checking && 'animate-spin')} aria-hidden /> {checking ? 'Checking…' : 'Check now'}
         </button>
@@ -144,7 +144,7 @@ function DraftCard({ d }: { d: ReviewDraft }) {
 
   if (gone) return null
   return (
-    <li className={cn('overflow-hidden rounded-xl border bg-white', ml ? 'border-[#f2b705]/50' : 'border-[#2757b8]/25')}>
+    <li className={cn('overflow-hidden rounded-xl border bg-surface', ml ? 'border-[#f2b705]/50' : 'border-[#2757b8]/25')}>
       <div className={cn('flex items-center gap-2 px-3 py-2 text-[11px] font-bold tracking-wide uppercase', ml ? 'bg-[#fff6d6] text-[#7a5a00]' : 'bg-[#eaf0fb] text-[#2757b8]')}>
         <span>{ml ? 'PSC news' : 'Current affairs'}</span>
         {d.source && <span className="truncate font-semibold tracking-normal normal-case opacity-80">· {d.source}</span>}
@@ -185,7 +185,7 @@ function DraftCard({ d }: { d: ReviewDraft }) {
             <button type="button" disabled={!!busy} onClick={() => act('discard')} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full border border-border px-4 text-sm font-semibold text-muted-foreground hover:text-red-600 disabled:opacity-60 sm:flex-none">
               {busy === 'discard' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <X className="size-4" aria-hidden />} Discard
             </button>
-            <button type="button" disabled={!!busy || !v.title.trim()} onClick={() => act('approve')} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[#14153b] px-5 text-sm font-semibold text-white disabled:opacity-60 sm:flex-none">
+            <button type="button" disabled={!!busy || !v.title.trim()} onClick={() => act('approve')} className="inline-flex h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-night px-5 text-sm font-semibold text-on-night disabled:opacity-60 sm:flex-none">
               {busy === 'approve' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" aria-hidden />} Approve
             </button>
           </span>

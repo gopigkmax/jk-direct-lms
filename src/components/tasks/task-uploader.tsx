@@ -73,7 +73,7 @@ export function TaskUploader({ taskId, label = 'Upload pages', buttonClassName, 
         {iconOnly ? null : busy ? `${progress.done + 1} of ${progress.total}…` : label}
       </button>
       {error && (
-        <p role="alert" className={iconOnly ? 'absolute top-full right-0 z-10 mt-1 w-56 rounded-lg bg-white p-2 text-xs text-red-600 shadow-lg ring-1 ring-border' : 'mt-2 text-sm text-red-600'}>
+        <p role="alert" className={iconOnly ? 'absolute top-full right-0 z-10 mt-1 w-56 rounded-lg bg-surface p-2 text-xs text-red-600 shadow-lg ring-1 ring-border' : 'mt-2 text-sm text-red-600'}>
           {error}
         </p>
       )}

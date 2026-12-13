@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Trash2, X } from 'lucide-react'
 
-const field = 'w-full rounded-xl border-[1.5px] border-[#14153b]/30 bg-white px-3 py-2.5 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
+const field = 'w-full rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 py-2.5 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 
 async function call(url: string, method: string, body?: unknown): Promise<{ ok: true } | { ok: false; error: string }> {
   const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) })
@@ -98,7 +98,7 @@ export function ProgrammeSettings({
         ) : (
           <div className="mt-3 space-y-3">
             <label htmlFor="confirm-name" className="block text-sm font-semibold text-red-900">
-              Type <span className="rounded bg-white px-1.5 py-0.5 font-bold">{initial.title}</span> to confirm
+              Type <span className="rounded bg-surface px-1.5 py-0.5 font-bold">{initial.title}</span> to confirm
             </label>
             <input id="confirm-name" className={field} value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" />
             {deleteError && <p role="alert" className="text-sm text-red-700">{deleteError}</p>}

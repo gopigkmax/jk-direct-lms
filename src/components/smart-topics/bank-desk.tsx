@@ -63,17 +63,17 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
 
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl bg-[#14153b] p-5 text-white sm:p-6">
+      <section className="rounded-3xl bg-lilac p-5 text-fg sm:p-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-lg font-black tracking-tight">Question bank</h2>
-            <p className="mt-1 text-sm text-white/70">Each question is used once: in a quick check or in one exam.</p>
+            <h2 className="text-lg font-semibold tracking-tight">Question bank</h2>
+            <p className="mt-1 text-sm text-fg-2">Each question is used once: in a quick check or in one exam.</p>
           </div>
           <button
             type="button"
             onClick={split}
             disabled={splitting || overview.toSplit === 0}
-            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#f2b705] px-5 text-sm font-black text-[#14153b] transition hover:bg-[#ffc81f] disabled:opacity-50"
+            className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#f2b705] px-5 text-sm font-semibold text-[#14153b] transition hover:bg-[#ffc81f] disabled:opacity-50"
           >
             {splitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Shuffle className="size-4" aria-hidden />}
             {splitting ? 'Splitting…' : overview.toSplit > 0 ? `Split ${overview.toSplit} questions` : 'Nothing to split'}
@@ -87,16 +87,16 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
             { n: overview.used, label: 'Placed' },
             { n: overview.total - overview.used, label: 'Spare' },
           ].map((s) => (
-            <div key={s.label} className="rounded-2xl bg-white/8 px-3 py-2.5 ring-1 ring-white/10">
-              <p className="st-num text-xl leading-none font-black">{s.n}</p>
-              <p className="mt-1 text-[11px] font-bold text-white/65">{s.label}</p>
+            <div key={s.label} className="rounded-2xl bg-surface/70 px-3 py-2.5 ">
+              <p className="st-num text-xl leading-none font-semibold">{s.n}</p>
+              <p className="mt-1 text-[11px] font-bold text-fg-2">{s.label}</p>
             </div>
           ))}
         </div>
 
 
         {result && (
-          <p role="status" className="mt-4 rounded-xl bg-emerald-400/15 px-3 py-2 text-sm font-semibold text-emerald-200">
+          <p role="status" className="mt-4 rounded-xl bg-emerald-400/15 px-3 py-2 text-sm font-semibold text-fg">
             {result.assigned} questions placed: {result.days} quick {result.days === 1 ? 'check' : 'checks'} and {result.exams} {result.exams === 1 ? 'exam' : 'exams'}.
           </p>
         )}
@@ -106,8 +106,8 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
           </p>
         )}
         {shortTopics.length > 0 && (
-          <p className="mt-4 flex items-start gap-2 text-[13px] text-white/75">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-[#f2b705]" aria-hidden />
+          <p className="mt-4 flex items-start gap-2 text-[13px] text-fg-2">
+            <TriangleAlert className="mt-0.5 size-4 shrink-0 text-fg" aria-hidden />
             <span>
               Too few questions to fill every place for day {shortTopics.slice(0, 8).join(', ')}
               {shortTopics.length > 8 ? ` and ${shortTopics.length - 8} more` : ''}. Upload more for {shortTopics.length === 1 ? 'it' : 'them'}.
@@ -204,7 +204,7 @@ function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankO
   return (
     <li className="px-2 py-3">
       <div className="flex items-center gap-3">
-        <span className={cn('st-num flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-black', t.total === 0 ? 'bg-[#F0F1F7] text-[#5d6180]' : short ? 'bg-[#FFF6D6] text-[#6b4d00]' : 'bg-[#5B6BC0] text-white')}>{t.dayNumber}</span>
+        <span className={cn('st-num flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold', t.total === 0 ? 'bg-[#F0F1F7] text-[#5d6180]' : short ? 'bg-[#FFF6D6] text-[#6b4d00]' : 'bg-[#5B6BC0] text-white')}>{t.dayNumber}</span>
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{t.title ?? `Day ${t.dayNumber}`}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
@@ -228,7 +228,7 @@ function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankO
           type="button"
           disabled={busy}
           onClick={() => input.current?.click()}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#14153b] px-3.5 text-[13px] font-bold text-white transition hover:bg-[#25275e] disabled:opacity-60"
+          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-night px-3.5 text-[13px] font-bold text-on-night transition hover:opacity-90 disabled:opacity-60"
         >
           {step === 'uploading' || step === 'reading' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
           <span className="hidden sm:inline">{step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading…' : 'Upload'}</span>
@@ -254,12 +254,12 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
   const short = t.total > 0 && t.total < t.need
 
   return (
-    <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-[#E6E8F0]">
+    <section className="overflow-hidden rounded-3xl bg-surface shadow-soft">
       <header className="flex items-center gap-2.5 border-b border-[#EEF0F5] bg-[#F7F8FB] px-4 py-2.5">
-        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-[#14153b] text-[#f2b705]">
+        <span className="flex size-6 shrink-0 items-center justify-center rounded-full bg-night text-on-night">
           <Library className="size-3.5" aria-hidden />
         </span>
-        <h3 className="min-w-0 flex-1 truncate text-sm font-extrabold">Question bank</h3>
+        <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">Question bank</h3>
         <Link href={`/smart-topics/${programmeId}/configure?tab=bank`} className="text-xs font-bold text-[#5B6BC0] hover:underline">
           Split on Questions tab
         </Link>
@@ -273,7 +273,7 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
             { n: t.spare, label: 'Spare', tone: 'bg-[#F7F8FB] text-[#14153b]' },
           ].map((c) => (
             <div key={c.label} className={cn('rounded-xl px-3 py-2', c.tone)}>
-              <p className="st-num text-lg leading-none font-black">{c.n}</p>
+              <p className="st-num text-lg leading-none font-semibold">{c.n}</p>
               <p className="mt-1 text-[11px] font-bold">{c.label}</p>
             </div>
           ))}
@@ -294,7 +294,7 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
           )}
         >
           {busy && step !== 'clearing' ? <Loader2 className="size-6 animate-spin text-[#5B6BC0]" aria-hidden /> : <FileUp className="size-6 text-[#5B6BC0]" aria-hidden />}
-          <span className="text-sm font-extrabold">{step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading the questions…' : t.total ? 'Add more questions to this topic' : "Upload this topic's questions"}</span>
+          <span className="text-sm font-semibold">{step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading the questions…' : t.total ? 'Add more questions to this topic' : "Upload this topic's questions"}</span>
           <span className="text-xs text-[#5f6178]">PDF, photos, Word, Excel or CSV · several at once · drop them here</span>
         </button>
 

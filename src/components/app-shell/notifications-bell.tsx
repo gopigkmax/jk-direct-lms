@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { Bell, BookOpenText, CalendarX, CaretRight, CheckCircle, Exam, Fire, Notepad, UsersThree, X } from '@phosphor-icons/react/dist/ssr'
+import { BookOpenText, CalendarX, CaretRight, CheckCircle, Exam, Fire, Notepad, UsersThree, X } from '@phosphor-icons/react/dist/ssr'
+import { Sym } from '@/components/porcelain/ui'
 import { cn } from '@/lib/utils'
 import type { Reminder } from '@/modules/mentorship/application/reminders'
 
@@ -113,12 +114,11 @@ export function NotificationsBell() {
         onClick={toggle}
         aria-expanded={open}
         aria-label={unseen.length ? `Notifications, ${unseen.length} new` : 'Notifications'}
-        // The glass look is in globals.css (.lglass .glass-btn): the same in light and dark mode.
-        className="lglass glass-btn"
+        className="glass-btn"
       >
-        <Bell className="size-5" weight={open || unseen.length ? 'fill' : 'duotone'} />
+        <Sym name="notifications" className="text-[var(--pc-tan)]" />
         {unseen.length > 0 && !open && (
-          <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[10px] font-extrabold" style={{ background: '#f2b705', color: '#14153b' }}>
+          <span className="absolute -top-1 -right-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full px-1 text-[11px] font-semibold" style={{ background: '#f2b705', color: '#14153b' }}>
             {unseen.length > 9 ? '9+' : unseen.length}
           </span>
         )}
@@ -138,14 +138,14 @@ export function NotificationsBell() {
           role="dialog"
           aria-label="Notifications"
           className={cn(
-            'absolute inset-x-0 flex flex-col overflow-hidden rounded-b-3xl bg-white shadow-[0_24px_40px_-20px_rgba(20,21,59,0.5)] transition-[transform,opacity] duration-200 ease-out',
+            'absolute inset-x-0 flex flex-col overflow-hidden rounded-b-3xl bg-surface shadow-[0_24px_40px_-20px_rgba(20,21,59,0.5)] transition-[transform,opacity] duration-200 ease-out',
             'lg:inset-x-auto lg:right-4 lg:mt-2 lg:w-[24rem] lg:rounded-3xl lg:ring-1 lg:ring-[#E6E8F0]',
             open ? 'translate-y-0 opacity-100' : '-translate-y-3 opacity-0',
           )}
           style={{ top: 'calc(var(--view-as-h, 0px) + var(--bar-h))', maxHeight: 'calc(100dvh - var(--view-as-h, 0px) - var(--bar-h) - 6rem)' }}
         >
           <div className="flex items-center gap-2 border-b border-[#EEF0F5] py-3 pr-3 pl-5">
-            <h2 className="text-[17px] font-extrabold tracking-[-0.01em] text-[#14153b]">Notifications</h2>
+            <h2 className="text-[17px] font-semibold tracking-[-0.01em] text-[#14153b]">Notifications</h2>
             {count > 0 && <span className="st-num rounded-full bg-[#EEF0F8] px-2 py-0.5 text-[11px] font-bold text-[#3c4a9e]">{count}</span>}
             <button
               type="button"
@@ -163,7 +163,7 @@ export function NotificationsBell() {
               <span className="flex size-12 items-center justify-center rounded-full bg-[#EEF0F8] text-[#5B6BC0]">
                 <CheckCircle className="size-6" weight="duotone" />
               </span>
-              <p className="mt-3 text-[15px] font-extrabold text-[#14153b]">You&rsquo;re all caught up</p>
+              <p className="mt-3 text-[15px] font-semibold text-[#14153b]">You&rsquo;re all caught up</p>
               <p className="mt-1 text-[13px] text-[#8a8a9c]">Reminders show here when something needs doing.</p>
             </div>
           ) : (
@@ -183,7 +183,7 @@ export function NotificationsBell() {
                         <Icon className="size-[22px]" weight="duotone" />
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className={cn('flex items-center gap-1.5 text-[10.5px] font-extrabold tracking-[0.1em] uppercase', KICKER_TONE[r.tone])}>
+                        <span className={cn('flex items-center gap-1.5 text-[11px] font-semibold', KICKER_TONE[r.tone])}>
                           {KICKER[r.kind]}
                           {isNew && <span className="size-1.5 rounded-full bg-[#f2b705]" aria-label="new" />}
                         </span>

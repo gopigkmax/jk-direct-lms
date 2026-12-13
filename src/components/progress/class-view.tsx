@@ -40,7 +40,7 @@ export function ClassView({ data, today }: { data: ClassProgress; today: string 
   }))
 
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       {programmes.length > 1 && (
         <div className="flex flex-wrap gap-2">
           {programmes.map((p) => (
@@ -48,7 +48,7 @@ export function ClassView({ data, today }: { data: ClassProgress; today: string 
               key={p.id}
               href={`/progress?p=${encodeURIComponent(p.id)}`}
               aria-current={p.id === programme?.id ? 'page' : undefined}
-              className={cn('inline-flex h-9 items-center rounded-full px-4 text-[13px] font-bold transition', p.id === programme?.id ? 'bg-[#14153b] text-white' : 'bg-white text-[#5f6178] shadow-[0_0_0_1px_#e6e8f0] hover:text-[#14153b]')}
+              className={cn('inline-flex h-9 items-center rounded-full px-4 text-[13px] font-bold transition', p.id === programme?.id ? 'bg-night text-on-night' : 'bg-surface text-[#5a6b65] shadow-soft hover:text-[#13231e]')}
             >
               {p.title}
             </Link>
@@ -58,37 +58,38 @@ export function ClassView({ data, today }: { data: ClassProgress; today: string 
 
       {/* The class at a glance */}
       <Panel i={0}>
-        <div className="flex flex-col gap-6 lg:flex-row lg:items-center">
-          <div className="flex items-center gap-5 lg:w-[22rem] lg:shrink-0">
-            <ScoreRing value={cls.avgScore} colour="#5B6BC0" />
+        <div className="flex flex-col gap-6 max-sm:gap-3 lg:flex-row lg:items-center">
+          <div className="flex items-center gap-5 max-sm:gap-3 lg:w-[22rem] lg:shrink-0">
+            <ScoreRing value={cls.avgScore} colour="#0e9f6e" />
             <div className="min-w-0">
-              <p className="text-[11px] font-bold tracking-[0.14em] text-[#3c4a9e] uppercase">Class average</p>
+              <p className="text-[11px] font-bold text-[#0b7a55]">Class average</p>
               {avgBand ? (
-                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-extrabold" style={{ background: `${avgBand.colour}1a`, color: avgBand.colour }}>
+                <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold" style={{ background: `${avgBand.colour}1a`, color: avgBand.colour }}>
                   <span className="size-2 rounded-full" style={{ background: avgBand.colour }} aria-hidden />
                   {avgBand.label}
                 </span>
               ) : (
-                <p className="mt-1 text-[15px] font-extrabold">No readings yet</p>
+                <p className="mt-1 text-[15px] font-semibold">No readings yet</p>
               )}
-              <p className="mt-2 text-[13px] leading-snug text-[#5f6178]">
+              <p className="mt-2 text-[13px] leading-snug text-[#5a6b65]">
                 {students.length} {students.length === 1 ? 'student' : 'students'}
                 {programme ? ` · ${cls.started} started ${programme.title}` : ''}
               </p>
             </div>
           </div>
-          <div className="grid flex-1 grid-cols-2 gap-2.5 sm:grid-cols-4">
-            <StatTile icon={CalendarCheck} label="Done today" value={`${cls.doneToday}/${cls.started}`} pct={cls.started ? (cls.doneToday / cls.started) * 100 : null} tint="bg-[#EEF0F8] text-[#3c4a9e]" />
-            <StatTile icon={Target} label="Attendance" value={cls.avgAttendance != null ? `${cls.avgAttendance}%` : '–'} pct={cls.avgAttendance} tint="bg-[#14153b] text-[#f2b705]" />
-            <StatTile icon={UsersThree} label="Regulars" value={cls.regular} pct={cls.started ? (cls.regular / cls.started) * 100 : null} tint="bg-[#E2F4EC] text-[#16825d]" />
-            <StatTile icon={Warning} label="Attention" value={cls.needsAttention} tint="bg-[#FDECEE] text-[#b3263a]" />
+          <div className="grid flex-1 grid-cols-2 gap-2.5 max-sm:gap-2 sm:grid-cols-4">
+            <StatTile icon={CalendarCheck} label="Done today" value={`${cls.doneToday}/${cls.started}`} pct={cls.started ? (cls.doneToday / cls.started) * 100 : null} tint="bg-[#eaf4f0] text-[#0b7a55]" />
+            <StatTile icon={Target} label="Attendance" value={cls.avgAttendance != null ? `${cls.avgAttendance}%` : '–'} pct={cls.avgAttendance} tint="bg-night text-on-night" />
+            <StatTile icon={UsersThree} label="Regulars" value={cls.regular} pct={cls.started ? (cls.regular / cls.started) * 100 : null} tint="bg-[#dcf2e7] text-[#0b7a55]" />
+            <StatTile icon={Warning} label="Attention" value={cls.needsAttention} tint="bg-[#fde8ee] text-[#c72f5a]" />
           </div>
         </div>
       </Panel>
 
-      <div className="grid gap-5 lg:grid-cols-3">
+      <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+      <div className="min-w-0 space-y-4 xl:col-start-2 xl:row-start-1">
         {/* Who finished their day, each of the last 14 days */}
-        <Panel i={1} className="lg:col-span-2">
+        <Panel i={1}>
           <PanelHead title="Class activity" sub="Students who finished their day, last 14 days" />
           {cls.started === 0 ? (
             <ChartPlaceholder icon={CalendarCheck} title="Nothing to show yet" sub="Activity appears once students reach day 1." />
@@ -111,9 +112,9 @@ export function ClassView({ data, today }: { data: ClassProgress; today: string 
                   <span key={b} style={{ flex: cls.bands[b], background: BAND_LOOK[b].colour }} />
                 ))}
               </div>
-              <ul className="mt-3 space-y-1.5">
+              <ul className="mt-3 grid grid-cols-2 gap-1.5">
                 {BANDS.map((b) => (
-                  <li key={b} className="flex items-center justify-between rounded-xl bg-[#F7F8FC] px-3 py-2">
+                  <li key={b} className="flex items-center justify-between rounded-xl bg-[#f4f8f6] px-3 py-2">
                     <span className="flex items-center gap-2 text-[13px] font-bold">
                       <span className="size-2.5 rounded-full" style={{ background: BAND_LOOK[b].colour }} aria-hidden />
                       {BAND_LOOK[b].label}
@@ -123,12 +124,12 @@ export function ClassView({ data, today }: { data: ClassProgress; today: string 
                 ))}
               </ul>
               {cls.top.length > 0 && (
-                <div className="mt-4">
-                  <p className="text-[11px] font-bold tracking-[0.1em] text-[#8a8a9c] uppercase">Top of the class</p>
+                <div className="mt-4 max-sm:hidden">
+                  <p className="text-[11px] font-bold text-[#83938d]">Top of the class</p>
                   <ol className="mt-1.5 space-y-1">
                     {cls.top.slice(0, 3).map((t, i) => (
                       <li key={t.name + i} className="flex items-center gap-2.5 text-[13.5px]">
-                        <span className={cn('flex size-6 items-center justify-center rounded-full text-[11px] font-extrabold', i === 0 ? 'bg-[#f2b705] text-[#14153b]' : 'bg-[#EEF0F8] text-[#3c4a9e]')}>{i + 1}</span>
+                        <span className={cn('flex size-6 items-center justify-center rounded-full text-[11px] font-semibold', i === 0 ? 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]' : 'bg-[#eaf4f0] text-[#0b7a55]')}>{i + 1}</span>
                         <span className="min-w-0 flex-1 truncate font-bold">{t.name}</span>
                         <b className="tabular-nums">{Math.round(t.score)}</b>
                       </li>
@@ -141,30 +142,33 @@ export function ClassView({ data, today }: { data: ClassProgress; today: string 
         </Panel>
       </div>
 
-      <ClassStudentList rows={rows} query={query} />
+        <div className="min-w-0 max-sm:order-first xl:col-start-1 xl:row-start-1">
+          <ClassStudentList rows={rows} query={query} />
+        </div>
+      </div>
     </div>
   )
 }
 
 /** Students who finished their day, per day; today is the dark bar on the right. */
 function ActivityBars({ counts, peak, today, started }: { counts: number[]; peak: number; today: string; started: number }) {
-  const H = 160
+  const H = 96
   return (
     <div role="img" aria-label={`Students who finished their day, last ${counts.length} days: ${counts.join(', ')} of ${started}.`}>
       <div className="relative" style={{ height: H }}>
-        <span className="absolute inset-x-0 border-t border-dashed border-[#E6E9F1]" style={{ top: 0 }} aria-hidden>
-          <span className="absolute -top-2.5 right-0 bg-white pl-1.5 text-[10.5px] font-semibold text-[#a0a2b4] tabular-nums">{peak}</span>
+        <span className="absolute inset-x-0 border-t border-dashed border-[#e2ebe7]" style={{ top: 0 }} aria-hidden>
+          <span className="absolute -top-2.5 right-0 bg-surface pl-1.5 text-[11px] font-semibold text-[#94a39d] tabular-nums">{peak}</span>
         </span>
-        <span className="absolute inset-x-0 bottom-0 border-t border-[#D9DCE6]" aria-hidden />
+        <span className="absolute inset-x-0 bottom-0 border-t border-[#d5e0db]" aria-hidden />
         <div className="absolute inset-0 flex items-end gap-1 pr-7 sm:gap-2">
           {counts.map((c, i) => {
             const last = i === counts.length - 1
             const h = Math.max(c ? 4 : 2, (c / peak) * H)
             return (
               <div key={i} className="group relative flex h-full flex-1 items-end justify-center">
-                <span className="pg-bar block w-full max-w-9 rounded-t-[5px]" style={{ height: h, background: last ? '#5B6BC0' : c ? 'var(--jk-bar)' : 'var(--jk-track)', '--i': i } as React.CSSProperties} />
+                <span className="pg-bar block w-full max-w-9 rounded-t-[5px]" style={{ height: h, background: last ? '#0e9f6e' : c ? 'var(--jk-bar)' : 'var(--jk-track)', '--i': i } as React.CSSProperties} />
                 <span
-                  className={cn('pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-md bg-[#14153b] px-1.5 py-0.5 text-[11px] font-extrabold whitespace-nowrap text-white tabular-nums transition-opacity', last ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')}
+                  className={cn('pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-md bg-night px-1.5 py-0.5 text-[11px] font-semibold whitespace-nowrap text-on-night tabular-nums transition-opacity', last ? 'opacity-100' : 'opacity-0 group-hover:opacity-100')}
                   style={{ bottom: h + 6 }}
                 >
                   {c}
@@ -178,7 +182,7 @@ function ActivityBars({ counts, peak, today, started }: { counts: number[]; peak
         {counts.map((_, i) => {
           const last = i === counts.length - 1
           return (
-            <span key={i} className={cn('flex-1 truncate text-center text-[10.5px] font-semibold', last ? 'text-[#14153b]' : 'text-[#a0a2b4]', !last && i % 2 === 1 && 'max-sm:invisible')}>
+            <span key={i} className={cn('flex-1 whitespace-nowrap text-center text-[11px] font-semibold', last ? 'text-[#13231e] max-sm:flex max-sm:min-w-0 max-sm:justify-end' : 'text-[#94a39d]', !last && i % 2 === 1 && 'max-sm:invisible')}>
               {last ? 'Today' : weekdayBefore(today, counts.length - 1 - i)}
             </span>
           )

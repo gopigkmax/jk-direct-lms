@@ -66,7 +66,7 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
 
   const initial = (name || email || '?').trim()[0]?.toUpperCase() ?? '?'
   const avatar = (size: string) => (
-    <span className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-[#14153b] font-extrabold text-[#f2b705]', size)}>
+    <span className={cn('flex shrink-0 items-center justify-center overflow-hidden rounded-full bg-night font-semibold text-on-night', size)}>
       {photo ? (
         // eslint-disable-next-line @next/next/no-img-element -- a small avatar from Clerk's CDN
         <img src={photo} alt="" className="size-full object-cover" />
@@ -86,7 +86,7 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
         aria-label="Your account"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex size-11 items-center justify-center rounded-full shadow-[0_8px_18px_-6px_rgba(0,0,0,0.7)] transition active:scale-95"
+        className="flex size-11 items-center justify-center rounded-full shadow-soft transition active:scale-95"
       >
         {avatar('size-11 text-base')}
       </button>
@@ -97,17 +97,17 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
           role="dialog"
           aria-label="Your account"
           className={cn(
-            'absolute right-3 w-[min(20rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-3xl bg-white shadow-[0_24px_60px_-20px_rgba(20,21,59,0.55)] ring-1 ring-[#E6E8F0] transition-[transform,opacity] duration-200',
+            'absolute right-3 w-[min(20rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-3xl bg-surface shadow-[0_24px_60px_-20px_rgba(20,21,59,0.55)] shadow-soft transition-[transform,opacity] duration-200',
             open ? 'scale-100 opacity-100' : 'scale-95 opacity-0',
           )}
           style={{ top: 'calc(var(--view-as-h, 0px) + var(--bar-h) + 0.25rem)' }}
         >
-          {/* Who you are, on the app's navy */}
-          <div className="flex items-center gap-3 bg-[#14153b] bg-[radial-gradient(90%_120%_at_100%_0%,rgba(242,183,5,0.16),transparent_60%)] px-4 py-4 text-white">
+          {/* Who you are */}
+          <div className="flex items-center gap-3 bg-lilac px-4 py-4 text-fg">
             <span className="rounded-full bg-linear-to-br from-[#ffd75a] via-[#f2b705] to-[#b8860b] p-[2px]">{avatar('size-12 text-lg')}</span>
             <span className="min-w-0">
-              <span className="block truncate text-base font-extrabold">{name || 'You'}</span>
-              <span className="block truncate text-xs text-white/60">{email}</span>
+              <span className="block truncate text-base font-semibold">{name || 'You'}</span>
+              <span className="block truncate text-xs text-sub">{email}</span>
             </span>
           </div>
 
@@ -137,7 +137,7 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
                 clerkInBrowser()?.openUserProfile()
               }}
             >
-              <span className={cn(tile, 'bg-[#F3EEE0] text-[#7a5a00]')}>
+              <span className={cn(tile, 'bg-[#f4f4f8] text-[#7a5a00]')}>
                 <UserCircle weight="duotone" className="size-[18px]" />
               </span>
               My account

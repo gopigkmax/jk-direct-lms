@@ -25,8 +25,6 @@ const TABS = [
 ] as const
 type Tab = (typeof TABS)[number]['key']
 
-const INK_BG =
-  'bg-[#14153b] bg-[radial-gradient(110%_90%_at_0%_0%,rgba(242,183,5,0.14),transparent_55%),radial-gradient(80%_120%_at_100%_100%,rgba(39,87,184,0.45),transparent_60%)]'
 
 /**
  * Configure a programme: a navy header with five tabs (Questions is the per-topic question bank and its split). Notes is a day-by-day desk: pick any of the 90 days
@@ -65,7 +63,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
 
     content = (
       <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-[minmax(0,19rem)_minmax(0,1fr)]">
-        <aside className="min-w-0 rounded-2xl bg-white p-4 ring-1 ring-[#E6E8F0] lg:sticky lg:top-[calc(var(--view-as-h,0px)+var(--bar-h)+1rem)]">
+        <aside className="min-w-0 rounded-3xl bg-surface p-4 shadow-soft lg:sticky lg:top-[calc(var(--view-as-h,0px)+var(--bar-h)+1rem)]">
           <div className="mb-3 grid grid-cols-4 gap-1.5 text-center">
             {[
               { n: counts.ready, label: 'Saved', tone: 'bg-[#5B6BC0] text-white' },
@@ -74,7 +72,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
               { n: counts.empty, label: 'Empty', tone: 'bg-[#F7F8FB] text-[#5f6178]' },
             ].map((c) => (
               <div key={c.label} className={cn('rounded-xl px-1 py-2', c.tone)}>
-                <p className="st-num text-lg leading-none font-black">{c.n}</p>
+                <p className="st-num text-lg leading-none font-semibold">{c.n}</p>
                 <p className="mt-1 text-[11px] font-bold">{c.label}</p>
               </div>
             ))}
@@ -137,19 +135,19 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
 
   return (
     <div className={cn('mx-auto space-y-5', tab === 'notes' ? 'max-w-6xl' : 'max-w-3xl')}>
-      <header className={cn('relative overflow-hidden rounded-3xl text-white shadow-[0_18px_40px_-24px_rgba(20,21,59,0.8)]', INK_BG)}>
+      <header className={cn('relative overflow-hidden rounded-[1.9rem] bg-lilac text-fg')}>
         <div className="px-5 pt-5 sm:px-7 sm:pt-6">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link href="/settings" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-white/10 px-3 text-[13px] font-semibold text-white/85 ring-1 ring-white/15 hover:bg-white/15 hover:text-white">
+            <Link href="/settings" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface/70 px-3 text-[13px] font-semibold text-fg-2  hover:opacity-80 hover:text-fg">
               <ArrowLeft className="size-3.5" aria-hidden /> Settings
             </Link>
             <div className="flex items-center gap-2.5">
-              <span className={cn('rounded-full px-3 py-1 text-xs font-bold', programme.published ? 'bg-[#f2b705] text-[#14153b]' : 'bg-white/10 text-white/80')}>{programme.published ? 'Live' : 'Draft'}</span>
+              <span className={cn('rounded-full px-3 py-1 text-xs font-bold', programme.published ? 'bg-[#f2b705] text-[#14153b]' : 'bg-surface/70 text-fg-2')}>{programme.published ? 'Live' : 'Draft'}</span>
               <PublishToggle programmeId={id} published={programme.published} />
             </div>
           </div>
-          <p className="mt-4 text-[11px] font-bold tracking-[0.18em] text-[#f2b705] uppercase">Configure · Smart Topics</p>
-          <h1 className="mt-0.5 text-[26px] leading-tight font-black tracking-[-0.03em] [overflow-wrap:anywhere] sm:text-[32px]">{programme.title}</h1>
+          <p className="mt-4 text-[11px] font-bold text-fg">Configure · Smart Topics</p>
+          <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] sm:text-[32px]">{programme.title}</h1>
         </div>
         {/* Five tabs: five equal cells on phones (icon over label) so none hides off the edge. */}
         <nav className="mt-4 grid grid-cols-5 gap-1 px-3 pb-3 sm:flex sm:px-5" aria-label="Configure sections">
@@ -160,7 +158,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
               aria-current={t.key === tab ? 'page' : undefined}
               className={cn(
                 'flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[12px] font-bold transition-colors sm:h-9 sm:shrink-0 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:text-sm',
-                t.key === tab ? 'bg-[#f2b705] text-[#14153b]' : 'text-white/75 hover:bg-white/10 hover:text-white',
+                t.key === tab ? 'bg-night text-on-night' : 'text-fg-2 hover:text-fg',
               )}
             >
               <t.icon className="size-4" aria-hidden /> {t.label}

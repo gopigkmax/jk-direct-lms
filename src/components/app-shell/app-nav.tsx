@@ -1,10 +1,10 @@
 'use client'
 
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { GearSix, Receipt } from '@phosphor-icons/react/dist/ssr'
-import { duo, type AppIcon } from '@/components/icons'
+import { Sym } from '@/components/porcelain/ui'
+import type { AppIcon } from '@/components/icons'
 import { cn } from '@/lib/utils'
 import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
 import { useUnreadNotes } from '@/modules/intel/client/use-notes'
@@ -15,13 +15,9 @@ import { toggleMithra } from '@/components/companion/companion'
 import { MODULES, activeModuleHref, splitForDock } from './modules'
 
 /**
- * The app's menu in liquid glass on a night sky (deep navy with a gold and a blue light). Every
- * screen size gets the glass top bar (TopBar); from `lg` it carries the modules as tabs, below `lg`
- * they are on the floating dock at the bottom (Dock), whose middle is the logo.
- *
- * Its look lives in globals.css (.nav-night, .lglass, .nav-tab, .glass-btn, .dock-item), not in
- * Tailwind colour classes: the menu is the same in light and dark mode, and the generated dark theme
- * re-colours every Tailwind colour class. The bar's height is `--bar-h`.
+ * The app's menu. Every screen size gets the top bar (TopBar); from `lg` it carries the modules as
+ * tabs, below `lg` they are on the floating dock at the bottom (Dock), whose middle is the logo.
+ * Its look lives in globals.css (.nav-bar, .nav-tab, .glass-btn, .dock-item). The bar's height is `--bar-h`.
  */
 
 export interface NavProps {
@@ -41,8 +37,13 @@ interface MenuItem {
   badge?: number
 }
 
-const OrdersIcon = duo(Receipt)
-const SettingsIcon = duo(GearSix)
+/** The menu's own glyph for each place (Material Symbols Rounded). */
+const GLYPH: Record<string, string> = { '/dashboard': 'grid_view', '/smart-topics': 'menu_book', '/tasks': 'task_alt', '/subjects': 'school', '/purchases': 'shopping_bag', '/progress': 'monitoring', '/settings': 'settings' }
+const glyph = (name: string): AppIcon =>
+  function Glyph({ className }) {
+    return <Sym name={name} className={className} />
+  }
+const ICONS: Record<string, AppIcon> = Object.fromEntries(Object.entries(GLYPH).map(([href, name]) => [href, glyph(name)]))
 function IntelIcon({ className }: { className?: string }) {
   return (
     <span className={cn('flex items-center justify-center', className)}>
@@ -63,7 +64,7 @@ function useMenu({ allowed, isSuperAdmin, canSeeIntelligence }: NavProps): MenuI
     // orders received, at /purchases/admin.
     const orders = m.href === '/purchases' && isSuperAdmin
     const label = orders ? 'Orders' : m.label
-    return { href: orders ? '/purchases/admin' : m.href, label, short: SHORT[m.href] ?? label, icon: orders ? OrdersIcon : m.icon, active: here === m.href }
+    return { href: orders ? '/purchases/admin' : m.href, label, short: SHORT[m.href] ?? label, icon: orders ? ICONS['/purchases'] : (ICONS[m.href] ?? m.icon), active: here === m.href }
   })
   if (canSeeIntelligence) {
     const on = pathname === '/intelligence' || pathname.startsWith('/intelligence/')
@@ -86,74 +87,22 @@ function Brand() {
   return (
     <Link href="/dashboard" className="flex min-w-0 shrink-0 items-center gap-3" aria-label="JK Direct home">
       {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img src="/brand/logo.png" alt="" width={48} height={48} className="size-10 rounded-full shadow-[0_8px_18px_-6px_rgba(0,0,0,0.7)] lg:size-12" />
-      <span className="text-[17px] font-extrabold tracking-tight lg:text-[19px]" style={{ color: '#fff' }}>
+      <img src="/brand/logo.png" alt="" width={48} height={48} className="size-10 lg:size-12" />
+      <span className="text-[17px] font-extrabold tracking-tight lg:text-[19px]" style={{ color: 'var(--jk-ink)' }}>
         JK DI<span style={{ color: '#f2b705' }}>RE</span>CT
       </span>
     </Link>
   )
 }
 
-/**
- * The tabs (lg+) with the liquid lens: one drop of blue glass that rests on the open tab and flows
- * to whichever tab the cursor (or keyboard focus) is on, then back when it leaves. The lens is placed
- * by its left and right edges; the edge on the side it is heading moves faster, so it stretches as it
- * travels and catches up with a little overshoot (.nav-lens in globals.css).
- */
-function LiquidTabs({ tabs }: { tabs: MenuItem[] }) {
-  const navRef = useRef<HTMLElement>(null)
-  const [target, setTarget] = useState<string | null>(null)
-  const [box, setBox] = useState<{ l: number; r: number; tl: string; tr: string } | null>(null)
-  const activeHref = tabs.find((t) => t.active)?.href ?? null
-  const at = target ?? activeHref
-
-  const place = useCallback(() => {
-    const nav = navRef.current
-    const el = at ? nav?.querySelector<HTMLElement>(`[data-href="${CSS.escape(at)}"]`) : null
-    if (!nav || !el) return setBox(null)
-    const l = el.offsetLeft
-    const r = nav.clientWidth - (el.offsetLeft + el.offsetWidth)
-    setBox((prev) => {
-      // First showing: appear in place, no flow from the corner.
-      if (!prev) return { l, r, tl: '0s', tr: '0s' }
-      if (prev.l === l && prev.r === r) return prev
-      // Heading right: the right edge leads. Heading left: the left edge leads.
-      const right = l > prev.l
-      return { l, r, tl: right ? '0.52s' : '0.3s', tr: right ? '0.3s' : '0.52s' }
-    })
-  }, [at])
-
-  useLayoutEffect(() => {
-    place()
-  }, [place])
-  useEffect(() => {
-    // Fonts loading or the window resizing move the tabs: follow them.
-    window.addEventListener('resize', place)
-    void document.fonts?.ready.then(place)
-    return () => window.removeEventListener('resize', place)
-  }, [place])
-
+/** The tabs (lg+): a white pill; the open one is dark. */
+function Tabs({ tabs }: { tabs: MenuItem[] }) {
   return (
-    <nav ref={navRef} aria-label="Main" onPointerLeave={() => setTarget(null)} onBlur={() => setTarget(null)} className="relative hidden items-center gap-1 p-1 lg:flex xl:gap-1.5">
-      <span
-        aria-hidden
-        className="nav-lens"
-        data-on={box ? '' : undefined}
-        style={box ? ({ '--l': `${box.l}px`, '--r': `${box.r}px`, '--tl': box.tl, '--tr': box.tr } as React.CSSProperties) : undefined}
-      />
+    <nav aria-label="Main" className="nav-tabs hidden items-center gap-1 p-1.5 lg:flex">
       {tabs.map((t) => {
         const Icon = t.icon
         return (
-          <Link
-            key={t.href}
-            href={t.href}
-            data-href={t.href}
-            data-lens={at === t.href ? '' : undefined}
-            aria-current={t.active ? 'page' : undefined}
-            onPointerEnter={() => setTarget(t.href)}
-            onFocus={() => setTarget(t.href)}
-            className="nav-tab"
-          >
+          <Link key={t.href} href={t.href} aria-current={t.active ? 'page' : undefined} className="nav-tab">
             <Icon className="nav-ico" />
             {t.label}
             {!!t.badge && <Badge n={t.badge} />}
@@ -164,42 +113,29 @@ function LiquidTabs({ tabs }: { tabs: MenuItem[] }) {
   )
 }
 
-/** The glass top bar, on every page and every screen size. */
+/** The top bar, on every page and every screen size. */
 export function TopBar({ name, email, canOpenSettings, canUseCompanion, ...nav }: NavProps & { name: string; email: string; canOpenSettings: boolean; canUseCompanion: boolean }) {
   // Settings has its own button beside the bell, so it isn't a tab.
   const tabs = useMenu(nav).filter((i) => i.href !== '/settings')
   const settingsActive = activeModuleHref(usePathname()) === '/settings'
   return (
-    <header className="nav-night font-nav sticky top-[var(--view-as-h,0px)] z-30 h-[var(--bar-h)] px-2 py-2 sm:px-3 lg:px-4 lg:py-3">
-      <div
-        // The glass's light follows the cursor (--mx/--my, eased in globals.css) and drifts back when it leaves.
-        onPointerMove={(e) => {
-          const r = e.currentTarget.getBoundingClientRect()
-          e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`)
-          e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`)
-        }}
-        onPointerLeave={(e) => {
-          e.currentTarget.style.removeProperty('--mx')
-          e.currentTarget.style.removeProperty('--my')
-        }}
-        className="lglass flex h-full items-center gap-3 rounded-[22px] px-3 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-6 lg:rounded-[26px] lg:px-4">
-        <Brand />
-        <LiquidTabs tabs={tabs} />
-        <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0 lg:justify-self-end lg:gap-2.5">
-          {canOpenSettings && (
-            <Link href="/settings" aria-label="Settings" aria-current={settingsActive ? 'page' : undefined} className="lglass glass-btn hidden lg:flex">
-              <SettingsIcon className="size-5" />
-            </Link>
-          )}
-          {/* Phones open Mithra here; computers have its round button in the corner. */}
-          {canUseCompanion && (
-            <button type="button" onClick={toggleMithra} aria-label="Chat with Mithra" className="lglass glass-btn overflow-hidden lg:hidden">
-              <MithraAvatar size={40} />
-            </button>
-          )}
-          <NotificationsBell />
-          <AccountPanel name={name} email={email} canOpenSettings={canOpenSettings} />
-        </div>
+    <header className="nav-bar sticky top-[var(--view-as-h,0px)] z-30 flex h-[var(--bar-h)] items-center gap-3 px-4 lg:grid lg:grid-cols-[1fr_auto_1fr] lg:gap-6 lg:px-8 2xl:px-12">
+      <Brand />
+      <Tabs tabs={tabs} />
+      <div className="ml-auto flex shrink-0 items-center gap-2 lg:ml-0 lg:justify-self-end lg:gap-2.5">
+        {canOpenSettings && (
+          <Link href="/settings" aria-label="Settings" aria-current={settingsActive ? 'page' : undefined} className="glass-btn hidden lg:flex">
+            <Sym name="settings" />
+          </Link>
+        )}
+        {/* Phones open Mithra here; computers have its round button in the corner. */}
+        {canUseCompanion && (
+          <button type="button" onClick={toggleMithra} aria-label="Chat with Mithra" className="glass-btn overflow-hidden lg:hidden">
+            <MithraAvatar size={40} />
+          </button>
+        )}
+        <NotificationsBell />
+        <AccountPanel name={name} email={email} canOpenSettings={canOpenSettings} />
       </div>
     </header>
   )
@@ -251,10 +187,10 @@ export function Dock(nav: NavProps) {
     <img src="/brand/logo.png" alt="" width={64} height={64} className="size-full rounded-full" />
   )
   const logoClass = 'absolute -top-6 left-1/2 size-16 -translate-x-1/2 rounded-full transition-[transform,box-shadow] duration-200 active:scale-95'
-  const logoGlow = { boxShadow: open || fanActive ? '0 0 0 3px #f2b705, 0 0 30px rgba(242,183,5,0.6)' : '0 0 28px rgba(242,183,5,0.45), 0 12px 24px -8px rgba(0,0,0,0.7)' }
+  const logoGlow = { boxShadow: open || fanActive ? '0 0 0 3px #f2b705' : '0 10px 22px -10px rgba(31,34,48,0.55)' }
 
   return (
-    <div className="font-nav lg:hidden print:hidden">
+    <div className="lg:hidden print:hidden">
       <button
         type="button"
         tabIndex={-1}
@@ -281,7 +217,7 @@ export function Dock(nav: NavProps) {
                 href={item.href}
                 tabIndex={open ? 0 : -1}
                 aria-current={item.active ? 'page' : undefined}
-                className="lglass lglass-night dock-item flex h-12 w-auto flex-row gap-2 rounded-full py-0 pr-4 pl-1.5 text-[14px]"
+                className="dock-surface dock-item flex h-12 w-auto flex-row gap-2 rounded-full py-0 pr-4 pl-1.5 text-[14px]"
               >
                 <span className="dock-pill w-9">
                   <Icon className="size-[18px]" />
@@ -295,7 +231,7 @@ export function Dock(nav: NavProps) {
       )}
 
       <nav aria-label="Main" className="fixed inset-x-3 z-40 mx-auto max-w-md" style={{ bottom: 'calc(0.75rem + env(safe-area-inset-bottom))' }}>
-        <div className="lglass lglass-night flex h-[72px] items-center justify-around rounded-[28px] px-1">
+        <div className="dock-surface flex h-[72px] items-center justify-around rounded-[28px] px-1">
           {left.map(dockItem)}
           <span className="w-16 shrink-0" aria-hidden />
           {right.map(dockItem)}

@@ -66,12 +66,12 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
 
   if (!started) {
     return (
-      <section className="flex flex-col gap-3 rounded-2xl bg-white p-5 ring-1 ring-[#E6E8F0] sm:flex-row sm:items-center">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-[#14153b] text-[#f2b705]">
+      <section className="flex flex-col gap-3 rounded-3xl bg-surface p-5 shadow-soft sm:flex-row sm:items-center">
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-night text-on-night">
           <RotateCcw className="size-5" aria-hidden />
         </span>
         <div className="min-w-0 flex-1">
-          <h2 className="text-lg font-extrabold">Quick revision</h2>
+          <h2 className="text-lg font-semibold">Quick revision</h2>
           <p className="text-sm text-[#5f6178]">
             {questions.length} {questions.length === 1 ? 'question' : 'questions'} you missed earlier.
           </p>
@@ -86,8 +86,8 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
   if (done) {
     const got = questions.filter((x) => checked[x.id]).length
     return (
-      <section className="rounded-2xl bg-white p-6 text-center ring-1 ring-[#E6E8F0]">
-        <h2 className="text-xl font-extrabold">Revision done</h2>
+      <section className="rounded-3xl bg-surface p-6 text-center shadow-soft">
+        <h2 className="text-xl font-semibold">Revision done</h2>
         <p className="mt-1 text-sm text-[#5f6178]">
           You got <b className="st-num text-[#14153b]">{got}</b> of <b className="st-num text-[#14153b]">{questions.length}</b> right.{' '}
           {got === questions.length ? 'They won’t come back.' : 'The ones you got right won’t come back; the rest will.'}
@@ -102,8 +102,8 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
 
   const { before, after } = splitAtBlank(q.text)
   return (
-    <section className="rounded-2xl bg-white p-5 ring-1 ring-[#E6E8F0]">
-      <p className="text-[11px] font-black tracking-[0.14em] text-[#5B6BC0] uppercase">
+    <section className="rounded-3xl bg-surface p-5 shadow-soft">
+      <p className="text-[11px] font-semibold text-[#5B6BC0]">
         From day {q.dayNumber} · {i + 1} of {questions.length}
       </p>
       {q.kind === 'blank' ? (
@@ -130,7 +130,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
                 autoComplete="off"
                 maxLength={120}
                 placeholder="type here"
-                className="mx-1 inline-block h-9 w-40 max-w-full rounded-lg border-b-[3px] border-[#5B6BC0] bg-[#EEF0F8] px-2 align-middle text-base font-extrabold focus:border-[#f2b705] focus:bg-[#FFF6DC] focus:outline-none"
+                className="mx-1 inline-block h-9 w-40 max-w-full rounded-lg border-b-[3px] border-[#5B6BC0] bg-[#EEF0F8] px-2 align-middle text-base font-semibold focus:border-[#f2b705] focus:bg-[#FFF6DC] focus:outline-none"
               />
             )}
             {after}
@@ -166,7 +166,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
                   onClick={() => answer(oi)}
                   className={cn(
                     'flex min-h-11 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm',
-                    !shown && 'border-[#E6E8F0] bg-white hover:border-[#14153b]',
+                    !shown && 'border-[#E6E8F0] bg-surface hover:border-[#14153b]',
                     isRight && 'border-emerald-600 bg-emerald-50 text-emerald-950',
                     isWrong && 'border-red-500 bg-red-50 text-red-950',
                     shown && !isRight && !isWrong && 'border-transparent bg-[#F7F8FB]',

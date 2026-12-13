@@ -34,11 +34,11 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 type Mark = 'current' | 'answered' | 'review' | 'skipped' | 'fresh'
 
 const MARK_STYLE: Record<Mark, string> = {
-  current: 'border-[#f2b705] bg-[#14153b] text-white',
+  current: 'border-night bg-night text-on-night',
   answered: 'border-[#5B6BC0] bg-[#5B6BC0] text-white',
-  review: 'border-[#f2b705] bg-[#FFF6D6] text-[#6b4d00]',
-  skipped: 'border-[#E88A9A] bg-[#FCEBEE] text-[#9e2f45]',
-  fresh: 'border-[#F0F1F7] bg-[#F0F1F7] text-[#5d6180]',
+  review: 'border-butter bg-butter text-fg',
+  skipped: 'border-blush bg-blush text-fg',
+  fresh: 'border-canvas bg-canvas text-fg-2',
 }
 
 const LEGEND: { mark: Exclude<Mark, 'current'>; label: string }[] = [
@@ -278,9 +278,9 @@ export function ExamPlayer({
   const clockPill = (size: 'sm' | 'lg') => (
     <span
       className={cn(
-        'inline-flex shrink-0 items-center gap-1.5 rounded-xl font-extrabold tabular-nums',
+        'inline-flex shrink-0 items-center gap-1.5 rounded-full font-semibold tabular-nums',
         size === 'sm' ? 'h-10 px-3 text-[15px]' : 'h-11 px-3.5 text-base',
-        low ? 'bg-[#E2526C] text-white' : 'bg-[#f2b705] text-[#14153b]',
+        low ? 'bg-[#E2526C] text-white' : 'bg-butter text-fg',
       )}
       aria-label={countdown ? 'Time left' : 'Time taken'}
       aria-live={low ? 'polite' : 'off'}
@@ -300,7 +300,7 @@ export function ExamPlayer({
         onClick={() => go(i)}
         aria-label={`Question ${i + 1}: ${m === 'current' ? 'on screen' : LEGEND.find((l) => l.mark === m)?.label}`}
         aria-current={i === at ? 'true' : undefined}
-        className={cn('flex items-center justify-center border-2 p-0 font-extrabold tabular-nums transition hover:brightness-95', size, MARK_STYLE[m])}
+        className={cn('flex items-center justify-center border-2 p-0 font-semibold tabular-nums transition hover:brightness-95', size, MARK_STYLE[m])}
       >
         {i + 1}
       </button>
@@ -319,12 +319,12 @@ export function ExamPlayer({
             aria-checked={chosen}
             onClick={() => choose(oi)}
             className={cn(
-              'flex w-full items-center gap-3.5 rounded-2xl border-2 px-3.5 py-2.5 text-left font-bold text-[#14153b] transition',
+              'flex w-full items-center gap-3.5 rounded-3xl border-2 px-3.5 py-2.5 text-left font-medium text-fg transition',
               big ? 'min-h-20 text-[17px]' : 'min-h-14 text-base',
-              chosen ? 'border-[#5B6BC0] bg-[#EEF0F8] shadow-[0_4px_14px_rgba(91,107,192,0.22)]' : 'border-[#E3E6F3] bg-white hover:border-[#C9D0EE]',
+              chosen ? 'border-[#5B6BC0] bg-peri' : 'border-border bg-surface hover:border-[#5B6BC0]/50',
             )}
           >
-            <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-[11px] text-sm font-extrabold', chosen ? 'bg-[#5B6BC0] text-white' : 'bg-[#F0F1F7] text-[#5d6180]')} aria-hidden>
+            <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold', chosen ? 'bg-[#5B6BC0] text-white' : 'bg-canvas text-fg-2')} aria-hidden>
               {LETTERS[oi]}
             </span>
             <span>{opt}</span>
@@ -341,8 +341,8 @@ export function ExamPlayer({
       aria-pressed={review[at]}
       title="Mark for review"
       className={cn(
-        'inline-flex items-center justify-center gap-1.5 rounded-xl border-[1.5px] text-sm font-extrabold transition',
-        review[at] ? 'border-[#f2b705] bg-[#FFF6D6] text-[#6b4d00]' : 'border-[#D7DBEE] bg-white text-[#5d6180] hover:bg-[#F5F6FB]',
+        'inline-flex items-center justify-center gap-1.5 rounded-full border-[1.5px] text-sm font-semibold transition',
+        review[at] ? 'border-butter bg-butter text-fg' : 'border-border bg-surface text-fg-2 hover:bg-canvas',
         className,
       )}
     >
@@ -353,11 +353,11 @@ export function ExamPlayer({
 
   const nextButton = (className: string) =>
     last ? (
-      <button type="button" onClick={askFinish} disabled={busy || blocked} className={cn('rounded-xl bg-[#14153b] font-extrabold text-white transition hover:brightness-110 disabled:opacity-40', className)}>
+      <button type="button" onClick={askFinish} disabled={busy || blocked} className={cn('rounded-full bg-night font-semibold text-on-night transition hover:brightness-110 disabled:opacity-40', className)}>
         {finishLabel}
       </button>
     ) : (
-      <button type="button" onClick={() => go(at + 1)} className={cn('inline-flex items-center justify-center gap-1.5 rounded-xl bg-[#5B6BC0] font-extrabold text-white transition hover:brightness-105', className)}>
+      <button type="button" onClick={() => go(at + 1)} className={cn('inline-flex items-center justify-center gap-1.5 rounded-full bg-night font-semibold text-on-night transition hover:opacity-90', className)}>
         Next
         <ChevronRight className="size-4" aria-hidden />
       </button>
@@ -393,10 +393,10 @@ export function ExamPlayer({
             </span>
           </p>
           <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="h-11 rounded-xl border-[1.5px] border-[#D7DBEE] bg-white text-sm font-extrabold text-[#14153b]">
+            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="h-11 rounded-xl border-[1.5px] border-[#D7DBEE] bg-surface text-sm font-semibold text-[#14153b]">
               Keep going
             </button>
-            <button type="button" onClick={finish} disabled={busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-[#14153b] text-sm font-extrabold text-white disabled:opacity-60">
+            <button type="button" onClick={finish} disabled={busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-night text-sm font-semibold text-on-night disabled:opacity-60">
               {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
               {busy ? 'Sending…' : 'Yes, finish'}
             </button>
@@ -408,20 +408,20 @@ export function ExamPlayer({
   )
 
   return (
-    <div className="overflow-hidden rounded-2xl border border-[#E3E6F3] bg-[#F5F6FB] text-[#14153b] shadow-[0_12px_30px_-22px_rgba(20,21,59,.45)]">
+    <div className="overflow-hidden rounded-[1.9rem] bg-canvas text-fg shadow-soft">
       {/* ── Phones and tablets: number strip ─────────────────────────────── */}
       <div className="lg:hidden">
-        <div className="flex items-center gap-3 bg-[#14153b] px-4 py-3 text-white">
+        <div className="flex items-center gap-3 bg-night px-4 py-3 text-on-night">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-bold tracking-[0.08em] text-[#C9D0EE] uppercase">{title}</p>
-            <p className="text-[15px] font-extrabold">
-              Question {at + 1} <span className="font-semibold text-[#8f95c4]">/ {n}</span>
+            <p className="truncate text-[11px] font-bold opacity-70">{title}</p>
+            <p className="text-[15px] font-semibold">
+              Question {at + 1} <span className="font-semibold opacity-70">/ {n}</span>
             </p>
           </div>
           {clockPill('sm')}
         </div>
 
-        <section aria-label="Question palette" className="space-y-2.5 border-b border-[#E3E6F3] bg-white pt-3 pb-3.5">
+        <section aria-label="Question palette" className="space-y-2.5 border-b border-[#E3E6F3] bg-surface pt-3 pb-3.5">
           <div className="flex items-center gap-2 px-4">
             <ul className="flex flex-1 flex-wrap gap-x-3 gap-y-1 text-xs font-bold text-[#5d6180]">
               {LEGEND.map((l) => (
@@ -436,12 +436,12 @@ export function ExamPlayer({
               type="button"
               onClick={() => setGridOpen((v) => !v)}
               aria-expanded={gridOpen}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C9D0EE] bg-[#EEF0F8] px-2.5 text-xs font-extrabold text-[#3c4a9e]"
+              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C9D0EE] bg-[#EEF0F8] px-2.5 text-xs font-semibold text-[#3c4a9e]"
             >
               <LayoutGrid className="size-3.5" aria-hidden />
               {gridOpen ? 'Hide' : `All ${n}`}
             </button>
-            <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-9 rounded-lg bg-[#14153b] px-3 text-xs font-extrabold text-white disabled:opacity-40">
+            <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-9 rounded-lg bg-night px-3 text-xs font-semibold text-on-night disabled:opacity-40">
               {finishLabel}
             </button>
           </div>
@@ -460,13 +460,13 @@ export function ExamPlayer({
           {alerts}
         </div>
 
-        <div className="grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.6fr)] gap-2.5 border-t border-[#E3E6F3] bg-white px-4 py-3">
+        <div className="grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.6fr)] gap-2.5 border-t border-[#E3E6F3] bg-surface px-4 py-3">
           <button
             type="button"
             onClick={() => go(at - 1)}
             disabled={at === 0}
             aria-label="Previous question"
-            className="flex h-12 items-center justify-center rounded-xl border-[1.5px] border-[#D7DBEE] bg-white text-[#14153b] disabled:opacity-40"
+            className="flex h-12 items-center justify-center rounded-xl border-[1.5px] border-[#D7DBEE] bg-surface text-[#14153b] disabled:opacity-40"
           >
             <ChevronLeft className="size-5" aria-hidden />
           </button>
@@ -477,10 +477,10 @@ export function ExamPlayer({
 
       {/* ── Desktop: three columns ───────────────────────────────────────── */}
       <div className="hidden lg:grid lg:min-h-[38rem] lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[13rem_minmax(0,1fr)_17rem]">
-        <nav aria-label="Question blocks" className="hidden flex-col gap-5 bg-[#14153b] p-5 text-white xl:flex">
+        <nav aria-label="Question blocks" className="hidden flex-col gap-5 bg-lilac p-5 text-fg xl:flex">
           <div>
-            <p className="text-[11px] font-bold tracking-[0.08em] text-[#8f95c4] uppercase">Exam</p>
-            <p className="mt-1 text-[15px] leading-snug font-extrabold">{title}</p>
+            <p className="text-[11px] font-bold text-fg">Exam</p>
+            <p className="mt-1 text-[15px] leading-snug font-semibold">{title}</p>
           </div>
           <div className="space-y-1.5">
             {blocks.map((b) => (
@@ -488,31 +488,31 @@ export function ExamPlayer({
                 key={b.b}
                 type="button"
                 onClick={() => go(b.from)}
-                className={cn('flex w-full flex-col gap-2 rounded-xl p-3 text-left transition', at >= b.from && at < b.to ? 'bg-[#5B6BC0]' : 'bg-white/5 hover:bg-white/10')}
+                className={cn('flex w-full flex-col gap-2 rounded-xl p-3 text-left transition', at >= b.from && at < b.to ? 'bg-surface' : 'bg-surface/50 hover:opacity-80')}
               >
                 <span className="flex justify-between text-[13px] font-bold">
                   <span>
                     {b.from + 1}–{b.to}
                   </span>
-                  <span className="tabular-nums text-[#E5E8F7]">
+                  <span className="tabular-nums text-fg">
                     {b.done}/{b.total}
                   </span>
                 </span>
-                <span className="block h-1.5 rounded-full bg-white/15">
+                <span className="block h-1.5 rounded-full bg-surface/70">
                   <span className="block h-full rounded-full bg-[#f2b705]" style={{ width: `${Math.round((b.done / b.total) * 100)}%` }} />
                 </span>
               </button>
             ))}
           </div>
-          {note && <p className="mt-auto text-xs leading-relaxed text-[#C9D0EE]">{note}</p>}
+          {note && <p className="mt-auto text-xs leading-relaxed text-fg">{note}</p>}
         </nav>
 
-        <main className="flex min-w-0 flex-col gap-5 bg-white p-7">
+        <main className="flex min-w-0 flex-col gap-5 bg-surface p-7">
           <div className="flex items-center gap-3">
-            <span className="text-4xl leading-none font-extrabold tracking-tight">{at + 1}</span>
+            <span className="text-4xl leading-none font-semibold tracking-tight">{at + 1}</span>
             <span className="text-xs font-bold text-[#5d6180]">
               of {n}
-              <span className="block text-[13px] font-extrabold text-[#3c4a9e] xl:hidden">{title}</span>
+              <span className="block text-[13px] font-semibold text-[#3c4a9e] xl:hidden">{title}</span>
             </span>
           </div>
           <h3 className="max-w-2xl text-2xl leading-snug font-bold">{q.text}</h3>
@@ -524,7 +524,7 @@ export function ExamPlayer({
               type="button"
               onClick={() => go(at - 1)}
               disabled={at === 0}
-              className="ml-auto h-12 rounded-xl border-[1.5px] border-[#D7DBEE] bg-white px-5 text-sm font-extrabold text-[#14153b] disabled:opacity-40"
+              className="ml-auto h-12 rounded-full border-[1.5px] border-border bg-surface px-6 text-sm font-semibold text-fg disabled:opacity-40"
             >
               Previous
             </button>
@@ -532,19 +532,19 @@ export function ExamPlayer({
           </div>
         </main>
 
-        <aside aria-label="Question palette" className="flex flex-col gap-4 border-l border-[#E3E6F3] bg-white p-5">
-          <div className="space-y-2.5 rounded-2xl bg-[#14153b] p-4 text-white">
-            <p className="flex justify-between text-[11px] font-bold tracking-[0.08em] text-[#C9D0EE] uppercase">
+        <aside aria-label="Question palette" className="flex flex-col gap-4 border-l border-[#E3E6F3] bg-surface p-5">
+          <div className="space-y-2.5 rounded-2xl bg-night p-4 text-on-night">
+            <p className="flex justify-between text-[11px] font-bold opacity-75">
               <span>{countdown ? 'Time left' : 'Time taken'}</span>
               <span className="tracking-normal normal-case">
                 {answered}/{n} answered
               </span>
             </p>
-            <p className={cn('text-4xl leading-none font-extrabold tracking-tight tabular-nums', low ? 'text-[#F4A3B1]' : 'text-[#f2b705]')} aria-live={low ? 'polite' : 'off'}>
+            <p className={cn('text-4xl leading-none font-semibold tracking-tight tabular-nums', low && 'text-[#e0533d]')} aria-live={low ? 'polite' : 'off'}>
               {clockText(clock)}
             </p>
             {countdown && secondsLeft > 0 && (
-              <div className="h-1.5 rounded-full bg-white/15">
+              <div className="h-1.5 rounded-full bg-surface/30">
                 <div className={cn('h-full rounded-full', low ? 'bg-[#F4A3B1]' : 'bg-[#f2b705]')} style={{ width: `${Math.round((clock / secondsLeft) * 100)}%` }} />
               </div>
             )}
@@ -558,7 +558,7 @@ export function ExamPlayer({
                   type="button"
                   onClick={() => setBlock(b.b)}
                   aria-pressed={b.b === shown.b}
-                  className={cn('h-8 rounded-full border px-2.5 text-xs font-bold', b.b === shown.b ? 'border-[#14153b] bg-[#14153b] text-white' : 'border-[#D7DBEE] bg-white text-[#5d6180]')}
+                  className={cn('h-8 rounded-full border px-2.5 text-xs font-bold', b.b === shown.b ? 'border-[#14153b] bg-night text-on-night' : 'border-[#D7DBEE] bg-surface text-[#5d6180]')}
                 >
                   {b.from + 1}–{b.to}
                 </button>
@@ -567,7 +567,7 @@ export function ExamPlayer({
           )}
 
           <div className="flex items-baseline justify-between">
-            <h4 className="text-sm font-extrabold">
+            <h4 className="text-sm font-semibold">
               Questions {shown.from + 1}–{shown.to}
             </h4>
             <span className="text-xs font-bold text-[#5d6180]">
@@ -576,7 +576,7 @@ export function ExamPlayer({
           </div>
           <div className="grid grid-cols-5 gap-1.5">{Array.from({ length: shown.total }, (_, k) => cell(shown.from + k, 'h-9 rounded-[9px] text-xs'))}</div>
           {legend}
-          <button type="button" onClick={askFinish} disabled={busy || blocked} className="mt-auto h-12 rounded-xl bg-[#14153b] text-[15px] font-extrabold text-white transition hover:brightness-110 disabled:opacity-40">
+          <button type="button" onClick={askFinish} disabled={busy || blocked} className="mt-auto h-12 rounded-full bg-night text-[15px] font-semibold text-on-night transition hover:brightness-110 disabled:opacity-40">
             {finishLabel}
           </button>
         </aside>

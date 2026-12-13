@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Loader2, PenLine, Plus, Trash2, Upload } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const field = 'h-10 w-full rounded-xl border border-border bg-white px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
+const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
 
 async function send(method: string, url: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
@@ -57,7 +57,7 @@ export function AddNotes({ subjectKey }: { subjectKey: string }) {
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
         <input ref={input} type="file" multiple accept="application/pdf,image/*" className="sr-only" aria-label="Upload notes" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void upload(f) }} />
-        <button type="button" disabled={!!progress} onClick={() => input.current?.click()} className="inline-flex h-10 items-center gap-2 rounded-full bg-[#14153b] px-4 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="button" disabled={!!progress} onClick={() => input.current?.click()} className="inline-flex h-10 items-center gap-2 rounded-full bg-night px-4 text-sm font-semibold text-on-night disabled:opacity-60">
           {progress ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
           {progress ?? 'Upload PDF or photos'}
         </button>
@@ -80,7 +80,7 @@ export function AddNotes({ subjectKey }: { subjectKey: string }) {
         >
           <input required maxLength={160} value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} placeholder="Title" className={field} />
           <textarea required rows={6} value={v.body} onChange={(e) => setV({ ...v, body: e.target.value })} placeholder="Write the notes. Use - for points and **bold** for key terms." className={cn(field, 'h-auto py-2 leading-relaxed')} />
-          <button type="submit" className="inline-flex h-10 items-center gap-2 rounded-full bg-[#14153b] px-4 text-sm font-semibold text-white">
+          <button type="submit" className="inline-flex h-10 items-center gap-2 rounded-full bg-night px-4 text-sm font-semibold text-on-night">
             Save notes
           </button>
         </form>
@@ -110,7 +110,7 @@ export function NewQuizForm({ subjectKey }: { subjectKey: string }) {
     >
       <div className="flex gap-2">
         <input required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Quiz name, e.g. Fundamental rights" className={field} />
-        <button type="submit" disabled={busy} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-[#14153b] px-4 text-sm font-semibold text-white disabled:opacity-60">
+        <button type="submit" disabled={busy} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-night px-4 text-sm font-semibold text-on-night disabled:opacity-60">
           <Plus className="size-4" aria-hidden /> New quiz
         </button>
       </div>
@@ -140,7 +140,7 @@ export function QuizControls({ quizId, published, backHref }: { quizId: string; 
           type="button"
           disabled={busy}
           onClick={() => run('PATCH', { published: !published })}
-          className={cn('inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60', published ? 'border border-border bg-white' : 'bg-[#f2b705] text-[#14153b]')}
+          className={cn('inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60', published ? 'border border-border bg-surface' : 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]')}
         >
           {published ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
           {published ? 'Move to draft' : 'Publish to students'}

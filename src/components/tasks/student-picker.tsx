@@ -7,7 +7,7 @@ import { Users } from 'lucide-react'
 export function StudentPicker({ students, selected, weekId }: { students: { id: string; name: string }[]; selected: string | null; weekId: string | null }) {
   const router = useRouter()
   return (
-    <label className="relative flex h-10 w-full items-center gap-2 rounded-full border border-border bg-white pr-3 pl-3.5 text-sm shadow-[0_1px_2px_rgba(20,21,59,0.05)] sm:w-64">
+    <label className="relative flex h-10 w-full items-center gap-2 rounded-full border border-border bg-surface pr-3 pl-3.5 text-sm shadow-[0_1px_2px_rgba(20,21,59,0.05)] sm:w-64">
       <Users className="size-4 shrink-0 text-muted-foreground" aria-hidden />
       <span className="sr-only">Show</span>
       <select

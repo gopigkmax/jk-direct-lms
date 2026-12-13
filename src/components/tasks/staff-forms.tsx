@@ -5,9 +5,9 @@ import { useRouter } from 'next/navigation'
 import { Check, Loader2, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const field = 'h-10 w-full rounded-lg border border-border bg-white px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
+const field = 'h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-[#13231e] focus:ring-2 focus:ring-[#13231e]/10'
 const label = 'block text-xs font-semibold text-muted-foreground'
-const ghostBtn = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-white px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60'
+const ghostBtn = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60'
 
 /** POST/PATCH/DELETE some JSON, refresh the page on success, hand back the error text on failure. */
 function useSend() {
@@ -124,7 +124,7 @@ export function ReviewForm({ taskId, appUserId, current }: { taskId: string; app
           type="button"
           disabled={busy}
           onClick={() => send('POST', `/api/tasks/${taskId}/review`, { appUserId, status: 'checked', remark })}
-          className={cn('inline-flex h-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold disabled:opacity-60', current?.status === 'checked' ? 'bg-emerald-600 text-white' : 'bg-[#14153b] text-white')}
+          className={cn('inline-flex h-11 items-center justify-center gap-1.5 rounded-full text-sm font-semibold disabled:opacity-60', current?.status === 'checked' ? 'bg-emerald-600 text-white' : 'bg-night text-on-night')}
         >
           <Check className="size-4" aria-hidden /> {current?.status === 'checked' ? 'Checked' : 'Mark checked'}
         </button>
@@ -162,7 +162,7 @@ export function QuestionForm({ taskId, endpoint }: { taskId?: string; endpoint?:
         <legend className={label}>Choices · tick the right one</legend>
         {q.options.map((o, i) => (
           <div key={i} className="flex items-center gap-2">
-            <input type="radio" name="correct" checked={q.correctIndex === i} onChange={() => setQ({ ...q, correctIndex: i })} className="size-5 accent-[#14153b]" aria-label={`Choice ${i + 1} is correct`} />
+            <input type="radio" name="correct" checked={q.correctIndex === i} onChange={() => setQ({ ...q, correctIndex: i })} className="size-5 accent-[#13231e]" aria-label={`Choice ${i + 1} is correct`} />
             <input value={o} onChange={(e) => setQ({ ...q, options: q.options.map((x, j) => (j === i ? e.target.value : x)) })} placeholder={`Choice ${String.fromCharCode(65 + i)}`} className={field} />
           </div>
         ))}

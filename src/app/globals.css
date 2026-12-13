@@ -79,6 +79,189 @@
   --radius-sm: calc(var(--radius) - 4px);
 }
 
+/* ─── Pastel: the signed-in app's standard look ──────────────────────────────
+ * Soft colour cards on a pale paper, a white pill menu, dark pill buttons. Every colour is a variable
+ * with its own dark value, so the same classes (bg-sage, bg-lilac …) work in both themes. */
+:root {
+  --jk-paper: #f4f4f8;
+  --jk-surface: #ffffff;
+  --jk-sage: #d4e9e1;
+  --jk-lilac: #e0d3ee;
+  --jk-butter: #fde8ae;
+  --jk-peri: #d3daf5;
+  --jk-blush: #f8d8de;
+  --jk-night: #1f2230;
+  --jk-on-night: #ffffff;
+  --jk-sub: #4a4f66;
+  --jk-glass: rgb(255 255 255 / 0.7);
+  --jk-shadow: 0 10px 30px rgb(31 34 48 / 0.06);
+}
+.dark {
+  --jk-paper: #101124;
+  --jk-surface: #1b1d38;
+  --jk-sage: #1d3a35;
+  --jk-lilac: #352a52;
+  --jk-butter: #443813;
+  --jk-peri: #262f5c;
+  --jk-blush: #482732;
+  --jk-night: #e9eaf6;
+  --jk-on-night: #15162c;
+  --jk-sub: #c3c6de;
+  --jk-glass: rgb(255 255 255 / 0.08);
+  --jk-shadow: 0 10px 30px rgb(0 0 0 / 0.3);
+}
+@theme inline {
+  --color-canvas: var(--jk-paper);
+  --color-surface: var(--jk-surface);
+  --color-sage: var(--jk-sage);
+  --color-lilac: var(--jk-lilac);
+  --color-butter: var(--jk-butter);
+  --color-peri: var(--jk-peri);
+  --color-blush: var(--jk-blush);
+  --color-night: var(--jk-night);
+  --color-on-night: var(--jk-on-night);
+  --color-sub: var(--jk-sub);
+  --color-glass: var(--jk-glass);
+  --color-fg: var(--jk-ink);
+  --color-fg-2: var(--jk-ink-2);
+  --shadow-soft: var(--jk-shadow);
+}
+/* Laptops and desktops: the signed-in app is drawn a size smaller (every rem with it), so a screen holds
+   several sections instead of one and a half. Phones and tablets keep full-size touch targets. */
+@media (width >= 64rem) {
+  :root:has(.app-shell) {
+    font-size: 14.5px;
+  }
+}
+/* Only inside the signed-in app: the landing, sign-in and shop pages keep their own look.
+   The Porcelain look: white cards on a mint-and-peach page, deep green, emerald and tangerine. */
+body:has(.app-shell) {
+  --jk-ink: #13231e;
+  --jk-ink-2: #56675f;
+  --jk-ink-3: #82928c;
+  --jk-card: #ffffff;
+  --jk-track: #e9f0ed;
+  --jk-bar: #bfe3d3;
+  --jk-bar-grey: #cdd9d4;
+  --jk-line: #e1eae6;
+  --jk-paper: #f4f7f5;
+  --jk-surface: #ffffff;
+  --jk-sage: #dcf2e7;
+  --jk-lilac: #e3efea;
+  --jk-butter: #ffecd4;
+  --jk-peri: #dcedfa;
+  --jk-blush: #fde1e8;
+  --jk-night: #13231e;
+  --jk-on-night: #ffffff;
+  --jk-sub: #43544d;
+  --jk-glass: rgb(255 255 255 / 0.7);
+  --jk-shadow: 0 1px 2px rgb(13 40 30 / 0.06), 0 18px 40px -22px rgb(13 60 45 / 0.28);
+  --pc-em: #0e9f6e;
+  --pc-tan: #ff8a3d;
+  --pc-rose: #f0507b;
+  --pc-sky: #2f9be6;
+  --pc-deep: #08402f;
+  /* Text on the orange button and the gold/silver/bronze steps: the same in both themes. */
+  --pc-on-color: #1d1206;
+  --background: var(--jk-paper);
+  --card: var(--jk-surface);
+  --muted: #ecf2ef;
+  --muted-foreground: #56675f;
+  --border: #e1eae6;
+  --font-app: 'Manrope', 'Satoshi', system-ui, sans-serif;
+  --radius-xl: 1.125rem;
+  --radius-2xl: 1.6rem;
+  --radius-3xl: 1.9rem;
+  background-color: var(--jk-paper);
+  background-image: radial-gradient(800px 500px at 0% 0%, #d9f5e8, transparent 60%), radial-gradient(700px 500px at 100% 100%, #ffe6d3, transparent 60%);
+  background-attachment: fixed;
+  font-family: var(--font-app);
+}
+.dark body:has(.app-shell) {
+  --jk-ink: #e9f3ef;
+  --jk-ink-2: #a5bab2;
+  --jk-ink-3: #859a92;
+  --jk-card: #13221e;
+  --jk-track: #1e322c;
+  --jk-bar: #2a5c4a;
+  --jk-bar-grey: #33493f;
+  --jk-line: #253b34;
+  --jk-paper: #0a1412;
+  --jk-surface: #13221e;
+  --jk-sage: #173a2e;
+  --jk-lilac: #1b332c;
+  --jk-butter: #43331a;
+  --jk-peri: #163247;
+  --jk-blush: #45222e;
+  --jk-night: #e9f3ef;
+  --jk-on-night: #0a1412;
+  --jk-sub: #c2d2cc;
+  --jk-glass: rgb(255 255 255 / 0.08);
+  --jk-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.6);
+  --pc-deep: #0e7a56;
+  --muted: #1a2c27;
+  --muted-foreground: #a5bab2;
+  --border: #253b34;
+  background-image: radial-gradient(800px 500px at 0% 0%, #10302455, transparent 60%), radial-gradient(700px 500px at 100% 100%, #3a241555, transparent 60%);
+}
+/* Phones: tighter corners, a hairline edge instead of a wide soft shadow, and nothing
+   that has to repaint while scrolling (no fixed background, no blur behind the top bar). */
+@media (width < 40rem) {
+  :root:has(.app-shell) {
+    overscroll-behavior-y: none;
+  }
+  body:has(.app-shell) {
+    --jk-shadow: 0 0 0 1px var(--jk-line), 0 2px 8px -4px rgb(13 40 30 / 0.14);
+    --radius-2xl: 1rem;
+    --radius-3xl: 1.125rem;
+    background-attachment: scroll;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .app-shell :is(.rounded-\[1\.75rem\], .rounded-\[1\.9rem\]) {
+    border-radius: 1.125rem;
+  }
+  .app-shell :is(.overflow-x-auto, .overflow-y-auto) {
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  /* 16px keeps iOS from zooming into a field on focus. */
+  .app-shell :is(input, select, textarea) {
+    font-size: 16px;
+  }
+  .app-shell .nav-bar {
+    background: var(--jk-paper);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+/* Material Symbols Rounded (Google, Apache 2.0), only the glyphs the app names — see Sym. In the
+   components layer so size utilities can override it. */
+@layer components {
+.sym {
+  display: inline-block;
+  width: 1em;
+  flex-shrink: 0;
+  overflow: hidden;
+  font-family: 'Material Symbols Rounded';
+  font-size: 20px;
+  font-style: normal;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  letter-spacing: normal;
+  text-transform: none;
+  font-feature-settings: 'liga';
+  -webkit-font-smoothing: antialiased;
+}
+}
+/* The older display faces become the app face. Malayalam (.ml) keeps its own. */
+.app-shell :is(.serif, .serif-i, .display, .st-display, .font-nav, .font-serif, .font-display) {
+  font-family: var(--font-app);
+}
+.app-shell .serif-i {
+  font-style: normal;
+}
+
 @theme inline {
   --font-sans: 'Satoshi', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-serif: 'Fraunces', Georgia, serif;
@@ -206,9 +389,9 @@
 .app-ui .sticker,
 .app-ui .sticker-flat {
   border: 0;
-  border-radius: 1rem;
-  background: #ffffff;
-  box-shadow: 0 0 0 1px #e6e8f0, 0 10px 28px -20px rgba(20, 21, 59, 0.35);
+  border-radius: 1.75rem;
+  background: var(--jk-surface);
+  box-shadow: var(--jk-shadow);
 }
 .app-ui .tape::after,
 .app-ui .eyebrow::before {
@@ -220,16 +403,20 @@
 }
 .app-ui .pill-btn {
   border: 0;
-  box-shadow: 0 6px 14px -8px rgba(20, 21, 59, 0.6);
+  background: var(--jk-night);
+  color: var(--color-on-night);
+  box-shadow: 0 6px 14px -8px rgba(16, 40, 32, 0.6);
   font-weight: 700;
 }
 .app-ui .pill-btn:hover {
   transform: none;
-  box-shadow: 0 8px 18px -8px rgba(20, 21, 59, 0.6);
+  box-shadow: 0 8px 18px -8px rgba(16, 40, 32, 0.6);
   filter: brightness(1.08);
 }
 .app-ui .pill-btn-yellow {
-  box-shadow: 0 6px 14px -8px rgba(217, 154, 0, 0.8);
+  background: var(--pc-tan);
+  color: var(--pc-on-color);
+  box-shadow: 0 6px 14px -8px rgba(232, 116, 31, 0.8);
 }
 
 /*
@@ -265,28 +452,11 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
  * ─────────────────────────────────────────────────────────────────────────── */
 
 .st-stage {
-  --background: #ffffff;
-  --foreground: #14153b;
-  --card: #ffffff;
-  --muted: #f1f2f7;
-  --muted-foreground: #5f6178;
-  --border: #e3e5ee;
-  --ring: #2757b8;
-  --st-ink: #14153b;
-  --st-gold: #f2b705;
-  --st-blue: #2757b8;
+  --st-ink: #13231e;
+  --st-gold: #ff8a3d;
+  --st-blue: #0e9f6e;
   position: relative;
-  overflow: clip;
-  border: 1px solid var(--border);
-  border-radius: 1.5rem;
-  padding: 0.75rem;
-  background: #eef0f5;
   color: var(--foreground);
-}
-@media (min-width: 640px) {
-  .st-stage {
-    padding: 2rem;
-  }
 }
 .st-orb {
   display: none;
@@ -295,10 +465,10 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
 /* the app-wide landing flourishes, flattened inside Smart Topics */
 .st-stage .sticker,
 .st-stage .sticker-flat {
-  background: #ffffff;
-  border: 1px solid var(--border);
-  border-radius: 1rem;
-  box-shadow: 0 1px 2px rgba(20, 21, 59, 0.04);
+  background: var(--jk-surface);
+  border: 0;
+  border-radius: 1.75rem;
+  box-shadow: var(--jk-shadow);
 }
 .st-stage .tape::after,
 .st-stage .eyebrow::before {
@@ -367,8 +537,8 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   height: 2.75rem;
   padding: 0 1.4rem;
   border-radius: 0.75rem;
-  background: var(--st-gold, #f2b705);
-  color: var(--st-ink, #14153b);
+  background: var(--st-gold, #ff8a3d);
+  color: var(--pc-on-color, #1d1206);
   font-size: 0.95rem;
   font-weight: 700;
   transition: filter 0.15s;
@@ -448,153 +618,71 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   .live-dot, .ticker > ul, .wave { animation: none; }
 }
 
-/* ─── The menu: liquid glass on a night sky ──────────────────────────────────
- * The top bar and the phone dock (src/components/app-shell/app-nav.tsx). Plain
- * CSS on purpose: the menu looks the same in light and dark mode, so it must stay
- * out of the generated dark theme (dark-theme.css re-colours Tailwind colour classes).
+/* ─── The menu ───────────────────────────────────────────────────────────────
+ * The top bar and the phone dock (src/components/app-shell/app-nav.tsx): a white pill of tabs on
+ * the paper, the open one dark; round white buttons; a white dock on phones. The colours are the
+ * Pastel variables, so both themes work without the generated dark theme.
  *
  * --bar-h is the top bar's height; what is sticky under it, or drops down from
  * it, offsets by it (plus --view-as-h). */
 :root {
-  --bar-h: 4.75rem;
+  --bar-h: 4.25rem;
 }
 @media (width >= 64rem) {
   :root {
-    --bar-h: 6rem;
-  }
-}
-/* The glass's light follows the cursor: registered so the position eases instead of jumping. */
-@property --mx {
-  syntax: '<length-percentage>';
-  inherits: true;
-  initial-value: 12%;
-}
-@property --my {
-  syntax: '<length-percentage>';
-  inherits: true;
-  initial-value: -30%;
-}
-@media (prefers-reduced-motion: reduce) {
-  .nav-lens,
-  .lglass::after {
-    transition: none !important;
+    --bar-h: 4.75rem;
   }
 }
 @layer components {
-  .nav-night {
-    background:
-      radial-gradient(55% 140% at 0% 0%, rgba(242, 183, 5, 0.22), transparent 60%),
-      radial-gradient(60% 160% at 100% 100%, rgba(91, 107, 192, 0.6), transparent 60%),
-      radial-gradient(40% 140% at 60% 0%, rgba(60, 74, 158, 0.45), transparent 70%),
-      #0e0f2e;
+  .nav-bar {
+    background: color-mix(in srgb, var(--jk-paper) 85%, transparent);
+    -webkit-backdrop-filter: blur(14px);
+    backdrop-filter: blur(14px);
+    color: var(--jk-ink);
   }
-  /* A pane of liquid glass: frosted, with a soft sheen from the top left and a deep shadow. No outline
-     or rim of any kind: the user asked for no white lines. */
-  .lglass {
-    position: relative;
-    isolation: isolate;
-    background: linear-gradient(180deg, rgba(255, 255, 255, 0.13), rgba(255, 255, 255, 0.04) 55%, rgba(255, 255, 255, 0.07));
-    -webkit-backdrop-filter: blur(28px) saturate(170%);
-    backdrop-filter: blur(28px) saturate(170%);
-    box-shadow:
-      inset 0 -14px 24px -16px rgba(255, 255, 255, 0.08),
-      0 18px 40px -22px rgba(0, 0, 0, 0.75);
+  .nav-tabs {
+    border-radius: 999px;
+    background: var(--jk-surface);
+    box-shadow: var(--jk-shadow);
   }
-  /* The same glass, tinted with the night: for the dock, which floats over light pages. */
-  .lglass-night {
-    background:
-      radial-gradient(60% 140% at 0% 0%, rgba(242, 183, 5, 0.2), transparent 60%),
-      radial-gradient(70% 160% at 100% 100%, rgba(91, 107, 192, 0.55), transparent 60%),
-      linear-gradient(180deg, rgba(30, 32, 78, 0.82), rgba(14, 15, 46, 0.88));
-  }
-  /* The sheen. It sits where --mx/--my say: the bar moves them with the cursor, so a soft light
-     follows the pointer across the glass, easing after it (they are registered below to animate). */
-  .lglass::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    background: radial-gradient(260px 160px at var(--mx) var(--my), rgba(255, 255, 255, 0.17), transparent 70%);
-    transition: --mx 0.45s cubic-bezier(0.22, 1, 0.36, 1), --my 0.45s cubic-bezier(0.22, 1, 0.36, 1);
-    pointer-events: none;
-  }
-  /* A tab in the bar: text on the glass, above the lens. The open one is bold with a gold icon. */
   .nav-tab {
-    position: relative;
-    z-index: 1;
     display: flex;
     align-items: center;
-    gap: 0.55rem;
-    height: 2.875rem;
-    padding: 0 1.05rem;
+    gap: 0.5rem;
+    height: 2.75rem;
+    padding: 0 1rem;
     border-radius: 999px;
-    font-size: 15px;
-    font-weight: 500;
-    letter-spacing: -0.005em;
+    font-size: 14px;
+    font-weight: 700;
     white-space: nowrap;
-    color: rgba(255, 255, 255, 0.74);
-    transition: color 0.25s;
+    color: var(--jk-ink-2);
+    transition: background-color 0.2s, color 0.2s;
   }
-  .nav-tab:hover,
-  .nav-tab[data-lens] {
-    color: #fff;
+  .nav-tab:hover {
+    color: var(--jk-ink);
+    background: var(--jk-track);
   }
   .nav-tab .nav-ico {
     display: none;
-    width: 19px;
-    height: 19px;
     flex-shrink: 0;
-    transition: color 0.25s, transform 0.35s cubic-bezier(0.3, 1.6, 0.5, 1);
-  }
-  .nav-tab[data-lens] .nav-ico {
-    transform: scale(1.1);
+    font-size: 18px;
   }
   .nav-tab[aria-current='page'] {
     font-weight: 700;
     color: #fff;
-  }
-  .nav-tab[aria-current='page'] .nav-ico {
-    display: block;
-    color: #f2b705;
-  }
-  /* The liquid lens: one drop of blue glass that flows to the tab under the cursor and back to the
-     open tab. Its two edges move at different speeds (--tl, --tr: the leading edge first), so it
-     stretches as it travels and settles with a little overshoot, like liquid. */
-  .nav-lens {
-    position: absolute;
-    top: 0.25rem;
-    bottom: 0.25rem;
-    left: var(--l, 0);
-    right: var(--r, 100%);
-    border-radius: 999px;
-    background:
-      radial-gradient(120% 160% at 22% -10%, rgba(255, 255, 255, 0.5), transparent 42%),
-      radial-gradient(90% 120% at 90% 120%, rgba(242, 183, 5, 0.35), transparent 55%),
-      linear-gradient(135deg, #8d9ae8 0%, #5b6bc0 48%, #3c4a9e 100%);
-    box-shadow:
-      0 12px 28px -10px rgba(91, 107, 192, 0.95),
-      inset 0 -8px 14px -8px rgba(14, 15, 46, 0.55);
-    opacity: 0;
-    transition:
-      left var(--tl, 0.45s) cubic-bezier(0.3, 1.35, 0.5, 1),
-      right var(--tr, 0.45s) cubic-bezier(0.3, 1.35, 0.5, 1),
-      opacity 0.25s;
-    pointer-events: none;
-  }
-  .nav-lens[data-on] {
-    opacity: 1;
+    background: var(--pc-deep);
   }
   @media (width >= 80rem) {
     .nav-tab {
-      padding: 0 1.25rem;
+      padding: 0 1.15rem;
     }
     .nav-tab .nav-ico {
       display: block;
     }
   }
-  /* A round glass button in the bar (Settings, the bell). */
+  /* A round button in the bar (Settings, the bell). */
   .glass-btn {
+    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -602,7 +690,9 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
     height: 2.75rem;
     flex-shrink: 0;
     border-radius: 999px;
-    color: #fff;
+    color: var(--jk-ink);
+    background: var(--jk-surface);
+    box-shadow: var(--jk-shadow);
     transition: transform 0.15s, background-color 0.2s;
   }
   .glass-btn:active {
@@ -610,17 +700,23 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   }
   .glass-btn[aria-expanded='true'],
   .glass-btn[aria-current='page'] {
-    background: #f2b705;
-    color: #14153b;
+    background: var(--jk-night);
+    color: var(--jk-on-night);
   }
-  /* A place on the phone dock: icon on a pill (a white lens when open) and its name. */
+  /* The dock and the pills that fan out of it float over the page: solid, with a soft deep shadow. */
+  .dock-surface {
+    background: var(--jk-surface);
+    color: var(--jk-ink);
+    box-shadow: 0 16px 36px -12px rgb(31 34 48 / 0.35), 0 0 0 1px var(--jk-line);
+  }
+  /* A place on the phone dock: icon on a pill (dark when open) and its name. */
   .dock-item {
     display: flex;
     width: 3.75rem;
     flex-direction: column;
     align-items: center;
     gap: 0.3rem;
-    color: rgba(255, 255, 255, 0.72);
+    color: var(--jk-ink-2);
     font-size: 11px;
     font-weight: 500;
     line-height: 1;
@@ -632,17 +728,16 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
     align-items: center;
     justify-content: center;
     border-radius: 999px;
-    color: #fff;
+    color: var(--jk-ink);
     transition: background-color 0.2s, color 0.2s;
   }
   .dock-item[aria-current='page'] {
-    color: #fff;
-    font-weight: 700;
+    color: var(--jk-ink);
+    font-weight: 600;
   }
   .dock-item[aria-current='page'] .dock-pill {
-    color: #5b6bc0;
-    background: linear-gradient(180deg, #ffffff, #e6e9fa);
-    box-shadow: 0 6px 16px -8px rgba(0, 0, 0, 0.8);
+    color: var(--jk-on-night);
+    background: var(--jk-night);
   }
 
   /* ─── Mithra, the companion (src/components/companion) ─────────────────────
@@ -1133,7 +1228,7 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
 }
 .dark .app-ui .sticker,
 .dark .app-ui .sticker-flat {
-  background: #181a3a;
+  background: var(--jk-surface);
   box-shadow: 0 0 0 1px #2b2e5a, 0 14px 32px -20px rgba(0, 0, 0, 0.9);
 }
 .dark .eyebrow {
@@ -1151,21 +1246,14 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   color: #14153b;
 }
 .dark .st-stage {
-  --background: #181a3a;
-  --foreground: #ecedf7;
-  --card: #181a3a;
-  --muted: #20234a;
-  --muted-foreground: #a7aac6;
-  --border: #2b2e5a;
   --ring: #87aff9;
-  --st-blue: #87aff9;
-  background: #13142e;
+  --st-blue: #5fd3a8;
 }
 .dark .st-stage .sticker,
 .dark .st-stage .sticker-flat,
 .dark .st-glass,
 .dark .st-quest {
-  background: #181a3a;
+  background: var(--jk-surface);
   box-shadow: none;
 }
 .dark .st-hero {

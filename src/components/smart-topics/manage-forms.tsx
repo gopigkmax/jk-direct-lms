@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 
-const field = 'w-full rounded-xl border-[1.5px] border-[#14153b]/30 bg-white px-3 py-2.5 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
+const field = 'w-full rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 py-2.5 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 const LETTERS = ['A', 'B', 'C', 'D']
 
 async function send(url: string, method: string, body: unknown): Promise<{ ok: true; data: unknown } | { ok: false; error: string }> {

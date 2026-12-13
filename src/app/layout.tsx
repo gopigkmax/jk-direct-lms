@@ -51,15 +51,17 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           {/* Dark mode, if chosen in Settings → Appearance: applied before the first paint, so no light flash. */}
           <script dangerouslySetInnerHTML={{ __html: THEME_BOOT_SCRIPT }} />
           {/* The app's type: Satoshi for text and headings (Fontshare, free for commercial use), Fraunces italic accents, Manjari for Malayalam,
-              Figtree for the menu (Google Fonts, OFL). */}
+              Manrope for the signed-in app (Google Fonts, OFL) with Material Symbols Rounded icons (Apache 2.0, subset). */}
           <link rel="preconnect" href="https://api.fontshare.com" crossOrigin="" />
           <link rel="preconnect" href="https://cdn.fontshare.com" crossOrigin="" />
           <link rel="stylesheet" href="https://api.fontshare.com/v2/css?f[]=satoshi@400,500,700,900&display=swap" />
           {/* eslint-disable-next-line @next/next/no-page-custom-font */}
           <link
             rel="stylesheet"
-            href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500;1,9..144,600&family=Manjari:wght@400;700&family=Figtree:wght@500;600;700;800&display=swap"
+            href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500;1,9..144,600&family=Manjari:wght@400;700&family=Manrope:wght@400;500;600;700;800&display=swap"
           />
+          {/* eslint-disable-next-line @next/next/no-page-custom-font, @next/next/google-font-display */}
+          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=arrow_forward,assignment,auto_awesome,calculate,campaign,check_circle,event,grid_view,groups,local_fire_department,lock,menu_book,military_tech,monitoring,newspaper,notifications,quiz,school,settings,shopping_bag,task_alt,translate,trending_up,trophy,upload&display=block" />
         </head>
         <body className="antialiased">
           {/* The JK DIRECT opening: first in the body so it paints before anything else. */}

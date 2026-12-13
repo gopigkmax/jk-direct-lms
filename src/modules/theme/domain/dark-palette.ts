@@ -34,6 +34,9 @@ export const DARK = {
   blueSoft: '#262b57',
 } as const
 
+/** The signed-in app's dark greys (Porcelain), matching the variables in globals.css. */
+const PORCELAIN = { well: '#0f1c19', raised: '#1b2f29', track: '#1e322c', line: '#253b34' } as const
+
 /** The light colours whose dark twin is chosen by hand; everything else is worked out. */
 const BY_HAND: Record<Role, Record<string, string>> = {
   bg: {
@@ -44,6 +47,13 @@ const BY_HAND: Record<Role, Record<string, string>> = {
     '#eef0f8': DARK.blueSoft,
     '#14153b': DARK.navy,
     '#000000': '#000000',
+    // Porcelain's pale greens: green-grey surfaces, not the navy ones.
+    '#eaf4f0': PORCELAIN.raised,
+    '#f1f6f4': PORCELAIN.well,
+    '#f4f8f6': PORCELAIN.well,
+    '#f8fbfa': PORCELAIN.well,
+    '#e9f0ed': PORCELAIN.track,
+    '#e2ebe7': PORCELAIN.track,
   },
   text: {
     '#14153b': DARK.ink,
@@ -53,6 +63,11 @@ const BY_HAND: Record<Role, Record<string, string>> = {
   },
   line: {
     '#ffffff': DARK.card,
+    '#eef4f1': PORCELAIN.line,
+    '#e9f0ed': PORCELAIN.line,
+    '#e6eeea': PORCELAIN.line,
+    '#e2ebe7': PORCELAIN.line,
+    '#d5e0db': PORCELAIN.line,
   },
   paint: {
     '#ffffff': DARK.card,

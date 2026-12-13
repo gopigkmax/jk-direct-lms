@@ -54,13 +54,13 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
         </SideBlock>
       )}
       {nextUp && (
-        <Link href={`${href}/papers/${nextUp.id}`} className="group flex items-center gap-3 rounded-2xl bg-[#FDECEA] p-3 transition hover:bg-[#fbe0dc]">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white text-[#c2412d] shadow-sm">
+        <Link href={`${href}/papers/${nextUp.id}`} className="group flex items-center gap-3 rounded-2xl bg-[#fde8ee] p-3 transition hover:bg-[#fbdbe4]">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-surface text-[#d23c66] shadow-sm">
             <Target className="size-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
-            <span className="block text-xs font-bold text-[#c2412d] uppercase">Try next</span>
-            <span className="block truncate text-sm font-extrabold">
+            <span className="block text-xs font-bold text-[#d23c66] uppercase">Try next</span>
+            <span className="block truncate text-sm font-semibold">
               {nextUp.year} · {nextUp.title}
             </span>
           </span>
@@ -93,16 +93,16 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
 
       <Board side={page.papers.length ? side : undefined}>
         {page.mixedAvailable > 0 && (
-          <Link href={`${href}/mixed`} className="group relative flex items-center gap-3.5 overflow-hidden rounded-2xl bg-[#14153b] p-4 text-white shadow-[0_14px_30px_-18px_rgba(20,21,59,.9)] transition hover:bg-[#1f2a78] sm:p-5">
-            <span className="pointer-events-none absolute -top-10 -right-6 size-36 rounded-full border-[14px] border-[#f2b705]/15" aria-hidden />
-            <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#f2b705] text-[#14153b] transition group-hover:rotate-12">
+          <Link href={`${href}/mixed`} className="group relative flex items-center gap-3.5 overflow-hidden rounded-2xl bg-lilac p-4 text-fg  transition hover:-translate-y-0.5 sm:p-5">
+            <span className="pointer-events-none absolute -top-10 -right-6 size-36 rounded-full border-[14px] border-[#ff8a3d]/15" aria-hidden />
+            <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#ff8a3d] text-[color:var(--pc-on-color)] transition group-hover:rotate-12">
               <Shuffle className="size-6" aria-hidden />
             </span>
             <span className="relative min-w-0 flex-1">
-              <span className="block text-base font-extrabold">Mixed from all years</span>
-              <span className="block text-xs text-white/65">{Math.min(MIXED_QUIZ_SIZE, page.mixedAvailable)} random questions, a new set every time</span>
+              <span className="block text-base font-semibold">Mixed from all years</span>
+              <span className="block text-xs text-fg-2">{Math.min(MIXED_QUIZ_SIZE, page.mixedAvailable)} random questions, a new set every time</span>
             </span>
-            <span className="relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-white px-4 text-sm font-bold text-[#14153b]">
+            <span className="relative inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-night px-4 text-sm font-semibold text-on-night">
               <Play className="size-4" aria-hidden /> Start
             </span>
           </Link>
@@ -112,15 +112,15 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
           {page.papers.length === 0 ? (
             <EmptyState art={<StickerIcon icon={Exam} tone="gold" className="size-12" />} title={`No papers for ${page.name} yet`} sub="Your teachers will add them here." />
           ) : (
-            <ul className="space-y-2.5">
+            <ul className="grid gap-2.5 xl:grid-cols-2">
               {page.papers.map((p) => {
                 const paperHref = `${href}/papers/${p.id}`
                 return (
-                  <li key={p.id} className="flex flex-col gap-3 rounded-2xl p-3 ring-1 ring-[#EEF0F5] transition hover:ring-[#c2412d]/30 sm:flex-row sm:items-center">
-                    <div className="flex min-w-0 flex-1 items-center gap-3.5">
-                      <span className="relative flex h-14 w-16 shrink-0 flex-col items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-[#fff6dc] to-[#fde3d6] ring-1 ring-[#f2b705]/40">
-                        <span className="text-[9px] font-extrabold tracking-widest text-[#c2412d] uppercase">Year</span>
-                        <span className="serif text-[20px] leading-none font-bold text-[#14153b]">{p.year}</span>
+                  <li key={p.id} className="flex items-center gap-3 rounded-2xl p-3 ring-1 ring-[#e9f0ed] max-sm:gap-2 max-sm:p-2 transition hover:ring-[#d23c66]/30">
+                    <div className="flex min-w-0 flex-1 items-center gap-3.5 max-sm:gap-2.5">
+                      <span className="relative flex h-14 w-16 shrink-0 max-sm:h-11 max-sm:w-12 max-sm:rounded-xl max-sm:[&>span:first-child]:hidden flex-col items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-[#fff0e2] to-[#fde1e8] ring-1 ring-[#ff8a3d]/40">
+                        <span className="text-[11px] font-semibold tracking-widest text-[#d23c66] uppercase">Year</span>
+                        <span className="serif text-[20px] leading-none font-bold text-[#13231e]">{p.year}</span>
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-bold">{p.title}</p>
@@ -130,28 +130,28 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
                         </p>
                         {p.best !== null ? (
                           <div className="mt-1.5 flex items-center gap-2">
-                            <span className="h-1.5 max-w-40 flex-1 overflow-hidden rounded-full bg-[#EEF0F5]">
-                              <span className={cn('block h-full rounded-full', p.best >= 60 ? 'bg-emerald-500' : p.best >= 35 ? 'bg-[#e9a514]' : 'bg-red-500')} style={{ width: `${p.best}%` }} />
+                            <span className="h-1.5 max-w-40 flex-1 overflow-hidden rounded-full bg-[#e9f0ed]">
+                              <span className={cn('block h-full rounded-full', p.best >= 60 ? 'bg-emerald-500' : p.best >= 35 ? 'bg-[#ff8a3d]' : 'bg-red-500')} style={{ width: `${p.best}%` }} />
                             </span>
                             <span className="text-[11px] font-bold text-muted-foreground">
                               Best {p.best}% · {p.tries} {p.tries === 1 ? 'try' : 'tries'}
                             </span>
                           </div>
                         ) : (
-                          p.questionCount > 0 && <span className="mt-1.5 inline-block rounded-full bg-[#FDECEA] px-2 py-0.5 text-[11px] font-bold text-[#c2412d]">Not tried yet</span>
+                          p.questionCount > 0 && <span className="mt-1.5 inline-block rounded-full bg-[#fde8ee] px-2 py-0.5 text-[11px] font-bold text-[#d23c66]">Not tried yet</span>
                         )}
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
+                    <div className="flex shrink-0 gap-2 max-sm:w-[4.75rem] max-sm:flex-col max-sm:gap-1 max-sm:[&>*]:h-9 max-sm:[&>*]:px-2 max-sm:[&>*]:text-xs">
                       {p.hasFile ? (
-                        <a href={`/api/exam-papers/${p.id}/file`} target="_blank" rel="noopener" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#EEF0F8] px-4 text-sm font-semibold hover:bg-[#E3E6F2]">
+                        <a href={`/api/exam-papers/${p.id}/file`} target="_blank" rel="noopener" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#eaf4f0] px-4 text-sm font-semibold hover:bg-[#dcebe5]">
                           <FileText className="size-4" aria-hidden /> Paper
                         </a>
                       ) : (
                         <span className="hidden sm:block" />
                       )}
                       {p.questionCount > 0 && (
-                        <Link href={paperHref} className={cn('inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#14153b] px-4 text-sm font-bold text-white transition hover:bg-[#1f2a78]', !p.hasFile && 'col-span-2')}>
+                        <Link href={paperHref} className={cn('inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90', !p.hasFile && 'sm:col-span-2')}>
                           <Play className="size-4" aria-hidden /> {p.tries ? 'Again' : 'Quiz'}
                         </Link>
                       )}
@@ -164,8 +164,8 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
         </Panel>
 
         {page.attempts.length > 0 && (
-          <Panel title="Your scores" icon={ChartLineUp} tone="green" right={best !== null ? <span className="inline-flex items-center gap-1"><Trophy className="size-3.5 text-[#e9a514]" aria-hidden /> {best}%</span> : undefined}>
-            <ul className="divide-y divide-[#EEF0F5]">
+          <Panel title="Your scores" icon={ChartLineUp} tone="green" right={best !== null ? <span className="inline-flex items-center gap-1"><Trophy className="size-3.5 text-[#ff8a3d]" aria-hidden /> {best}%</span> : undefined}>
+            <ul className="divide-y divide-[#e9f0ed]">
               {page.attempts.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                   <ScorePill pct={a.pct} />

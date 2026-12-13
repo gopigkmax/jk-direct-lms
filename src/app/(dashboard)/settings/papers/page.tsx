@@ -31,7 +31,7 @@ export default async function ConfigurePapersPage() {
       </Panel>
 
       {pages.length === 0 ? (
-        <div className="rounded-2xl bg-white p-6 text-center shadow-[0_0_0_1px_#e6e8f0]">
+        <div className="rounded-3xl bg-surface p-6 text-center shadow-soft">
           <StickerIcon icon={Exam} tone="gold" className="mx-auto size-14" />
           <p className="mt-3 font-bold">No papers yet</p>
           <p className="mt-1 text-sm text-muted-foreground">Add the first paper above.</p>
@@ -42,7 +42,7 @@ export default async function ConfigurePapersPage() {
             {page.papers.length === 0 ? (
               <p className="text-sm text-muted-foreground">No papers for {page.name} yet.</p>
             ) : (
-              <ul className="divide-y divide-[#ece6d6]">
+              <ul className="divide-y divide-[#e6e7ef]">
                 {page.papers.map((p) => (
                   <li key={p.id}>
                     <Link href={`/settings/papers/${encodeURIComponent(exams[i].key)}/${p.id}`} className="flex items-center gap-3.5 py-3 first:pt-0 last:pb-0 hover:opacity-80">
@@ -57,7 +57,7 @@ export default async function ConfigurePapersPage() {
                           {p.hasFile && <Chip>PDF</Chip>}
                         </span>
                       </span>
-                      <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-white px-3.5 text-sm font-semibold">
+                      <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-semibold">
                         <PencilSimple className="size-4" aria-hidden /> Edit
                       </span>
                     </Link>

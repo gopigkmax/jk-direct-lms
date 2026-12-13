@@ -57,11 +57,11 @@ export default async function DashboardLayout({
 
   return (
     // `--view-as-h` reserves room for the "view as" band; anything sticky offsets by it (and by `--bar-h`, the top bar).
-    <div className="min-h-screen" style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
+    <div className="app-shell min-h-screen" style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
       {viewAs && <ViewAsBar {...viewAs} />}
       <TopBar {...nav} name={session.user?.name ?? ''} email={session.email ?? ''} canOpenSettings={nav.allowed.includes('/settings')} canUseCompanion={canUseCompanion} />
       {/* Below lg the dock floats at the bottom: leave room so it never covers the last thing on a page. */}
-      <main className="app-ui pt-6 pb-32 sm:pt-8 lg:pb-10">
+      <main className="app-ui pt-3 pb-32 sm:pt-4 lg:pb-8">
         {/* Full width, no cap: the pages fill the screen edge to edge (with a gutter) and lay
             their content out in columns on wide screens instead of leaving empty sides. */}
         <PageContainer className="max-w-none lg:px-8 2xl:px-12">{children}</PageContainer>

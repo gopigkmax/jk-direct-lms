@@ -3,9 +3,9 @@ import type { Icon as PhosphorIcon } from '@phosphor-icons/react'
 import { StickerIcon, type StickerTone } from '@/components/sticker-icon'
 import { DetailHero, HeroChip, Window } from '@/components/app-shell/detail-ui'
 
-export const ACCENT = 'bg-[#14153b]'
+export const ACCENT = 'bg-night'
 /** Previous year papers' colour. */
-export const EXAM_HEX = '#c2412d'
+export const EXAM_HEX = '#d23c66'
 
 /** The exam's hero (the detail standard), shared by the previous-paper pages. */
 export function ExamHead({
@@ -34,7 +34,7 @@ export function ExamHead({
       title={title}
       right={right}
       chips={chips}
-      backdrop={<Exam weight="duotone" className="pointer-events-none absolute -right-4 -bottom-10 -z-10 size-44 rotate-12 text-[#14153b] opacity-[0.06]" aria-hidden />}
+      backdrop={<Exam weight="duotone" className="pointer-events-none absolute -right-4 -bottom-10 -z-10 size-44 rotate-12 text-[#13231e] opacity-[0.06]" aria-hidden />}
     >
       {children}
     </DetailHero>

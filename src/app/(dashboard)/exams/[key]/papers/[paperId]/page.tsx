@@ -43,7 +43,7 @@ export default async function PaperPage({ params }: { params: Promise<{ key: str
             <Chip>{questions.length} questions</Chip>
             {paper.source && <Chip>Source: {paper.source}</Chip>}
             {paper.storageKey && (
-              <a href={`/api/exam-papers/${paper.id}/file`} target="_blank" rel="noopener" className="inline-flex h-7 items-center gap-1.5 rounded-full bg-[#14153b] px-3 text-xs font-bold text-white hover:bg-[#1f2a78]">
+              <a href={`/api/exam-papers/${paper.id}/file`} target="_blank" rel="noopener" className="inline-flex h-7 items-center gap-1.5 rounded-full bg-night px-3 text-xs font-bold text-on-night hover:opacity-90">
                 <FileText className="size-3.5" aria-hidden /> Read the paper
               </a>
             )}
@@ -52,7 +52,7 @@ export default async function PaperPage({ params }: { params: Promise<{ key: str
       />
       <AgentNotes place="exam-paper" id={paper.id} label={paper.title} kindLabel="Paper" permission="exam-paper:view" />
       {questions.length === 0 ? (
-        <EmptyState art={<FileText className="size-8 text-[#c2412d]" aria-hidden />} title="This paper has no quiz yet" sub="Read the paper above." className="bg-white" />
+        <EmptyState art={<FileText className="size-8 text-[#d23c66]" aria-hidden />} title="This paper has no quiz yet" sub="Read the paper above." className="bg-surface" />
       ) : (
         <QuizPlayer endpoint={`/api/exams/${encodeURIComponent(key)}/attempts`} extraBody={{ paperId: paper.id }} questions={questions} best={best} tries={tries} accent={ACCENT} />
       )}

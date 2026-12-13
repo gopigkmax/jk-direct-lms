@@ -57,7 +57,7 @@ function stampName(ctx: CanvasRenderingContext2D, w: number, h: number, name: st
   ctx.save()
   // Faint and medium weight: still on every screenshot, but light enough not to tangle with small print.
   ctx.font = `500 ${size}px "Satoshi", "Manjari", sans-serif`
-  ctx.fillStyle = 'rgba(20, 21, 59, 0.07)'
+  ctx.fillStyle = 'rgba(16, 40, 32, 0.07)'
   ctx.textAlign = 'center'
   ctx.textBaseline = 'middle'
   ctx.translate(w / 2, h / 2)
@@ -113,17 +113,17 @@ function PageCanvas({ src, name, label, zoom, onReady }: { src: string; name: st
     <>
       <canvas ref={canvas} role="img" aria-label={label} style={{ width: `${zoom * 100}%` }} className={cn('mx-auto block h-auto max-w-none', state !== 'ready' && 'hidden')} />
       {state !== 'ready' && (
-        <div className="flex aspect-[1/1.3] w-full flex-col items-center justify-center gap-2 text-sm text-[#5f6178]">
+        <div className="flex aspect-[1/1.3] w-full flex-col items-center justify-center gap-2 text-sm text-[#5a6b65]">
           {state === 'error' ? (
             <>
               <span>This page could not be loaded.</span>
-              <button type="button" onClick={() => setAttempt((a) => a + 1)} className="pointer-events-auto rounded-full bg-[#14153b] px-4 py-2 text-xs font-bold text-white">
+              <button type="button" onClick={() => setAttempt((a) => a + 1)} className="pointer-events-auto rounded-full bg-night px-4 py-2 text-xs font-bold text-on-night">
                 Try again
               </button>
             </>
           ) : (
             <>
-              <Loader2 className="size-6 animate-spin text-[#5B6BC0]" aria-hidden />
+              <Loader2 className="size-6 animate-spin text-[#0e9f6e]" aria-hidden />
               <span>Opening the page…</span>
             </>
           )}
@@ -203,13 +203,13 @@ function ZoomFrame({
 }
 
 function ZoomButtons({ zoom, setZoom, dark }: { zoom: number; setZoom: (z: number) => void; dark?: boolean }) {
-  const btn = cn('flex size-9 items-center justify-center rounded-full disabled:opacity-30', dark ? 'text-white hover:bg-white/10' : 'text-[#14153b] hover:bg-[#EEF0F8]')
+  const btn = cn('flex size-9 items-center justify-center rounded-full disabled:opacity-30', dark ? 'text-white hover:bg-white/10' : 'text-[#13231e] hover:bg-[#eaf4f0]')
   return (
-    <div className={cn('flex items-center rounded-full p-0.5 shadow-sm', dark ? 'bg-white/10' : 'bg-white/95 ring-1 ring-[#E6E8F0] backdrop-blur')}>
+    <div className={cn('flex items-center rounded-full p-0.5 shadow-sm', dark ? 'bg-white/10' : 'bg-white/95 ring-1 ring-[#e2ebe7] backdrop-blur')}>
       <button type="button" className={btn} onClick={() => setZoom(Math.max(MIN_ZOOM, Math.round((zoom - 0.5) * 2) / 2))} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out">
         <Minus className="size-4" aria-hidden />
       </button>
-      <span className={cn('st-num w-10 text-center text-xs font-black', dark ? 'text-white' : 'text-[#14153b]')}>{Math.round(zoom * 100)}%</span>
+      <span className={cn('st-num w-10 text-center text-xs font-semibold', dark ? 'text-white' : 'text-[#13231e]')}>{Math.round(zoom * 100)}%</span>
       <button type="button" className={btn} onClick={() => setZoom(Math.min(MAX_ZOOM, Math.round((zoom + 0.5) * 2) / 2))} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in">
         <Plus className="size-4" aria-hidden />
       </button>
@@ -221,8 +221,8 @@ function ZoomButtons({ zoom, setZoom, dark }: { zoom: number; setZoom: (z: numbe
 function PageDots({ total, index, seen, onGo, dark }: { total: number; index: number; seen: Set<number>; onGo: (i: number) => void; dark?: boolean }) {
   if (total > 14) {
     return (
-      <span className={cn('block h-1.5 w-full overflow-hidden rounded-full', dark ? 'bg-white/15' : 'bg-[#EEF0F5]')}>
-        <span className="block h-full rounded-full bg-[#5B6BC0] transition-all" style={{ width: `${(seen.size / total) * 100}%` }} />
+      <span className={cn('block h-1.5 w-full overflow-hidden rounded-full', dark ? 'bg-white/15' : 'bg-[#e9f0ed]')}>
+        <span className="block h-full rounded-full bg-[#0e9f6e] transition-all" style={{ width: `${(seen.size / total) * 100}%` }} />
       </span>
     )
   }
@@ -233,7 +233,7 @@ function PageDots({ total, index, seen, onGo, dark }: { total: number; index: nu
           <span
             className={cn(
               'block h-1.5 rounded-full transition-all',
-              i === index ? 'w-5 bg-[#f2b705]' : seen.has(i) ? 'w-1.5 bg-[#5B6BC0]' : dark ? 'w-1.5 bg-white/25' : 'w-1.5 bg-[#D5D9E8]',
+              i === index ? 'w-5 bg-[#ff8a3d]' : seen.has(i) ? 'w-1.5 bg-[#0e9f6e]' : dark ? 'w-1.5 bg-white/25' : 'w-1.5 bg-[#d0e2da]',
             )}
           />
         </button>
@@ -259,14 +259,14 @@ function PageBar({
   dark?: boolean
 }) {
   const last = index === total - 1
-  const round = cn('flex size-12 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-30', dark ? 'bg-white/10 text-white' : 'bg-white text-[#14153b] ring-1 ring-[#E6E8F0]')
+  const round = cn('flex size-12 shrink-0 items-center justify-center rounded-full transition active:scale-95 disabled:opacity-30', dark ? 'bg-white/10 text-white' : 'bg-surface text-[#13231e] shadow-soft')
   return (
     <div className="flex items-center gap-2">
       <button type="button" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous page" className={round}>
         <ChevronLeft className="size-5" aria-hidden />
       </button>
       <div className="min-w-0 flex-1 text-center">
-        <p className={cn('text-[13px] font-extrabold', dark ? 'text-white' : 'text-[#14153b]')}>
+        <p className={cn('text-[13px] font-semibold', dark ? 'text-white' : 'text-[#13231e]')}>
           Page <span className="st-num">{index + 1}</span> of <span className="st-num">{total}</span>
         </p>
         <div className="mx-auto mt-1 max-w-[14rem]">
@@ -292,7 +292,7 @@ function PageBar({
           onClick={() => go(index + 1)}
           disabled={last}
           aria-label="Next page"
-          className={cn('flex h-12 shrink-0 items-center justify-center gap-1 rounded-full px-4 text-sm font-bold transition active:scale-95 disabled:opacity-30', 'bg-[#14153b] text-white')}
+          className={cn('flex h-12 shrink-0 items-center justify-center gap-1 rounded-full px-4 text-sm font-bold transition active:scale-95 disabled:opacity-30', 'bg-night text-on-night')}
         >
           <span className="hidden sm:inline">Next</span>
           <ChevronRight className="size-5" aria-hidden />
@@ -426,7 +426,7 @@ export function NotesViewer({
 
   return (
     <div ref={top} className="notes-viewer scroll-mt-32 select-none print:hidden [-webkit-touch-callout:none]" {...guard}>
-      <div className="relative overflow-hidden rounded-2xl bg-white shadow-[0_10px_30px_-18px_rgba(20,21,59,0.45)] ring-1 ring-[#E6E8F0]">
+      <div className="relative overflow-hidden rounded-3xl bg-surface shadow-[0_10px_30px_-18px_rgba(16,40,32,0.45)] shadow-soft">
         <ZoomFrame frameRef={full ? undefined : frame} zoom={zoom} setZoom={setZoom} onSwipe={(d) => go(index + d)} onTap={() => window.matchMedia('(max-width: 639px)').matches && setFull(true)}>
           {!full && <PageCanvas key={src} src={src} name={name} label={label} zoom={zoom} onReady={onPageReady} />}
         </ZoomFrame>
@@ -437,7 +437,7 @@ export function NotesViewer({
           <button
             type="button"
             onClick={() => setFull(true)}
-            className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-[#14153b] px-3.5 text-xs font-bold text-white shadow-md active:scale-95"
+            className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-night px-3.5 text-xs font-bold text-on-night shadow-md active:scale-95"
           >
             <Expand className="size-4" aria-hidden /> Full screen
           </button>
@@ -446,7 +446,7 @@ export function NotesViewer({
 
       {docked ? (
         <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 lg:bottom-3">
-          <div className="rounded-[1.75rem] bg-white/95 p-1.5 shadow-[0_14px_34px_-14px_rgba(20,21,59,0.5)] ring-1 ring-[#E6E8F0] backdrop-blur">{bar}</div>
+          <div className="rounded-[1.75rem] bg-white/95 p-1.5 shadow-[0_14px_34px_-14px_rgba(16,40,32,0.5)] ring-1 ring-[#e2ebe7] backdrop-blur">{bar}</div>
         </div>
       ) : (
         <div className="mt-3">{bar}</div>
@@ -454,7 +454,7 @@ export function NotesViewer({
 
       {full &&
         createPortal(
-          <div className="fixed inset-0 z-[70] flex flex-col bg-[#0d0e26] text-white select-none [-webkit-touch-callout:none]" role="dialog" aria-modal="true" aria-label="Notes, full screen" {...guard}>
+          <div className="fixed inset-0 z-[70] flex flex-col bg-[#08402f] text-white select-none [-webkit-touch-callout:none]" role="dialog" aria-modal="true" aria-label="Notes, full screen" {...guard}>
             <header className="flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2">
               <button type="button" onClick={() => setFull(false)} aria-label="Close full screen" className="flex size-10 items-center justify-center rounded-full bg-white/10">
                 <X className="size-5" aria-hidden />
@@ -462,7 +462,7 @@ export function NotesViewer({
               <p className="min-w-0 flex-1 truncate text-sm font-bold">{readableName(current.file.filename)}</p>
               <ZoomButtons zoom={zoom} setZoom={setZoom} dark />
             </header>
-            <ZoomFrame frameRef={frame} zoom={zoom} setZoom={setZoom} onSwipe={(d) => go(index + d)} className="min-h-0 flex-1 bg-[#e9ebf3]">
+            <ZoomFrame frameRef={frame} zoom={zoom} setZoom={setZoom} onSwipe={(d) => go(index + d)} className="min-h-0 flex-1 bg-[#e6eeea]">
               <PageCanvas key={src} src={src} name={name} label={label} zoom={zoom} onReady={onPageReady} />
             </ZoomFrame>
             <footer className="px-3 pt-2 pb-[max(0.75rem,env(safe-area-inset-bottom))]">

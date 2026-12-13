@@ -32,7 +32,7 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
       : [null, []]
 
     return (
-      <div className="space-y-6">
+      <div className="space-y-3">
         {notes}
         <div className="flex flex-wrap items-center gap-2">
           {programmes.map((x) => (
@@ -40,14 +40,14 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
               key={x.id}
               href={`/smart-topics?p=${x.id}`}
               aria-current={x.id === selected?.id ? 'page' : undefined}
-              className={cn('rounded-lg px-3.5 py-2 text-sm font-medium transition-colors', x.id === selected?.id ? 'bg-[#14153b] text-white' : 'border border-border bg-white text-muted-foreground hover:text-foreground')}
+              className={cn('rounded-full px-4 py-2 text-sm font-bold transition-colors', x.id === selected?.id ? 'bg-[var(--pc-deep)] text-white' : 'bg-surface text-fg-2 shadow-soft hover:text-foreground')}
             >
               {x.title}
               {!x.published && <span className="ml-2 text-xs font-medium opacity-70">draft</span>}
             </Link>
           ))}
           <details className="group relative">
-            <summary className="flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-lg border border-dashed border-[#14153b]/25 px-3.5 text-sm font-medium text-muted-foreground hover:bg-muted [&::-webkit-details-marker]:hidden">
+            <summary className="flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-full border border-dashed border-border px-4 text-sm font-bold text-muted-foreground hover:bg-muted [&::-webkit-details-marker]:hidden">
               <Plus className="size-4" aria-hidden /> New programme
             </summary>
             <div className="absolute top-12 left-0 z-20 w-80 max-w-[85vw]">
@@ -84,7 +84,7 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
         <div className="mb-3 flex justify-end">
           <WelcomeTour personId={session.user.id} startHref={start.href} startLabel={start.label} />
         </div>
-        <HomeBoard journey={journey} revision={revision} name={(session.user.name ?? session.email ?? '').split(/[ @]/)[0] || undefined} />
+        <HomeBoard journey={journey} revision={revision} />
       </div>
     )
   }

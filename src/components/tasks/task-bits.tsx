@@ -23,10 +23,10 @@ export const SHORT: Record<TaskKind, string> = {
 
 /** Each task has its own colour, used for its icon tile, top stripe and bars. */
 export const ACCENT: Record<TaskKind, { solid: string; soft: string; text: string; bar: string; wash: string; ring: string }> = {
-  current_affairs: { solid: 'bg-[#2757b8]', soft: 'bg-[#e8eefb]', text: 'text-[#2757b8]', bar: 'bg-[#2757b8]', wash: 'from-[#e8eefb]', ring: '#2757b8' },
-  maths: { solid: 'bg-[#d98a00]', soft: 'bg-[#fff2d4]', text: 'text-[#a86a00]', bar: 'bg-[#e9a514]', wash: 'from-[#fff2d4]', ring: '#e9a514' },
-  vocabulary: { solid: 'bg-[#16825d]', soft: 'bg-[#e2f4ec]', text: 'text-[#16825d]', bar: 'bg-[#16825d]', wash: 'from-[#e2f4ec]', ring: '#16825d' },
-  exam: { solid: 'bg-[#6a46c8]', soft: 'bg-[#eee8fb]', text: 'text-[#6a46c8]', bar: 'bg-[#6a46c8]', wash: 'from-[#eee8fb]', ring: '#6a46c8' },
+  current_affairs: { solid: 'bg-[#c92f5a]', soft: 'bg-[#fde1e8]', text: 'text-[#c92f5a]', bar: 'bg-[#c92f5a]', wash: 'bg-blush', ring: '#c92f5a' },
+  maths: { solid: 'bg-[#b85a14]', soft: 'bg-[#ffecd4]', text: 'text-[#a04d0d]', bar: 'bg-[#ff8a3d]', wash: 'bg-butter', ring: '#ff8a3d' },
+  vocabulary: { solid: 'bg-[#1a6fae]', soft: 'bg-[#dcedfa]', text: 'text-[#1a6fae]', bar: 'bg-[#1a6fae]', wash: 'bg-peri', ring: '#1a6fae' },
+  exam: { solid: 'bg-[#0b7a55]', soft: 'bg-[#dcf2e7]', text: 'text-[#0b7a55]', bar: 'bg-[#0b7a55]', wash: 'bg-sage', ring: '#0b7a55' },
 }
 
 /**
@@ -68,7 +68,7 @@ export function whenLabel(t: { opensOn: string; dueOn: string; kind: TaskKind },
   return `${d < 0 ? 'Was due' : 'Due'} ${shortDate(t.dueOn)}`
 }
 
-const card = 'rounded-2xl bg-white shadow-[0_0_0_1px_#e6e8f0,0_10px_28px_-20px_rgba(20,21,59,0.35)]'
+const card = 'rounded-[1.75rem] bg-surface shadow-soft'
 
 /** A white card. */
 export function Panel({ className, children }: { className?: string; children: React.ReactNode }) {
@@ -79,9 +79,8 @@ export function Panel({ className, children }: { className?: string; children: R
 export function Window({ title, right, className, bodyClassName, children }: { title: React.ReactNode; right?: React.ReactNode; className?: string; bodyClassName?: string; children: React.ReactNode }) {
   return (
     <section className={cn(card, 'overflow-hidden', className)}>
-      <header className="flex items-center gap-3 border-b border-[#EEF0F5] px-4 py-3 sm:px-5">
-        <span className="h-4 w-1 shrink-0 rounded-full bg-[#6a46c8]" aria-hidden />
-        <h2 className="flex-1 truncate text-[15px] font-extrabold">{title}</h2>
+      <header className="flex items-center gap-3 px-4 pt-4 sm:px-6 sm:pt-5">
+        <h2 className="flex-1 truncate text-base font-semibold">{title}</h2>
         {right !== undefined && <div className="shrink-0 text-sm text-muted-foreground">{right}</div>}
       </header>
       <div className={cn('p-4 sm:p-5', bodyClassName)}>{children}</div>
@@ -104,7 +103,7 @@ export function MarkDot({ kind, mark }: { kind: TaskKind; mark: TaskMark }) {
         'flex size-7 items-center justify-center rounded-full',
         mark === 'done' && 'bg-emerald-500 text-white',
         mark === 'missed' && 'bg-red-500 text-white',
-        mark === 'open' && `border-2 border-dashed border-current bg-white ${ACCENT[kind].text}`,
+        mark === 'open' && `border-2 border-dashed border-current bg-surface ${ACCENT[kind].text}`,
         mark === 'upcoming' && 'bg-[#EEF0F5] text-[#9a9db0]',
       )}
     >
@@ -146,8 +145,8 @@ export function ShareDot({ kind, handedIn, total, upcoming }: { kind: TaskKind; 
 }
 
 const TAG: Record<WeekTag, { text: string; className: string } | null> = {
-  this: { text: 'Now', className: 'bg-[#f2b705] text-[#14153b]' },
-  next: { text: 'Next', className: 'bg-[#e8eefb] text-[#2757b8]' },
+  this: { text: 'Now', className: 'bg-butter text-fg' },
+  next: { text: 'Next', className: 'bg-peri text-fg' },
   past: null,
 }
 
@@ -160,13 +159,13 @@ export function WeekCard({ href, startsOn, tag, selected, summary, children }: {
       scroll={false}
       aria-current={selected ? 'true' : undefined}
       className={cn(
-        'flex w-40 shrink-0 snap-start flex-col gap-2 rounded-2xl px-3 py-2.5 transition',
-        selected ? 'bg-[#14153b] text-white shadow-[0_10px_20px_-12px_rgba(20,21,59,.7)]' : cn(card, 'hover:-translate-y-0.5', tag === 'past' && 'opacity-80'),
+        'flex w-44 shrink-0 snap-start flex-col gap-2.5 rounded-3xl px-3.5 py-3 transition max-sm:w-[calc(50%-0.3125rem)] max-sm:gap-1.5 max-sm:rounded-2xl max-sm:px-2.5 max-sm:py-2',
+        selected ? 'bg-night text-on-night' : cn(card, 'hover:-translate-y-0.5', tag === 'past' && 'opacity-80'),
       )}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-sm leading-tight font-bold">{weekLabel(startsOn)}</span>
-        {t ? <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[10px] leading-none font-bold', t.className)}>{t.text}</span> : <span className={cn('shrink-0 text-[11px] font-semibold', selected ? 'text-white/70' : 'text-muted-foreground')}>{summary}</span>}
+        {t ? <span className={cn('shrink-0 rounded-full px-1.5 py-0.5 text-[11px] leading-none font-bold', t.className)}>{t.text}</span> : <span className={cn('shrink-0 text-[11px] font-semibold', selected ? 'opacity-70' : 'text-muted-foreground')}>{summary}</span>}
       </div>
       <div className="flex justify-between">{children}</div>
     </Link>
@@ -175,5 +174,5 @@ export function WeekCard({ href, startsOn, tag, selected, summary, children }: {
 
 /** The row of week cards. Reversed so it opens scrolled to the newest (next week) on the right. */
 export function WeekRow({ children }: { children: React.ReactNode }) {
-  return <div className="-mx-4 flex snap-x flex-row-reverse gap-2.5 overflow-x-auto px-4 pt-1 pb-2 sm:mx-0 sm:px-0">{children}</div>
+  return <div className="-mx-4 flex snap-x flex-row-reverse gap-2.5 overflow-x-auto px-4 pt-1 pb-2 sm:mx-0 sm:px-0 [&>*:first-child]:mr-auto">{children}</div>
 }

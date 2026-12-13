@@ -92,7 +92,7 @@ export const GROUP_LOOK: Record<SubjectGroup, { solid: string; tile: string; sof
   Aptitude: { solid: 'bg-[#d98a00]', tile: 'from-[#f5b538] to-[#c27600]', soft: 'bg-[#fff2d4]', text: 'text-[#9a6200]', wash: 'from-[#fff2d4]', hex: '#d98a00' },
   Languages: { solid: 'bg-[#be185d]', tile: 'from-[#e0508c] to-[#9d1550]', soft: 'bg-[#fce7f1]', text: 'text-[#ad1656]', wash: 'from-[#fce7f1]', hex: '#be185d' },
   'Special topics': { solid: 'bg-[#c2410c]', tile: 'from-[#f07a45] to-[#a8360a]', soft: 'bg-[#fdece3]', text: 'text-[#b13c0b]', wash: 'from-[#fdece3]', hex: '#c2410c' },
-  General: { solid: 'bg-[#14153b]', tile: 'from-[#3a3d7a] to-[#14153b]', soft: 'bg-[#ecedf5]', text: 'text-[#14153b]', wash: 'from-[#ecedf5]', hex: '#14153b' },
+  General: { solid: 'bg-night', tile: 'from-[#3a3d7a] to-[#14153b]', soft: 'bg-[#ecedf5]', text: 'text-[#14153b]', wash: 'from-[#ecedf5]', hex: '#14153b' },
 }
 
 /**

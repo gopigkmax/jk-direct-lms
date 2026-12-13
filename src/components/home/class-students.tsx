@@ -53,10 +53,10 @@ function TaskDots({ done, total }: { done: number; total: number }) {
     <span className="inline-flex items-center gap-1.5" aria-label={`${done} of ${total} tasks done`}>
       <span className="flex gap-[3px]">
         {Array.from({ length: total }, (_, k) => (
-          <i key={k} className={cn('size-2 rounded-full', k < done ? 'bg-[#6a46c8]' : 'bg-[#e3dcc8]')} />
+          <i key={k} className={cn('size-2 rounded-full', k < done ? 'bg-[#6a46c8]' : 'bg-[#e6e7ef]')} />
         ))}
       </span>
-      <span className={cn('text-xs font-extrabold', done === total && total > 0 ? 'text-[#16825d]' : '')}>
+      <span className={cn('text-xs font-semibold', done === total && total > 0 ? 'text-[#16825d]' : '')}>
         {done}/{total}
       </span>
     </span>
@@ -78,23 +78,23 @@ export function ClassStudents({ rows }: { rows: StudentRow[] }) {
         <MoreLink href="/smart-topics">Smart Topics</MoreLink>
       </SectionHead>
       <div className={cn(card, 'overflow-hidden')}>
-        <div className="flex gap-1.5 overflow-x-auto border-b border-[#f0eadb] px-3 py-2.5 [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden">
+        <div className="flex gap-1.5 overflow-x-auto border-b border-[#e6e7ef] px-3 py-2.5 [scrollbar-width:none] sm:px-4 [&::-webkit-scrollbar]:hidden">
           {FILTERS.map((f) => (
             <button
               key={f.key}
               type="button"
               onClick={() => setFilter(f.key)}
               aria-pressed={filter === f.key}
-              className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition', filter === f.key ? 'bg-[#14153b] text-white' : 'bg-[#f6f2e7] text-muted-foreground hover:text-foreground')}
+              className={cn('inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-xs font-bold transition', filter === f.key ? 'bg-night text-on-night' : 'bg-[#f4f4f8] text-muted-foreground hover:text-foreground')}
             >
               {f.label}
-              <span className={cn('rounded-full px-1.5 text-[10px]', filter === f.key ? 'bg-white/15' : 'bg-white')}>{count(f.key)}</span>
+              <span className={cn('rounded-full px-1.5 text-[11px]', filter === f.key ? 'bg-white/15' : 'bg-surface')}>{count(f.key)}</span>
             </button>
           ))}
         </div>
 
         {/* Column heads (wide screens) */}
-        <div className="hidden grid-cols-[minmax(0,1fr)_110px_120px_130px] gap-3 bg-[#fdfbf5] px-5 py-2 text-[10.5px] font-bold tracking-wide text-muted-foreground uppercase sm:grid">
+        <div className="hidden grid-cols-[minmax(0,1fr)_110px_120px_130px] gap-3 bg-[#fdfbf5] px-5 py-2 text-[11px] font-bold tracking-wide text-muted-foreground uppercase sm:grid">
           <span>Student</span>
           <span>Today&apos;s topic</span>
           <span>Weekly tasks</span>
@@ -104,11 +104,11 @@ export function ClassStudents({ rows }: { rows: StudentRow[] }) {
         {shown.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted-foreground">{rows.length === 0 ? 'No students yet.' : 'Nobody here.'}</p>
         ) : (
-          <ul className="max-h-[26rem] divide-y divide-[#f0eadb] overflow-y-auto">
+          <ul className="max-h-[26rem] divide-y divide-[#e6e7ef] overflow-y-auto">
             {shown.map((r) => (
               <li key={r.id} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1.5 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_110px_120px_130px] sm:px-5">
                 <span className="flex min-w-0 items-center gap-3">
-                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#14153b] text-sm font-extrabold text-[#f2b705]">{r.name[0]?.toUpperCase()}</span>
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-night text-sm font-semibold text-on-night">{r.name[0]?.toUpperCase()}</span>
                   <span className="min-w-0">
                     <span className="block truncate text-sm font-bold">{r.name}</span>
                     <span className="block text-[11px] text-muted-foreground">{r.attendancePct !== null ? `${r.attendancePct}% attendance` : 'Not started'}</span>

@@ -15,9 +15,8 @@ export function StudentAnalysisPicker({ students }: { students: StudentAnalysis[
 
   if (!current) {
     return (
-      <section id="analysis" className="st-glass scroll-mt-20 p-5 sm:p-6">
-        <h2 className="st-display text-2xl">Analysis</h2>
-        <p className="mt-3 text-sm text-muted-foreground">No students on this programme yet. Once you add students, pick one here to see their analysis.</p>
+      <section id="analysis" className="scroll-mt-28 p-4">
+        <p className="text-sm text-muted-foreground">No students on this programme yet. Once you add students, pick one here to see their analysis.</p>
       </section>
     )
   }
@@ -32,7 +31,7 @@ export function StudentAnalysisPicker({ students }: { students: StudentAnalysis[
           <select
             value={current.enrolmentId}
             onChange={(e) => setId(e.target.value)}
-            className="h-9 max-w-[16rem] appearance-none truncate rounded-lg border border-border bg-white py-1 pr-9 pl-3 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#2757b8]/30"
+            className="h-9 max-w-[16rem] appearance-none truncate rounded-full border border-border bg-surface py-1 pr-9 pl-4 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#2757b8]/30"
           >
             {students.map((s) => (
               <option key={s.enrolmentId} value={s.enrolmentId}>
