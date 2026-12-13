@@ -138,7 +138,7 @@ async function studentBoard(me: string | null, today: string, greeting: string):
     const exam = TASK_KIND_INFO[task.kind].mode === 'exam'
     const score = progress.score ? percent(progress.score.score, progress.score.total) : null
     const action =
-      progress.score ? 'See answers' : mark === 'done' ? 'View' : mark === 'missed' ? 'View' : progress.status === 'upcoming' ? 'Opens soon' : exam ? 'Start exam' : progress.fileCount ? 'Add pages' : 'Upload'
+      progress.score ? 'See answers' : progress.status === 'overdue' ? 'Upload late' : mark === 'done' || mark === 'missed' ? 'View' : progress.status === 'upcoming' ? 'Opens soon' : progress.status === 'in_progress' ? 'Continue exam' : exam ? 'Start exam' : progress.fileCount ? 'Add pages' : 'Upload'
     return {
       kind: task.kind,
       href: `/tasks/${task.id}`,
@@ -165,7 +165,7 @@ async function studentBoard(me: string | null, today: string, greeting: string):
     },
     tiles,
     noTiles: 'No tasks set this week yet.',
-    chart: { title: 'Your quiz scores', big: average !== null ? `${average}%` : '–', caption: `average of your last ${scores.length || ''} quick checks`, values: scores, empty: 'Take a quick check to see your scores here.' },
+    chart: { title: 'Your quiz scores', big: average !== null ? `${average}%` : '–', caption: scores.length ? `average of your last ${scores.length} quick checks` : 'no quick checks yet', values: scores, empty: 'Take a quick check to see your scores here.' },
     podium: {
       title: 'Top students',
       people: ranked.map((r) => ({ name: r.id === me ? 'You' : r.name.split(' ')[0], value: `${r.points}` })),
