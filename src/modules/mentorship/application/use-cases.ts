@@ -1,5 +1,6 @@
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
 import type { LlmFile } from '@/modules/ai/domain/files'
+import { filesIn, noteLanguage } from '../domain/note-language'
 import {
   MentorshipConflictError,
   MentorshipNotFoundError,
@@ -33,6 +34,7 @@ import {
   type Medal,
 } from '../domain/gamification'
 import { isBlankRight } from '../domain/blank-answer'
+import { approvedMl, completeMl, fingerprint, mlFieldsOf, type MlFields, type MlText } from '../domain/bilingual'
 import { normalizeChoiceQuestion, type ChoiceQuestionInput } from '../domain/choice-question'
 import { KEY_FACTS_PER_DAY } from '../domain/day-content'
 import { MAX_FILE_BYTES } from '@/modules/ai/domain/files'
@@ -144,7 +146,7 @@ export async function saveDayContent(
   repo: ProgrammeRepository,
   programmeId: string,
   dayNumber: number,
-  input: { title?: string | null; titleMl?: string | null; keyFacts?: string[] | null; questions?: ChoiceQuestionInput[] | null },
+  input: { title?: string | null; titleMl?: string | null; keyFacts?: string[] | null; questions?: (ChoiceQuestionInput & MlFields)[] | null },
 ) {
   if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
   const existing = await repo.findDay(programmeId, dayNumber)
@@ -152,7 +154,13 @@ export async function saveDayContent(
   if (clean.keyFacts.length > KEY_FACTS_PER_DAY) throw new MentorshipValidationError(`keep it to ${KEY_FACTS_PER_DAY} key facts`)
   const questions = (input.questions ?? []).map((q, i) => {
     try {
-      return normalizeChoiceQuestion(q)
+      const english = normalizeChoiceQuestion(q)
+      const hasMl = Boolean(q.textMl?.trim() || q.optionsMl?.some((o) => o.trim()))
+      if (!hasMl) return english
+      // Saving the day is the approval: what staff saw on screen is what students get.
+      const ml = completeMl(english, q)
+      if (!ml) throw new MentorshipValidationError('fill in the Malayalam question and all four options, or clear them all')
+      return { ...english, textMl: ml.text, optionsMl: ml.options, explanationMl: ml.explanation, mlApprovedFor: fingerprint(english) }
     } catch (err) {
       if (err instanceof MentorshipValidationError) throw new MentorshipValidationError(`question ${i + 1}: ${err.message}`)
       throw err
@@ -179,6 +187,13 @@ export async function removeTeacherFile(repo: ProgrammeRepository, programmeId: 
   const left = (await repo.teacherFiles(file.dayId)).length
   if (left === 0) await repo.clearDayContent(file.dayId, file.dayNumber)
   return { filesLeft: left, dayCleared: left === 0 }
+}
+
+/** Refile one of the teacher's notes files as English or Malayalam. */
+export async function setTeacherFileLanguage(repo: ProgrammeRepository, programmeId: string, fileId: string, language: unknown) {
+  const file = await repo.findFile(fileId)
+  if (!file || file.programmeId !== programmeId || file.appUserId !== null) throw new MentorshipNotFoundError('notes file')
+  await repo.setFileLanguage(fileId, noteLanguage(language))
 }
 
 export async function deleteDayQuestion(repo: ProgrammeRepository, programmeId: string, questionId: string) {
@@ -224,7 +239,8 @@ export async function generateDayContent(
 ): Promise<{ title: string; keyFacts: number; questions: number; files: number; source: 'ai' | 'offline' }> {
   const day = await repo.findDay(programmeId, dayNumber)
   if (!day) throw new MentorshipNotFoundError('day')
-  const stored = await repo.teacherFiles(day.id)
+  // Both language sets say the same thing: read one of them (English when there is one).
+  const stored = filesIn(await repo.teacherFiles(day.id), 'en')
   if (stored.length === 0) throw new MentorshipValidationError('upload the handwritten notes for this day first')
   if (stored.reduce((n, f) => n + f.bytes, 0) > MAX_DAY_NOTES_BYTES) {
     throw new MentorshipValidationError(`this day's notes are too large to read at once (over ${Math.round(MAX_DAY_NOTES_BYTES / 1_000_000)} MB). Use smaller scans`)
@@ -574,9 +590,18 @@ export interface ReviewQuestion {
   options: string[]
   correctIndex: number
   explanation: string | null
+  /** The approved Malayalam, when there is one. */
+  ml?: MlText
 }
 
-const toReview = (q: { text: string; answer: string | null; acceptedAnswers: string[]; options: string[]; correctIndex: number; explanation: string | null }): ReviewQuestion => ({
+/** `{ ml }` for a question whose Malayalam staff approved, else nothing: unapproved text never leaves the server. */
+function mlOf(q: MlFields & { text: string; options: string[] }): { ml?: MlText } {
+  const ml = approvedMl(q)
+  return ml ? { ml } : {}
+}
+
+const toReview = (q: MlFields & { text: string; answer: string | null; acceptedAnswers: string[]; options: string[]; correctIndex: number; explanation: string | null }): ReviewQuestion => ({
+  ...(q.answer ? {} : mlOf(q)),
   text: q.text,
   answer: q.answer,
   acceptedAnswers: q.acceptedAnswers,
@@ -762,6 +787,7 @@ export interface QuizQuestion {
   kind: 'blank' | 'choice'
   text: string
   options: string[]
+  ml?: MlText
 }
 
 export interface DayQuiz {
@@ -781,7 +807,11 @@ export async function getDayQuiz(repo: ProgrammeRepository, appUserId: string, d
   await assertFactsAcknowledged(repo, enrolment.id, dayNumber, day.keyFacts)
   const picked = pickQuiz(quizPool(bank), undefined, random)
   return {
-    questions: picked.map((q) => ({ id: q.id, kind: isBlank(q) ? 'blank' : 'choice', text: q.text, options: isBlank(q) ? [] : q.options })),
+    questions: picked.map((q) => {
+      const ml = isBlank(q) ? null : approvedMl(q)
+      // No explanation here: it would give the answer away before the check.
+      return { id: q.id, kind: isBlank(q) ? 'blank' : 'choice', text: q.text, options: isBlank(q) ? [] : q.options, ...(ml ? { ml: { ...ml, explanation: null } } : {}) }
+    }),
     passMark: passMark(picked.length),
   }
 }
@@ -838,6 +868,7 @@ export interface CheckReview {
   options: string[]
   correctIndex: number
   explanation: string | null
+  ml?: MlText
 }
 
 /**
@@ -889,6 +920,7 @@ export async function submitDayCheck(
     options: isBlank(q) ? [] : q.options,
     correctIndex: q.correctIndex,
     explanation: q.explanation,
+    ...(isBlank(q) ? {} : mlOf(q)),
   }))
   await repo.saveDayCheck({
     enrolmentId: enrolment.id,
@@ -927,7 +959,7 @@ export async function submitDayCheck(
     fastestRank,
     medal: justPassed ? medalForRank(fastestRank) : null,
     streak: streakOf(checks.filter((c) => c.passedOn).map((c) => c.passedOn as string), today),
-    review: revealed ? fullReview : fullReview.map((r) => ({ ...r, answer: '', correctIndex: -1, explanation: null })),
+    review: revealed ? fullReview : fullReview.map((r) => ({ ...r, answer: '', correctIndex: -1, explanation: null, ...(r.ml ? { ml: { ...r.ml, explanation: null } } : {}) })),
   }
 }
 
@@ -1007,7 +1039,7 @@ export async function prepareUpload(
 export async function registerFile(
   repo: ProgrammeRepository,
   owner: FileOwner,
-  input: { programmeId: string; dayNumber: number; storageKey: string; filename?: string; contentType?: string; bytes?: number; pageCount?: number },
+  input: { programmeId: string; dayNumber: number; storageKey: string; filename?: string; contentType?: string; bytes?: number; pageCount?: number; language?: string },
   expectedFolder: string,
 ): Promise<DayFileEntity> {
   if (!input.storageKey.startsWith(expectedFolder + '/')) throw new MentorshipValidationError('that upload does not belong here')
@@ -1020,7 +1052,7 @@ export async function registerFile(
     day = await repo.upsertDay(input.programmeId, { dayNumber: input.dayNumber, title: `Day ${input.dayNumber}`, titleMl: null, notes: null })
   }
   const pageCount = Math.max(1, Math.min(300, Math.round(input.pageCount ?? 1)))
-  return repo.addFile({ dayId: day.id, appUserId: owner.kind === 'student' ? owner.appUserId : null, storageKey: input.storageKey, ...meta, pageCount })
+  return repo.addFile({ dayId: day.id, appUserId: owner.kind === 'student' ? owner.appUserId : null, storageKey: input.storageKey, ...meta, pageCount, language: noteLanguage(input.language) })
 }
 
 /**
@@ -1058,7 +1090,7 @@ export interface TakeableExam {
   daysLeft: number
   /** A timed exam (the megas): seconds left on the clock, which runs only while the exam is on screen. Null = no limit. */
   secondsLeft: number | null
-  questions: { id: string; text: string; options: string[] }[]
+  questions: { id: string; text: string; options: string[]; ml?: MlText }[]
 }
 
 async function openExam(repo: ProgrammeRepository, appUserId: string, examId: string, today: string) {
@@ -1087,7 +1119,10 @@ export async function getExamForTaking(repo: ProgrammeRepository, appUserId: str
     slot,
     daysLeft: windowDaysLeft(slot, currentDay),
     secondsLeft: limit === null ? null : Math.max(0, limit - (await repo.getExamSeconds(examId, enrolment.id))),
-    questions: questions.map((q) => ({ id: q.id, text: q.text, options: q.options })),
+    questions: questions.map((q) => {
+      const ml = approvedMl(q)
+      return { id: q.id, text: q.text, options: q.options, ...(ml ? { ml: { ...ml, explanation: null } } : {}) }
+    }),
   }
 }
 
@@ -1118,7 +1153,7 @@ export interface ExamResult {
   wrong: number
   unanswered: number
   /** Revealed only because the exam is over for this student. */
-  review: { text: string; options: string[]; chosen: number | null; correctIndex: number; explanation: string | null }[]
+  review: { text: string; options: string[]; chosen: number | null; correctIndex: number; explanation: string | null; ml?: MlText }[]
 }
 
 async function buildResult(repo: ProgrammeRepository, programmeId: string, examId: string, slot: ExamSlot, attempt: AttemptRow): Promise<ExamResult> {
@@ -1137,6 +1172,7 @@ async function buildResult(repo: ProgrammeRepository, programmeId: string, examI
       chosen: attempt.answers[i] ?? null,
       correctIndex: q.correctIndex,
       explanation: q.explanation,
+      ...mlOf(q),
     })),
   }
 }
@@ -1296,9 +1332,32 @@ export async function importBankQuestions(
   if (room <= 0) throw new MentorshipValidationError(`this topic already holds ${MAX_BANK_PER_TOPIC} questions`)
   const day = await repo.findDay(programmeId, dayNumber)
   const label = day && !/^Day \d+$/.test(day.title) ? `Day ${dayNumber}: ${day.title}` : `Day ${dayNumber} question bank`
-  const { questions, skipped } = await read({ label, existingTexts: bank.map((q) => q.text), room })
+  const { questions, skipped } = await read({ label, existingTexts: knownTexts(bank), room })
   const added = await repo.addBankQuestions(programmeId, dayNumber, questions)
   return { added, skipped, total: mine + added }
+}
+
+/** Every wording the bank already holds, in either language, so a re-upload adds nothing twice. */
+const knownTexts = (bank: { text: string; textMl?: string | null }[]) => bank.flatMap((q) => (q.textMl ? [q.text, q.textMl] : [q.text]))
+
+/** Where uploaded files with questions from several topics live in the bucket. */
+export const mixedBankFolder = (programmeId: string) => `smart-topics/${programmeId}/bank/mixed`
+
+/**
+ * A file with questions from several topics mixed together. They join the bank unsorted and waiting for
+ * approval; preparing them (see question-language) sorts each into a topic and adds the Malayalam.
+ */
+export async function importMixedQuestions(
+  repo: ProgrammeRepository,
+  programmeId: string,
+  storageKey: string,
+  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: NewChoiceQuestion[]; skipped: number }>,
+): Promise<{ added: number; skipped: number }> {
+  if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  if (!storageKey.startsWith(mixedBankFolder(programmeId) + '/')) throw new MentorshipValidationError('that upload does not belong here')
+  const bank = await repo.listBank(programmeId)
+  const { questions, skipped } = await read({ label: 'Mixed question bank', existingTexts: knownTexts(bank), room: MAX_BANK_PER_TOPIC })
+  return { added: await repo.addBankQuestions(programmeId, null, questions), skipped }
 }
 
 /** Clear a topic's spare questions (a wrong upload). Questions already in a quick check or an exam stay. */
@@ -1315,6 +1374,8 @@ export interface BankOverview {
   used: number
   /** Topics that have a bank. */
   topicsWithBank: number
+  /** Uploaded questions still waiting for approval. */
+  pending: number
   /** Spares waiting to be split into places that are still empty. */
   toSplit: number
   /** Places the banks are too small to fill. */
@@ -1330,6 +1391,7 @@ export async function getBankOverview(repo: ProgrammeRepository, programmeId: st
   return {
     topics,
     total: bank.length,
+    pending: bank.filter((q) => q.pendingReview).length,
     used: bank.filter((q) => q.use !== null).length,
     topicsWithBank: topics.filter((t) => t.total > 0).length,
     toSplit: dry.assign.length,
@@ -1347,8 +1409,7 @@ async function lockedExamUses(repo: ProgrammeRepository, programmeId: string): P
 export interface SplitResult {
   /** Questions that got a use in this run. */
   assigned: number
-  /** Days whose quick check got questions, and exams that got questions. */
-  days: number
+  /** Exams that got questions. */
   exams: number
   short: Shortfall[]
 }
@@ -1369,24 +1430,14 @@ export async function splitQuestionBank(repo: ProgrammeRepository, programmeId: 
   const byId = new Map(bank.map((q) => [q.id, q]))
   const copy = (id: string): NewChoiceQuestion => {
     const q = byId.get(id)!
-    return { text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }
+    return { text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation, ...mlFieldsOf(q) }
   }
 
-  const write: SplitWrite = { assign: [], daily: [], exams: [] }
-  const dailyByTopic = new Map<number, string[]>()
+  const write: SplitWrite = { assign: [], exams: [] }
   const byExam = new Map<number, string[]>()
   for (const a of plan.assign) {
-    if (a.use === DAILY) dailyByTopic.set(a.dayNumber, [...(dailyByTopic.get(a.dayNumber) ?? []), a.id])
-    else {
-      const d = examDayOf(a.use)
-      if (d !== null && examByDay.has(d)) byExam.set(d, [...(byExam.get(d) ?? []), a.id])
-    }
-  }
-  for (const [topic, ids] of dailyByTopic) {
-    const day = (await repo.findDay(programmeId, topic)) ?? (await repo.upsertDay(programmeId, { dayNumber: topic, title: `Day ${topic}`, titleMl: null, notes: null }))
-    const hadBankDaily = bank.some((q) => q.dayNumber === topic && q.use === DAILY)
-    write.daily.push({ dayId: day.id, replace: !hadBankDaily, questions: ids.map(copy) })
-    for (const id of ids) write.assign.push({ id, use: DAILY })
+    const d = examDayOf(a.use)
+    if (d !== null && examByDay.has(d)) byExam.set(d, [...(byExam.get(d) ?? []), a.id])
   }
   for (const [d, ids] of byExam) {
     const mixed = shuffle(ids, random)
@@ -1394,5 +1445,5 @@ export async function splitQuestionBank(repo: ProgrammeRepository, programmeId: 
     for (const id of mixed) write.assign.push({ id, use: `exam-${d}` })
   }
   if (write.assign.length > 0) await repo.applySplit(write)
-  return { assigned: write.assign.length, days: write.daily.length, exams: write.exams.length, short: plan.short }
+  return { assigned: write.assign.length, exams: write.exams.length, short: plan.short }
 }

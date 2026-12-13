@@ -20,6 +20,7 @@ export async function POST(req: Request) {
       key?: string
       filename?: string
       contentType?: string
+      language?: string
     }
     let owner: FileOwner
     if (body.as === 'teacher') {
@@ -39,7 +40,7 @@ export async function POST(req: Request) {
     const file = await registerFile(
       programmeRepository,
       owner,
-      { programmeId, dayNumber: body.dayNumber, storageKey: body.key, filename, contentType, bytes, pageCount },
+      { programmeId, dayNumber: body.dayNumber, storageKey: body.key, filename, contentType, bytes, pageCount, language: body.language },
       folder,
     )
     return NextResponse.json(file, { status: 201 })

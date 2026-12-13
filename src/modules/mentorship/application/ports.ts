@@ -9,7 +9,9 @@ import type {
   ProgrammeEntity,
   QuestionRow,
 } from '../domain/programme'
+import type { MlFields } from '../domain/bilingual'
 import type { DayContent } from '../domain/day-content'
+import type { TopicForSorting, Translated, QuestionToTranslate } from '../domain/translation'
 import type { LlmFile } from '@/modules/ai/domain/files'
 
 export interface PersonRef {
@@ -30,10 +32,13 @@ export interface StoredFile extends DayFileEntity {
 }
 
 /** A question in a topic's bank (see domain/question-split). `use` null = spare. */
-export interface BankQuestionRow {
+export interface BankQuestionRow extends MlFields {
   id: string
   programmeId: string
-  dayNumber: number
+  /** null = not sorted into a topic yet. */
+  dayNumber: number | null
+  /** Freshly uploaded and not approved: the split leaves it alone. */
+  pendingReview?: boolean
   text: string
   options: string[]
   correctIndex: number
@@ -42,14 +47,21 @@ export interface BankQuestionRow {
   createdAt: Date
 }
 
-export type NewChoiceQuestion = { text: string; options: string[]; correctIndex: number; explanation: string | null }
+export type NewChoiceQuestion = { text: string; options: string[]; correctIndex: number; explanation: string | null } & MlFields & { optionsMl?: string[] }
+
+/** What staff review may change on a stored question. */
+export type QuestionPatch = Partial<{ text: string; options: string[]; correctIndex: number; explanation: string | null; dayNumber: number | null; pendingReview: boolean } & MlFields & { optionsMl: string[] }>
+
+/** The AI behind two-language questions: translate (and check), and sort a mixed paper into topics. */
+export interface QuestionAi {
+  translate(questions: QuestionToTranslate[], actorId: string | null): Promise<Translated[]>
+  sort(topics: TopicForSorting[], questions: { text: string; options: string[] }[], actorId: string | null): Promise<(number | null)[]>
+}
 
 /** What one run of the split writes, all at once. */
 export interface SplitWrite {
   /** Bank questions that get their use. */
   assign: { id: string; use: string }[]
-  /** Quick-check questions per day: `replace` swaps out what the day had (AI drafts), else they are added. */
-  daily: { dayId: string; replace: boolean; questions: NewChoiceQuestion[] }[]
   /** Questions added to the end of each exam. */
   exams: { examId: string; questions: NewChoiceQuestion[] }[]
 }
@@ -81,7 +93,7 @@ export interface ProgrammeRepository {
   saveGeneratedContent(
     dayId: string,
     /** `questions: null` keeps the day's quick check as it is (a topic whose questions come from the bank). */
-    data: { keyFacts: string[]; questions: DayContent['questions'] | null; title: { title: string; titleMl: string | null } | null; saved?: boolean },
+    data: { keyFacts: string[]; questions: NewChoiceQuestion[] | null; title: { title: string; titleMl: string | null } | null; saved?: boolean },
   ): Promise<void>
   /** Empties a day back to "no topic yet": its title, key facts, questions and AI-read time (its notes are gone). */
   clearDayContent(dayId: string, dayNumber: number): Promise<void>
@@ -100,7 +112,10 @@ export interface ProgrammeRepository {
   teacherFileCounts(programmeId: string): Promise<Record<number, number>>
   /** Removes one file row. False if it was not found. */
   deleteFile(id: string): Promise<boolean>
+  /** Refiles one file as the other language. False if it was not found. */
+  setFileLanguage(id: string, language: string): Promise<boolean>
   addFile(data: {
+    language: string
     dayId: string
     appUserId: string | null
     storageKey: string
@@ -119,7 +134,11 @@ export interface ProgrammeRepository {
 
   /** Every question in a programme's banks, topic by topic. */
   listBank(programmeId: string): Promise<BankQuestionRow[]>
-  addBankQuestions(programmeId: string, dayNumber: number, questions: NewChoiceQuestion[]): Promise<number>
+  /** New bank questions wait for staff approval. `dayNumber` null = still to be sorted into a topic. */
+  addBankQuestions(programmeId: string, dayNumber: number | null, questions: NewChoiceQuestion[]): Promise<number>
+  deleteBankQuestion(id: string): Promise<void>
+  /** Change one stored question: in the bank, an exam, or a day's quick check. */
+  updateQuestion(kind: 'bank' | 'exam' | 'day', id: string, patch: QuestionPatch): Promise<void>
   /** Removes a topic's SPARE bank questions (ones already in a quick check or exam stay). Returns how many went. */
   removeSpareBank(programmeId: string, dayNumber: number): Promise<number>
   /** Writes one split in a single transaction. */

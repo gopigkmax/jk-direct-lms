@@ -27,27 +27,23 @@ describe('the papers', () => {
 })
 
 describe('a topic', () => {
-  it('topic 1: 10 daily, its 5-day exam, then 4 / 1 / 1 / 1 in the megas', () => {
+  it('topic 1: its 5-day exam, then 4 / 1 / 1 / 1 in the megas (the quick check comes from the notes)', () => {
     expect(quotasFor(1)).toEqual([
-      { use: 'daily', count: 10 },
       { use: 'exam-5', count: 5 },
       { use: 'exam-25', count: 4 },
       { use: 'exam-50', count: 1 },
       { use: 'exam-75', count: 1 },
       { use: 'exam-90', count: 1 },
     ])
-    expect(topicNeed(1)).toBe(22)
+    expect(topicNeed(1)).toBe(12)
   })
 
-  it('topics 86–90 have no 5-day exam, only the quick check and the final', () => {
-    expect(quotasFor(88)).toEqual([
-      { use: 'daily', count: 10 },
-      { use: 'exam-90', count: 2 },
-    ])
+  it('topics 86–90 have no 5-day exam, only the final', () => {
+    expect(quotasFor(88)).toEqual([{ use: 'exam-90', count: 2 }])
   })
 
-  it('no topic needs more than 22', () => {
-    for (let t = 1; t <= 90; t++) expect(topicNeed(t)).toBeLessThanOrEqual(22)
+  it('no topic needs more than 12', () => {
+    for (let t = 1; t <= 90; t++) expect(topicNeed(t)).toBeLessThanOrEqual(12)
   })
 })
 
@@ -61,28 +57,35 @@ describe('planSplit', () => {
     for (const a of assign) expect(a.id.startsWith(`q${a.dayNumber}-`)).toBe(true)
     const perUse = new Map<string, number>()
     for (const a of assign) perUse.set(a.use, (perUse.get(a.use) ?? 0) + 1)
-    expect(perUse.get('daily')).toBe(900)
+    expect(perUse.get('daily')).toBeUndefined()
     for (const d of [25, 50, 75, 90]) expect(perUse.get(examUse(d))).toBe(100)
     expect(perUse.get('exam-5')).toBe(25)
   })
 
   it('never moves a question that already has a use, and only tops up what is missing', () => {
     const bank = bankFor(1, 30)
-    for (let i = 0; i < 10; i++) bank[i].use = 'daily'
+    for (let i = 0; i < 10; i++) bank[i].use = 'daily' // placed before the quick check moved to the notes
     bank[10].use = 'exam-5'
     const { assign } = planSplit(bank, { random: () => 0 })
     expect(assign.some((a) => bank.findIndex((b) => b.id === a.id) <= 10)).toBe(false)
     expect(assign.filter((a) => a.use === 'daily')).toHaveLength(0)
     expect(assign.filter((a) => a.use === 'exam-5')).toHaveLength(4)
-    expect(assign).toHaveLength(22 - 11)
+    expect(assign).toHaveLength(12 - 1)
   })
 
-  it('a short topic fills its quick check first, then the exams in order, and reports the rest', () => {
-    const { assign, short } = planSplit(bankFor(1, 12))
-    expect(assign.filter((a) => a.use === 'daily')).toHaveLength(10)
-    expect(assign.filter((a) => a.use === 'exam-5')).toHaveLength(2)
-    expect(short[0]).toEqual({ dayNumber: 1, use: 'exam-5', missing: 3 })
-    expect(short.map((s) => s.use)).toEqual(['exam-5', 'exam-25', 'exam-50', 'exam-75', 'exam-90'])
+  it('a short topic fills the exams in order and reports the rest', () => {
+    const { assign, short } = planSplit(bankFor(1, 7))
+    expect(assign.filter((a) => a.use === 'exam-5')).toHaveLength(5)
+    expect(assign.filter((a) => a.use === 'exam-25')).toHaveLength(2)
+    expect(short[0]).toEqual({ dayNumber: 1, use: 'exam-25', missing: 2 })
+    expect(short.map((s) => s.use)).toEqual(['exam-25', 'exam-50', 'exam-75', 'exam-90'])
+  })
+
+  it('leaves uploads nobody has approved, and unsorted ones', () => {
+    const bank = bankFor(1, 3)
+    bank[0].pendingReview = true
+    bank[1].dayNumber = null
+    expect(planSplit(bank).assign.map((a) => a.id)).toEqual(['q1-2'])
   })
 
   it('leaves an exam students have sat alone', () => {
@@ -102,7 +105,7 @@ describe('summarizeBank', () => {
     bank[0].use = 'daily'
     bank[1].use = 'exam-5'
     const row = summarizeBank(bank)[1]
-    expect(row).toEqual({ dayNumber: 2, total: 5, daily: 1, exams: 1, spare: 3, need: 21 })
+    expect(row).toEqual({ dayNumber: 2, total: 5, daily: 1, exams: 1, spare: 3, need: 11 })
   })
 
   it('reads the exam day out of a use', () => {

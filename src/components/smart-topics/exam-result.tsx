@@ -6,6 +6,7 @@ import { Check, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { ExamResult } from '@/modules/mentorship/application/use-cases'
 import { percent } from '@/modules/mentorship/application/use-cases'
+import { inLanguage, LanguageToggle, useStudyLanguage } from '@/components/study-language'
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
@@ -16,6 +17,7 @@ export function ExamResultView({ result }: { result: ExamResult }) {
   const mistakes = rows.filter((r) => !r.right)
   const shown = filter === 'mistakes' ? mistakes : rows
   const pct = percent(result.score, result.total)
+  const [language, chooseLanguage] = useStudyLanguage()
 
   return (
     <div className="space-y-6">
@@ -31,6 +33,11 @@ export function ExamResultView({ result }: { result: ExamResult }) {
         <p className="mt-3 text-xs text-muted-foreground">1 mark for each right answer, ⅓ off for each wrong one</p>
       </section>
 
+      {rows.some((r) => r.ml) && (
+        <div className="flex justify-end">
+          <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" />
+        </div>
+      )}
       <div className="flex items-center justify-between gap-3">
         <h2 className="text-lg font-bold tracking-tight">
           {filter === 'mistakes' ? (
@@ -63,8 +70,8 @@ export function ExamResultView({ result }: { result: ExamResult }) {
       )}
 
       <ol className="space-y-4">
-        {shown.map((q) => (
-          <li key={q.n} className="sticker-flat p-4 sm:p-5">
+        {shown.map((row) => inLanguage(row, language)).map((q) => (
+          <li key={q.n} lang={language === 'ml' && q.ml ? 'ml' : 'en'} className={cn('sticker-flat p-4 sm:p-5', language === 'ml' && q.ml && 'ml')}>
             <p className="font-semibold leading-snug">
               <span className="mr-2 text-[#2757b8]">Q{q.n}.</span>
               {q.text}

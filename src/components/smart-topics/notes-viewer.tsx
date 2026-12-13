@@ -1,14 +1,18 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { ArrowRight, ChevronLeft, ChevronRight, Expand, Loader2, Minus, Plus, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { LanguageToggle, useStudyLanguage } from '@/components/study-language'
+import { filesIn, languagesOf, type NoteLanguage } from '@/modules/mentorship/domain/note-language'
 
 export interface ViewerFile {
   id: string
   filename: string
   pageCount: number
+  /** The teacher's notes come in two sets ('en' | 'ml'); a file without one counts as English. */
+  language?: string
 }
 
 /** The step the reader leads to once every page is read ("Key facts", "Quick check" …). */
@@ -217,6 +221,7 @@ function ZoomButtons({ zoom, setZoom, dark }: { zoom: number; setZoom: (z: numbe
   )
 }
 
+
 /** Page dots: read pages filled, this page wide. */
 function PageDots({ total, index, seen, onGo, dark }: { total: number; index: number; seen: Set<number>; onGo: (i: number) => void; dark?: boolean }) {
   if (total > 14) {
@@ -333,37 +338,45 @@ export function NotesViewer({
   /** Every page counts as read from the start (a saved day, or the facts already done). */
   alreadyRead?: boolean
 }) {
-  const pages = files.flatMap((f) => Array.from({ length: f.pageCount }, (_, p) => ({ file: f, p })))
+  const [chosen, chooseLanguage] = useStudyLanguage()
+  const languages = languagesOf(files)
+  // A day with only one set shows it, whatever was picked on another day.
+  const language = languages.includes(chosen) ? chosen : (languages[0] ?? 'en')
+  const pages = filesIn(files, language).flatMap((f) => Array.from({ length: f.pageCount }, (_, p) => ({ file: f, p })))
   const total = pages.length
-  const [index, setIndex] = useState(0)
+  const [at, setIndex] = useState(0)
+  // Switching language keeps your page where the other set has it too.
+  const index = Math.max(0, Math.min(at, total - 1))
   const [zoom, setZoom] = useState(1)
   const [full, setFull] = useState(false)
-  const [seen, setSeen] = useState<Set<number>>(() => new Set(alreadyRead ? Array.from({ length: total }, (_, i) => i) : []))
+  // Remembered by file and page, so each language keeps its own marks.
+  const [seenPages, setSeen] = useState<Set<string>>(() => new Set())
   const [readyAt, setReadyAt] = useState<number | null>(null)
+  const [started, setStarted] = useState(false)
+  const pageKey = pages[index] ? `${pages[index].file.id}:${pages[index].p}` : ''
+  const seen = new Set(pages.flatMap((pg, i) => (alreadyRead || seenPages.has(`${pg.file.id}:${pg.p}`) ? [i] : [])))
   const top = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   const firstReady = useRef(false)
   const ended = useRef(false)
 
-  const go = useCallback(
-    (to: number) => {
-      const next = Math.min(total - 1, Math.max(0, to))
-      if (next === index) return
-      setIndex(next)
-      setReadyAt(null)
-      // Start the new page at its top-left, and bring the reader's top into view.
-      frame.current?.scrollTo({ top: 0, left: 0 })
-      if (!full && top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    },
-    [index, total, full],
-  )
+  // `go` and `onPageReady` are memoised by the React compiler.
+  const go = (to: number) => {
+    const next = Math.min(total - 1, Math.max(0, to))
+    if (next === index) return
+    setIndex(next)
+    setReadyAt(null)
+    // Start the new page at its top-left, and bring the reader's top into view.
+    frame.current?.scrollTo({ top: 0, left: 0 })
+    if (!full && top.current && top.current.getBoundingClientRect().top < 0) top.current.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   // A page's dot turns "read" once it has been on screen for a few seconds.
   useEffect(() => {
-    if (readyAt === null || seen.has(index)) return
-    const id = window.setTimeout(() => setSeen((s) => new Set(s).add(index)), PAGE_READ_SECONDS * 1000)
+    if (readyAt === null || seenPages.has(pageKey)) return
+    const id = window.setTimeout(() => setSeen((s) => new Set(s).add(pageKey)), PAGE_READ_SECONDS * 1000)
     return () => window.clearTimeout(id)
-  }, [readyAt, index, seen])
+  }, [readyAt, pageKey, seenPages])
 
   useEffect(() => {
     // Reaching the last page is enough: the dots show what was viewed, nothing is locked behind it.
@@ -385,7 +398,7 @@ export function NotesViewer({
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [index, go, full])
+  })
 
   // Full screen owns the screen: no page scrolling behind it.
   useEffect(() => {
@@ -397,21 +410,34 @@ export function NotesViewer({
     }
   }, [full])
 
-  const onPageReady = useCallback(() => {
+  const onPageReady = () => {
     setReadyAt(Date.now())
     if (!firstReady.current) {
       firstReady.current = true
+      setStarted(true)
       onFirstReady?.()
-      // Fetch the rest now, two at a time, so turning a page is instant.
-      const rest = pages.slice(1).map(({ file, p }) => pageSrc(file.id, p))
-      const pull = async () => {
-        for (let src = rest.shift(); src; src = rest.shift()) await loadBitmap(src).catch(() => {})
-      }
-      void pull()
-      void pull()
     }
+  }
+
+  // Once the first page is up, fetch the rest of this language, two at a time, so turning a page is instant.
+  useEffect(() => {
+    if (!started) return
+    const rest = pages.map(({ file, p }) => pageSrc(file.id, p))
+    const pull = async () => {
+      for (let src = rest.shift(); src; src = rest.shift()) await loadBitmap(src).catch(() => {})
+    }
+    void pull()
+    void pull()
+    // The pages only change with the language.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [onFirstReady])
+  }, [started, language])
+
+  const switchLanguage = (to: NoteLanguage) => {
+    if (to === language) return
+    chooseLanguage(to)
+    setReadyAt(null)
+    frame.current?.scrollTo({ top: 0, left: 0 })
+  }
 
   const current = pages[index]
   if (!current) return null
@@ -434,13 +460,17 @@ export function NotesViewer({
           <span className="pointer-events-auto">
             <ZoomButtons zoom={zoom} setZoom={setZoom} />
           </span>
-          <button
-            type="button"
-            onClick={() => setFull(true)}
-            className="pointer-events-auto inline-flex h-10 items-center gap-1.5 rounded-full bg-night px-3.5 text-xs font-bold text-on-night shadow-md active:scale-95"
-          >
-            <Expand className="size-4" aria-hidden /> Full screen
-          </button>
+          <span className="pointer-events-auto flex items-center gap-1.5">
+            {languages.length > 1 && <LanguageToggle value={language} onChange={switchLanguage} label="Notes language" />}
+            <button
+              type="button"
+              onClick={() => setFull(true)}
+              aria-label="Full screen"
+              className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full bg-night px-3 text-xs font-bold whitespace-nowrap text-on-night shadow-md active:scale-95 sm:px-3.5"
+            >
+              <Expand className="size-4" aria-hidden /> <span className={cn(languages.length > 1 && 'hidden sm:inline')}>Full screen</span>
+            </button>
+          </span>
         </div>
       </div>
 
@@ -460,6 +490,7 @@ export function NotesViewer({
                 <X className="size-5" aria-hidden />
               </button>
               <p className="min-w-0 flex-1 truncate text-sm font-bold">{readableName(current.file.filename)}</p>
+              {languages.length > 1 && <LanguageToggle value={language} onChange={switchLanguage} label="Notes language" dark />}
               <ZoomButtons zoom={zoom} setZoom={setZoom} dark />
             </header>
             <ZoomFrame frameRef={frame} zoom={zoom} setZoom={setZoom} onSwipe={(d) => go(index + d)} className="min-h-0 flex-1 bg-[#e6eeea]">

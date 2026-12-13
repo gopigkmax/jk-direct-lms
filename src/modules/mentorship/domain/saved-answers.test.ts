@@ -15,3 +15,16 @@ describe('readSavedAnswers', () => {
     expect(readSavedAnswers({})).toBeNull()
   })
 })
+
+describe('readSavedAnswers in two languages', () => {
+  const answer = { kind: 'choice', text: 'Q', given: 0, right: true, answer: 'a', options: ['a', 'b'], correctIndex: 0, explanation: null }
+
+  it('keeps the Malayalam the student met', () => {
+    const ml = { text: 'ചോദ്യം', options: ['ക', 'ഖ'], explanation: null }
+    expect(readSavedAnswers([{ ...answer, ml }])?.[0].ml).toEqual(ml)
+  })
+
+  it('drops an unreadable Malayalam, not the answer', () => {
+    expect(readSavedAnswers([{ ...answer, ml: { text: 1 } }])).toEqual([answer])
+  })
+})

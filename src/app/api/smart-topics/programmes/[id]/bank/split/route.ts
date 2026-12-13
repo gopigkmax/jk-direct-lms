@@ -8,13 +8,13 @@ import { splitQuestionBank } from '@/modules/mentorship/application/use-cases'
 
 export const maxDuration = 120
 
-/** Split the uploaded banks into the quick checks and exams (each question used once). */
+/** Split the approved bank questions into the exams (each question used once). */
 export async function POST(_req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     const session = await requirePermission('smart-topic:manage')
     const { id } = await ctx.params
     const out = await splitQuestionBank(programmeRepository, id)
-    await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.bank_split', subjectKind: 'programme', subjectId: id, summary: `Split the question bank: ${out.assigned} questions into ${out.days} quick checks and ${out.exams} exams` })
+    await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.bank_split', subjectKind: 'programme', subjectId: id, summary: `Split the question bank: ${out.assigned} questions into ${out.exams} exams` })
     return NextResponse.json(out)
   } catch (err) {
     return jsonError(err)

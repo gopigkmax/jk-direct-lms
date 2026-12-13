@@ -6,7 +6,7 @@ import { confirmUpload } from '@/modules/storage/application/uploads'
 import { recordActivity } from '@/modules/activity/application/use-cases'
 import { activityRepository } from '@/modules/activity/infrastructure/prisma-activity-repository'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { clearSpareBank, importBankQuestions } from '@/modules/mentorship/application/use-cases'
+import { clearSpareBank, importBankQuestions, importMixedQuestions } from '@/modules/mentorship/application/use-cases'
 import { loadPaperSource } from '@/modules/mentorship/infrastructure/notes-files'
 import { readQuestionPaper } from '@/modules/exam-papers/application/question-paper'
 import { aiQuestionPaperReader } from '@/modules/exam-papers/infrastructure/ai-paper-reader'
@@ -14,7 +14,7 @@ import { aiQuestionPaperReader } from '@/modules/exam-papers/infrastructure/ai-p
 // Reading 150 questions can take a minute or two.
 export const maxDuration = 300
 
-/** Step 2: the file is in the bucket. The AI copies its MCQs into the topic's bank as spares. */
+/** Step 2: the file is in the bucket. The AI copies its MCQs into the bank, where they wait for approval. */
 export async function POST(req: Request, ctx: { params: Promise<{ id: string; n: string }> }) {
   try {
     const session = await requirePermission('smart-topic:manage')
@@ -24,12 +24,13 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; n:
     const key = body.key ?? ''
     const contentType = body.contentType ?? ''
     const filename = body.filename ?? 'questions'
-    const out = await importBankQuestions(programmeRepository, id, dayNumber, key, async (target) => {
+    const read = async (target: { label: string; existingTexts: string[]; room: number }) => {
       const { bytes } = await confirmUpload(getStorage(), key, contentType)
       const source = await loadPaperSource({ storageKey: key, contentType, filename, bytes })
       return readQuestionPaper(aiQuestionPaperReader, source, target, session.user?.id ?? null)
-    })
-    await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.bank_read', subjectKind: 'programme', subjectId: id, summary: `Added ${out.added} questions to the day ${dayNumber} question bank` })
+    }
+    const out = n === 'mixed' ? await importMixedQuestions(programmeRepository, id, key, read) : await importBankQuestions(programmeRepository, id, dayNumber, key, read)
+    await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.bank_read', subjectKind: 'programme', subjectId: id, summary: `Added ${out.added} questions to the ${n === 'mixed' ? 'mixed' : `day ${dayNumber}`} question bank, waiting for approval` })
     return NextResponse.json(out, { status: 201 })
   } catch (err) {
     return jsonError(err)

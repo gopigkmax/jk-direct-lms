@@ -25,7 +25,7 @@ export function Fold({ id, title, sub, children }: { id: string; title: string; 
   return (
     <details ref={ref} id={id} className="group scroll-mt-20 overflow-hidden rounded-3xl bg-surface shadow-soft">
       <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 transition-colors hover:bg-canvas sm:px-5 [&::-webkit-details-marker]:hidden">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-peri text-fg">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[color-mix(in_srgb,var(--pc-em)_14%,transparent)] text-[color:var(--pc-em)]">
           <ChartLineUp weight="duotone" className="size-5" />
         </span>
         <span className="min-w-0 flex-1">

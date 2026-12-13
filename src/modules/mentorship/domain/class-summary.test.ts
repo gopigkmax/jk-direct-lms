@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Analysis, ConsistencyMark, PerformanceBand } from './analysis'
-import { CHART_DAYS, classSummary } from './class-summary'
+import { CHART_DAYS, classSummary, roster } from './class-summary'
 
 /** A student whose last days read like `marks` ("d" done, "m" missed, "t" today not yet done), oldest first. */
 function student(name: string, marks: string, score: number | null, band: PerformanceBand | null, attendancePct: number | null = 80) {
@@ -43,5 +43,19 @@ describe('class summary', () => {
 
   it('is calm with nobody enrolled', () => {
     expect(classSummary([])).toMatchObject({ started: 0, doneToday: 0, avgScore: null, top: [] })
+  })
+})
+
+describe('student roster', () => {
+  const all = [student('Dev', '', null, null), student('Anu', 'ddddddd', 92, 'excellent'), student('Chitra', 'dmmdmmm', 38, 'falling-behind')]
+
+  it('puts the lowest score first and those with no reading last', () => {
+    expect(roster(all).map((s) => s.name)).toEqual(['Chitra', 'Anu', 'Dev'])
+  })
+
+  it('filters by the same rules as the class figures, and searches by name', () => {
+    expect(roster(all, 'attention').map((s) => s.name)).toEqual(['Chitra'])
+    expect(roster(all, 'regular').map((s) => s.name)).toEqual(['Anu'])
+    expect(roster(all, 'all', ' an ').map((s) => s.name)).toEqual(['Anu'])
   })
 })

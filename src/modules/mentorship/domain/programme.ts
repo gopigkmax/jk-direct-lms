@@ -2,6 +2,8 @@
  * SMART TOPICS programme domain — entity shapes and input validation, ZERO I/O.
  * The calendar rules (which exam opens when) live in ./schedule.
  */
+import type { MlFields, MlText } from './bilingual'
+
 import { PROGRAMME_DAYS, isDateString } from './schedule'
 
 export interface ProgrammeEntity {
@@ -22,6 +24,8 @@ export interface DayFileEntity {
   contentType: string
   bytes: number
   pageCount: number
+  /** 'en' | 'ml' (see domain/note-language). */
+  language: string
   createdAt: Date
 }
 
@@ -46,7 +50,7 @@ export function isDayOpenToStudents(day: { savedAt?: Date | null } | null | unde
   return Boolean(day?.savedAt)
 }
 
-export interface DayQuestionRow {
+export interface DayQuestionRow extends MlFields {
   id: string
   dayId: string
   position: number
@@ -90,6 +94,14 @@ export interface SavedAnswer {
   options: string[]
   correctIndex: number
   explanation: string | null
+  /** The approved Malayalam as the student met it. */
+  ml?: MlText
+}
+
+function readMl(json: unknown): { ml?: MlText } {
+  const m = (json ?? {}) as Record<string, unknown>
+  if (typeof m.text !== 'string' || !Array.isArray(m.options) || !m.options.every((o) => typeof o === 'string')) return {}
+  return { ml: { text: m.text, options: m.options as string[], explanation: typeof m.explanation === 'string' ? m.explanation : null } }
 }
 
 /** The stored JSON → saved answers; anything unreadable is dropped (never throws). */
@@ -107,6 +119,7 @@ export function readSavedAnswers(json: unknown): SavedAnswer[] | null {
       options: Array.isArray(x.options) ? x.options.filter((o): o is string => typeof o === 'string') : [],
       correctIndex: typeof x.correctIndex === 'number' ? x.correctIndex : 0,
       explanation: typeof x.explanation === 'string' ? x.explanation : null,
+      ...readMl(x.ml),
     })
   }
   return out
@@ -118,7 +131,7 @@ export interface ExamEntity {
   dayNumber: number
 }
 
-export interface QuestionRow {
+export interface QuestionRow extends MlFields {
   id: string
   examId: string
   position: number

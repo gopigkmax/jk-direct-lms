@@ -2,29 +2,27 @@
  * The question bank split — pure, ZERO I/O.
  *
  * Staff upload 100–150 ready-made MCQs per topic (one topic per day). The split gives each question ONE use, so
- * no question is ever asked twice in the programme: the day's quick check, its 5-day exam, the mega exams and
- * the final all get different questions.
+ * no question is ever asked twice in the programme: the 5-day exam, the mega exams and the final all get
+ * different questions. The day's quick check is written by the AI from the notes, not taken from the bank.
  *
  * Per topic:
- *   daily quick check   10
  *   5-day exam           5   (5 topics × 5 = a 25-question paper; topics 21–25 and 86–90 have none)
  *   mega · day 25        4   for topics 1–25                                   → 100
  *   mega · day 50        3   for the new topics 26–50, 1 for the older 1–25    → 100
  *   mega · day 75        3   for the new topics 51–75, 1 for the odd topics 1–49 (25 of the 50 older ones) → 100
  *   final · day 90       1   for every topic, 2 for 81–90 (never in a mega)    → 100
  *
- * A topic uses 12–22 questions; the rest stay spare. When a topic has too few, the quick check is filled first,
- * then the exams in the order students meet them.
+ * A topic uses 2–12 questions; the rest stay spare. When a topic has too few, the exams are filled in the order
+ * students meet them. Uploads nobody has approved yet are left alone.
  */
 import { PROGRAMME_DAYS, examSlots } from './schedule'
 
-export const DAILY_PER_TOPIC = 10
 export const WINDOW_PER_TOPIC = 5
 
 /** Most questions one topic's bank may hold. */
 export const MAX_BANK_PER_TOPIC = 300
 
-/** What a bank question is used for: the day's quick check, or the exam that opens on that day. */
+/** What a bank question is used for: the exam that opens on that day ('daily' only on questions placed before). */
 export type BankUse = 'daily' | `exam-${number}`
 
 export const DAILY: BankUse = 'daily'
@@ -58,9 +56,9 @@ export interface Quota {
   count: number
 }
 
-/** Everything one topic gives, in the order it is filled: the quick check, then each exam by day. */
+/** Everything one topic gives, in the order it is filled: each exam by day. */
 export function quotasFor(topic: number): Quota[] {
-  const out: Quota[] = [{ use: DAILY, count: DAILY_PER_TOPIC }]
+  const out: Quota[] = []
   for (const slot of examSlots()) {
     if (topic < slot.coversFrom || topic > slot.coversTo) continue
     const count = slot.kind === 'window' ? WINDOW_PER_TOPIC : megaShare(slot.dayNumber, topic)
@@ -83,9 +81,11 @@ export function examPaperSize(examDay: number): number {
 
 export interface BankItem {
   id: string
-  dayNumber: number
+  /** null = not sorted into a topic yet. */
+  dayNumber: number | null
   /** null = spare. */
   use: string | null
+  pendingReview?: boolean
 }
 
 export interface Shortfall {
@@ -121,7 +121,7 @@ export function planSplit(bank: readonly BankItem[], opts: { locked?: ReadonlySe
   const assign: SplitPlan['assign'] = []
   const short: Shortfall[] = []
   for (let topic = 1; topic <= PROGRAMME_DAYS; topic++) {
-    const mine = bank.filter((q) => q.dayNumber === topic)
+    const mine = bank.filter((q) => q.dayNumber === topic && !q.pendingReview)
     if (mine.length === 0) continue
     const spare = shuffled(
       mine.filter((q) => q.use === null),
@@ -155,7 +155,7 @@ export interface TopicBankSummary {
 export function summarizeBank(bank: readonly BankItem[]): TopicBankSummary[] {
   return Array.from({ length: PROGRAMME_DAYS }, (_, i) => {
     const dayNumber = i + 1
-    const mine = bank.filter((q) => q.dayNumber === dayNumber)
+    const mine = bank.filter((q) => q.dayNumber === dayNumber && !q.pendingReview)
     const daily = mine.filter((q) => q.use === DAILY).length
     const exams = mine.filter((q) => examDayOf(q.use) !== null).length
     return { dayNumber, total: mine.length, daily, exams, spare: mine.length - daily - exams, need: topicNeed(dayNumber) }

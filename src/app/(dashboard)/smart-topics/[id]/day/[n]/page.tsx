@@ -67,7 +67,7 @@ export default async function DirectorDayPage({ params }: { params: Promise<{ id
         <DayStudy
           key={dayNumber}
           dayNumber={dayNumber}
-          files={view.teacherFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount }))}
+          files={view.teacherFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, language: f.language }))}
           watermark={watermark}
           keyFacts={view.day.keyFacts}
           typedNotes={view.day.notes ? <section className="rounded-3xl bg-surface p-5 shadow-soft sm:p-6"><NotesMarkdown>{view.day.notes}</NotesMarkdown></section> : null}

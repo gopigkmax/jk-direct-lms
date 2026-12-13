@@ -7,6 +7,7 @@ import { FileUp, Library, Loader2, Shuffle, Trash2, TriangleAlert } from 'lucide
 import { cn } from '@/lib/utils'
 import type { BankOverview, SplitResult } from '@/modules/mentorship/application/use-cases'
 import type { TopicBankSummary } from '@/modules/mentorship/domain/question-split'
+import { QuestionReview } from './question-review'
 
 const PHASES = [
   { from: 1, to: 25 },
@@ -34,11 +35,13 @@ async function errorOf(res: Response): Promise<string> {
 }
 
 /**
- * Configure → Question bank. Staff upload each topic's ready-made MCQs (PDF, photos, Word, Excel or CSV), then press
- * Split: every question gets ONE place (the day's quick check, its 5-day exam, a mega or the final), so nothing
- * repeats. Split only fills what is still empty, so it can be pressed again after more uploads.
+ * Configure → Question bank. Staff upload ready-made MCQs (PDF, photos, Word, Excel or CSV): one mixed file, or a
+ * topic's own. Each upload is read, sorted and translated, waits for approval, and then Split gives every question
+ * ONE exam (its 5-day exam, a mega or the final), so nothing repeats. Daily quick checks come from the notes.
  */
 export function BankDesk({ programmeId, overview }: { programmeId: string; overview: BankOverview }) {
+  const mixed = useBankUpload(programmeId, 'mixed')
+  const picker = useRef<HTMLInputElement>(null)
   const router = useRouter()
   const [splitting, setSplitting] = useState(false)
   const [result, setResult] = useState<SplitResult | null>(null)
@@ -67,7 +70,7 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Question bank</h2>
-            <p className="mt-1 text-sm text-fg-2">Each question is used once: in a quick check or in one exam.</p>
+            <p className="mt-1 text-sm text-fg-2">For the exams. Each question is used once. Daily quizzes come from the notes.</p>
           </div>
           <button
             type="button"
@@ -85,7 +88,7 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
             { n: overview.total, label: 'Questions' },
             { n: `${overview.topicsWithBank}/90`, label: 'Topics' },
             { n: overview.used, label: 'Placed' },
-            { n: overview.total - overview.used, label: 'Spare' },
+            { n: overview.total - overview.used - overview.pending, label: 'Spare' },
           ].map((s) => (
             <div key={s.label} className="rounded-2xl bg-surface/70 px-3 py-2.5 ">
               <p className="st-num text-xl leading-none font-semibold">{s.n}</p>
@@ -97,7 +100,7 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
 
         {result && (
           <p role="status" className="mt-4 rounded-xl bg-emerald-400/15 px-3 py-2 text-sm font-semibold text-fg">
-            {result.assigned} questions placed: {result.days} quick {result.days === 1 ? 'check' : 'checks'} and {result.exams} {result.exams === 1 ? 'exam' : 'exams'}.
+            {result.assigned} questions placed in {result.exams} {result.exams === 1 ? 'exam' : 'exams'}.
           </p>
         )}
         {error && (
@@ -114,6 +117,35 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
             </span>
           </p>
         )}
+      </section>
+
+      <section className="space-y-3 rounded-3xl bg-surface p-4 shadow-soft sm:p-5">
+        <input ref={picker} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Upload a mixed question file" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void mixed.upload(f) }} />
+        <button
+          type="button"
+          disabled={mixed.busy}
+          onClick={() => picker.current?.click()}
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={(e) => { e.preventDefault(); if (!mixed.busy) void mixed.upload(Array.from(e.dataTransfer.files)) }}
+          className="flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-border px-4 py-5 text-center transition hover:border-[var(--pc-em)] hover:bg-canvas disabled:opacity-60"
+        >
+          {mixed.busy ? <Loader2 className="size-6 animate-spin text-[color:var(--pc-em)]" aria-hidden /> : <FileUp className="size-6 text-[color:var(--pc-em)]" aria-hidden />}
+          <span className="text-sm font-semibold">{mixed.step === 'uploading' ? 'Uploading…' : mixed.step === 'reading' ? 'Reading the questions…' : 'Upload a mixed question file'}</span>
+          <span className="text-xs text-fg-2">Questions from any topics together. AI sorts them into topics and adds Malayalam.</span>
+        </button>
+        {mixed.note && (
+          <p role={mixed.note.ok ? 'status' : 'alert'} className={cn('text-sm font-semibold', mixed.note.ok ? 'text-emerald-700' : 'text-red-600')}>
+            {mixed.note.text}
+          </p>
+        )}
+        <QuestionReview
+          reloadKey={overview.pending}
+          programmeId={programmeId}
+          scope={{ kind: 'bank' }}
+          topics={overview.topics.filter((t) => t.title).map((t) => ({ dayNumber: t.dayNumber, title: t.title as string }))}
+          onChanged={() => router.refresh()}
+          autoPrepare
+        />
       </section>
 
       {PHASES.map((ph) => (
@@ -135,7 +167,7 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
 }
 
 /** Uploading a topic's question-bank files (one after another) and clearing its spares. */
-function useBankUpload(programmeId: string, dayNumber: number) {
+function useBankUpload(programmeId: string, dayNumber: number | 'mixed') {
   const router = useRouter()
   const [step, setStep] = useState<'idle' | 'uploading' | 'reading' | 'clearing'>('idle')
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
@@ -166,7 +198,7 @@ function useBankUpload(programmeId: string, dayNumber: number) {
         added += out.added
         skipped += out.skipped
       }
-      setNote({ ok: true, text: `${added} added${skipped ? ` · ${skipped} skipped (no sure answer, not 4 options, or a repeat)` : ''}` })
+      setNote({ ok: true, text: `${added} added, waiting for your approval ${dayNumber === 'mixed' ? 'below' : 'on the Questions tab'}${skipped ? ` · ${skipped} skipped (no sure answer, not 4 options, or a repeat)` : ''}` })
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'That did not work. Try again.'
       setNote({ ok: false, text: added ? `${added} added, then: ${msg}` : msg })
@@ -212,7 +244,7 @@ function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankO
               'No questions yet'
             ) : (
               <>
-                <span className="font-bold text-foreground">{t.total}</span> · {t.daily} quick check · {t.exams} exams · {t.spare} spare
+                <span className="font-bold text-foreground">{t.total}</span> · {t.daily > 0 && <>{t.daily} quick check · </>}{t.exams} exams · {t.spare} spare
                 {short && <span className="font-semibold text-[#9a6b00]"> · needs {t.need}</span>}
               </>
             )}
@@ -265,10 +297,9 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
         </Link>
       </header>
       <div className="space-y-3 p-4">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <div className="grid grid-cols-3 gap-2">
           {[
             { n: t.total, label: 'Questions', tone: t.total === 0 ? 'bg-[#F7F8FB] text-[#5f6178]' : short ? 'bg-[#FFF6D6] text-[#6b4d00]' : 'bg-[#5B6BC0] text-white' },
-            { n: t.daily, label: 'Quick check', tone: 'bg-[#EEF0F8] text-[#3c4a9e]' },
             { n: t.exams, label: 'Exams', tone: 'bg-[#EEF0F8] text-[#3c4a9e]' },
             { n: t.spare, label: 'Spare', tone: 'bg-[#F7F8FB] text-[#14153b]' },
           ].map((c) => (
@@ -278,7 +309,7 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
             </div>
           ))}
         </div>
-        {short && <p className="text-xs font-semibold text-[#9a6b00]">This topic needs {t.need} to fill its quick check and every exam.</p>}
+        {short && <p className="text-xs font-semibold text-[#9a6b00]">This topic needs {t.need} to fill every exam.</p>}
 
         <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" aria-label={`Question bank files for day ${t.dayNumber}`} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} />
         <button

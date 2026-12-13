@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, Loader2, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { inLanguage, LanguageToggle, useStudyLanguage } from '@/components/study-language'
+import type { MlText } from '@/modules/mentorship/domain/bilingual'
 
 /**
  * The app's one exam screen, used by the Smart Topics daily quick check, the Smart Topics exams and the
@@ -27,6 +29,8 @@ export interface PlayerQuestion {
   id: string
   text: string
   options: string[]
+  /** The same question in Malayalam, options in the same order: gives the screen a language toggle. */
+  ml?: MlText
 }
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
@@ -260,7 +264,10 @@ export function ExamPlayer({
   const answered = answers.filter((a) => a !== null).length
   const unanswered = n - answered
   const marked = review.filter(Boolean).length
-  const q = questions[at]
+  const [language, chooseLanguage] = useStudyLanguage()
+  const bilingual = questions.some((x) => x.ml)
+  const q = questions[at] && inLanguage(questions[at], language)
+  const inMl = language === 'ml' && Boolean(q?.ml)
     const countdown = secondsLeft !== undefined
   const low = countdown && clock <= 60
   const last = at >= n - 1
@@ -327,7 +334,7 @@ export function ExamPlayer({
             <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold', chosen ? 'bg-[#5B6BC0] text-white' : 'bg-canvas text-fg-2')} aria-hidden>
               {LETTERS[oi]}
             </span>
-            <span>{opt}</span>
+            <span className={cn(inMl && 'ml')}>{opt}</span>
           </button>
         )
       })}
@@ -418,6 +425,7 @@ export function ExamPlayer({
               Question {at + 1} <span className="font-semibold opacity-70">/ {n}</span>
             </p>
           </div>
+          {bilingual && <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" dark compact />}
           {clockPill('sm')}
         </div>
 
@@ -455,7 +463,7 @@ export function ExamPlayer({
 
         <div className="space-y-4 px-4 py-5">
           {note && <p className="text-xs font-semibold text-[#5d6180]">{note}</p>}
-          <h3 className="text-[19px] leading-snug font-bold">{q.text}</h3>
+          <h3 lang={inMl ? 'ml' : 'en'} className={cn('text-[19px] leading-snug font-bold', inMl && 'ml')}>{q.text}</h3>
           {options('', false)}
           {alerts}
         </div>
@@ -514,8 +522,13 @@ export function ExamPlayer({
               of {n}
               <span className="block text-[13px] font-semibold text-[#3c4a9e] xl:hidden">{title}</span>
             </span>
+            {bilingual && (
+              <span className="ml-auto">
+                <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" />
+              </span>
+            )}
           </div>
-          <h3 className="max-w-2xl text-2xl leading-snug font-bold">{q.text}</h3>
+          <h3 lang={inMl ? 'ml' : 'en'} className={cn('max-w-2xl text-2xl leading-snug font-bold', inMl && 'ml')}>{q.text}</h3>
           {options('grid-cols-2', true)}
           <div className="max-w-xl space-y-3">{alerts}</div>
           <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-2">

@@ -4,11 +4,13 @@ import { useCallback, useState } from 'react'
 import type { ExamResult } from '@/modules/mentorship/application/use-cases'
 import { ExamPlayer } from '@/components/exam-player/exam-player'
 import { ExamResultView } from './exam-result'
+import type { MlText } from '@/modules/mentorship/domain/bilingual'
 
 interface Q {
   id: string
   text: string
   options: string[]
+  ml?: MlText
 }
 
 /**

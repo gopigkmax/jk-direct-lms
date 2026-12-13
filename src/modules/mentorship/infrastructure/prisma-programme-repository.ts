@@ -1,5 +1,5 @@
 import { prisma } from '@/lib/db'
-import type { ProgrammeRepository, SplitWrite } from '../application/ports'
+import type { ProgrammeRepository, SplitWrite, NewChoiceQuestion, QuestionPatch } from '../application/ports'
 import { Prisma } from '@/generated/prisma/client'
 import { readSavedAnswers, type AttemptRow, type SavedAnswer } from '../domain/programme'
 import { racesForSpeed, tickIncrement } from '../domain/gamification'
@@ -8,7 +8,7 @@ import { examSlots, todayInAppZone } from '../domain/schedule'
 type AttemptDb = Omit<AttemptRow, 'answers'> & { answers: unknown }
 const toAttempt = (r: AttemptDb): AttemptRow => ({ ...r, answers: (Array.isArray(r.answers) ? r.answers : []) as (number | null)[] })
 
-const fileSelect = { id: true, dayId: true, appUserId: true, filename: true, contentType: true, bytes: true, pageCount: true, createdAt: true } as const
+const fileSelect = { id: true, dayId: true, appUserId: true, filename: true, contentType: true, bytes: true, pageCount: true, language: true, createdAt: true } as const
 
 /** The only place in the mentorship module that knows about Prisma. */
 export class PrismaProgrammeRepository implements ProgrammeRepository {
@@ -81,7 +81,7 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return { ...file, programmeId: day.programmeId, dayNumber: day.dayNumber }
   }
 
-  addFile(data: { dayId: string; appUserId: string | null; storageKey: string; filename: string; contentType: string; bytes: number; pageCount: number }) {
+  addFile(data: { language: string; dayId: string; appUserId: string | null; storageKey: string; filename: string; contentType: string; bytes: number; pageCount: number }) {
     return prisma.programmeFile.create({ data, select: fileSelect })
   }
 
@@ -101,6 +101,11 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return out
   }
 
+  async setFileLanguage(id: string, language: string) {
+    const res = await prisma.programmeFile.updateMany({ where: { id }, data: { language } })
+    return res.count > 0
+  }
+
   async deleteFile(id: string) {
     const res = await prisma.programmeFile.deleteMany({ where: { id } })
     return res.count > 0
@@ -108,7 +113,7 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
 
   async saveGeneratedContent(
     dayId: string,
-    data: { keyFacts: string[]; questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[] | null; title: { title: string; titleMl: string | null } | null; saved?: boolean },
+    data: { keyFacts: string[]; questions: NewChoiceQuestion[] | null; title: { title: string; titleMl: string | null } | null; saved?: boolean },
   ) {
     const questions = data.questions
     await prisma.$transaction([
@@ -274,25 +279,34 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return prisma.topicQuestion.findMany({ where: { programmeId }, orderBy: [{ dayNumber: 'asc' }, { createdAt: 'asc' }] })
   }
 
-  async addBankQuestions(programmeId: string, dayNumber: number, questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]) {
-    const res = await prisma.topicQuestion.createMany({ data: questions.map((q) => ({ ...q, programmeId, dayNumber })) })
+  async addBankQuestions(programmeId: string, dayNumber: number | null, questions: NewChoiceQuestion[]) {
+    const res = await prisma.topicQuestion.createMany({ data: questions.map((q) => ({ ...q, programmeId, dayNumber, pendingReview: true })) })
     return res.count
   }
 
+  async deleteBankQuestion(id: string) {
+    await prisma.topicQuestion.deleteMany({ where: { id, use: null } })
+  }
+
+  async updateQuestion(kind: 'bank' | 'exam' | 'day', id: string, patch: QuestionPatch) {
+    // updateMany: a question replaced meanwhile (notes read again) is simply not written, instead of failing the batch.
+    if (kind === 'bank') return void (await prisma.topicQuestion.updateMany({ where: { id }, data: patch }))
+    // Only the bank has a topic and a waiting-for-approval mark.
+    const data: QuestionPatch = { ...patch }
+    delete data.dayNumber
+    delete data.pendingReview
+    if (kind === 'exam') await prisma.programmeQuestion.updateMany({ where: { id }, data })
+    else await prisma.dayQuestion.updateMany({ where: { id }, data })
+  }
+
   async removeSpareBank(programmeId: string, dayNumber: number) {
-    const res = await prisma.topicQuestion.deleteMany({ where: { programmeId, dayNumber, use: null } })
+    const res = await prisma.topicQuestion.deleteMany({ where: { programmeId, dayNumber, use: null, pendingReview: false } })
     return res.count
   }
 
   async applySplit(write: SplitWrite) {
     await prisma.$transaction(
       async (tx) => {
-        for (const d of write.daily) {
-          let start = 0
-          if (d.replace) await tx.dayQuestion.deleteMany({ where: { dayId: d.dayId } })
-          else start = (await tx.dayQuestion.aggregate({ where: { dayId: d.dayId }, _max: { position: true } }))._max.position ?? 0
-          await tx.dayQuestion.createMany({ data: d.questions.map((q, i) => ({ ...q, dayId: d.dayId, position: start + i + 1 })) })
-        }
         for (const e of write.exams) {
           const start = (await tx.programmeQuestion.aggregate({ where: { examId: e.examId }, _max: { position: true } }))._max.position ?? 0
           await tx.programmeQuestion.createMany({ data: e.questions.map((q, i) => ({ ...q, examId: e.examId, position: start + i + 1 })) })
