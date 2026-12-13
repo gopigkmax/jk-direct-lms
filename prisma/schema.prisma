@@ -335,6 +335,7 @@ model ProgrammeFile {
   contentType String
   bytes       Int
   pageCount   Int      @default(1) // pages the viewer shows (1 for a photo)
+  language    String   @default("en") // 'en' | 'ml': which set of the teacher's notes this is
   createdAt   DateTime @default(now())
 
   day ProgrammeDay @relation(fields: [dayId], references: [id], onDelete: Cascade)
@@ -359,14 +360,19 @@ model ProgrammeExam {
 }
 
 model ProgrammeQuestion {
-  id           String   @id @default(cuid())
-  examId       String
-  position     Int      @default(0)
-  text         String
-  options      String[]
-  correctIndex Int
-  explanation  String?
-  createdAt    DateTime @default(now())
+  id            String   @id @default(cuid())
+  examId        String
+  position      Int      @default(0)
+  text          String
+  options       String[]
+  correctIndex  Int
+  explanation   String?
+  textMl        String? // the question in Malayalam
+  optionsMl     String[] @default([]) // same order as `options`
+  explanationMl String?
+  mlApprovedFor String? // fingerprint of the English that staff approved the Malayalam against
+  mlNote        String? // what the translation check wants a person to look at
+  createdAt     DateTime @default(now())
 
   exam ProgrammeExam @relation(fields: [examId], references: [id], onDelete: Cascade)
 
@@ -429,15 +435,21 @@ model ExamAttempt {
 // `use` = 'daily' (copied into the day's quick check) or 'exam-<day>' (copied into that exam);
 // null = spare, not used anywhere yet. A used question is never given a second use.
 model TopicQuestion {
-  id           String   @id @default(cuid())
-  programmeId  String
-  dayNumber    Int // the topic: 1..90
-  text         String
-  options      String[]
-  correctIndex Int
-  explanation  String?
-  use          String?
-  createdAt    DateTime @default(now())
+  id            String   @id @default(cuid())
+  programmeId   String
+  dayNumber     Int? // the topic: 1..90; null = not sorted into a topic yet
+  pendingReview Boolean  @default(false) // freshly uploaded: staff have not approved it
+  text          String
+  options       String[]
+  correctIndex  Int
+  explanation   String?
+  use           String?
+  textMl        String? // the question in Malayalam
+  optionsMl     String[] @default([]) // same order as `options`
+  explanationMl String?
+  mlApprovedFor String? // fingerprint of the English that staff approved the Malayalam against
+  mlNote        String? // what the translation check wants a person to look at
+  createdAt     DateTime @default(now())
 
   programme Programme @relation(fields: [programmeId], references: [id], onDelete: Cascade)
 
@@ -475,6 +487,11 @@ model DayQuestion {
   answer          String? // the word(s) that fill the blank
   acceptedAnswers String[] @default([]) // other spellings that also count as right
   explanation     String?
+  textMl          String? // the question in Malayalam
+  optionsMl       String[] @default([]) // same order as `options`
+  explanationMl   String?
+  mlApprovedFor   String? // fingerprint of the English that staff approved the Malayalam against
+  mlNote          String? // what the translation check wants a person to look at
   createdAt       DateTime @default(now())
 
   day ProgrammeDay @relation(fields: [dayId], references: [id], onDelete: Cascade)

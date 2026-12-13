@@ -145,6 +145,8 @@ export const studyFacts: StudyFacts = {
       where: {
         programmeId: journey.programme.id,
         dayNumber: { in: [...open] },
+        // Fresh uploads wait for staff approval before a student can be asked them.
+        pendingReview: false,
       },
       select: {
         id: true,
@@ -157,7 +159,9 @@ export const studyFacts: StudyFacts = {
       },
     })
     const taken = new Set(journey.exams.filter((e) => e.attempt).map((e) => e.slot.dayNumber))
-    const pool: PoolQuestion[] = rows.filter((r) => bankQuestionUsable(r.use, journey.currentDay, taken))
+    const pool: PoolQuestion[] = rows
+      .map((r) => ({ ...r, dayNumber: r.dayNumber as number }))
+      .filter((r) => bankQuestionUsable(r.use, journey.currentDay, taken))
     return {
       pool,
       weakDays: weakTopics(dayScores(journey), 10).map((w) => w.dayNumber),

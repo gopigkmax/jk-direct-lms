@@ -9,6 +9,8 @@ import { formatStudyTime, PASS_POINTS, RIGHT_POINTS, WRONG_PENALTY, type Medal }
 import { splitAtBlank } from '@/modules/mentorship/domain/blank-answer'
 import { pickQuiz } from '@/modules/mentorship/domain/quiz'
 import { MedalBadge, StreakFire } from './badges'
+import { inLanguage, LanguageToggle, useStudyLanguage } from '@/components/study-language'
+import type { MlText } from '@/modules/mentorship/domain/bilingual'
 import { NotesViewer, type ViewerFile } from './notes-viewer'
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
@@ -26,6 +28,7 @@ interface QuizQuestion {
   kind: 'blank' | 'choice'
   text: string
   options: string[]
+  ml?: MlText
 }
 
 interface ReviewItem {
@@ -37,6 +40,7 @@ interface ReviewItem {
   options: string[]
   correctIndex: number
   explanation: string | null
+  ml?: MlText
 }
 
 interface CheckResult {
@@ -371,7 +375,11 @@ function BlankSentence({
  * The review of one answered question. Once the day is saved: the sentence with the right answer in, what was
  * typed if wrong, and why. Before that (`answer` empty): only whether it was right, so a retry stays a real test.
  */
-function ReviewRow({ q, i }: { q: ReviewItem; i: number }) {
+function ReviewRow({ q: item, i }: { q: ReviewItem; i: number }) {
+  const [language] = useStudyLanguage()
+  const shownIn = inLanguage(item, language)
+  // A choice question's answer is one of its options, so it follows the language too.
+  const q = shownIn !== item && item.answer ? { ...shownIn, answer: shownIn.options[item.correctIndex] ?? item.answer } : shownIn
   const { before, after } = splitAtBlank(q.text)
   const hidden = !q.answer
   const shown = hidden ? (q.right ? String(q.given ?? '') : '_____') : q.answer
@@ -411,6 +419,25 @@ function ReviewRow({ q, i }: { q: ReviewItem; i: number }) {
         </div>
       </div>
     </li>
+  )
+}
+
+/** The answered questions, with the language toggle above them when any has Malayalam. */
+function ReviewList({ items }: { items: ReviewItem[] }) {
+  const [language, choose] = useStudyLanguage()
+  return (
+    <div className="space-y-2">
+      {items.some((q) => q.ml) && (
+        <div className="flex justify-end">
+          <LanguageToggle value={language} onChange={choose} label="Question language" />
+        </div>
+      )}
+      <ol className="space-y-2">
+        {items.map((q, i) => (
+          <ReviewRow key={i} q={q} i={i} />
+        ))}
+      </ol>
+    </div>
   )
 }
 
@@ -479,6 +506,7 @@ function QuizStep({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
+  const [language, chooseLanguage] = useStudyLanguage()
   const waiting = (!questions && !error) || busy
   useEffect(() => onWaiting(waiting), [waiting, onWaiting])
 
@@ -621,11 +649,7 @@ function QuizStep({
           )}
         </section>
 
-        <ol className="space-y-2">
-          {result.review.map((q, i) => (
-            <ReviewRow key={i} q={q} i={i} />
-          ))}
-        </ol>
+        <ReviewList items={result.review} />
 
         {result.passed ? (
           <DayComplete dayNumber={dayNumber} streak={result.streak} after={after} />
@@ -648,7 +672,7 @@ function QuizStep({
   }
 
   const total = questions.length
-  const q = questions[at]
+  const q = inLanguage(questions[at], language)
   const last = at === total - 1
   const filled = (x: QuizQuestion) => (x.kind === 'blank' ? String(answers[x.id] ?? '').trim().length > 0 : answers[x.id] !== undefined)
   const answered = questions.filter(filled).length
@@ -675,7 +699,12 @@ function QuizStep({
         <span className="text-[11.5px] font-semibold text-[#0e9f6e]">
           <span className="st-num">{at + 1}</span> / <span className="st-num">{total}</span>
         </span>
-        <span className="st-num ml-auto inline-flex h-7 items-center gap-1.5 rounded-full bg-[#eaf4f0] px-2.5 text-xs font-semibold text-[#0b7a55]">
+        {questions.some((x) => x.ml) && (
+          <span className="ml-auto">
+            <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" />
+          </span>
+        )}
+        <span className={cn('st-num inline-flex h-7 items-center gap-1.5 rounded-full bg-[#eaf4f0] px-2.5 text-xs font-semibold text-[#0b7a55]', !questions.some((x) => x.ml) && 'ml-auto')}>
           <Check className="size-3.5" strokeWidth={3} aria-hidden /> {answered} answered
         </span>
       </header>
@@ -699,7 +728,7 @@ function QuizStep({
             disabled={busy}
           />
         ) : (
-          <>
+          <div lang={language === 'ml' && q.ml ? 'ml' : 'en'} className={cn(language === 'ml' && q.ml && 'ml')}>
             <p className="text-lg leading-snug font-semibold text-[#13231e] sm:text-xl">{q.text}</p>
             <div className="mt-4 grid gap-2.5" role="radiogroup" aria-label={`Question ${at + 1}`}>
               {q.options.map((o, oi) => {
@@ -730,7 +759,7 @@ function QuizStep({
                 )
               })}
             </div>
-          </>
+          </div>
         )}
       </div>
 
@@ -1066,11 +1095,7 @@ export function DayStudy(props: {
                 </p>
               </div>
               {props.savedReview && props.savedReview.length > 0 && (
-                <ol className="space-y-2">
-                  {props.savedReview.map((q, i) => (
-                    <ReviewRow key={i} q={q} i={i} />
-                  ))}
-                </ol>
+                <ReviewList items={props.savedReview} />
               )}
               <Link href={props.backHref} className="st-start flex w-full !h-11 justify-center !text-sm">
                 Back to Smart Topics

@@ -3,12 +3,13 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, ChevronLeft, ChevronRight, Eye, FileText, Image as ImageIcon, Loader2, Pencil, Plus, RotateCw, Sparkles, Trash2, UploadCloud, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, Eye, FileText, Image as ImageIcon, Languages, Loader2, Pencil, Plus, RotateCw, Sparkles, Trash2, UploadCloud, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { LocalTime } from '@/components/local-time'
 import { OPTIONS_PER_QUESTION } from '@/modules/mentorship/domain/choice-question'
 import { KEY_FACTS_PER_DAY, QUESTIONS_PER_DAY } from '@/modules/mentorship/domain/day-content'
 import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
+import { filesIn, noteLanguage, NOTE_LANGUAGES, NOTE_LANGUAGE_NAME, type NoteLanguage } from '@/modules/mentorship/domain/note-language'
 
 export interface DeskFile {
   id: string
@@ -16,6 +17,7 @@ export interface DeskFile {
   pageCount: number
   bytes: number
   contentType: string
+  language: string
 }
 
 export interface DeskQuestion {
@@ -23,10 +25,19 @@ export interface DeskQuestion {
   options: string[]
   correctIndex: number
   explanation: string | null
+  textMl: string | null
+  optionsMl: string[]
+  explanationMl: string | null
+  /** What the translation check doubted, until a person approves. */
+  mlNote: string | null
+  /** The Malayalam on the server is approved for this English. */
+  mlApproved: boolean
+  /** The English was changed here and the Malayalam was not. */
+  mlStale?: boolean
 }
 
 const LETTERS = ['A', 'B', 'C', 'D']
-const emptyQuestion = (): DeskQuestion => ({ text: '', options: Array(OPTIONS_PER_QUESTION).fill(''), correctIndex: -1, explanation: null })
+const emptyQuestion = (): DeskQuestion => ({ text: '', options: Array(OPTIONS_PER_QUESTION).fill(''), correctIndex: -1, explanation: null, textMl: null, optionsMl: Array(OPTIONS_PER_QUESTION).fill(''), explanationMl: null, mlNote: null, mlApproved: false })
 const isWritten = (q: DeskQuestion) => q.text.trim().length > 0 || q.options.some((o) => o.trim())
 
 interface Upload {
@@ -86,9 +97,12 @@ export function NotesDesk(props: {
   const { programmeId, dayNumber, files } = props
   const router = useRouter()
   const input = useRef<HTMLInputElement>(null)
+  // Which set the next picked files belong to.
+  const picking = useRef<NoteLanguage>('en')
   const [uploads, setUploads] = useState<Upload[]>([])
-  const [dragging, setDragging] = useState(false)
+  const [dragging, setDragging] = useState<NoteLanguage | null>(null)
   const [reading, setReading] = useState(false)
+  const [translating, setTranslating] = useState(false)
   const [elapsed, setElapsed] = useState(0)
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
@@ -121,7 +135,9 @@ export function NotesDesk(props: {
     return () => window.clearInterval(id)
   }, [reading])
 
-  const busy = reading || uploads.some((u) => u.state === 'uploading' || u.state === 'waiting')
+  // The AI reads one set, since both say the same thing: English when there is one.
+  const readFiles = filesIn(files, 'en')
+  const busy = reading || translating || uploads.some((u) => u.state === 'uploading' || u.state === 'waiting')
   const hasDraft = props.keyFacts.length > 0 || props.questions.length > 0
   const locked = !!props.savedAt && hasDraft && !unlocked
 
@@ -143,9 +159,29 @@ export function NotesDesk(props: {
     )
     setDirty(false)
     router.refresh()
+    if (r.questions > 0) await translate()
   }
 
-  async function addFiles(list: FileList | File[]) {
+  /** The Malayalam (or English) of the day's stored questions, checked against the original. */
+  async function translate() {
+    setTranslating(true)
+    const res = await postJson(`/api/smart-topics/programmes/${programmeId}/question-language`, { kind: 'day', ref: dayNumber, action: 'prepare' })
+    setTranslating(false)
+    if (!res.ok) return setMessage({ tone: 'error', text: `Malayalam was not added: ${res.error === NOT_SET_UP ? 'AI is not set up yet.' : res.error}` })
+    router.refresh()
+  }
+
+  async function approveMalayalam() {
+    setTranslating(true)
+    const res = await postJson(`/api/smart-topics/programmes/${programmeId}/question-language`, { kind: 'day', ref: dayNumber, action: 'approve-all' })
+    setTranslating(false)
+    if (!res.ok) return setMessage({ tone: 'error', text: res.error })
+    const { approved, left } = res.data as { approved: number; left: number }
+    setMessage({ tone: left ? 'error' : 'ok', text: left ? `${approved} approved. ${left} flagged: press Edit day, check them, then save.` : `Malayalam approved for ${approved} questions.` })
+    router.refresh()
+  }
+
+  async function addFiles(list: FileList | File[], language: NoteLanguage) {
     const picked = Array.from(list).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     if (picked.length === 0) return
     setMessage(null)
@@ -158,7 +194,7 @@ export function NotesDesk(props: {
       const patch = (p: Partial<Upload>) => setUploads((all) => all.map((u) => (u.key === key ? { ...u, ...p } : u)))
       patch({ state: 'uploading' })
       try {
-        const meta = { as: 'teacher', programmeId, dayNumber, filename: file.name, contentType: file.type }
+        const meta = { as: 'teacher', programmeId, dayNumber, filename: file.name, contentType: file.type, language }
         const presign = await postJson('/api/smart-topics/files/presign', { ...meta, bytes: file.size })
         if (!presign.ok) throw new Error(presign.error === NOT_SET_UP ? 'File storage is not set up yet.' : presign.error)
         const { url, key: storageKey, requiredHeaders } = presign.data as { url: string; key: string; requiredHeaders: Record<string, string> }
@@ -173,11 +209,22 @@ export function NotesDesk(props: {
       }
     }
     router.refresh()
-    // Every new file changes what the day covers: read the whole day again, all files together.
     if (ok > 0) {
       setUploads((all) => all.filter((u) => u.state === 'failed'))
-      await readWithAi()
+      // A new file in the set the AI reads changes what the day covers: read that set again. A Malayalam
+      // copy beside English notes changes nothing to read.
+      if (language === 'en' || !files.some((f) => noteLanguage(f.language) === 'en')) await readWithAi()
+      else setMessage({ tone: 'ok', text: 'Malayalam notes added. Students can switch to them on the day.' })
     }
+  }
+
+  async function refile(file: DeskFile) {
+    const to: NoteLanguage = noteLanguage(file.language) === 'en' ? 'ml' : 'en'
+    setRemoving(file.id)
+    const res = await postJson(`/api/smart-topics/programmes/${programmeId}/files/${file.id}`, { language: to }, 'PATCH')
+    setRemoving(null)
+    if (!res.ok) return setMessage({ tone: 'error', text: res.error })
+    router.refresh()
   }
 
   async function remove(file: DeskFile) {
@@ -209,6 +256,8 @@ export function NotesDesk(props: {
       const go = window.confirm(`Saving removes this day's ${props.oldBlankCount} old fill-in-the-blank questions, and the day will have no quick check. Press "Read again" first to get MCQs. Save anyway?`)
       if (!go) return
     }
+    const stale = questions.findIndex((q) => isWritten(q) && q.mlStale && q.textMl?.trim())
+    if (stale >= 0 && !window.confirm(`Question ${stale + 1}: the English changed but the Malayalam did not. Save anyway?`)) return
     setSaving(true)
     setMessage(null)
     const res = await postJson(
@@ -225,7 +274,9 @@ export function NotesDesk(props: {
 
   const touch = () => setDirty(true)
   const setQ = (i: number, p: Partial<DeskQuestion>) => {
-    setQuestions((qs) => qs.map((q, k) => (k === i ? { ...q, ...p } : q)))
+    const english = 'text' in p || 'options' in p || 'explanation' in p
+    const malayalam = 'textMl' in p || 'optionsMl' in p || 'explanationMl' in p
+    setQuestions((qs) => qs.map((q, k) => (k === i ? { ...q, ...p, mlStale: malayalam ? false : english && q.textMl ? true : q.mlStale } : q)))
     touch()
   }
   const setFact = (i: number, value: string) => {
@@ -244,6 +295,8 @@ export function NotesDesk(props: {
   }
   const status = hasDraft && props.savedAt ? 'ready' : hasDraft ? 'draft' : files.length ? 'notes' : 'empty'
   const rowKey = (i: number) => `${seenVersion}-${resetCount}-${i}`
+  const untranslated = props.questions.filter((q) => !q.textMl).length
+  const unapproved = props.questions.filter((q) => q.textMl && !q.mlApproved).length
 
   return (
     <div className="space-y-4">
@@ -299,8 +352,8 @@ export function NotesDesk(props: {
         {files.length > 0 && (
           <ul className="mb-3 space-y-2">
             {files.map((f, i) => (
-              <li key={f.id} className="flex items-center gap-3 rounded-xl bg-[#F7F8FB] px-3 py-2.5">
-                <span className="st-num w-4 shrink-0 text-center text-xs font-semibold text-[#8a8a9c]">{i + 1}</span>
+              <li key={f.id} className="flex items-center gap-1.5 rounded-xl bg-[#F7F8FB] px-2.5 py-2.5 sm:gap-3 sm:px-3">
+                <span className="st-num hidden w-4 shrink-0 text-center text-xs font-semibold text-[#8a8a9c] sm:block">{i + 1}</span>
                 <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-[#5B6BC0] shadow-soft">
                   {f.contentType.startsWith('image/') ? <ImageIcon className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
                 </span>
@@ -310,6 +363,16 @@ export function NotesDesk(props: {
                     {f.pageCount} {f.pageCount === 1 ? 'page' : 'pages'} · {mb(f.bytes)}
                   </span>
                 </span>
+                <button
+                  type="button"
+                  onClick={() => refile(f)}
+                  disabled={locked || busy || removing === f.id}
+                  title={locked ? undefined : 'Tap to change the language'}
+                  aria-label={`${f.filename} is ${NOTE_LANGUAGE_NAME[noteLanguage(f.language)]}${locked ? '' : '. Change language'}`}
+                  className="h-9 shrink-0 rounded-full bg-[color-mix(in_srgb,var(--pc-em)_14%,transparent)] px-3 text-xs font-bold text-[color:var(--pc-em)] enabled:hover:opacity-80"
+                >
+                  {noteLanguage(f.language) === 'ml' ? 'മല' : 'EN'}
+                </button>
                 <a href={`/api/smart-topics/files/${f.id}`} target="_blank" rel="noreferrer" aria-label={`Open ${f.filename}`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#5f6178] hover:bg-surface hover:text-[#14153b]">
                   <Eye className="size-4" aria-hidden />
                 </a>
@@ -322,23 +385,31 @@ export function NotesDesk(props: {
         )}
 
         {!locked && <>
-        <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" aria-label="Add notes for this day" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(f) }} />
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-          onDragOver={(e) => { e.preventDefault(); setDragging(true) }}
-          onDragLeave={() => setDragging(false)}
-          onDrop={(e) => { e.preventDefault(); setDragging(false); if (!busy) void addFiles(e.dataTransfer.files) }}
-          className={cn(
-            'flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-6 text-center transition disabled:opacity-60',
-            dragging ? 'border-[#5B6BC0] bg-[#EEF0F8]' : 'border-[#C9D0EE] hover:border-[#5B6BC0] hover:bg-[#F7F8FB]',
-          )}
-        >
-          <UploadCloud className="size-7 text-[#5B6BC0]" aria-hidden />
-          <span className="text-sm font-semibold">{files.length ? 'Add more notes to this day' : 'Add the notes for this day'}</span>
-          <span className="text-xs text-[#5f6178]">PDFs or photos · pick several at once · drop them here</span>
-        </button>
+        <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" aria-label="Add notes for this day" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(f, picking.current) }} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          {NOTE_LANGUAGES.map((l) => {
+            const count = files.filter((f) => noteLanguage(f.language) === l).length
+            return (
+              <button
+                key={l}
+                type="button"
+                disabled={busy}
+                onClick={() => { picking.current = l; input.current?.click() }}
+                onDragOver={(e) => { e.preventDefault(); setDragging(l) }}
+                onDragLeave={() => setDragging(null)}
+                onDrop={(e) => { e.preventDefault(); setDragging(null); if (!busy) void addFiles(e.dataTransfer.files, l) }}
+                className={cn(
+                  'flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center transition disabled:opacity-60',
+                  dragging === l ? 'border-[var(--pc-em)] bg-canvas' : 'border-border hover:border-[var(--pc-em)] hover:bg-canvas',
+                )}
+              >
+                <UploadCloud className="size-7 text-[color:var(--pc-em)]" aria-hidden />
+                <span className="text-sm font-semibold">{count ? 'Add more' : 'Add'} {NOTE_LANGUAGE_NAME[l]} notes</span>
+                <span className="text-xs text-fg-2">{count ? `${count} ${count === 1 ? 'file' : 'files'} added` : 'PDFs or photos · drop them here'}</span>
+              </button>
+            )
+          })}
+        </div>
         </>}
 
         {uploads.length > 0 && (
@@ -369,7 +440,7 @@ export function NotesDesk(props: {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">
-                Reading all {files.length} {files.length === 1 ? 'file' : 'files'}, then checking the draft against them
+                Reading {readFiles.length} {readFiles.length === 1 ? 'file' : 'files'}, then checking the draft against them
               </p>
               <p className="st-num mt-0.5 text-xs text-[#5f6178]">{mmss(elapsed)} · usually 2–5 minutes · keep this page open</p>
               <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#EEF0F5]">
@@ -382,7 +453,7 @@ export function NotesDesk(props: {
             <p className="min-w-0 flex-1 text-sm text-[#3b4057]">
               {files.length === 0
                 ? 'Add the notes first.'
-                : `${KEY_FACTS_PER_DAY} key facts and ${QUESTIONS_PER_DAY} multiple-choice questions, from all ${files.length} ${files.length === 1 ? 'file' : 'files'}, checked twice against the notes.`}
+                : `${KEY_FACTS_PER_DAY} key facts and ${QUESTIONS_PER_DAY} multiple-choice questions, from ${readFiles.length} ${readFiles.length === 1 ? 'file' : 'files'}, checked twice against the notes.`}
             </p>
             <button type="button" onClick={readWithAi} disabled={busy || locked || files.length === 0} className="pill-btn pill-btn-yellow shrink-0 justify-center disabled:opacity-50">
               {hasDraft ? <RotateCw className="size-4" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
@@ -416,6 +487,28 @@ export function NotesDesk(props: {
               ? `This day also has ${props.oldBlankCount} old fill-in-the-blank questions. Students no longer get them; saving the day removes them.`
               : `This day still has ${props.oldBlankCount} old fill-in-the-blank questions. Read the notes again to get multiple-choice questions.`}
           </p>
+        )}
+        {(untranslated > 0 || (locked && unapproved > 0)) && (
+          <div className="mb-3 flex flex-col gap-2 rounded-xl bg-canvas px-3.5 py-2.5 sm:flex-row sm:items-center">
+            <p className="min-w-0 flex-1 text-xs font-semibold text-fg-2">
+              {translating ? (
+                'Adding and checking Malayalam. About a minute, keep this page open.'
+              ) : untranslated > 0 ? (
+                dirty ? 'Save first, then add the Malayalam.' : `${untranslated} ${untranslated === 1 ? 'question has' : 'questions have'} no Malayalam yet.`
+              ) : (
+                `Malayalam of ${unapproved} ${unapproved === 1 ? 'question waits' : 'questions wait'} for your approval. Read them below.`
+              )}
+            </p>
+            {untranslated > 0 ? (
+              <button type="button" onClick={translate} disabled={busy || dirty} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-night px-4 text-xs font-bold text-on-night disabled:opacity-40">
+                {translating ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Languages className="size-3.5" aria-hidden />} Add Malayalam
+              </button>
+            ) : (
+              <button type="button" onClick={approveMalayalam} disabled={busy} className="inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-full bg-night px-4 text-xs font-bold text-on-night disabled:opacity-40">
+                {translating ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Check className="size-3.5" aria-hidden />} Approve Malayalam
+              </button>
+            )}
+          </div>
         )}
         <ol className="space-y-3">
           {questions.map((q, i) => (
@@ -541,6 +634,11 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
         </div>}
       </div>
 
+      {q.mlNote && (
+        <p className="mt-2 rounded-lg bg-[#FFF6DC] px-2.5 py-1.5 text-xs font-semibold text-[#6b4f00] sm:ml-7">Check the Malayalam: {q.mlNote}</p>
+      )}
+      {q.mlStale && <p className="mt-2 text-xs font-semibold text-[#9a6b00] sm:pl-7">English changed: check the Malayalam below.</p>}
+
       {editing ? (
         <div className="mt-2 space-y-2 sm:pl-7">
           <p className="text-[11px] font-bold text-[#5f6178]">{q.correctIndex < 0 ? 'Write four options and tap the circle beside the right one' : 'The ticked option is the right answer'}</p>
@@ -578,21 +676,49 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
             <span className="text-[11px] font-bold text-[#5f6178]">Why (shown once the day is saved)</span>
             <input value={q.explanation ?? ''} onChange={(e) => onChange({ explanation: e.target.value })} className="mt-0.5 h-9 w-full rounded-lg border border-[#E6E8F0] bg-surface px-2.5 text-sm focus:border-[#5B6BC0] focus:outline-none" />
           </label>
+          <div lang="ml" className="space-y-2 border-t border-border pt-2">
+            <p className="text-[11px] font-bold text-fg-2">Malayalam · same options, same order</p>
+            <textarea value={q.textMl ?? ''} rows={2} onChange={(e) => onChange({ textMl: e.target.value })} aria-label={`Question ${n} in Malayalam`} className="min-h-10 w-full resize-y rounded-lg border border-border bg-surface px-2.5 py-2 text-sm font-semibold focus:border-[var(--pc-em)] focus:outline-none" />
+            <div className="grid gap-2 sm:grid-cols-2">
+              {q.options.map((_, i) => (
+                <label key={i} className={cn('flex items-center gap-2 rounded-lg border bg-surface px-2', q.correctIndex === i ? 'border-emerald-500' : 'border-border')}>
+                  <span className="st-num w-3 shrink-0 text-xs font-semibold text-fg-2">{LETTERS[i]}</span>
+                  <input value={q.optionsMl[i] ?? ''} onChange={(e) => onChange({ optionsMl: q.options.map((__, k) => (k === i ? e.target.value : (q.optionsMl[k] ?? ''))) })} aria-label={`Question ${n}, Malayalam option ${LETTERS[i]}`} className="h-9 min-w-0 flex-1 bg-transparent text-sm focus:outline-none" />
+                </label>
+              ))}
+            </div>
+            <input value={q.explanationMl ?? ''} onChange={(e) => onChange({ explanationMl: e.target.value })} aria-label={`Why, in Malayalam, question ${n}`} placeholder="Why, in Malayalam" className="h-9 w-full rounded-lg border border-border bg-surface px-2.5 text-sm focus:border-[var(--pc-em)] focus:outline-none" />
+          </div>
         </div>
       ) : (
         !empty && (
-          <ul className="mt-1.5 grid gap-1 pl-7 sm:grid-cols-2">
-            {q.options.map((o, i) => (
-              <li key={i} className={cn('flex items-center gap-1.5 rounded-md px-2 py-1 text-xs', q.correctIndex === i ? 'bg-emerald-50 font-bold text-emerald-800' : 'text-[#3b4057]')}>
-                <span className="st-num shrink-0 font-semibold text-[#8a8a9c]">{LETTERS[i]}</span>
-                <span className="min-w-0 flex-1">{o || '…'}</span>
-                {q.correctIndex === i && <Check className="size-3.5 shrink-0" strokeWidth={3} aria-label="Right answer" />}
-              </li>
-            ))}
-          </ul>
+          <>
+            <AnswerList options={q.options} correctIndex={q.correctIndex} />
+            {q.textMl && (
+              <div lang="ml" className="mt-2 border-t border-border pt-2">
+                <p className="pl-7 text-sm leading-relaxed font-semibold">{q.textMl}</p>
+                <AnswerList options={q.optionsMl} correctIndex={q.correctIndex} />
+              </div>
+            )}
+          </>
         )
       )}
     </li>
+  )
+}
+
+/** A question's four options as read-only chips, the right one ticked. */
+function AnswerList({ options, correctIndex }: { options: string[]; correctIndex: number }) {
+  return (
+    <ul className="mt-1.5 grid gap-1 pl-7 sm:grid-cols-2">
+      {options.map((o, i) => (
+        <li key={i} className={cn('flex items-center gap-1.5 rounded-md px-2 py-1 text-xs', correctIndex === i ? 'bg-emerald-50 font-bold text-emerald-800' : 'text-[#3b4057]')}>
+          <span className="st-num shrink-0 font-semibold text-[#8a8a9c]">{LETTERS[i]}</span>
+          <span className="min-w-0 flex-1">{o || '…'}</span>
+          {correctIndex === i && <Check className="size-3.5 shrink-0" strokeWidth={3} aria-label="Right answer" />}
+        </li>
+      ))}
+    </ul>
   )
 }
 

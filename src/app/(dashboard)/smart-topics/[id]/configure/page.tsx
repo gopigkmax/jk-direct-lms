@@ -14,6 +14,7 @@ import { ProgrammeSettings } from '@/components/smart-topics/programme-settings'
 import { StudentTracker } from '@/components/smart-topics/student-tracker'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getBankOverview, listStudentTracks } from '@/modules/mentorship/application/use-cases'
+import { isApproved } from '@/modules/mentorship/domain/bilingual'
 import { PROGRAMME_DAYS, todayInAppZone } from '@/modules/mentorship/domain/schedule'
 
 const TABS = [
@@ -95,13 +96,13 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
           dayNumber={selected}
           title={day?.title ?? null}
           titleMl={day?.titleMl ?? null}
-          files={files.filter((f) => f.appUserId === null).map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, bytes: f.bytes, contentType: f.contentType }))}
+          files={files.filter((f) => f.appUserId === null).map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, bytes: f.bytes, contentType: f.contentType, language: f.language }))}
           keyFacts={day?.keyFacts ?? []}
-          questions={questions.filter((q) => q.answer === null).map((q) => ({ text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }))}
+          questions={questions.filter((q) => q.answer === null).map((q) => ({ text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation, textMl: q.textMl ?? null, optionsMl: q.options.map((_, i) => q.optionsMl?.[i] ?? ''), explanationMl: q.explanationMl ?? null, mlNote: q.mlNote ?? null, mlApproved: isApproved(q) }))}
           oldBlankCount={questions.filter((q) => q.answer !== null).length}
           aiReadAt={day?.aiGeneratedAt?.toISOString() ?? null}
           savedAt={day?.savedAt?.toISOString() ?? null}
-          version={`${day?.updatedAt?.getTime() ?? 0}-${day?.aiGeneratedAt?.getTime() ?? 0}-${day?.savedAt?.getTime() ?? 0}-${questions.length}`}
+          version={`${day?.updatedAt?.getTime() ?? 0}-${day?.aiGeneratedAt?.getTime() ?? 0}-${day?.savedAt?.getTime() ?? 0}-${questions.length}-${questions.filter((q) => q.textMl).length}-${questions.filter(isApproved).length}`}
           base={base}
         />
         <DayBankPanel key={`bank-${selected}`} programmeId={id} topic={bankSummary} />

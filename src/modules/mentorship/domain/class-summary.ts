@@ -50,6 +50,29 @@ export interface ClassSummary {
 
 const mean = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : null)
 
+/** Done on enough of the last 7 days (today counts only once done). */
+export function isRegular(a: Analysis): boolean {
+  const week = a.recent.slice(-7)
+  return a.elapsed > 0 && week.filter((r) => r.mark === 'done').length >= Math.min(REGULAR_OF_7, week.length)
+}
+
+/** Missed too many of the last 7 days, or the whole reading is "falling behind". */
+export function isSlipping(a: Analysis): boolean {
+  const missed = a.recent.slice(-7).filter((r) => r.mark === 'missed').length
+  return a.elapsed > 0 && (missed >= SLIPPING_OF_7 || a.band === 'falling-behind')
+}
+
+export type RosterFilter = 'all' | 'attention' | 'regular'
+
+/** The director's student list: filtered and searched, lowest score first (no reading yet goes last). */
+export function roster<T extends ClassStudent>(students: T[], filter: RosterFilter = 'all', query = ''): T[] {
+  const q = query.trim().toLowerCase()
+  const keep = filter === 'attention' ? isSlipping : filter === 'regular' ? isRegular : null
+  return students
+    .filter((s) => (!keep || keep(s.analysis)) && (!q || s.name.toLowerCase().includes(q)))
+    .sort((a, b) => (a.analysis.score ?? 101) - (b.analysis.score ?? 101) || a.name.localeCompare(b.name))
+}
+
 export function classSummary(students: ClassStudent[], opts: { top?: number; slipping?: number } = {}): ClassSummary {
   const started = students.filter((s) => s.analysis.elapsed > 0)
   const bands: Record<PerformanceBand, number> = { excellent: 0, 'on-track': 0, 'needs-attention': 0, 'falling-behind': 0 }
@@ -63,17 +86,13 @@ export function classSummary(students: ClassStudent[], opts: { top?: number; sli
     const recent = a.recent
     const todayMark = recent.at(-1)?.mark
     if (todayMark === 'done') doneToday += 1
-    // Last 7 days, today included only if already done (today is never a miss).
-    const week = recent.slice(-7)
-    const doneWeek = week.filter((r) => r.mark === 'done').length
-    const missedWeek = week.filter((r) => r.mark === 'missed').length
-    if (doneWeek >= Math.min(REGULAR_OF_7, week.length)) regular += 1
+    if (isRegular(a)) regular += 1
     if (a.band) bands[a.band] += 1
     recent.forEach((r, i) => {
       const slot = CHART_DAYS - recent.length + i
       if (slot >= 0 && r.mark === 'done') activity[slot] += 1
     })
-    if ((missedWeek >= SLIPPING_OF_7 || a.band === 'falling-behind') && a.score !== null && a.band) {
+    if (isSlipping(a) && a.score !== null && a.band) {
       slippingRows.push({ name: s.name, score: a.score, band: a.band, attendancePct: a.attendancePct })
     }
   }

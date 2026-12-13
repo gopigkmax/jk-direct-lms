@@ -5,6 +5,8 @@ import { useRouter } from 'next/navigation'
 import { Check, RotateCcw, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isBlankRight, splitAtBlank } from '@/modules/mentorship/domain/blank-answer'
+import { inLanguage, LanguageToggle, useStudyLanguage } from '@/components/study-language'
+import type { MlText } from '@/modules/mentorship/domain/bilingual'
 
 interface RQ {
   id: string
@@ -16,6 +18,7 @@ interface RQ {
   options: string[]
   correctIndex: number
   explanation: string | null
+  ml?: MlText
 }
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
@@ -33,6 +36,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
+  const [language, chooseLanguage] = useStudyLanguage()
 
   if (questions.length === 0) return null
   const done = i >= questions.length
@@ -100,12 +104,17 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
     )
   }
 
-  const { before, after } = splitAtBlank(q.text)
+  const view = inLanguage(q, language)
+  const inMl = language === 'ml' && Boolean(q.ml)
+  const { before, after } = splitAtBlank(view.text)
   return (
     <section className="rounded-3xl bg-surface p-5 shadow-soft">
-      <p className="text-[11px] font-semibold text-[#5B6BC0]">
-        From day {q.dayNumber} · {i + 1} of {questions.length}
-      </p>
+      <div className="flex min-h-10 items-center justify-between gap-3">
+        <p className="text-[11px] font-semibold text-[#5B6BC0]">
+          From day {q.dayNumber} · {i + 1} of {questions.length}
+        </p>
+        {questions.some((x) => x.ml) && <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" />}
+      </div>
       {q.kind === 'blank' ? (
         <form
           onSubmit={(e) => {
@@ -152,10 +161,10 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
           )}
         </form>
       ) : (
-        <>
-          <p className="mt-2 font-semibold leading-snug">{q.text}</p>
+        <div lang={inMl ? 'ml' : 'en'} className={cn(inMl && 'ml')}>
+          <p className="mt-2 font-semibold leading-snug">{view.text}</p>
           <div className="mt-3 space-y-2">
-            {q.options.map((o, oi) => {
+            {view.options.map((o, oi) => {
               const isRight = shown && oi === q.correctIndex
               const isWrong = shown && given[q.id] === oi && oi !== q.correctIndex
               return (
@@ -180,11 +189,11 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
               )
             })}
           </div>
-        </>
+        </div>
       )}
       {shown && (
         <>
-          {q.explanation && <p className="mt-3 rounded-xl bg-[#F7F8FB] p-3 text-sm">{q.explanation}</p>}
+          {view.explanation && <p className={cn('mt-3 rounded-xl bg-[#F7F8FB] p-3 text-sm', inMl && 'ml')}>{view.explanation}</p>}
           <button
             type="button"
             autoFocus

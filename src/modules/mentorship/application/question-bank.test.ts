@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BankQuestionRow, ProgrammeRepository, SplitWrite } from './ports'
 import { tickIncrement } from '../domain/gamification'
+import { topicNeed } from '../domain/question-split'
 import { examSlots } from '../domain/schedule'
 import { bankFolder, clearSpareBank, generateDayContent, getBankOverview, getExamForTaking, importBankQuestions, splitQuestionBank, tickExam } from './use-cases'
 
@@ -57,32 +58,38 @@ function fakeRepo(opts: { bankPerTopic?: number; topics?: number[]; sat?: number
 }
 
 describe('splitQuestionBank', () => {
-  it('places each question once: 10 per quick check, 100 per mega, 25 per 5-day exam', async () => {
+  it('places each question once across the exams: 100 per mega, 25 per 5-day exam, none in a quick check', async () => {
     const all = Array.from({ length: 90 }, (_, i) => i + 1)
     const { repo, writes, bank } = fakeRepo({ topics: all, bankPerTopic: 30 })
     const out = await splitQuestionBank(repo, 'p1', () => 0.3)
     expect(out.short).toEqual([])
-    expect(out.days).toBe(90)
     expect(out.exams).toBe(18)
     const w = writes[0]
-    expect(w.daily.every((d) => d.questions.length === 10 && d.replace)).toBe(true)
     const size = (id: string) => w.exams.find((e) => e.examId === id)!.questions.length
     expect([size('e25'), size('e50'), size('e75'), size('e90')]).toEqual([100, 100, 100, 100])
     expect(size('e5')).toBe(25)
     // no question text appears in two places
-    const texts = [...w.daily.flatMap((d) => d.questions), ...w.exams.flatMap((e) => e.questions)].map((x) => x.text)
+    const texts = w.exams.flatMap((e) => e.questions).map((x) => x.text)
+    expect(texts).toHaveLength(750)
     expect(new Set(texts).size).toBe(texts.length)
     expect(bank.filter((b) => b.use !== null)).toHaveLength(texts.length)
   })
 
-  it('a second run only tops up: nothing placed moves, and quick checks are added to, not replaced', async () => {
-    const { repo, writes, bank } = fakeRepo({ topics: [1], bankPerTopic: 12 })
+  it('a second run only tops up: nothing placed moves', async () => {
+    const { repo, writes, bank } = fakeRepo({ topics: [1], bankPerTopic: 6 })
     await splitQuestionBank(repo, 'p1')
     for (let i = 0; i < 20; i++) bank.push({ id: `late${i}`, programmeId: 'p1', dayNumber: 1, text: `late ${i}`, options: ['a', 'b', 'c', 'd'], correctIndex: 0, explanation: null, use: null, createdAt: new Date(0) })
     const second = await splitQuestionBank(repo, 'p1')
-    expect(second.assigned).toBe(22 - 12)
-    expect(writes[1].daily).toEqual([])
+    expect(second.assigned).toBe(topicNeed(1) - 6)
     expect(writes[1].assign.every((a) => a.id.startsWith('late'))).toBe(true)
+  })
+
+  it('leaves uploads nobody has approved, and unsorted ones', async () => {
+    const { repo, bank, writes } = fakeRepo({ topics: [1], bankPerTopic: 4 })
+    bank[0].pendingReview = true
+    bank[1].dayNumber = null
+    await splitQuestionBank(repo, 'p1')
+    expect(writes[0].assign.map((a) => a.id).sort()).toEqual(['b1-2', 'b1-3'])
   })
 
   it('leaves an exam students have already sat as it is', async () => {
@@ -124,9 +131,9 @@ describe('the bank upload', () => {
     const { repo } = fakeRepo({ topics: [1], bankPerTopic: 15 })
     const o = await getBankOverview(repo, 'p1')
     expect(o.total).toBe(15)
-    expect(o.toSplit).toBe(15)
+    expect(o.toSplit).toBe(12)
     expect(o.short.every((s) => s.dayNumber === 1)).toBe(true)
-    expect(o.topics[0]).toMatchObject({ dayNumber: 1, total: 15, spare: 15, need: 22 })
+    expect(o.topics[0]).toMatchObject({ dayNumber: 1, total: 15, spare: 15, need: 12 })
   })
 })
 
