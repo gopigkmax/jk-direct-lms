@@ -62,10 +62,21 @@ export function QuestionReview({
     running.current = true
     setMessage(null)
     let done = 0
+    let failures = 0
     try {
       for (;;) {
         setBusy(`Sorting and translating${done ? ` · ${done} done` : ''}…`)
-        const out = await send<{ translated: number; remaining: number }>(base, 'POST', { kind, ref, action: 'prepare' })
+        let out: { translated: number; remaining: number }
+        try {
+          out = await send<{ translated: number; remaining: number }>(base, 'POST', { kind, ref, action: 'prepare' })
+          failures = 0
+        } catch (err) {
+          // A long paper can outrun the AI's per-minute limit: wait and carry on where it stopped.
+          if (++failures > 3) throw err
+          setBusy(`The AI is busy · ${done} done · trying again in a moment…`)
+          await new Promise((resolve) => setTimeout(resolve, 30_000))
+          continue
+        }
         done += out.translated
         await load()
         if (out.remaining <= 0 || out.translated === 0) {
