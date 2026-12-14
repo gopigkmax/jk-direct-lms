@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { examSlots } from './schedule'
-import { examDayOf, examPaperSize, examUse, megaShare, planSplit, quotasFor, summarizeBank, topicNeed, type BankItem } from './question-split'
+import { examDayOf, examPaperSize, examUse, megaShare, planSplit, quotasFor, summarizeBank, topicNeed, type BankItem, examPlans } from './question-split'
 
 const bankFor = (topic: number, n: number, prefix = 'q'): BankItem[] => Array.from({ length: n }, (_, i) => ({ id: `${prefix}${topic}-${i}`, dayNumber: topic, use: null }))
 const fullBank = (n = 100) => Array.from({ length: 90 }, (_, i) => bankFor(i + 1, n)).flat()
@@ -110,5 +110,18 @@ describe('summarizeBank', () => {
 
   it('reads the exam day out of a use', () => {
     expect([examDayOf('exam-25'), examDayOf('daily'), examDayOf(null)]).toEqual([25, null, null])
+  })
+})
+
+describe('examPlans', () => {
+  it('lays out every exam with what its topics have, can get and lack', () => {
+    const bank = Array.from({ length: 7 }, (_, i) => ({ id: `q${i}`, dayNumber: 1, use: i === 0 ? 'exam-5' : null }))
+    const plans = examPlans(bank)
+    expect(plans).toHaveLength(18)
+    expect(plans[0]).toMatchObject({ dayNumber: 5, need: 25, placed: 1, ready: 4 })
+    expect(plans[0].topics[0]).toEqual({ dayNumber: 1, need: 5, placed: 1, ready: 4 })
+    expect(plans.find((p) => p.dayNumber === 25)).toMatchObject({ need: 100, ready: 2 })
+    expect(plans.reduce((n, p) => n + p.need, 0)).toBe(750)
+    expect(examPlans(bank, { locked: new Set(['exam-5']) })[0]).toMatchObject({ locked: true, ready: 0 })
   })
 })

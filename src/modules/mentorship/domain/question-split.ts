@@ -15,7 +15,7 @@
  * A topic uses 2–12 questions; the rest stay spare. When a topic has too few, the exams are filled in the order
  * students meet them. Uploads nobody has approved yet are left alone.
  */
-import { PROGRAMME_DAYS, examSlots } from './schedule'
+import { PROGRAMME_DAYS, examSlots, type ExamKind } from './schedule'
 
 export const WINDOW_PER_TOPIC = 5
 
@@ -162,5 +162,47 @@ export function summarizeBank(bank: readonly BankItem[]): TopicBankSummary[] {
     const exams = mine.filter((q) => examDayOf(q.use) !== null).length
     const waiting = bank.filter((q) => q.dayNumber === dayNumber && q.pendingReview).length
     return { dayNumber, total: mine.length, daily, exams, spare: mine.length - daily - exams, need: topicNeed(dayNumber), waiting }
+  })
+}
+
+/** One topic's share of one exam: how many it needs, has, and could get from approved spares. */
+export interface ExamTopicPlan {
+  dayNumber: number
+  need: number
+  placed: number
+  ready: number
+}
+
+export interface ExamPlan {
+  dayNumber: number
+  kind: ExamKind
+  coversFrom: number
+  coversTo: number
+  need: number
+  placed: number
+  ready: number
+  /** Students have sat it: nothing more is added. */
+  locked: boolean
+  topics: ExamTopicPlan[]
+}
+
+/** Every exam with what each of its topics still needs: the split, laid out for people to read. */
+export function examPlans(bank: readonly BankItem[], opts: { locked?: ReadonlySet<string> } = {}): ExamPlan[] {
+  const { assign } = planSplit(bank, { locked: opts.locked, random: () => 0 })
+  return examSlots().map((slot) => {
+    const use = examUse(slot.dayNumber)
+    const topics: ExamTopicPlan[] = []
+    for (let t = slot.coversFrom; t <= slot.coversTo; t++) {
+      const need = quotasFor(t).find((x) => x.use === use)?.count ?? 0
+      if (need === 0) continue
+      topics.push({
+        dayNumber: t,
+        need,
+        placed: bank.filter((x) => x.dayNumber === t && x.use === use).length,
+        ready: assign.filter((a) => a.dayNumber === t && a.use === use).length,
+      })
+    }
+    const sum = (k: 'need' | 'placed' | 'ready') => topics.reduce((n, x) => n + x[k], 0)
+    return { dayNumber: slot.dayNumber, kind: slot.kind, coversFrom: slot.coversFrom, coversTo: slot.coversTo, need: sum('need'), placed: sum('placed'), ready: sum('ready'), locked: opts.locked?.has(use) ?? false, topics }
   })
 }

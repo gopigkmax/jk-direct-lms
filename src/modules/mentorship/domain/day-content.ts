@@ -38,7 +38,7 @@ const RULES = `Output rules:
   - "correct_option": the position of the right answer in "options", counting from 0 (0, 1, 2 or 3).
   - "explanation": one sentence from the notes that confirms the answer.
   - The right answer must NOT appear in the question itself. Each question tests a different fact. Do not reuse a key fact word for word as a question.
-  - If the notes have their own practice questions, MCQs or a "previous questions" section with the answers printed beside them, do NOT copy those questions: a student could just read the answer off that page. Test the same facts from the tables and text instead, in a question of your own that does not echo the printed one.
+  - If the notes print their own multiple-choice questions (practice, model or previous PSC questions) with the answers, USE THOSE FIRST: copy them as printed, in order, with the printed right answer, up to ${QUESTIONS_PER_DAY}. Write questions of your own only to make up the number still missing, each on a point the printed ones do not ask. (Students are not shown the printed question pages.)
 - Language: write in English. Keep Malayalam only for names the notes give only in Malayalam.
 - Use ONLY what the notes say. Never invent or "correct" a fact, date or name from your own knowledge. If a page is unreadable, skip it. If nothing can be read, return empty lists and null titles.`
 
@@ -50,9 +50,10 @@ export const DAY_CONTENT_CHECK_PROMPT = `You are the strict second reader for a 
 Read every page of the notes again, then check the draft item by item:
 - Every key fact must be stated in the notes, with the exact same names, numbers and dates. Fix any detail that differs; replace any fact the notes do not support with one they do.
 - Every question's marked option ("correct_option") must be exactly what the notes say, and it must be the ONLY right option: if a wrong option could also be argued right from the notes, replace it. Fix the question, the options or the marked answer, or replace the question with a better one from the notes.
+- Questions copied from the notes' own printed multiple-choice questions stay as printed: check only that the marked answer is the printed one.
 - Every question must test a FACT (name, year, number, place, award, office, book, scheme, subject term), and its three wrong options must be the same kind of thing as the right one. Remove any "All/None of the above".
 - Make sure there are exactly ${KEY_FACTS_PER_DAY} key facts and ${QUESTIONS_PER_DAY} questions, each on a different point.
-- Replace any question that copies a practice question printed in the notes with its answer, with a fresh question on another point.
+- If the notes print multiple-choice questions and the draft left some out while using questions of its own, put the printed ones back in place of those.
 Return the corrected content in full (the same shape as the draft).
 ${RULES}`
 
