@@ -25,7 +25,7 @@ function Figure({ icon: Icon, label, value, detail, color }: { icon: React.Eleme
         <Icon className="size-[18px] shrink-0 max-sm:hidden" style={{ color }} weight="fill" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
-      <b className="mt-1 block text-[26px] leading-none font-extrabold tabular-nums max-sm:text-lg">{value}</b>
+      <b className="mt-1 block text-[26px] leading-none font-extrabold tabular-nums max-sm:text-[15px] max-sm:tracking-tight max-sm:whitespace-nowrap">{value}</b>
       <span className="mt-1 block truncate text-[11.5px] font-semibold text-fg-2 tabular-nums max-sm:hidden">{detail}</span>
     </li>
   )
