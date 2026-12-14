@@ -14,13 +14,15 @@ function fakeRepo(opts: { bankPerTopic?: number; topics?: number[]; sat?: number
   const exams = examSlots().map((s) => ({ id: `e${s.dayNumber}`, programmeId: 'p1', dayNumber: s.dayNumber, createdAt: new Date(0), questionCount: 0 }))
   const days: { id: string; programmeId: string; dayNumber: number; title: string; titleMl: string | null; notes: string | null; keyFacts: string[]; aiGeneratedAt: Date | null; savedAt: Date | null }[] = []
   const writes: SplitWrite[] = []
+  const quiz: { dayNumber: number; checked: boolean; answer: string | null; text: string; options: string[]; correctIndex: number; explanation: string | null }[] = []
   const generated: { questions: unknown }[] = []
   const clock = { seconds: 0, lastTick: null as Date | null }
   const repo = {
     findProgramme: async (id: string) => (id === 'p1' ? { id: 'p1', title: 'LDC', targetExam: null, description: null, published: true, createdAt: new Date(0) } : null),
     listBank: async () => bank,
-    addBankQuestions: async (_p: string, n: number, qs: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]) => {
-      for (const x of qs) bank.push({ id: `new${bank.length}`, programmeId: 'p1', dayNumber: n, use: null, createdAt: new Date(0), ...x })
+    listQuizQuestions: async () => quiz,
+    addBankQuestions: async (_p: string, n: number, qs: { text: string; options: string[]; correctIndex: number; explanation: string | null }[], o?: { approved?: boolean }) => {
+      for (const x of qs) bank.push({ id: `new${bank.length}`, programmeId: 'p1', dayNumber: n, use: null, createdAt: new Date(0), ...(o ? { pendingReview: !o.approved } : {}), ...x })
       return qs.length
     },
     removeSpareBank: async (_p: string, n: number) => {
@@ -54,10 +56,19 @@ function fakeRepo(opts: { bankPerTopic?: number; topics?: number[]; sat?: number
       return clock.seconds
     },
   }
-  return { repo: repo as unknown as ProgrammeRepository, bank, writes, days, generated }
+  return { repo: repo as unknown as ProgrammeRepository, bank, quiz, writes, days, generated }
 }
 
 describe('splitQuestionBank', () => {
+  it('brings in AI quiz questions only for what a topic is missing, unchecked ones waiting for approval', async () => {
+    const { repo, bank, quiz } = fakeRepo({ topics: [1], bankPerTopic: topicNeed(1) - 2 })
+    for (let i = 0; i < 5; i++) quiz.push({ dayNumber: 1, checked: false, answer: null, ...q(i === 0 ? 'T1 Q0' : `quiz ${i}`) })
+    expect((await getBankOverview(repo, 'p1')).fillable).toBe(2)
+    expect(await splitQuestionBank(repo, 'p1')).toMatchObject({ aiUsed: 0, aiWaiting: 2 })
+    expect(bank.filter((b) => b.pendingReview).map((b) => b.text)).toEqual(['quiz 3', 'quiz 4'])
+    expect((await splitQuestionBank(repo, 'p1')).aiWaiting).toBe(0)
+  })
+
   it('places each question once across the exams: 100 per mega, 25 per 5-day exam, none in a quick check', async () => {
     const all = Array.from({ length: 90 }, (_, i) => i + 1)
     const { repo, writes, bank } = fakeRepo({ topics: all, bankPerTopic: 30 })

@@ -139,7 +139,9 @@ export interface ProgrammeRepository {
   /** Every question in a programme's banks, topic by topic. */
   listBank(programmeId: string): Promise<BankQuestionRow[]>
   /** New bank questions wait for staff approval. `dayNumber` null = still to be sorted into a topic. */
-  addBankQuestions(programmeId: string, dayNumber: number | null, questions: NewChoiceQuestion[]): Promise<number>
+  addBankQuestions(programmeId: string, dayNumber: number | null, questions: NewChoiceQuestion[], opts?: { approved?: boolean }): Promise<number>
+  /** Every day's quick-check questions of a programme; `checked` = staff saved that day. */
+  listQuizQuestions(programmeId: string): Promise<(DayQuestionRow & { dayNumber: number; checked: boolean })[]>
   deleteBankQuestion(id: string): Promise<void>
   /** Change one stored question: in the bank, an exam, or a day's quick check. */
   updateQuestion(kind: 'bank' | 'exam' | 'day', id: string, patch: QuestionPatch): Promise<void>

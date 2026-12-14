@@ -206,3 +206,21 @@ export function examPlans(bank: readonly BankItem[], opts: { locked?: ReadonlySe
     return { dayNumber: slot.dayNumber, kind: slot.kind, coversFrom: slot.coversFrom, coversTo: slot.coversTo, need: sum('need'), placed: sum('placed'), ready: sum('ready'), locked: opts.locked?.has(use) ?? false, topics }
   })
 }
+
+const sameWording = (s: string) => s.toLowerCase().replace(/\s+/g, ' ').trim()
+
+/**
+ * The AI's daily-quiz questions that stand in where a topic has too few real ones (printed in the notes or
+ * uploaded) for its exams: only as many as are missing, and none the bank already holds.
+ */
+export function gapFill<T extends { dayNumber: number; text: string }>(bank: readonly { dayNumber: number | null; text: string; textMl?: string | null }[], quiz: readonly T[]): T[] {
+  const held = new Set(bank.flatMap((q) => [q.text, q.textMl ?? q.text].map(sameWording)))
+  const out: T[] = []
+  for (let topic = 1; topic <= PROGRAMME_DAYS; topic++) {
+    const missing = topicNeed(topic) - bank.filter((q) => q.dayNumber === topic).length
+    if (missing <= 0) continue
+    // From the END of the quiz: the notes' printed questions come first in it, and those belong to "Collect".
+    out.push(...quiz.filter((q) => q.dayNumber === topic && !held.has(sameWording(q.text))).slice(-missing))
+  }
+  return out
+}

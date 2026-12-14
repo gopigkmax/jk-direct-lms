@@ -3,10 +3,10 @@
 import { useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, FileUp, Library, Loader2, Shuffle, Trash2, TriangleAlert } from 'lucide-react'
+import { FileUp, Library, Loader2, Shuffle, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { BankListItem, BankOverview, SplitResult } from '@/modules/mentorship/application/use-cases'
-import type { ExamPlan, TopicBankSummary } from '@/modules/mentorship/domain/question-split'
+import type { TopicBankSummary } from '@/modules/mentorship/domain/question-split'
 import { QuestionReview } from './question-review'
 
 /** Phones and Windows often send a spreadsheet or CSV with a generic or odd type: go by the extension. */
@@ -28,10 +28,9 @@ async function errorOf(res: Response): Promise<string> {
 }
 
 /**
- * Configure → Question bank. Staff upload ready-made MCQs (PDF, photos, Word, Excel or CSV): one mixed file, or a
- * topic's own. Each upload is read, sorted and translated, waits for approval, and then Split gives every question
- * ONE exam (its 5-day exam, a mega or the final), so nothing repeats. The practice questions printed in the notes
- * are collected here too; the AI's daily quick checks are not part of the bank.
+ * Configure → Questions: numbers first. Boxes for what is in the bank and what waits (notes and uploads
+ * together), one Split button, and a block per exam showing how full it is. The AI's daily-quiz questions come
+ * in only where a topic has too few of its own.
  */
 export function BankDesk({ programmeId, overview, noteDays }: { programmeId: string; overview: BankOverview; noteDays: number[] }) {
   const mixed = useBankUpload(programmeId, 'mixed')
@@ -40,45 +39,36 @@ export function BankDesk({ programmeId, overview, noteDays }: { programmeId: str
   const [splitting, setSplitting] = useState(false)
   const [result, setResult] = useState<SplitResult | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const waiting = overview.pending
-  const free = overview.total - overview.used - waiting
-  const needed = overview.exams.reduce((n, e) => n + e.need, 0)
-  const lacking = overview.topics.filter((t) => t.total + t.waiting > 0 && t.total + t.waiting < t.need)
-  const withQuestions = overview.topics.filter((t) => t.total + t.waiting > 0 || t.title)
-  const empty = overview.topics.filter((t) => !withQuestions.includes(t))
+  const [openExam, setOpenExam] = useState<number | null>(null)
   const [showEmpty, setShowEmpty] = useState(false)
   const [collecting, setCollecting] = useState<string | null>(null)
-  const [collected, setCollected] = useState<{ ok: boolean; text: string } | null>(null)
+  const [collected, setCollected] = useState<{ added: number; failed: string[] } | null>(null)
+
+  const needed = overview.exams.reduce((n, e) => n + e.need, 0)
+  const filled = overview.exams.reduce((n, e) => n + e.placed, 0)
+  const withQuestions = overview.topics.filter((t) => t.total + t.waiting > 0)
+  const exam = overview.exams.find((e) => e.dayNumber === openExam)
 
   /** One day per request, so no request runs for long. */
   async function collect() {
     setCollected(null)
     let added = 0
-    const failed: number[] = []
-    let stopped: string | null = null
+    const failed: string[] = []
     for (const [i, day] of noteDays.entries()) {
-      setCollecting(`Day ${day} notes · ${i + 1} of ${noteDays.length}`)
+      setCollecting(`Day ${day} · ${i + 1}/${noteDays.length}`)
       try {
         const res = await fetch(`/api/smart-topics/programmes/${programmeId}/days/${day}/practice-questions`, { method: 'POST' })
-        if (res.status === 503) {
-          stopped = await errorOf(res)
-          break
+        if (res.ok) added += ((await res.json()) as { added: number }).added
+        else {
+          failed.push(`Day ${day}: ${await errorOf(res)}`)
+          if (res.status === 503) break
         }
-        if (!res.ok) failed.push(day)
-        else added += ((await res.json()) as { added: number }).added
       } catch {
-        failed.push(day)
+        failed.push(`Day ${day}: no answer from the server`)
       }
     }
     setCollecting(null)
-    setCollected(
-      stopped
-        ? { ok: false, text: stopped }
-        : {
-            ok: failed.length === 0,
-            text: `${added} questions added from the notes${added ? ', waiting for your approval below' : ''}${failed.length ? `. Could not read day ${failed.join(', ')}: press the button to try again` : ''}.`,
-          },
-    )
+    setCollected({ added, failed })
     router.refresh()
   }
 
@@ -98,106 +88,11 @@ export function BankDesk({ programmeId, overview, noteDays }: { programmeId: str
     }
   }
 
+  const action = 'inline-flex h-11 items-center justify-center gap-2 rounded-full px-4 text-[13px] font-bold transition hover:opacity-90 disabled:opacity-50'
+
   return (
-    <div className="space-y-6">
-      <section className="rounded-3xl bg-lilac p-5 text-fg sm:p-6">
-        <h2 className="text-lg font-semibold tracking-tight">
-          You have {overview.total} exam {overview.total === 1 ? 'question' : 'questions'}
-        </h2>
-        <p className="mt-1 text-sm text-fg-2">Only questions printed in your notes and questions you uploaded. The AI&apos;s daily quiz questions are never counted here.</p>
-
-        <div className="mt-4 grid gap-2 sm:grid-cols-3">
-          {[
-            { n: waiting, label: 'Waiting for your approval', hint: 'Check and approve them below' },
-            { n: free, label: 'Approved, not in an exam yet', hint: 'Ready to be placed, or spare' },
-            { n: overview.used, label: 'Placed in exams', hint: `All ${overview.exams.length} exams together need ${needed}` },
-          ].map((c) => (
-            <div key={c.label} className="rounded-2xl bg-surface/70 px-3.5 py-3">
-              <p className="st-num text-2xl leading-none font-semibold">{c.n}</p>
-              <p className="mt-1.5 text-[13px] font-bold">{c.label}</p>
-              <p className="mt-0.5 text-xs text-fg-2">{c.hint}</p>
-            </div>
-          ))}
-        </div>
-
-        {overview.toSplit > 0 && (
-          <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center">
-            <button type="button" onClick={split} disabled={splitting} className="inline-flex h-11 shrink-0 items-center justify-center gap-2 rounded-full bg-[#f2b705] px-5 text-sm font-semibold text-[#14153b] transition hover:bg-[#ffc81f] disabled:opacity-50">
-              {splitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Shuffle className="size-4" aria-hidden />}
-              {splitting ? 'Placing…' : `Put ${overview.toSplit} questions into exams`}
-            </button>
-            <p className="text-xs text-fg-2">Each goes into one exam of its own topic, never into two exams.</p>
-          </div>
-        )}
-
-        {result && (
-          <p role="status" className="mt-4 rounded-xl bg-emerald-400/15 px-3 py-2 text-sm font-semibold text-fg">
-            {result.assigned} questions placed in {result.exams} {result.exams === 1 ? 'exam' : 'exams'}.
-          </p>
-        )}
-        {error && (
-          <p role="alert" className="mt-4 rounded-xl bg-red-400/15 px-3 py-2 text-sm font-semibold text-red-700">
-            {error}
-          </p>
-        )}
-        {lacking.length > 0 && (
-          <div className="mt-4 rounded-2xl bg-[#FFF6D6] px-3.5 py-3 text-[#6b4d00]">
-            <p className="flex items-center gap-2 text-sm font-bold">
-              <TriangleAlert className="size-4 shrink-0" aria-hidden /> {lacking.length} {lacking.length === 1 ? 'topic needs' : 'topics need'} more questions for the exams
-            </p>
-            <p className="mt-1 text-xs">The daily quiz is not affected: the AI fills it. Its questions can&apos;t be used in exams, so upload more here.</p>
-            <ul className="mt-1.5 space-y-0.5 text-[13px] font-semibold">
-              {lacking.map((t) => (
-                <li key={t.dayNumber}>
-                  Day {t.dayNumber}
-                  {t.title ? ` · ${t.title}` : ''}: has {t.total + t.waiting}, needs {t.need} ({t.need - t.total - t.waiting} more)
-                </li>
-              ))}
-            </ul>
-          </div>
-        )}
-      </section>
-
-      <section className="space-y-3 rounded-3xl bg-surface p-4 shadow-soft sm:p-5">
-        {noteDays.length > 0 && (
-          <div className="flex flex-col gap-3 rounded-2xl bg-canvas p-4 sm:flex-row sm:items-center">
-            <p className="min-w-0 flex-1 text-sm text-fg-2">
-              <span className="font-semibold text-fg">Questions printed in the notes.</span> {noteDays.length} {noteDays.length === 1 ? 'day has' : 'days have'} notes not collected yet.
-            </p>
-            <button type="button" onClick={collect} disabled={collecting !== null} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-night px-4 text-[13px] font-bold text-on-night disabled:opacity-50">
-              {collecting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Library className="size-4" aria-hidden />}
-              Collect from notes
-            </button>
-          </div>
-        )}
-        {collecting && (
-          <p role="status" className="text-sm font-semibold text-fg-2">
-            {collecting}. Keep this page open.
-          </p>
-        )}
-        {collected && (
-          <p role={collected.ok ? 'status' : 'alert'} className={cn('text-sm font-semibold', collected.ok ? 'text-emerald-700' : 'text-red-600')}>
-            {collected.text}
-          </p>
-        )}
-        <input ref={picker} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Upload a mixed question file" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void mixed.upload(f) }} />
-        <button
-          type="button"
-          disabled={mixed.busy}
-          onClick={() => picker.current?.click()}
-          onDragOver={(e) => e.preventDefault()}
-          onDrop={(e) => { e.preventDefault(); if (!mixed.busy) void mixed.upload(Array.from(e.dataTransfer.files)) }}
-          className="flex w-full flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed border-border px-4 py-5 text-center transition hover:border-[var(--pc-em)] hover:bg-canvas disabled:opacity-60"
-        >
-          {mixed.busy ? <Loader2 className="size-6 animate-spin text-[color:var(--pc-em)]" aria-hidden /> : <FileUp className="size-6 text-[color:var(--pc-em)]" aria-hidden />}
-          <span className="text-sm font-semibold">{mixed.step === 'uploading' ? 'Uploading…' : mixed.step === 'reading' ? 'Reading the questions…' : 'Upload a mixed question file'}</span>
-          <span className="text-xs text-fg-2">Questions from any topics together. AI sorts them into topics and adds Malayalam.</span>
-        </button>
-        {mixed.note && (
-          <p role={mixed.note.ok ? 'status' : 'alert'} className={cn('text-sm font-semibold', mixed.note.ok ? 'text-emerald-700' : 'text-red-600')}>
-            {mixed.note.text}
-          </p>
-        )}
+    <div className="space-y-7">
+      <section className="space-y-3">
         <QuestionReview
           reloadKey={overview.pending}
           programmeId={programmeId}
@@ -205,98 +100,150 @@ export function BankDesk({ programmeId, overview, noteDays }: { programmeId: str
           topics={overview.topics.filter((t) => t.title).map((t) => ({ dayNumber: t.dayNumber, title: t.title as string }))}
           onChanged={() => router.refresh()}
           autoPrepare
+          summary={{ total: overview.total, topics: overview.topicsWithBank, waiting: overview.pending, ready: overview.ready, toSort: overview.toSort }}
         />
-      </section>
 
-      <section>
-        <h3 className="mb-1 text-base font-bold tracking-tight">Exams</h3>
-        <p className="mb-2 text-sm text-fg-2">A 5-day exam has 25 questions: 5 from each of its 5 topics. Each mega exam and the final has 100. Open one to see its questions.</p>
-        <ul className="sticker-flat divide-y divide-border px-2">
-          {overview.exams.map((e) => (
-            <ExamRow key={e.dayNumber} exam={e} topics={overview.topics} questions={overview.questions} />
-          ))}
-        </ul>
-      </section>
-
-      <section>
-        <h3 className="mb-1 text-base font-bold tracking-tight">Topics</h3>
-        <p className="mb-2 text-sm text-fg-2">Each day is one topic. Open one to read its questions, or upload more for it.</p>
-        <ul className="sticker-flat divide-y divide-border px-2">
-          {(showEmpty || withQuestions.length === 0 ? overview.topics : withQuestions).map((t) => (
-            <TopicRow key={t.dayNumber} programmeId={programmeId} topic={t} questions={overview.questions.filter((q) => q.dayNumber === t.dayNumber)} />
-          ))}
-        </ul>
-        {withQuestions.length > 0 && empty.length > 0 && (
-          <button type="button" onClick={() => setShowEmpty((v) => !v)} className="mt-2 h-9 rounded-full px-3 text-[13px] font-bold text-fg-2 hover:bg-canvas hover:text-fg">
-            {showEmpty ? 'Hide days with nothing yet' : `Show the other ${empty.length} days (nothing yet)`}
+        <input ref={picker} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Upload a mixed question file" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void mixed.upload(f) }} />
+        <div className="grid gap-2 sm:grid-cols-2">
+          <button
+            type="button"
+            disabled={mixed.busy}
+            onClick={() => picker.current?.click()}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => { e.preventDefault(); if (!mixed.busy) void mixed.upload(Array.from(e.dataTransfer.files)) }}
+            className={cn(action, 'border-2 border-dashed border-border bg-surface')}
+          >
+            {mixed.busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
+            {mixed.step === 'uploading' ? 'Uploading…' : mixed.step === 'reading' ? 'Reading…' : 'Upload questions'}
           </button>
+          {noteDays.length > 0 && (
+            <button type="button" onClick={collect} disabled={collecting !== null} className={cn(action, 'bg-night text-on-night')}>
+              {collecting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Library className="size-4" aria-hidden />}
+              {collecting ?? `Collect from notes (${noteDays.length} ${noteDays.length === 1 ? 'day' : 'days'})`}
+            </button>
+          )}
+        </div>
+        {mixed.note && (
+          <p role={mixed.note.ok ? 'status' : 'alert'} className={cn('text-sm font-semibold', mixed.note.ok ? 'text-emerald-700' : 'text-red-600')}>
+            {mixed.note.text}
+          </p>
+        )}
+        {collected && (
+          <div role="status" className="text-sm font-semibold">
+            <p className="text-emerald-700">{collected.added} added from notes.</p>
+            {collected.failed.map((f) => (
+              <p key={f} className="text-red-600">{f}</p>
+            ))}
+          </div>
         )}
       </section>
-    </div>
-  )
-}
 
-const EXAM_NAME = (e: ExamPlan) => (e.kind === 'final' ? 'Final mega exam' : e.kind === 'mega' ? `Day ${e.dayNumber} mega exam` : `Day ${e.dayNumber} exam`)
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <h3 className="text-base font-bold tracking-tight">Exams</h3>
+            <p className="text-sm font-semibold text-fg-2">
+              <span className="st-num">{filled}/{needed}</span> questions filled
+              {overview.toSplit > 0 && ` · ${overview.toSplit} ready`}
+              {overview.fillable > 0 && ` · ${overview.fillable} from AI for short topics`}
+            </p>
+          </div>
+          <button type="button" onClick={split} disabled={splitting || overview.toSplit + overview.fillable === 0} className={cn(action, 'bg-[#f2b705] text-[#14153b]')}>
+            {splitting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Shuffle className="size-4" aria-hidden />}
+            {splitting ? 'Splitting…' : overview.toSplit + overview.fillable > 0 ? 'Split into exams' : 'Nothing to split'}
+          </button>
+        </div>
+        {result && (
+          <p role="status" className="text-sm font-semibold text-emerald-700">
+            {result.assigned} placed in {result.exams} {result.exams === 1 ? 'exam' : 'exams'}.
+            {result.aiUsed > 0 && ` ${result.aiUsed} from AI.`}
+            {result.aiWaiting > 0 && ` ${result.aiWaiting} AI questions to approve above, then split again.`}
+          </p>
+        )}
+        {error && (
+          <p role="alert" className="text-sm font-semibold text-red-600">
+            {error}
+          </p>
+        )}
 
-/** One question as a line: what is asked, the right answer, and where it is. */
-function QuestionLine({ q, where }: { q: BankListItem; where?: boolean }) {
-  return (
-    <li className="py-1.5">
-      <p className="text-[13px] leading-snug font-semibold">{q.text}</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">
-        Answer: <span className="font-semibold text-foreground">{q.answer}</span>
-        {where && ` · ${q.waiting ? 'Waiting for approval' : q.exam ? `In the day ${q.exam} exam` : 'Approved, not in an exam yet'}`}
-      </p>
-    </li>
-  )
-}
-
-/** One exam: how full it is, and topic by topic what is in it. */
-function ExamRow({ exam: e, topics, questions }: { exam: ExamPlan; topics: BankOverview['topics']; questions: BankListItem[] }) {
-  const [open, setOpen] = useState(false)
-  const short = e.need - e.placed - e.ready
-  const full = e.placed >= e.need
-
-  return (
-    <li className="px-2 py-2.5">
-      <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex min-h-9 w-full items-center gap-3 text-left">
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold">
-            {EXAM_NAME(e)} <span className="font-medium text-muted-foreground">· days {e.coversFrom}–{e.coversTo} · {e.need} questions</span>
-          </span>
-          <span className={cn('mt-0.5 block text-xs font-semibold', full ? 'text-emerald-700' : e.placed + e.ready > 0 ? 'text-[#9a6b00]' : 'text-muted-foreground')}>
-            {full
-              ? 'Full'
-              : e.placed + e.ready === 0
-                ? 'No questions yet'
-                : `${e.placed} of ${e.need} placed${e.ready ? ` · ${e.ready} ready to place` : ''}${short > 0 ? ` · ${short} missing` : ''}`}
-            {e.locked && ' · students have sat it'}
-          </span>
-        </span>
-        <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
-      </button>
-      {open && (
-        <ul className="mt-2 space-y-2">
-          {e.topics.map((t) => {
-            const mine = questions.filter((q) => q.dayNumber === t.dayNumber && q.exam === e.dayNumber)
-            const missing = t.need - t.placed - t.ready
+        <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
+          {overview.exams.map((e) => {
+            const full = e.placed >= e.need
+            const done = e.topics.filter((t) => t.placed >= t.need).length
             return (
-              <li key={t.dayNumber} className="rounded-xl bg-canvas px-3 py-2">
-                <p className="text-[13px] font-bold">
-                  Day {t.dayNumber}
-                  {topics[t.dayNumber - 1]?.title ? ` · ${topics[t.dayNumber - 1].title}` : ''}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Needs {t.need} · {t.placed} placed{t.ready ? ` · ${t.ready} ready to place` : ''}
-                  {missing > 0 && <span className="font-semibold text-[#9a6b00]"> · {missing} missing</span>}
-                </p>
-                {mine.length > 0 && <ol className="mt-1 divide-y divide-border">{mine.map((q) => <QuestionLine key={q.id} q={q} />)}</ol>}
+              <li key={e.dayNumber}>
+                <button
+                  type="button"
+                  onClick={() => setOpenExam(openExam === e.dayNumber ? null : e.dayNumber)}
+                  aria-expanded={openExam === e.dayNumber}
+                  className={cn(
+                    'flex h-full w-full flex-col items-start gap-1 rounded-2xl border-2 p-2.5 text-left shadow-soft',
+                    full ? 'border-emerald-600 bg-emerald-50 text-emerald-950' : e.placed > 0 ? 'border-[#f2b705] bg-surface' : 'border-transparent bg-surface',
+                    openExam === e.dayNumber && 'ring-2 ring-[#5B6BC0]',
+                  )}
+                >
+                  <span className="text-xs font-bold">
+                    Day {e.dayNumber}
+                    {e.kind !== 'window' && <span className="ml-1 rounded-full bg-night px-1.5 py-0.5 text-[10px] text-on-night">{e.kind === 'final' ? 'Final' : 'Mega'}</span>}
+                  </span>
+                  <span className="st-num text-xl leading-none font-semibold">
+                    {e.placed}
+                    <span className="text-xs opacity-60">/{e.need}</span>
+                  </span>
+                  <span className="block h-1.5 w-full overflow-hidden rounded-full bg-border">
+                    <span className={cn('block h-full rounded-full', full ? 'bg-emerald-600' : 'bg-[#f2b705]')} style={{ width: `${Math.round((e.placed / e.need) * 100)}%` }} />
+                  </span>
+                  <span className="text-[11px] font-semibold opacity-70">
+                    {done}/{e.topics.length} topics
+                  </span>
+                </button>
               </li>
             )
           })}
         </ul>
-      )}
-    </li>
+
+        {exam && (
+          <div className="rounded-3xl bg-surface p-3.5 shadow-soft">
+            <h4 className="text-sm font-bold">
+              Day {exam.dayNumber} exam · <span className="st-num">{exam.placed}/{exam.need}</span>
+              {exam.locked && <span className="font-semibold text-fg-2"> · already taken</span>}
+            </h4>
+            <ul className="mt-1 grid gap-x-5 sm:grid-cols-2">
+              {exam.topics.map((t) => (
+                <li key={t.dayNumber} className="flex items-center gap-2 border-b border-border py-1.5 text-[13px]">
+                  <span className="min-w-0 flex-1 truncate font-semibold">
+                    {t.dayNumber}. {overview.topics[t.dayNumber - 1]?.title ?? 'Day ' + t.dayNumber}
+                  </span>
+                  <span className={cn('st-num shrink-0 rounded-full px-2 py-0.5 text-xs font-bold', t.placed >= t.need ? 'bg-emerald-600 text-white' : t.placed > 0 ? 'bg-[#f2b705] text-[#14153b]' : 'bg-canvas text-fg-2')}>
+                    {t.placed}/{t.need}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        )}
+      </section>
+
+      <section>
+        <h3 className="mb-2 text-base font-bold tracking-tight">Topics</h3>
+        <ul className="sticker-flat divide-y divide-border px-2">
+          {(showEmpty || withQuestions.length === 0 ? overview.topics : withQuestions).map((t) => (
+            <TopicRow
+              key={t.dayNumber}
+              programmeId={programmeId}
+              topic={t}
+              questions={overview.questions.filter((q) => q.dayNumber === t.dayNumber)}
+              exams={overview.exams.flatMap((e) => e.topics.filter((x) => x.dayNumber === t.dayNumber && x.placed > 0).map((x) => ({ day: e.dayNumber, n: x.placed })))}
+            />
+          ))}
+        </ul>
+        {withQuestions.length > 0 && withQuestions.length < overview.topics.length && (
+          <button type="button" onClick={() => setShowEmpty((v) => !v)} className="mt-2 h-9 rounded-full px-3 text-[13px] font-bold text-fg-2 hover:bg-canvas hover:text-fg">
+            {showEmpty ? 'Hide empty days' : `+ ${overview.topics.length - withQuestions.length} empty days`}
+          </button>
+        )}
+      </section>
+    </div>
   )
 }
 
@@ -362,50 +309,59 @@ function useBankUpload(programmeId: string, dayNumber: number | 'mixed') {
 
 const ACCEPT = 'image/*,application/pdf,.docx,.xlsx,.csv'
 
-function TopicRow({ programmeId, topic: t, questions }: { programmeId: string; topic: BankOverview['topics'][number]; questions: BankListItem[] }) {
+/** One topic in numbers: how many it has of what its exams need, and where they went. Opens to its questions. */
+function TopicRow({ programmeId, topic: t, questions, exams }: { programmeId: string; topic: BankOverview['topics'][number]; questions: BankListItem[]; exams: { day: number; n: number }[] }) {
   const [open, setOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)
   const { step, busy, note, upload, clear } = useBankUpload(programmeId, t.dayNumber)
   const has = t.total + t.waiting
-  const short = has > 0 && has < t.need
 
   return (
-    <li className="px-2 py-3">
-      <div className="flex items-center gap-3">
-        <span className={cn('st-num flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-semibold', has === 0 ? 'bg-[#F0F1F7] text-[#5d6180]' : short ? 'bg-[#FFF6D6] text-[#6b4d00]' : 'bg-[#5B6BC0] text-white')}>{t.dayNumber}</span>
+    <li className="px-1 py-2.5">
+      <div className="flex items-center gap-2.5">
         <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} disabled={has === 0} className="min-h-9 min-w-0 flex-1 text-left">
-          <span className="block truncate text-sm font-semibold">{t.title ?? `Day ${t.dayNumber}`}</span>
-          <span className="mt-0.5 block text-xs text-muted-foreground">
-            {has === 0 ? (
-              'No questions yet'
-            ) : (
-              <>
-                <span className="font-bold text-foreground">{has} questions</span> · needs {t.need}
-                {short ? <span className="font-semibold text-[#9a6b00]"> · {t.need - has} more needed</span> : <span className="font-semibold text-emerald-700"> · enough</span>}
-                {t.waiting > 0 && ` · ${t.waiting} waiting for approval`}
-              </>
-            )}
+          <span className="block truncate text-sm font-semibold">
+            {t.dayNumber}. {t.title ?? `Day ${t.dayNumber}`}
           </span>
+          {exams.length > 0 && (
+            <span className="mt-1 flex flex-wrap gap-1">
+              {exams.map((e) => (
+                <span key={e.day} className="st-num rounded-full bg-canvas px-2 py-0.5 text-[11px] font-bold text-fg-2">
+                  Day {e.day}: {e.n}
+                </span>
+              ))}
+            </span>
+          )}
         </button>
-        {t.spare > 0 && (
-          <button type="button" onClick={() => clear(t.spare)} disabled={busy} aria-label={`Remove day ${t.dayNumber}'s spare questions`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-muted-foreground transition hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
-            {step === 'clearing' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Trash2 className="size-4" aria-hidden />}
-          </button>
-        )}
+        <span className={cn('st-num shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', has >= t.need ? 'bg-emerald-600 text-white' : has > 0 ? 'bg-[#f2b705] text-[#14153b]' : 'bg-canvas text-fg-2')} title={`${has} questions, ${t.need} needed`}>
+          {has >= t.need ? `${has} ✓` : `${has}/${t.need}`}
+        </span>
         <input ref={input} type="file" multiple accept={ACCEPT} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} className="sr-only" aria-label={`Question bank file for day ${t.dayNumber}`} />
-        <button
-          type="button"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-          className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full bg-night px-3.5 text-[13px] font-bold text-on-night transition hover:opacity-90 disabled:opacity-60"
-        >
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} aria-label={`Upload questions for day ${t.dayNumber}`} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-night text-on-night disabled:opacity-60">
           {step === 'uploading' || step === 'reading' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
-          <span className="hidden sm:inline">{step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading…' : 'Upload'}</span>
         </button>
       </div>
-      {open && <ol className="mt-2 divide-y divide-border pl-12">{questions.map((q) => <QuestionLine key={q.id} q={q} where />)}</ol>}
+      {open && (
+        <>
+          <ol className="mt-2 divide-y divide-border">
+            {questions.map((q) => (
+              <li key={q.id} className="py-1.5">
+                <p className="text-[13px] leading-snug font-semibold">{q.text}</p>
+                <p className="mt-0.5 text-xs text-muted-foreground">
+                  <span className="font-semibold text-foreground">{q.answer}</span> · {q.waiting ? 'Waiting' : q.exam ? `Day ${q.exam} exam` : 'Spare'}
+                </p>
+              </li>
+            ))}
+          </ol>
+          {t.spare > 0 && (
+            <button type="button" onClick={() => clear(t.spare)} disabled={busy} className="mt-1 inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold text-fg-2 hover:bg-red-50 hover:text-red-600 disabled:opacity-50">
+              {step === 'clearing' ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Trash2 className="size-3.5" aria-hidden />} Remove {t.spare} spare
+            </button>
+          )}
+        </>
+      )}
       {note && (
-        <p role={note.ok ? 'status' : 'alert'} className={cn('mt-2 pl-12 text-xs font-semibold', note.ok ? 'text-emerald-700' : 'text-red-600')}>
+        <p role={note.ok ? 'status' : 'alert'} className={cn('mt-1.5 text-xs font-semibold', note.ok ? 'text-emerald-700' : 'text-red-600')}>
           {note.text}
         </p>
       )}
