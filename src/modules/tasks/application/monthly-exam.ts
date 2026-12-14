@@ -154,6 +154,8 @@ export async function importMonthlyQuestions(
   if (!storageKey.startsWith(monthlyPaperFolder(id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
   const existing = await repo.listQuestions(id)
   const { questions, skipped } = await read({ label: 'Monthly current affairs exam', existingTexts: existing.map((q) => q.text), room: MAX_EXAM_QUESTIONS - existing.length })
+  // Reading takes a while: a student may have started in the meantime.
+  await unlocked(repo, id)
   for (const q of questions) await repo.addQuestion(id, q)
   return { added: questions.length, skipped }
 }
