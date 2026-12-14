@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { Check, ChevronLeft, ChevronRight, Eye, FileText, Image as ImageIcon, Languages, Loader2, Pencil, Plus, RotateCw, Sparkles, Trash2, UploadCloud, X } from 'lucide-react'
+import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Eye, FileText, Image as ImageIcon, Languages, Loader2, Pencil, Plus, RotateCw, Sparkles, Trash2, UploadCloud, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { LocalTime } from '@/components/local-time'
 import { OPTIONS_PER_QUESTION } from '@/modules/mentorship/domain/choice-question'
@@ -408,12 +408,13 @@ export function NotesDesk(props: {
                 <button
                   type="button"
                   onClick={() => refile(f)}
-                  disabled={locked || busy || removing === f.id}
-                  title={locked ? undefined : 'Tap to change the language'}
-                  aria-label={`${f.filename} is ${NOTE_LANGUAGE_NAME[noteLanguage(f.language)]}${locked ? '' : '. Change language'}`}
-                  className="h-9 shrink-0 rounded-full bg-[color-mix(in_srgb,var(--pc-em)_14%,transparent)] px-3 text-xs font-bold text-[color:var(--pc-em)] enabled:hover:opacity-80"
+                  disabled={busy || removing === f.id}
+                  title="Tap to change the language"
+                  aria-label={`${f.filename} is ${NOTE_LANGUAGE_NAME[noteLanguage(f.language)]}. Change language`}
+                  className="inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[color-mix(in_srgb,var(--pc-em)_14%,transparent)] px-3 text-xs font-bold text-[color:var(--pc-em)] enabled:hover:opacity-80"
                 >
                   {noteLanguage(f.language) === 'ml' ? 'മല' : 'EN'}
+                  <ArrowLeftRight className="size-3" aria-hidden />
                 </button>
                 <a href={`/api/smart-topics/files/${f.id}`} target="_blank" rel="noreferrer" aria-label={`Open ${f.filename}`} className="flex size-9 shrink-0 items-center justify-center rounded-full text-[#5f6178] hover:bg-surface hover:text-[#14153b]">
                   <Eye className="size-4" aria-hidden />
