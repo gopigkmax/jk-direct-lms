@@ -475,7 +475,7 @@ export function NotesViewer({
       </div>
 
       {docked ? (
-        <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 mt-3 lg:bottom-3">
+        <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 mt-3 lg:bottom-3">
           <div className="rounded-[1.75rem] bg-white/95 p-1.5 shadow-[0_14px_34px_-14px_rgba(16,40,32,0.5)] ring-1 ring-[#e2ebe7] backdrop-blur">{bar}</div>
         </div>
       ) : (

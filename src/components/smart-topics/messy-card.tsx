@@ -53,7 +53,7 @@ export function MessyCard({ updates }: { updates: MessyUpdate[] }) {
   const go = (step: 1 | -1) => setTurn({ at: (now + step + count) % count, way: step })
 
   const arrow = (step: 1 | -1, label: string, Icon: React.ElementType) => (
-    <button type="button" aria-label={label} onClick={() => go(step)} className="flex size-10 shrink-0 items-center justify-center rounded-full transition active:scale-90" style={{ background: tint(PC.em, 14), color: PC.em }}>
+    <button type="button" aria-label={label} onClick={() => go(step)} className="flex size-10 shrink-0 items-center justify-center rounded-full transition active:scale-90 max-sm:size-9" style={{ background: tint(PC.em, 14), color: PC.em }}>
       <Icon className="size-5" strokeWidth={3} aria-hidden />
     </button>
   )
@@ -61,14 +61,14 @@ export function MessyCard({ updates }: { updates: MessyUpdate[] }) {
   return (
     <section
       aria-label="Messy’s daily updates"
-      className={cn(card, 'flex min-h-0 flex-col overflow-hidden p-3')}
+      className={cn(card, 'flex min-h-0 flex-col overflow-hidden p-3 max-sm:p-2')}
       onPointerEnter={() => setHeld(true)}
       onPointerLeave={() => setHeld(false)}
       onFocus={() => setHeld(true)}
       onBlur={() => setHeld(false)}
     >
       {/* The chalkboard, in a wooden frame. */}
-      <div key={now} className="messy-board relative flex min-h-28 flex-1 flex-col" style={{ '--way': way } as React.CSSProperties}>
+      <div key={now} className="messy-board relative flex min-h-28 flex-1 flex-col max-sm:min-h-24" style={{ '--way': way } as React.CSSProperties}>
         <Link href={u.href} className="flex flex-1 flex-col items-center justify-center rounded-2xl border-4 border-[var(--pc-tan)] bg-[var(--pc-deep)] px-3 pt-4 pb-2 text-center text-white">
           <span className="text-[11px] font-bold text-white/70">{u.tag}</span>
           <span className="mt-0.5 line-clamp-1 max-w-full text-2xl leading-tight font-extrabold [overflow-wrap:anywhere]">{u.big}</span>
@@ -102,7 +102,7 @@ export function MessyCard({ updates }: { updates: MessyUpdate[] }) {
       <div className="-mt-2 flex items-end justify-between gap-2">
         {count > 1 ? arrow(-1, 'Previous update', ChevronLeft) : <span className="size-10" />}
         <div key={now} className="messy-hop relative z-10">
-          <Messy pose="hold" className="h-24 w-auto overflow-visible" />
+          <Messy pose="hold" className="h-24 w-auto overflow-visible max-sm:h-14" />
         </div>
         {count > 1 ? arrow(1, 'Next update', ChevronRight) : <span className="size-10" />}
       </div>

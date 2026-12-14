@@ -14,10 +14,10 @@ export interface PaperTileData {
   kind: TaskKind
   href: string
   title: string
-  due: string
+  due: React.ReactNode
   /** The big number, and what it counts. */
   figure: string
-  caption: string
+  caption: React.ReactNode
   pct: number
   action: string
   /** A small pill in the corner, e.g. "2 to check". */

@@ -32,9 +32,9 @@ function Card({ id, title, icon, color, aside, children, footer, className }: { 
 function Goal({ href, title, detail, value, max, done }: { href: string; title: string; detail: string; value: number; max: number; done?: boolean }) {
   const pct = Math.min(100, Math.round((value / Math.max(1, max)) * 100))
   return (
-    <Link href={href} className={cn(box, 'block p-4 transition hover:opacity-85 max-sm:p-3')}>
-      <span className="flex items-start justify-between gap-2">
-        <span className="text-sm font-bold">{title}</span>
+    <Link href={href} className={cn(box, 'block p-4 transition hover:opacity-85 max-sm:flex max-sm:flex-col max-sm:justify-between max-sm:p-2.5')}>
+      <span className="flex items-start justify-between gap-2 max-sm:flex-col max-sm:gap-1">
+        <span className="text-sm font-bold max-sm:text-[11px] max-sm:leading-tight">{title}</span>
         {done ? (
           <span className="flex size-5 shrink-0 items-center justify-center rounded-full text-white" style={{ background: PC.em }}>
             <Check className="size-3.5" aria-label="Done" />
@@ -55,7 +55,7 @@ function AnalysisCard({ analysis }: { analysis: ReturnType<typeof analyse> | nul
   const band = analysis?.band ? BAND[analysis.band] : null
   const color = band?.colour ?? PC.em
   return (
-    <Card title="My analysis" icon="monitoring" color={PC.em} aside={<Link href="/progress" className="font-extrabold hover:underline" style={{ color: PC.em }}>Full analysis</Link>}>
+    <Card className="max-sm:hidden" title="My analysis" icon="monitoring" color={PC.em} aside={<Link href="/progress" className="font-extrabold hover:underline" style={{ color: PC.em }}>Full analysis</Link>}>
         <div className="flex min-h-0 flex-1 items-center gap-3">
           <div className="flex shrink-0 flex-col items-center gap-1.5">
             <Donut pct={analysis?.score ?? 0} color={color} className="w-24">
@@ -207,7 +207,7 @@ export function HomeBoard({
         />
 
         {/* Where things stand */}
-        <Card title={director ? 'Class today' : `My ${PROGRAMME_DAYS} days`} icon={director ? 'groups' : 'task_alt'} color={PC.em}>
+        <Card title={director ? 'Class today' : `My ${PROGRAMME_DAYS} days`} icon={director ? 'groups' : 'task_alt'} color={PC.em} className={director ? undefined : 'max-sm:[&>*:first-child]:hidden'}>
           <div className="flex min-h-0 flex-1 items-center gap-3">
             <Donut pct={director ? (cls?.started ? (cls.doneToday / cls.started) * 100 : 0) : (readCount / PROGRAMME_DAYS) * 100} color={PC.em} className="w-28 shrink-0 max-sm:w-20">
               <span className="block text-2xl font-extrabold tabular-nums">{director ? (cls?.doneToday ?? 0) : readCount}</span>
@@ -265,7 +265,7 @@ export function HomeBoard({
 
       {/* This week */}
       {!director && (
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 max-sm:auto-cols-fr max-sm:grid-flow-col max-sm:gap-1.5 sm:grid-cols-3">
           <Goal href="#plan" title={`Finish ${WEEKLY_GOAL} days this week`} detail={`${Math.min(weekDone, WEEKLY_GOAL)} / ${WEEKLY_GOAL}`} value={weekDone} max={WEEKLY_GOAL} done={weekDone >= WEEKLY_GOAL} />
           {/* Stays on the board once cleared, ticked, rather than vanishing. */}
           {(revisionCount > 0 || readCount > 0) && (

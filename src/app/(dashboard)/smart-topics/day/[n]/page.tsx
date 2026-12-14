@@ -65,10 +65,24 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
         : null
 
   return (
-    <div className="grid items-start gap-4 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
+    <div className="grid items-start gap-4 max-sm:gap-2.5 lg:grid-cols-[19rem_minmax(0,1fr)] xl:grid-cols-[22rem_minmax(0,1fr)]">
       <div className="space-y-3 lg:sticky lg:top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.75rem)]">
-      <DayHero dayNumber={dayNumber} title={view.day?.title ?? 'Topic coming soon'} sub={formatDate(view.date)} back={{ href: backHref, label: 'Smart Topics' }} chip={chip} />
-      <nav className="flex items-center justify-between gap-3 text-sm font-bold" aria-label="Day navigation">
+      <DayHero dayNumber={dayNumber} title={view.day?.title ?? 'Topic coming soon'} sub={formatDate(view.date)} back={{ href: backHref, label: 'Smart Topics' }} chip={chip} action={
+        // Below lg the day arrows sit in the head, instead of on a row of their own.
+        <span className="flex gap-1.5 lg:hidden">
+          {prev && (
+            <Link href={`/smart-topics/day/${prev}`} aria-label={`Day ${prev}`} className="flex size-9 items-center justify-center rounded-full border border-white/30 bg-white/15">
+              <ChevronLeft className="size-4" aria-hidden />
+            </Link>
+          )}
+          {next && (
+            <Link href={`/smart-topics/day/${next}`} aria-label={`Day ${next}`} className="flex size-9 items-center justify-center rounded-full border border-white/30 bg-white/15">
+              <ChevronRight className="size-4" aria-hidden />
+            </Link>
+          )}
+        </span>
+      } />
+      <nav className="flex items-center justify-between gap-3 text-sm font-bold max-lg:hidden" aria-label="Day navigation">
         {prev ? (
           <Link href={`/smart-topics/day/${prev}`} className="inline-flex h-10 items-center gap-1 rounded-full bg-surface px-4 shadow-soft hover:bg-[#f4f8f6]">
             <ChevronLeft className="size-4" aria-hidden /> Day {prev}
