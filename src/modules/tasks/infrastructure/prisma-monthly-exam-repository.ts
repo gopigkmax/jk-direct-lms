@@ -1,0 +1,90 @@
+import { prisma } from '@/lib/db'
+import type { MonthlyExamRepository, MonthlyExamSummary } from '../application/ports'
+import { TaskConflictError } from '../domain/task'
+
+const counts = { _count: { select: { materials: true, questions: true, starts: true, attempts: true } } } as const
+
+type Row = { id: string; month: string; opensOn: string; closesOn: string; durationMinutes: number; _count: { materials: number; questions: number; starts: number; attempts: number } }
+const toSummary = (r: Row): MonthlyExamSummary => ({ id: r.id, month: r.month, opensOn: r.opensOn, closesOn: r.closesOn, durationMinutes: r.durationMinutes, ...r._count })
+const answersOf = (v: unknown) => (Array.isArray(v) ? v : []) as (number | null)[]
+
+/** Prisma side of the monthly current affairs exam. */
+export const monthlyExamRepository: MonthlyExamRepository = {
+  async list() {
+    return (await prisma.monthlyExam.findMany({ orderBy: { month: 'desc' }, include: counts })).map(toSummary)
+  },
+
+  async find(id) {
+    const row = await prisma.monthlyExam.findUnique({ where: { id }, include: counts })
+    return row ? toSummary(row) : null
+  },
+
+  save({ month, ...data }) {
+    return prisma.monthlyExam.upsert({ where: { month }, create: { month, ...data }, update: data })
+  },
+
+  async delete(id) {
+    await prisma.monthlyExam.delete({ where: { id } })
+  },
+
+  listMaterials(examId) {
+    return prisma.monthlyExamMaterial.findMany({ where: { examId }, orderBy: { createdAt: 'asc' } })
+  },
+
+  findMaterial(id) {
+    return prisma.monthlyExamMaterial.findUnique({ where: { id } })
+  },
+
+  addMaterial(data) {
+    return prisma.monthlyExamMaterial.create({ data })
+  },
+
+  async deleteMaterial(id) {
+    await prisma.monthlyExamMaterial.delete({ where: { id } })
+  },
+
+  listQuestions(examId) {
+    return prisma.monthlyExamQuestion.findMany({ where: { examId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] })
+  },
+
+  async addQuestion(examId, data) {
+    const last = await prisma.monthlyExamQuestion.findFirst({ where: { examId }, orderBy: { position: 'desc' }, select: { position: true } })
+    return prisma.monthlyExamQuestion.create({ data: { ...data, examId, position: (last?.position ?? -1) + 1 } })
+  },
+
+  async deleteQuestion(examId, questionId) {
+    const { count } = await prisma.monthlyExamQuestion.deleteMany({ where: { id: questionId, examId } })
+    return count > 0
+  },
+
+  async startExam(examId, appUserId) {
+    const row = await prisma.monthlyExamStart.upsert({ where: { examId_appUserId: { examId, appUserId } }, create: { examId, appUserId }, update: {} })
+    return row.startedAt
+  },
+
+  async findStart(examId, appUserId) {
+    const row = await prisma.monthlyExamStart.findUnique({ where: { examId_appUserId: { examId, appUserId } } })
+    return row?.startedAt ?? null
+  },
+
+  async findAttempt(examId, appUserId) {
+    const row = await prisma.monthlyExamAttempt.findUnique({ where: { examId_appUserId: { examId, appUserId } } })
+    return row ? { score: row.score, total: row.total, answers: answersOf(row.answers) } : null
+  },
+
+  async saveAttempt(data) {
+    try {
+      await prisma.monthlyExamAttempt.create({ data })
+    } catch (e) {
+      if ((e as { code?: string }).code === 'P2002') throw new TaskConflictError('you have already sat this exam')
+      throw e
+    }
+  },
+
+  async listResults(examId) {
+    const rows = await prisma.monthlyExamAttempt.findMany({ where: { examId }, orderBy: [{ score: 'desc' }, { createdAt: 'asc' }] })
+    const people = await prisma.appUser.findMany({ where: { id: { in: rows.map((r) => r.appUserId) } }, select: { id: true, name: true, email: true } })
+    const names = new Map(people.map((p) => [p.id, p.name ?? p.email]))
+    return rows.map((r) => ({ appUserId: r.appUserId, name: names.get(r.appUserId) ?? 'Removed student', score: r.score, total: r.total }))
+  },
+}

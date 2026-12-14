@@ -1,3 +1,4 @@
+import Link from 'next/link'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
@@ -10,7 +11,11 @@ import { getMissedDays } from '@/modules/mentorship/application/use-cases'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { getStaffBoard, getStudentBoard, joinedOn } from '@/modules/tasks/application/use-cases'
-import { TASK_KIND_INFO, dateInIst, weekLabel } from '@/modules/tasks/domain/task'
+import { TASK_KIND_INFO, dateInIst, shortDate, weekLabel } from '@/modules/tasks/domain/task'
+import { MonthlyExamCard } from '@/components/current-affairs/monthly-card'
+import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
+import { getMonthlyCard } from '@/modules/tasks/application/monthly-exam'
+import { monthLabel } from '@/modules/tasks/domain/monthly-exam'
 
 const isExam = (kind: keyof typeof TASK_KIND_INFO) => TASK_KIND_INFO[kind].mode === 'exam'
 
@@ -39,6 +44,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   if (sessionCan(session, 'task:manage')) {
     const board = await getStaffBoard(taskRepository, today)
+    const monthly = await getMonthlyCard(monthlyExamRepository, null, today)
     const studentId = student && board.students.some((s) => s.id === student) ? student : null
     // The student's own join date, so staff see exactly what the student sees (no tasks from before they joined).
     const studentWeeks = studentId ? await getStudentBoard(taskRepository, studentId, today, await joinedOn(taskRepository, studentId)) : null
@@ -82,6 +88,12 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
             )
           })}
         </WeekRow>
+        {/* Staff set the monthly exam up in Settings; this is the way there. */}
+        {monthly && (
+          <Link href={`/settings/uploads/${monthly.exam.id}`} className="block rounded-full bg-surface px-4 py-2.5 text-[13px] font-bold shadow-soft">
+            Current affairs exam · {monthLabel(monthly.exam.month)} · {shortDate(monthly.exam.opensOn)} · {monthly.exam.questions} questions →
+          </Link>
+        )}
         <WeekBoard
           exam={exam && (examCard ? <PersonExam task={exam.task} progress={examCard.progress} today={today} viewing={studentId ?? undefined} /> : <ClassExam s={exam} today={today} />)}
           ring={
@@ -109,6 +121,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const me = session.user?.id
   if (!me) return <NotInYourRole what="weekly tasks" />
   const weeks = await getStudentBoard(taskRepository, me, today, await joinedOn(taskRepository, me))
+  const monthly = await getMonthlyCard(monthlyExamRepository, me, today)
   const myMissed = sessionCan(session, 'smart-topic:view') ? await getMissedDays(programmeRepository, me, today) : null
   const selected = weeks.find((w) => w.week.id === weekId) ?? weeks.find((w) => w.tag === 'this') ?? weeks[weeks.length - 1]
 
@@ -135,6 +148,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
           </WeekCard>
         ))}
       </WeekRow>
+      {monthly && <MonthlyExamCard card={monthly} />}
       <WeekBoard
         // Phones: the papers lead unless the exam can be taken now.
         papersFirst={!exam || !['open', 'due_today', 'in_progress'].includes(exam.progress.status)}

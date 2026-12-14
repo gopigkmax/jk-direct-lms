@@ -965,3 +965,83 @@ model CompanionMessage {
   @@index([appUserId, createdAt])
   @@map("companion_message")
 }
+
+// ─── JK Direct LMS: the monthly current affairs exam ─────────────────────────
+// One exam a month, set up under Settings → Uploads and sat from Tasks. Module: src/modules/tasks.
+model MonthlyExam {
+  id              String   @id @default(cuid())
+  month           String   @unique // 'YYYY-MM'
+  opensOn         String // 'YYYY-MM-DD' (IST): the exam day
+  closesOn        String // 'YYYY-MM-DD' (IST): last day it can be started
+  durationMinutes Int      @default(30)
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  materials MonthlyExamMaterial[]
+  questions MonthlyExamQuestion[]
+  starts    MonthlyExamStart[]
+  attempts  MonthlyExamAttempt[]
+
+  @@map("monthly_exam")
+}
+
+// The month's current affairs notes (and anything else staff want the class to read).
+model MonthlyExamMaterial {
+  id          String   @id @default(cuid())
+  examId      String
+  title       String
+  storageKey  String   @unique
+  filename    String
+  contentType String
+  bytes       Int
+  createdAt   DateTime @default(now())
+
+  exam MonthlyExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId])
+  @@map("monthly_exam_material")
+}
+
+model MonthlyExamQuestion {
+  id           String   @id @default(cuid())
+  examId       String
+  position     Int      @default(0)
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  createdAt    DateTime @default(now())
+
+  exam MonthlyExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@index([examId, position])
+  @@map("monthly_exam_question")
+}
+
+model MonthlyExamStart {
+  examId    String
+  appUserId String
+  startedAt DateTime @default(now())
+
+  exam MonthlyExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@id([examId, appUserId])
+  @@map("monthly_exam_start")
+}
+
+model MonthlyExamAttempt {
+  id        String   @id @default(cuid())
+  examId    String
+  appUserId String
+  score     Float
+  total     Int
+  correct   Int
+  wrong     Int
+  answers   Json // (chosen index | null)[] in question order
+  createdAt DateTime @default(now())
+
+  exam MonthlyExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+
+  @@unique([examId, appUserId])
+  @@map("monthly_exam_attempt")
+}

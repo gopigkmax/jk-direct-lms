@@ -223,7 +223,7 @@ export interface TaskExamResult {
   review: { text: string; options: string[]; correctIndex: number; chosen: number | null; explanation: string | null }[]
 }
 
-function resultOf(questions: TaskQuestionRow[], attempt: Pick<TaskAttemptEntity, 'answers'>): TaskExamResult {
+export function resultOf(questions: Pick<TaskQuestionRow, 'text' | 'options' | 'correctIndex' | 'explanation'>[], attempt: Pick<TaskAttemptEntity, 'answers'>): TaskExamResult {
   const marked = scoreAttempt(questions, attempt.answers)
   return {
     ...marked,

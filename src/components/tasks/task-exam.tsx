@@ -9,7 +9,8 @@ import type { ExamQuestionView, TaskExamResult } from '@/modules/tasks/applicati
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
-export function StartExam({ taskId, questionCount, minutes }: { taskId: string; questionCount: number; minutes: number }) {
+/** `endpoint` is the exam's API base: `/api/tasks/<id>/exam` (weekly) or the monthly current affairs one. */
+export function StartExam({ endpoint, questionCount, minutes }: { endpoint: string; questionCount: number; minutes: number }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -17,7 +18,7 @@ export function StartExam({ taskId, questionCount, minutes }: { taskId: string; 
   async function start() {
     setBusy(true)
     setError(null)
-    const res = await fetch(`/api/tasks/${taskId}/exam/start`, { method: 'POST' })
+    const res = await fetch(`${endpoint}/start`, { method: 'POST' })
     if (!res.ok) {
       const body = (await res.json().catch(() => ({}))) as { error?: string }
       setError(body.error ?? 'Could not start the exam')
@@ -54,15 +55,15 @@ export function StartExam({ taskId, questionCount, minutes }: { taskId: string; 
 }
 
 /**
- * The timed weekly exam in the app's exam screen. The clock comes from the server (it survives a reload)
+ * A timed exam (weekly, or monthly current affairs) in the app's exam screen. The clock comes from the server (it survives a reload)
  * and the chosen answers are kept in this browser, so a reload loses nothing. At zero it hands itself in.
  */
-export function ExamRunner({ taskId, title, questions, secondsLeft }: { taskId: string; title: string; questions: ExamQuestionView[]; secondsLeft: number }) {
+export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft }: { endpoint: string; /** Where this browser keeps the chosen answers. */ storageKey: string; title: string; questions: ExamQuestionView[]; secondsLeft: number }) {
   const [result, setResult] = useState<TaskExamResult | null>(null)
   const router = useRouter()
 
   async function submit(answers: (number | null)[]) {
-    const res = await fetch(`/api/tasks/${taskId}/exam/submit`, {
+    const res = await fetch(`${endpoint}/submit`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ answers }),
@@ -84,7 +85,7 @@ export function ExamRunner({ taskId, title, questions, secondsLeft }: { taskId: 
       questions={questions}
       onFinish={submit}
       secondsLeft={secondsLeft}
-      storageKey={`task-exam:${taskId}`}
+      storageKey={storageKey}
       confirmText="One attempt: you can't change your answers after this."
     />
   )
