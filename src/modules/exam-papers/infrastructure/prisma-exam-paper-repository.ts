@@ -1,9 +1,12 @@
 import { prisma } from '@/lib/db'
-import type { ExamPaperRepository, PaperAttemptRow } from '../application/ports'
+import type { ExamPaperRepository, NewPaperQuestion, PaperAttemptRow, PaperStart } from '../application/ports'
 
 const examSelect = { id: true, key: true, name: true } as const
-const paperSelect = { id: true, examId: true, year: true, title: true, published: true, filename: true, contentType: true, source: true, createdAt: true, storageKey: true, bytes: true } as const
-const questionSelect = { id: true, paperId: true, position: true, text: true, options: true, correctIndex: true, explanation: true } as const
+const paperSelect = { id: true, examId: true, year: true, title: true, published: true, filename: true, contentType: true, source: true, createdAt: true, storageKey: true, bytes: true, durationMinutes: true, pscCode: true, keyStorageKey: true, keyFilename: true } as const
+const questionSelect = { id: true, paperId: true, position: true, text: true, options: true, correctIndex: true, explanation: true, number: true, deleted: true } as const
+const asked = { deleted: false } as const
+type StartDb = Omit<PaperStart, 'answers'> & { answers: unknown }
+const toStart = (r: StartDb): PaperStart => ({ ...r, answers: (Array.isArray(r.answers) ? r.answers : []) as (number | null)[] })
 type AttemptDb = Omit<PaperAttemptRow, 'answers'> & { answers: unknown }
 const toAttempt = (r: AttemptDb): PaperAttemptRow => ({ ...r, answers: (Array.isArray(r.answers) ? r.answers : []) as (number | null)[] })
 
@@ -13,7 +16,7 @@ export class PrismaExamPaperRepository implements ExamPaperRepository {
     const exams = await prisma.pscExam.findMany({
       select: {
         ...examSelect,
-        papers: { where: includeDrafts ? {} : { published: true }, select: { _count: { select: { questions: true } } } },
+        papers: { where: includeDrafts ? {} : { published: true }, select: { _count: { select: { questions: { where: asked } } } } },
       },
     })
     return exams.map(({ papers, ...e }) => ({ ...e, papers: papers.length, questions: papers.reduce((n, p) => n + p._count.questions, 0) }))
@@ -34,7 +37,7 @@ export class PrismaExamPaperRepository implements ExamPaperRepository {
   async listPapers(examId: string, includeDrafts: boolean) {
     const rows = await prisma.examPaper.findMany({
       where: includeDrafts ? { examId } : { examId, published: true },
-      select: { ...paperSelect, _count: { select: { questions: true } } },
+      select: { ...paperSelect, _count: { select: { questions: { where: asked } } } },
     })
     return rows.map(({ _count, ...p }) => ({ ...p, questionCount: _count.questions }))
   }
@@ -55,6 +58,15 @@ export class PrismaExamPaperRepository implements ExamPaperRepository {
     await prisma.examPaper.update({ where: { id }, data: file })
   }
 
+  async setKeyFile(id: string, file: { keyStorageKey: string; keyFilename: string }) {
+    await prisma.examPaper.update({ where: { id }, data: file })
+  }
+
+  async importedCodes(codes: string[]) {
+    const rows = await prisma.examPaper.findMany({ where: { pscCode: { in: codes } }, select: { pscCode: true } })
+    return rows.flatMap((r) => (r.pscCode ? [r.pscCode] : []))
+  }
+
   async deletePaper(id: string) {
     await prisma.examPaper.delete({ where: { id } })
   }
@@ -64,13 +76,15 @@ export class PrismaExamPaperRepository implements ExamPaperRepository {
   }
 
   listPublishedQuestions(examId: string) {
-    return prisma.examPaperQuestion.findMany({ where: { paper: { examId, published: true } }, orderBy: [{ paperId: 'asc' }, { position: 'asc' }], select: questionSelect })
+    return prisma.examPaperQuestion.findMany({ where: { paper: { examId, published: true }, ...asked }, orderBy: [{ paperId: 'asc' }, { position: 'asc' }], select: questionSelect })
   }
 
-  async addQuestions(paperId: string, questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]) {
+  async addQuestions(paperId: string, questions: NewPaperQuestion[]) {
     return prisma.$transaction(async (tx) => {
       const last = await tx.examPaperQuestion.aggregate({ where: { paperId }, _max: { position: true } })
       const start = (last._max.position ?? -1) + 1
+      // A batch read from a PSC paper keeps the paper's order.
+      questions = [...questions].sort((a, b) => (a.number ?? Infinity) - (b.number ?? Infinity))
       const { count } = await tx.examPaperQuestion.createMany({ data: questions.map((q, i) => ({ ...q, paperId, position: start + i })) })
       return count
     })
@@ -88,6 +102,33 @@ export class PrismaExamPaperRepository implements ExamPaperRepository {
 
   async saveAttempt(data: Omit<PaperAttemptRow, 'id' | 'createdAt'>) {
     return toAttempt(await prisma.examPaperAttempt.create({ data }))
+  }
+
+  async findStart(paperId: string, appUserId: string) {
+    const row = await prisma.examPaperStart.findUnique({ where: { paperId_appUserId: { paperId, appUserId } } })
+    return row && toStart(row)
+  }
+
+  async createStart(data: Parameters<ExamPaperRepository['createStart']>[0]) {
+    const { paperId, appUserId } = data
+    return toStart(await prisma.examPaperStart.upsert({ where: { paperId_appUserId: { paperId, appUserId } }, create: data, update: {} }))
+  }
+
+  async saveStartAnswers(startId: string, answers: (number | null)[]) {
+    await prisma.examPaperStart.updateMany({ where: { id: startId }, data: { answers } })
+  }
+
+  async deleteStart(startId: string) {
+    await prisma.examPaperStart.deleteMany({ where: { id: startId } })
+  }
+
+  async closeStart(startId: string, attempt: Omit<PaperAttemptRow, 'id' | 'createdAt'>) {
+    return prisma.$transaction(async (tx) => {
+      const { count } = await tx.examPaperStart.deleteMany({ where: { id: startId } })
+      if (count === 0) return false
+      await tx.examPaperAttempt.create({ data: attempt })
+      return true
+    })
   }
 }
 

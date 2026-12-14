@@ -901,12 +901,20 @@ model ExamPaper {
   contentType String?
   bytes       Int?
   source      String? // where the paper came from, shown as its credit
+  /// Time allowed, in minutes; null = untimed. Read from the paper, editable by staff.
+  durationMinutes Int?
+  /// Kerala PSC's question paper code with its medium ("85/26-M") for imported papers, so none comes twice.
+  pscCode        String? @unique
+  /// PSC's Final Answer Key (our own copy), which the answers are read from.
+  keyStorageKey  String?
+  keyFilename    String?
   createdById String?
   createdAt   DateTime @default(now())
   updatedAt   DateTime @updatedAt
 
   exam      PscExam             @relation(fields: [examId], references: [id], onDelete: Cascade)
   questions ExamPaperQuestion[]
+  starts    ExamPaperStart[]
 
   @@index([examId, year])
   @@map("exam_paper")
@@ -920,12 +928,30 @@ model ExamPaperQuestion {
   options      String[]
   correctIndex Int
   explanation  String?
+  number       Int? // the number printed on the PSC paper
+  deleted      Boolean  @default(false) // deleted in PSC's final key: not asked, not scored
   createdAt    DateTime @default(now())
 
   paper ExamPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
 
   @@index([paperId, position])
   @@map("exam_paper_question")
+}
+
+// A timed paper someone has started and not yet handed in: the server's clock, and the answers saved so far.
+model ExamPaperStart {
+  id              String   @id @default(cuid())
+  paperId         String
+  appUserId       String
+  durationMinutes Int // as it was when they started
+  questionIds     String[]
+  answers         Json     @default("[]")
+  startedAt       DateTime @default(now())
+
+  paper ExamPaper @relation(fields: [paperId], references: [id], onDelete: Cascade)
+
+  @@unique([paperId, appUserId])
+  @@map("exam_paper_start")
 }
 
 // One go at a quiz: one paper, or a mix from all of the exam's papers (paperId null).

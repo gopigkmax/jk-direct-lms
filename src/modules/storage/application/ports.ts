@@ -42,4 +42,6 @@ export interface StoragePort {
   deleteObject(key: string): Promise<void>
   /** Optional: read an object straight from the store (no URL hop). Only the local dev store has it. */
   readObject?(key: string): Promise<Uint8Array | null>
+  /** Optional: write an object straight to the store (no signed URL). Only the local dev store has it. */
+  writeObject?(key: string, bytes: Uint8Array, contentType: string): Promise<void>
 }
