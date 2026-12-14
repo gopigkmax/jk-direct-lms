@@ -14,15 +14,15 @@ import { STATUS_LABEL, shortDate, type WeeklyTaskEntity } from '@/modules/tasks/
  */
 
 /** Exam banner + ring + chart on one row, the papers under it. */
-export function WeekBoard({ exam, ring, chart, papers }: { exam: React.ReactNode; ring: React.ReactNode; chart: React.ReactNode; papers: React.ReactNode }) {
+export function WeekBoard({ exam, ring, chart, papers, papersFirst }: { exam: React.ReactNode; ring: React.ReactNode; chart: React.ReactNode; papers: React.ReactNode; /** Phones only. */ papersFirst?: boolean }) {
   return (
-    <div className="space-y-3 xl:space-y-4">
+    <div className="flex flex-col gap-3 xl:gap-4">
       <div className={cn('grid gap-3 sm:grid-cols-2 xl:min-h-[15.5rem] xl:gap-4', exam ? 'xl:grid-cols-[minmax(0,1fr)_17rem_21rem]' : 'xl:grid-cols-[19rem_minmax(0,1fr)]')}>
         {exam && <div className="grid min-h-0 sm:col-span-2 xl:col-span-1">{exam}</div>}
         {ring}
         {chart}
       </div>
-      <div className="grid gap-3 max-sm:grid-cols-2 max-sm:gap-2.5 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-3 xl:gap-4">{papers}</div>
+      <div className={cn('grid gap-3 max-sm:grid-cols-2 max-sm:gap-2.5 max-sm:[&>*:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-3 xl:gap-4', papersFirst && 'max-sm:order-first')}>{papers}</div>
     </div>
   )
 }
@@ -51,7 +51,7 @@ export function RingCard({ title, value, total, caption, facts }: { title: strin
 
 export function ChartCard({ title, big, caption, values, labels, empty }: { title: string; big: string; caption: string; values: number[]; labels: string[]; empty: string }) {
   return (
-    <section className={cn(card, 'flex min-h-48 flex-col gap-2 p-4 max-sm:h-36 max-sm:min-h-0 max-sm:gap-1 max-sm:p-3 sm:p-5 xl:min-h-0')}>
+    <section className={cn(card, 'flex min-h-48 flex-col gap-2 p-4 max-sm:hidden sm:p-5 xl:min-h-0')}>
       <CardTitle icon={<Sym name="trending_up" />} color={PC.em} title={title} />
       <p className="flex items-end gap-2">
         <span className="text-2xl leading-none font-extrabold tabular-nums">{big}</span>
@@ -166,9 +166,19 @@ export function PersonPaper({ task, progress, today, viewing }: { task: WeeklyTa
       kind={task.kind}
       href={href}
       title={task.title}
-      due={`${SHORT[task.kind]} · ${whenLabel(task, today)}`}
+      due={
+        <>
+          <span className="max-sm:hidden">{SHORT[task.kind]} · </span>
+          {whenLabel(task, today)}
+        </>
+      }
       figure={`${files}`}
-      caption={`${files === 1 ? 'file' : 'files'} sent${task.target ? ` · ${task.target} questions` : ''}`}
+      caption={
+        <>
+          <span className="max-sm:hidden">{files === 1 ? 'file' : 'files'} </span>sent
+          {!!task.target && <span className="max-sm:hidden"> · {task.target} questions</span>}
+        </>
+      }
       pct={s === 'done' ? 100 : files ? 60 : 0}
       badge={STATUS_LABEL[s]}
       action=""
@@ -176,7 +186,7 @@ export function PersonPaper({ task, progress, today, viewing }: { task: WeeklyTa
       actions={
         uploadable ? (
           <>
-            <div className="flex flex-1">
+            <div className="flex flex-1 [&>div]:flex-1">
               <TaskUploader taskId={task.id} label={files ? 'Add pages' : 'Upload'} buttonClassName={cn(btnDark, 'w-full text-[13px]')} />
             </div>
             {files > 0 && view(false, 'View')}

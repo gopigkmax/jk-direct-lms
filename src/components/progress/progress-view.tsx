@@ -22,7 +22,7 @@ export function ProgressView({ enrolled, readCount, analysis, standing, log, exa
   const days = enrolled ? (readCount ?? 0) : null
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-4 max-sm:space-y-2.5">
       {/* Once the programme has started: the full Smart Topics analysis */}
       {analysis && analysis.elapsed > 0 ? (
         <MyAnalysis analysis={analysis} standing={standing} log={log} />

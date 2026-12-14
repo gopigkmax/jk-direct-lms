@@ -22,7 +22,14 @@ export function SmartTopicsMissed({ summary, who, linkDays }: { summary: MissedS
       {n === 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">{who === 'me' ? 'Every day so far is saved.' : 'No days missed.'}</p>
       ) : (
-        <ul className="mt-2 max-h-56 space-y-1 overflow-y-auto pr-1">
+        <>
+        {/* A student's phone gets one way in, not a list that scrolls inside the page. */}
+        {linkDays && (
+          <Link href={`/smart-topics/day/${summary.missed[0].dayNumber}`} className="mt-2 flex h-10 items-center justify-center rounded-full bg-night text-[13px] font-bold text-on-night sm:hidden">
+            Catch up from day {summary.missed[0].dayNumber}
+          </Link>
+        )}
+        <ul className={linkDays ? 'mt-2 max-h-56 space-y-1 overflow-y-auto pr-1 max-sm:hidden' : 'mt-2 max-h-56 space-y-1 overflow-y-auto pr-1'}>
           {summary.missed.map((d) => {
             const body = (
               <>
@@ -43,6 +50,7 @@ export function SmartTopicsMissed({ summary, who, linkDays }: { summary: MissedS
             )
           })}
         </ul>
+        </>
       )}
     </div>
   )

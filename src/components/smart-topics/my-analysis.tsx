@@ -20,13 +20,13 @@ const examName = (e: ExamPoint) => (e.kind === 'final' ? 'Final' : e.kind === 'm
 
 function Figure({ icon: Icon, label, value, detail, color }: { icon: React.ElementType; label: string; value: React.ReactNode; detail: string; color: string }) {
   return (
-    <li className="min-w-0 rounded-2xl px-3 py-3" style={{ background: tint(color, 10) }}>
-      <span className="flex items-center gap-1.5 text-xs font-bold text-fg-2">
-        <Icon className="size-[18px] shrink-0" style={{ color }} weight="fill" aria-hidden />
+    <li className="min-w-0 rounded-2xl px-3 py-3 max-sm:px-0.5 max-sm:py-2 max-sm:text-center" style={{ background: tint(color, 10) }}>
+      <span className="flex items-center gap-1.5 text-xs font-bold text-fg-2 max-sm:justify-center max-sm:text-[9.5px] max-sm:tracking-tight">
+        <Icon className="size-[18px] shrink-0 max-sm:hidden" style={{ color }} weight="fill" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
-      <b className="mt-1 block text-[26px] leading-none font-extrabold tabular-nums">{value}</b>
-      <span className="mt-1 block truncate text-[11.5px] font-semibold text-fg-2 tabular-nums">{detail}</span>
+      <b className="mt-1 block text-[26px] leading-none font-extrabold tabular-nums max-sm:text-[15px] max-sm:tracking-tight max-sm:whitespace-nowrap">{value}</b>
+      <span className="mt-1 block truncate text-[11.5px] font-semibold text-fg-2 tabular-nums max-sm:hidden">{detail}</span>
     </li>
   )
 }
@@ -184,7 +184,8 @@ export function MyAnalysis({
         </div>
       </div>
 
-      <ul className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+      {/* Phones: all eight in two short rows, figure and name only. */}
+      <ul className="grid grid-cols-2 gap-2 max-sm:grid-cols-4 max-sm:gap-1.5 @xl:grid-cols-4">
         <Figure icon={CalendarCheck} label="Attendance" value={a.attendancePct === null ? '–' : `${a.attendancePct}%`} color={PC.em} detail={`${a.attended} of ${a.elapsed} days`} />
         <Figure icon={Exam} label="Exams" value={a.examPct === null ? '–' : `${a.examPct}%`} color={PC.sky} detail={`${a.exams.filter((e) => e.pct !== null).length} of ${a.exams.length} taken`} />
         <Figure icon={CheckSquareOffset} label="Quick checks" value={a.quickCheckPct === null ? '–' : `${a.quickCheckPct}%`} color={PC.tan} detail={a.quickCheckPct === null ? 'None yet' : 'Right answers'} />

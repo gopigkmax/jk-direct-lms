@@ -1004,7 +1004,7 @@ export function DayStudy(props: {
   const timer = director || savedOnLoad ? null : <MiniTimer seconds={seconds} paused={paused} stopped={saved} waiting={timed && waiting} />
 
   return (
-    <div className="space-y-4 pb-10 sm:space-y-5">
+    <div data-study className="space-y-4 pb-10 max-sm:space-y-2.5 max-sm:pb-0 sm:space-y-5">
       {saved && props.saved && (
         <div className="flex items-center gap-3 rounded-2xl bg-[#eaf4f0] px-4 py-3 ring-1 ring-[#bfe3d3]">
           <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0e9f6e] text-white">
@@ -1034,7 +1034,7 @@ export function DayStudy(props: {
         ) : (
           <>
             <p className="rounded-3xl bg-surface p-6 text-sm text-[#5a6b65] shadow-soft">The handwritten notes for this day are not uploaded yet.</p>
-            <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 lg:bottom-3">
+            <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 lg:bottom-3">
               <button type="button" onClick={leaveNotes} disabled={busy} className="st-start !h-12 w-full !rounded-full shadow-[0_14px_34px_-14px_rgba(16,40,32,0.5)]">
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                 {nextLabel} <ArrowRight className="size-4" aria-hidden />

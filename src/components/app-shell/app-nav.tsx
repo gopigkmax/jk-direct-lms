@@ -211,7 +211,7 @@ export function Dock(nav: NavProps) {
   const logoGlow = { boxShadow: open || fanActive ? '0 0 0 3px #f2b705' : '0 10px 22px -10px rgba(31,34,48,0.55)' }
 
   return (
-    <div className="lg:hidden print:hidden">
+    <div className="dock-root lg:hidden print:hidden">
       <button
         type="button"
         tabIndex={-1}

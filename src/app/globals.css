@@ -779,6 +779,12 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
     background: var(--jk-night);
   }
 }
+/* Studying a day (data-study, day-study.tsx): phones and tablets drop the dock, which sat over the page
+ * controls, and give the room to the notes. The day's head has the way back. */
+@media (max-width: 1023px) {
+  body:has([data-study]) .dock-root { display: none; }
+  body:has([data-study]) main.app-ui { padding-bottom: 1rem; }
+}
 /* A section easing in after a menu switch (src/app/(dashboard)/template.tsx). Opacity only: a
  * transform would move the fixed dialogs inside it. */
 .page-enter {

@@ -56,7 +56,7 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
           <section className={cn(card, 'col-span-2 flex min-h-56 flex-col gap-2 p-4 max-sm:col-span-1 max-sm:min-h-0 max-sm:p-3 max-sm:[&_h2]:text-[13px] max-sm:[&>div:first-child>span]:hidden sm:col-span-1 sm:min-h-0')}>
             <CardTitle icon={<Sym name="groups" />} color={PC.em} title={ring.title} />
             <div className="flex min-h-0 flex-1 items-center justify-center">
-              <Donut pct={ring.total ? (ring.value / ring.total) * 100 : 0} color={PC.em} className="h-full max-h-40 min-h-24 max-sm:h-28">
+              <Donut pct={ring.total ? (ring.value / ring.total) * 100 : 0} color={PC.em} className="h-full max-h-40 min-h-24 max-sm:h-20 max-sm:min-h-20">
                 <span className="block text-3xl font-extrabold tabular-nums">{ring.value}</span>
                 <span className="block text-[11px] font-semibold text-fg-2 max-sm:text-[9px]">{ring.caption}</span>
               </Donut>
@@ -69,7 +69,7 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
           {/* The next exam: the days left lead. */}
           <section className={cn(card, 'relative isolate col-span-2 flex min-h-64 flex-col overflow-hidden p-4 text-center max-sm:col-span-1 max-sm:min-h-0 max-sm:p-3 sm:col-span-1 sm:min-h-56 xl:min-h-0')}>
             <p className="flex flex-1 flex-col items-center justify-center pt-1 xl:min-h-0 xl:[container-type:size]">
-              <span className={cn('font-extrabold tracking-[-0.05em] tabular-nums', exam.days === 0 ? 'text-6xl max-sm:text-4xl' : 'text-[6.5rem] max-sm:text-6xl xl:text-[length:clamp(2.5rem,calc(100cqh_-_5rem),6.5rem)]', 'leading-[0.9]')} style={{ color: PC.tan }}>
+              <span className={cn('font-extrabold tracking-[-0.05em] tabular-nums', exam.days === 0 ? 'text-6xl max-sm:text-3xl' : 'text-[6.5rem] max-sm:text-5xl xl:text-[length:clamp(2.5rem,calc(100cqh_-_5rem),6.5rem)]', 'leading-[0.9]')} style={{ color: PC.tan }}>
                 {exam.days === null ? '–' : exam.days === 0 ? 'Today' : exam.days}
               </span>
               {exam.days !== null && <span className="mt-1 shrink-0 text-xl font-extrabold max-sm:text-sm">{exam.days === 0 ? 'exam day' : exam.days === 1 ? 'day left' : 'days left'}</span>}
@@ -94,7 +94,7 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
           ) : (
             tiles.map((t) => <PaperTile key={t.kind} {...t} />)
           )}
-          <section className={cn(card, 'flex min-h-40 flex-col gap-1.5 p-4 max-sm:col-span-2 max-sm:h-32 max-sm:min-h-0 max-sm:p-3 sm:col-span-full xl:col-span-1 xl:min-h-0')}>
+          <section className={cn(card, 'flex min-h-40 flex-col gap-1.5 p-4 max-sm:col-span-2 max-sm:h-28 max-sm:min-h-0 max-sm:p-3 sm:col-span-full xl:col-span-1 xl:min-h-0', !chart.values.some((v) => v > 0) && 'max-sm:hidden')}>
             <CardTitle
               icon={<Sym name="trending_up" />}
               color={PC.em}
@@ -121,7 +121,7 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
             {news.length === 0 ? (
               <p className="flex flex-1 items-center justify-center text-sm font-semibold text-fg-2">News will appear here through the day.</p>
             ) : (
-              <AutoScrollList className="grid max-h-72 min-h-0 flex-1 auto-rows-[2.25rem] grid-cols-[minmax(0,1fr)] content-start overflow-x-hidden overflow-y-auto overscroll-contain pb-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)] [scrollbar-width:none] max-sm:max-h-44 xl:max-h-none [&::-webkit-scrollbar]:hidden">
+              <AutoScrollList className="grid max-h-72 min-h-0 flex-1 auto-rows-[2.25rem] grid-cols-[minmax(0,1fr)] content-start overflow-x-hidden overflow-y-auto overscroll-contain pb-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)] [scrollbar-width:none] max-sm:max-h-[6.75rem] xl:max-h-none [&::-webkit-scrollbar]:hidden">
                 {news.map((n) => {
                   const color = n.tag === 'PSC' ? PC.sky : PC.rose
                   const body = (
@@ -152,7 +152,8 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
               </AutoScrollList>
             )}
           </section>
-          <section className={cn(card, 'flex min-h-44 flex-col gap-2 p-4 xl:min-h-0 xl:pr-16')}>
+          {/* An empty board is left off a phone: the banner already says what to do. */}
+          <section className={cn(card, 'flex min-h-44 flex-col gap-2 p-4 max-sm:min-h-36 max-sm:p-3 xl:min-h-0 xl:pr-16', podium.people.length === 0 && !podium.you && 'max-sm:hidden')}>
             <CardTitle icon={<Sym name="trophy" />} color={PC.tan} title={podium.title} right={<TextLink href={podium.href} color={PC.tan}>All</TextLink>} />
             {podium.people.length === 0 ? <p className="flex flex-1 items-center justify-center text-center text-sm font-semibold text-fg-2">{podium.empty}</p> : <Podium people={podium.people} />}
             {podium.you && (

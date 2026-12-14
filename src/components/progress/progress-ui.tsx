@@ -200,12 +200,12 @@ export function ChartPlaceholder({ icon: Icon, title, sub }: { icon: React.Eleme
   const ghost = [38, 62, 48, 74, 56, 82]
   return (
     <div className="relative">
-      <div className="flex h-36 items-end gap-3 px-2 opacity-60" aria-hidden>
+      <div className="flex h-36 items-end gap-3 px-2 opacity-60 max-sm:hidden" aria-hidden>
         {ghost.map((h, i) => (
           <span key={i} className="flex-1 rounded-t-[6px] bg-[repeating-linear-gradient(135deg,#e9f0ed_0_6px,#F6F7FA_6px_12px)]" style={{ height: `${h}%` }} />
         ))}
       </div>
-      <div className="absolute inset-0 flex items-center justify-center">
+      <div className="absolute inset-0 flex items-center justify-center max-sm:static">
         <EmptyNote icon={Icon} title={title} sub={sub} />
       </div>
     </div>
@@ -215,11 +215,11 @@ export function ChartPlaceholder({ icon: Icon, title, sub }: { icon: React.Eleme
 /** A short empty state: icon, one line, one quieter line. */
 export function EmptyNote({ icon: Icon, title, sub, action }: { icon: React.ElementType; title: string; sub: string; action?: React.ReactNode }) {
   return (
-    <div className="flex max-w-xs flex-col items-center rounded-2xl bg-surface px-5 py-4 text-center backdrop-blur-[2px]">
-      <span className="flex size-11 items-center justify-center rounded-full bg-[#eaf4f0] text-[#0b7a55]">
+    <div className="flex max-w-xs flex-col items-center rounded-2xl bg-surface px-5 py-4 text-center backdrop-blur-[2px] max-sm:px-2 max-sm:py-1">
+      <span className="flex size-11 items-center justify-center rounded-full bg-[#eaf4f0] text-[#0b7a55] max-sm:hidden">
         <Icon className="size-[22px]" weight="duotone" aria-hidden />
       </span>
-      <p className="mt-2.5 text-[14.5px] font-semibold">{title}</p>
+      <p className="mt-2.5 text-[14.5px] font-semibold max-sm:mt-0">{title}</p>
       <p className="mt-0.5 text-[12.5px] leading-snug text-[#5a6b65]">{sub}</p>
       {action}
     </div>

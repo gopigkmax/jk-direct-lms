@@ -85,7 +85,7 @@ export default async function SettingsPage() {
         {content.length > 0 && <Group title="Content" items={content} />}
         <Group title="App" items={app} />
 
-        <section>
+        <section className="max-sm:hidden">
           <SectionTitle title="Coming soon" />
           <ul className="grid gap-3 sm:grid-cols-2">
             {[

@@ -18,7 +18,7 @@ function Heading({ week, children }: { week: string; children: React.ReactNode }
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
       <h1 className="text-2xl font-extrabold tracking-[-0.02em] max-sm:text-lg">
-        Weekly tasks <span className="text-base font-semibold text-fg-2 max-sm:text-xs">· {week}</span>
+        Weekly tasks <span className="text-base font-semibold text-fg-2 max-sm:hidden">· {week}</span>
       </h1>
       {children}
     </div>
@@ -123,7 +123,7 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   return (
     <div className="space-y-3">
       <Heading week={weekLabel(selected.week.startsOn)}>
-        <span className="rounded-full bg-surface px-4 py-2 text-[13px] font-bold shadow-soft">{left ? `${left} ${left === 1 ? 'task' : 'tasks'} left this week` : 'All done this week'}</span>
+        <span className="rounded-full bg-surface px-4 py-2 text-[13px] font-bold shadow-soft max-sm:px-3 max-sm:py-1.5 max-sm:text-xs">{left ? `${left} ${left === 1 ? 'task' : 'tasks'} left this week` : 'All done this week'}</span>
       </Heading>
       {notes}
       <WeekRow>
@@ -136,15 +136,18 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
         ))}
       </WeekRow>
       <WeekBoard
+        // Phones: the papers lead unless the exam can be taken now.
+        papersFirst={!exam || !['open', 'due_today', 'in_progress'].includes(exam.progress.status)}
         exam={exam && <PersonExam task={exam.task} progress={exam.progress} today={today} />}
-        ring={<RingCard title="Chosen week" value={selected.done} total={selected.cards.length} caption="done" facts={[{ label: 'Done so far', value: allDone, color: PC.em }, { label: 'Missed', value: allMissed, color: PC.rose }, { label: 'Left now', value: left, color: PC.tan }]} />}
+        // A student's phone leaves the ring out: the week cards and the line at the top already say it.
+        ring={<div className="grid max-sm:hidden"><RingCard title="Chosen week" value={selected.done} total={selected.cards.length} caption="done" facts={[{ label: 'Done so far', value: allDone, color: PC.em }, { label: 'Missed', value: allMissed, color: PC.rose }, { label: 'Left now', value: left, color: PC.tan }]} /></div>}
         chart={<ChartCard title="My last weeks" big={`${allDone}`} caption="tasks done so far" values={recent.map((w) => (w.cards.length ? Math.round((w.done / w.cards.length) * 100) : 0))} labels={recent.map((w) => weekLabel(w.week.startsOn))} empty="The trend shows after two weeks." />}
         papers={papers.map((c) => (
           <PersonPaper key={c.task.id} task={c.task} progress={c.progress} today={today} />
         ))}
       />
       {myMissed && (
-        <section className="rounded-[1.75rem] bg-surface p-5 shadow-soft">
+        <section className="rounded-[1.75rem] bg-surface p-5 shadow-soft max-sm:rounded-[1.25rem] max-sm:p-3">
           <SmartTopicsMissed summary={myMissed} who="me" linkDays />
         </section>
       )}

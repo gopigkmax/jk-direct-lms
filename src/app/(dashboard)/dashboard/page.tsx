@@ -137,7 +137,11 @@ async function studentBoard(me: string | null, today: string, greeting: string):
       title: SHORT[task.kind],
       due: exam ? `Opens ${fmt(task.opensOn, { weekday: 'long' })}` : `Due ${fmt(task.dueOn, { weekday: 'long' })}`,
       figure: score !== null ? `${score}%` : mark === 'done' ? '✓' : mark === 'missed' ? '✗' : exam ? `${task.durationMinutes ?? 30}` : `${progress.fileCount}`,
-      caption: score !== null ? 'scored' : mark === 'done' ? 'sent in' : mark === 'missed' ? 'missed' : exam ? 'minutes, one attempt' : progress.fileCount === 1 ? 'file sent' : 'files sent',
+      caption: score !== null ? 'scored' : mark === 'done' ? 'sent in' : mark === 'missed' ? 'missed' : exam ? (
+        <>
+          minutes<span className="max-sm:hidden">, one attempt</span>
+        </>
+      ) : progress.fileCount === 1 ? 'file sent' : 'files sent',
       pct: mark === 'done' ? 100 : progress.fileCount ? 60 : 0,
       action,
       badge: progress.status === 'redo' ? 'Redo' : undefined,
