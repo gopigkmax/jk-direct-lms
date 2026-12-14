@@ -109,6 +109,9 @@ export interface ProgrammeRepository {
   /** Every handwritten-notes file the teacher attached to a day, oldest first (what the AI reads). */
   teacherFiles(dayId: string): Promise<StoredFile[]>
   setNotesEnd(id: string, end: number): Promise<void>
+  setQuestionsBanked(ids: string[]): Promise<void>
+  /** Days with teacher notes whose practice questions have not been collected yet. */
+  daysToCollect(programmeId: string): Promise<number[]>
   /** How many teacher notes files each day of a programme has, keyed by day number (days with none are left out). */
   teacherFileCounts(programmeId: string): Promise<Record<number, number>>
   /** Removes one file row. False if it was not found. */

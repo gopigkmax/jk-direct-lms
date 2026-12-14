@@ -26,6 +26,8 @@ export interface DayFileEntity {
   pageCount: number
   /** How many of those pages are notes, before the practice questions (see domain/notes-cut). Null = not looked yet. */
   notesEnd?: number | null
+  /** When the practice questions in this file were collected into the question bank; null = not yet. */
+  questionsBankedAt?: Date | null
   /** 'en' | 'ml' (see domain/note-language). */
   language: string
   createdAt: Date

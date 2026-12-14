@@ -13,6 +13,7 @@ function fakeRepo(files: StoredFile[], banked = 0) {
     findDay: async () => ({ id: 'd1', title: 'Awards' }),
     teacherFiles: async () => files,
     setNotesEnd: vi.fn(async () => {}),
+    setQuestionsBanked: vi.fn(async () => {}),
     listDayQuestions: async () => [{ text: 'Already in the quiz' }],
     listBank: async () => Array.from({ length: banked }, (_, i) => ({ dayNumber: 1, text: `q${i}` })),
     addBankQuestions: vi.fn(async (_p: string, _d: number, q: unknown[]) => q.length),
@@ -35,12 +36,24 @@ describe('withNotesEnd', () => {
 describe('importNotesQuestions', () => {
   const read = () => vi.fn<(f: StoredFile, t: { existingTexts: string[] }) => Promise<{ questions: (typeof question)[]; skipped: number }>>(async () => ({ questions: [question], skipped: 0 }))
 
-  it('reads one language, only files that have questions, and tells the reader what the quiz already asks', async () => {
-    const { repo } = fakeRepo([file('en-q', 'en', 3), file('en-plain', 'en', 5), file('ml-q', 'ml', 3)])
+  it('reads one set, English when it has questions, only files that have them', async () => {
+    const { repo, spies } = fakeRepo([file('en-q', 'en', 3), file('en-plain', 'en', 5), file('ml-q', 'ml', 3)])
     const reader = read()
     expect(await importNotesQuestions(repo, async () => null, 'p1', 1, reader)).toEqual({ added: 1 })
     expect(reader.mock.calls.map(([f]) => f.id)).toEqual(['en-q'])
-    expect(reader.mock.calls[0][1].existingTexts).toContain('Already in the quiz')
+    // What the AI quiz asks does not keep a printed question out of the bank.
+    expect(reader.mock.calls[0][1].existingTexts).not.toContain('Already in the quiz')
+    expect(spies.setQuestionsBanked).toHaveBeenCalledWith(['en-q', 'en-plain', 'ml-q'])
+  })
+
+  it('reads Malayalam when it is the only set, and never a set whose other language was collected', async () => {
+    const malayalam = read()
+    await importNotesQuestions(fakeRepo([file('ml-q', 'ml', 3)]).repo, async () => null, 'p1', 1, malayalam)
+    expect(malayalam.mock.calls.map(([f]) => f.id)).toEqual(['ml-q'])
+    const again = read()
+    const done = { ...file('ml-q', 'ml', 3), questionsBankedAt: new Date(0) }
+    await importNotesQuestions(fakeRepo([done, file('en-q', 'en', 3)]).repo, async () => null, 'p1', 1, again)
+    expect(again).not.toHaveBeenCalled()
   })
 
   it('adds nothing when the topic’s bank is full', async () => {

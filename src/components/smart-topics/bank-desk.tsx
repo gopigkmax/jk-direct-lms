@@ -37,9 +37,10 @@ async function errorOf(res: Response): Promise<string> {
 /**
  * Configure → Question bank. Staff upload ready-made MCQs (PDF, photos, Word, Excel or CSV): one mixed file, or a
  * topic's own. Each upload is read, sorted and translated, waits for approval, and then Split gives every question
- * ONE exam (its 5-day exam, a mega or the final), so nothing repeats. Daily quick checks come from the notes.
+ * ONE exam (its 5-day exam, a mega or the final), so nothing repeats. The practice questions printed in the notes
+ * are collected here too; the AI's daily quick checks are not part of the bank.
  */
-export function BankDesk({ programmeId, overview }: { programmeId: string; overview: BankOverview }) {
+export function BankDesk({ programmeId, overview, noteDays }: { programmeId: string; overview: BankOverview; noteDays: number[] }) {
   const mixed = useBankUpload(programmeId, 'mixed')
   const picker = useRef<HTMLInputElement>(null)
   const router = useRouter()
@@ -47,6 +48,40 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
   const [result, setResult] = useState<SplitResult | null>(null)
   const [error, setError] = useState<string | null>(null)
   const shortTopics = [...new Set(overview.short.map((s) => s.dayNumber))]
+  const [collecting, setCollecting] = useState<string | null>(null)
+  const [collected, setCollected] = useState<{ ok: boolean; text: string } | null>(null)
+
+  /** One day per request, so no request runs for long. */
+  async function collect() {
+    setCollected(null)
+    let added = 0
+    const failed: number[] = []
+    let stopped: string | null = null
+    for (const [i, day] of noteDays.entries()) {
+      setCollecting(`Day ${day} notes · ${i + 1} of ${noteDays.length}`)
+      try {
+        const res = await fetch(`/api/smart-topics/programmes/${programmeId}/days/${day}/practice-questions`, { method: 'POST' })
+        if (res.status === 503) {
+          stopped = await errorOf(res)
+          break
+        }
+        if (!res.ok) failed.push(day)
+        else added += ((await res.json()) as { added: number }).added
+      } catch {
+        failed.push(day)
+      }
+    }
+    setCollecting(null)
+    setCollected(
+      stopped
+        ? { ok: false, text: stopped }
+        : {
+            ok: failed.length === 0,
+            text: `${added} questions added from the notes${added ? ', waiting for your approval below' : ''}${failed.length ? `. Could not read day ${failed.join(', ')}: press the button to try again` : ''}.`,
+          },
+    )
+    router.refresh()
+  }
 
   async function split() {
     setSplitting(true)
@@ -70,7 +105,7 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div>
             <h2 className="text-lg font-semibold tracking-tight">Question bank</h2>
-            <p className="mt-1 text-sm text-fg-2">For the exams. Each question is used once. Daily quizzes come from the notes.</p>
+            <p className="mt-1 text-sm text-fg-2">For the exams: questions printed in the notes and questions you upload. Each is used once. The AI&apos;s daily quiz is not included.</p>
           </div>
           <button
             type="button"
@@ -120,6 +155,27 @@ export function BankDesk({ programmeId, overview }: { programmeId: string; overv
       </section>
 
       <section className="space-y-3 rounded-3xl bg-surface p-4 shadow-soft sm:p-5">
+        {noteDays.length > 0 && (
+          <div className="flex flex-col gap-3 rounded-2xl bg-canvas p-4 sm:flex-row sm:items-center">
+            <p className="min-w-0 flex-1 text-sm text-fg-2">
+              <span className="font-semibold text-fg">Questions printed in the notes.</span> {noteDays.length} {noteDays.length === 1 ? 'day has' : 'days have'} notes not collected yet.
+            </p>
+            <button type="button" onClick={collect} disabled={collecting !== null} className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-night px-4 text-[13px] font-bold text-on-night disabled:opacity-50">
+              {collecting ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Library className="size-4" aria-hidden />}
+              Collect from notes
+            </button>
+          </div>
+        )}
+        {collecting && (
+          <p role="status" className="text-sm font-semibold text-fg-2">
+            {collecting}. Keep this page open.
+          </p>
+        )}
+        {collected && (
+          <p role={collected.ok ? 'status' : 'alert'} className={cn('text-sm font-semibold', collected.ok ? 'text-emerald-700' : 'text-red-600')}>
+            {collected.text}
+          </p>
+        )}
         <input ref={picker} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Upload a mixed question file" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void mixed.upload(f) }} />
         <button
           type="button"
@@ -240,8 +296,9 @@ function TopicRow({ programmeId, topic: t }: { programmeId: string; topic: BankO
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{t.title ?? `Day ${t.dayNumber}`}</span>
           <span className="mt-0.5 block text-xs text-muted-foreground">
+            {t.waiting > 0 && <span className="font-semibold text-[#9a6b00]">{t.waiting} waiting for approval{t.total > 0 && ' · '}</span>}
             {t.total === 0 ? (
-              'No questions yet'
+              t.waiting > 0 ? null : 'No questions yet'
             ) : (
               <>
                 <span className="font-bold text-foreground">{t.total}</span> · {t.daily > 0 && <>{t.daily} quick check · </>}{t.exams} exams · {t.spare} spare
@@ -310,6 +367,7 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
           ))}
         </div>
         {short && <p className="text-xs font-semibold text-[#9a6b00]">This topic needs {t.need} to fill every exam.</p>}
+        {t.waiting > 0 && <p className="text-xs font-semibold text-[#5f6178]">{t.waiting} more waiting for approval on the Questions tab.</p>}
 
         <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" aria-label={`Question bank files for day ${t.dayNumber}`} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} />
         <button

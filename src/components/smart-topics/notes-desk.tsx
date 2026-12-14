@@ -107,6 +107,15 @@ export function NotesDesk(props: {
   const [banking, setBanking] = useState(false)
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
+  // English and Malayalam can be added side by side, also while the AI reads: these keep it to one read at a time.
+  const uploading = useRef(0)
+  const nextKey = useRef(0)
+  const readWanted = useRef(false)
+  const readRunning = useRef(false)
+  const filesNow = useRef(files)
+  useEffect(() => {
+    filesNow.current = files
+  }, [files])
 
   // The draft, editable. Reset whenever the server's copy changes (a new AI read or a save).
   const [title, setTitle] = useState(props.title ?? '')
@@ -142,7 +151,22 @@ export function NotesDesk(props: {
   const hasDraft = props.keyFacts.length > 0 || props.questions.length > 0
   const locked = !!props.savedAt && hasDraft && !unlocked
 
+  /** Reads the notes; a file that arrives while it runs is picked up by one more read. */
   async function readWithAi() {
+    readWanted.current = true
+    if (readRunning.current) return
+    readRunning.current = true
+    try {
+      while (readWanted.current && uploading.current === 0) {
+        readWanted.current = false
+        await readOnce()
+      }
+    } finally {
+      readRunning.current = false
+    }
+  }
+
+  async function readOnce() {
     setReading(true)
     setElapsed(0)
     setMessage(null)
@@ -199,8 +223,9 @@ export function NotesDesk(props: {
     const picked = Array.from(list).sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }))
     if (picked.length === 0) return
     setMessage(null)
-    const rows: Upload[] = picked.map((f, i) => ({ key: Date.now() + i, name: f.name, state: 'waiting' }))
-    setUploads(rows)
+    const rows: Upload[] = picked.map((f) => ({ key: nextKey.current++, name: f.name, state: 'waiting' }))
+    setUploads((all) => [...all, ...rows])
+    uploading.current++
     let ok = 0
     for (let i = 0; i < picked.length; i++) {
       const file = picked[i]
@@ -222,14 +247,17 @@ export function NotesDesk(props: {
         patch({ state: 'failed', note: err instanceof Error ? err.message : 'Failed' })
       }
     }
+    uploading.current--
     router.refresh()
+    setUploads((all) => all.filter((u) => u.state !== 'done'))
     if (ok > 0) {
-      setUploads((all) => all.filter((u) => u.state === 'failed'))
       // A new file in the set the AI reads changes what the day covers: read that set again. A Malayalam
       // copy beside English notes changes nothing to read.
-      if (language === 'en' || !files.some((f) => noteLanguage(f.language) === 'en')) await readWithAi()
-      else setMessage({ tone: 'ok', text: 'Malayalam notes added. Students can switch to them on the day.' })
+      if (language === 'en' || !filesNow.current.some((f) => noteLanguage(f.language) === 'en')) readWanted.current = true
+      else if (!readWanted.current && !readRunning.current) setMessage({ tone: 'ok', text: 'Malayalam notes added. Students can switch to them on the day.' })
     }
+    // Once the last upload is in, so a day's two sets are read once.
+    if (readWanted.current && uploading.current === 0) await readWithAi()
   }
 
   async function refile(file: DeskFile) {
@@ -407,13 +435,12 @@ export function NotesDesk(props: {
               <button
                 key={l}
                 type="button"
-                disabled={busy}
                 onClick={() => { picking.current = l; input.current?.click() }}
                 onDragOver={(e) => { e.preventDefault(); setDragging(l) }}
                 onDragLeave={() => setDragging(null)}
-                onDrop={(e) => { e.preventDefault(); setDragging(null); if (!busy) void addFiles(e.dataTransfer.files, l) }}
+                onDrop={(e) => { e.preventDefault(); setDragging(null); void addFiles(e.dataTransfer.files, l) }}
                 className={cn(
-                  'flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center transition disabled:opacity-60',
+                  'flex w-full flex-col items-center justify-center gap-1.5 rounded-xl border-2 border-dashed px-4 py-5 text-center transition',
                   dragging === l ? 'border-[var(--pc-em)] bg-canvas' : 'border-border hover:border-[var(--pc-em)] hover:bg-canvas',
                 )}
               >
