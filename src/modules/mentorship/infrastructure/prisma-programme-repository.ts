@@ -295,9 +295,18 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return prisma.topicQuestion.findMany({ where: { programmeId }, orderBy: [{ dayNumber: 'asc' }, { createdAt: 'asc' }] })
   }
 
-  async addBankQuestions(programmeId: string, dayNumber: number | null, questions: NewChoiceQuestion[]) {
-    const res = await prisma.topicQuestion.createMany({ data: questions.map((q) => ({ ...q, programmeId, dayNumber, pendingReview: true })) })
+  async addBankQuestions(programmeId: string, dayNumber: number | null, questions: NewChoiceQuestion[], opts: { approved?: boolean } = {}) {
+    const res = await prisma.topicQuestion.createMany({ data: questions.map((q) => ({ ...q, programmeId, dayNumber, pendingReview: !opts.approved })) })
     return res.count
+  }
+
+  async listQuizQuestions(programmeId: string) {
+    const rows = await prisma.dayQuestion.findMany({
+      where: { day: { programmeId } },
+      include: { day: { select: { dayNumber: true, savedAt: true } } },
+      orderBy: [{ position: 'asc' }, { createdAt: 'asc' }],
+    })
+    return rows.map(({ day, ...q }) => ({ ...q, dayNumber: day.dayNumber, checked: day.savedAt !== null }))
   }
 
   async deleteBankQuestion(id: string) {

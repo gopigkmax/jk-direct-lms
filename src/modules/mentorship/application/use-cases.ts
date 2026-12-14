@@ -34,7 +34,7 @@ import {
   type Medal,
 } from '../domain/gamification'
 import { isBlankRight } from '../domain/blank-answer'
-import { approvedMl, completeMl, fingerprint, mlFieldsOf, type MlFields, type MlText } from '../domain/bilingual'
+import { isApproved, approvedMl, completeMl, fingerprint, mlFieldsOf, type MlFields, type MlText } from '../domain/bilingual'
 import { normalizeChoiceQuestion, type ChoiceQuestionInput } from '../domain/choice-question'
 import { KEY_FACTS_PER_DAY } from '../domain/day-content'
 import { MAX_FILE_BYTES } from '@/modules/ai/domain/files'
@@ -58,7 +58,7 @@ import {
   type ExamState,
 } from '../domain/schedule'
 import { hasQuestions, shownPages } from '../domain/notes-cut'
-import { DAILY, MAX_BANK_PER_TOPIC, examDayOf, examPlans, planSplit, summarizeBank, type ExamPlan, type Shortfall, type TopicBankSummary } from '../domain/question-split'
+import { DAILY, MAX_BANK_PER_TOPIC, examDayOf, examPlans, gapFill, planSplit, summarizeBank, type ExamPlan, type Shortfall, type TopicBankSummary } from '../domain/question-split'
 import type { DayContentReader, NewChoiceQuestion, ProgrammeRepository, SplitWrite, StoredFile } from './ports'
 
 // ── director: programme, days, questions, enrolment ─────────────────────────
@@ -1433,10 +1433,16 @@ export interface BankOverview {
   topicsWithBank: number
   /** Uploaded questions still waiting for approval. */
   pending: number
+  /** Of those waiting: sorted, translated and nothing doubted. */
+  ready: number
+  /** Of those waiting: not sorted and translated yet. The rest need a person to look. */
+  toSort: number
   /** Spares waiting to be split into places that are still empty. */
   toSplit: number
   /** Places the banks are too small to fill. */
   short: Shortfall[]
+  /** AI daily-quiz questions the next split would bring in for topics that are short. */
+  fillable: number
   /** Every exam, topic by topic. */
   exams: ExamPlan[]
   /** Every bank question, for reading by topic and by exam. */
@@ -1455,7 +1461,7 @@ export interface BankListItem {
 
 /** The Bank tab: every topic's count, and what the next split would do. */
 export async function getBankOverview(repo: ProgrammeRepository, programmeId: string): Promise<BankOverview> {
-  const [bank, days, locked] = await Promise.all([repo.listBank(programmeId), repo.listDays(programmeId), lockedExamUses(repo, programmeId)])
+  const [bank, days, locked, quiz] = await Promise.all([repo.listBank(programmeId), repo.listDays(programmeId), lockedExamUses(repo, programmeId), quizChoices(repo, programmeId)])
   const titles = new Map(days.map((d) => [d.dayNumber, /^Day \d+$/.test(d.title) ? null : d.title]))
   const dry = planSplit(bank, { locked, random: () => 0 })
   const topics = summarizeBank(bank).map((t) => ({ ...t, title: titles.get(t.dayNumber) ?? null }))
@@ -1463,10 +1469,13 @@ export async function getBankOverview(repo: ProgrammeRepository, programmeId: st
     topics,
     total: bank.length,
     pending: bank.filter((q) => q.pendingReview).length,
+    ready: bank.filter((q) => q.pendingReview && q.dayNumber !== null && !q.mlNote && completeMl(q, q)).length,
+    toSort: bank.filter((q) => q.pendingReview && !q.mlNote && !completeMl(q, q)).length,
     used: bank.filter((q) => q.use !== null).length,
     topicsWithBank: topics.filter((t) => t.total + t.waiting > 0).length,
     toSplit: dry.assign.length,
     short: dry.short,
+    fillable: gapFill(bank, quiz).length,
     exams: examPlans(bank, { locked }),
     questions: bank.map((q) => ({ id: q.id, dayNumber: q.dayNumber, text: q.text, answer: q.options[q.correctIndex] ?? '', exam: examDayOf(q.use), waiting: Boolean(q.pendingReview) })),
   }
@@ -1485,6 +1494,31 @@ export interface SplitResult {
   /** Exams that got questions. */
   exams: number
   short: Shortfall[]
+  /** AI quiz questions used for short topics: straight into the bank, or waiting for approval. */
+  aiUsed: number
+  aiWaiting: number
+}
+
+/** Daily-quiz questions that could stand in an exam: multiple choice only. */
+const quizChoices = async (repo: ProgrammeRepository, programmeId: string) => (await repo.listQuizQuestions(programmeId)).filter((q) => q.answer === null)
+
+/**
+ * Where a topic has too few real questions, bring in its AI quiz questions. Ones staff already checked (day
+ * saved, Malayalam approved) go straight in; the rest wait for approval like any upload.
+ */
+async function fillGaps(repo: ProgrammeRepository, programmeId: string): Promise<{ aiUsed: number; aiWaiting: number }> {
+  const fill = gapFill(await repo.listBank(programmeId), await quizChoices(repo, programmeId))
+  const groups = new Map<string, { dayNumber: number; approved: boolean; questions: NewChoiceQuestion[] }>()
+  for (const q of fill) {
+    const approved = q.checked && isApproved(q)
+    const key = `${q.dayNumber}:${approved}`
+    const group = groups.get(key) ?? { dayNumber: q.dayNumber, approved, questions: [] }
+    group.questions.push({ text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation, ...mlFieldsOf(q) })
+    groups.set(key, group)
+  }
+  const out = { aiUsed: 0, aiWaiting: 0 }
+  for (const g of groups.values()) out[g.approved ? 'aiUsed' : 'aiWaiting'] += await repo.addBankQuestions(programmeId, g.dayNumber, g.questions, { approved: g.approved })
+  return out
 }
 
 /**
@@ -1495,6 +1529,7 @@ export interface SplitResult {
  */
 export async function splitQuestionBank(repo: ProgrammeRepository, programmeId: string, random: () => number = Math.random): Promise<SplitResult> {
   if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
+  const ai = await fillGaps(repo, programmeId)
   const bank = await repo.listBank(programmeId)
   if (bank.length === 0) throw new MentorshipValidationError('upload the question banks first')
   const [exams, locked] = await Promise.all([repo.listExams(programmeId), lockedExamUses(repo, programmeId)])
@@ -1518,5 +1553,5 @@ export async function splitQuestionBank(repo: ProgrammeRepository, programmeId: 
     for (const id of mixed) write.assign.push({ id, use: `exam-${d}` })
   }
   if (write.assign.length > 0) await repo.applySplit(write)
-  return { assigned: write.assign.length, exams: write.exams.length, short: plan.short }
+  return { assigned: write.assign.length, exams: write.exams.length, short: plan.short, ...ai }
 }

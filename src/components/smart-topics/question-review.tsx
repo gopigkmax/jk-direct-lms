@@ -28,6 +28,7 @@ export function QuestionReview({
   onChanged,
   autoPrepare = false,
   reloadKey = 0,
+  summary,
 }: {
   programmeId: string
   scope: QuestionScope
@@ -38,6 +39,8 @@ export function QuestionReview({
   autoPrepare?: boolean
   /** Changes when more questions arrive, so the list is read again. */
   reloadKey?: number
+  /** Bank only: show number boxes instead of the list, which opens from a box. Counts until the list is read. */
+  summary?: { total: number; topics: number; waiting: number; ready: number; toSort: number }
 }) {
   const base = `/api/smart-topics/programmes/${programmeId}/question-language`
   const kind = scope.kind
@@ -47,6 +50,7 @@ export function QuestionReview({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   // One translation loop at a time: a second upload is picked up by the one already running.
   const running = useRef(false)
+  const [open, setOpen] = useState<'ready' | 'look' | null>(null)
 
   const load = useCallback(async () => {
     const out = await call<{ items: ReviewItem[] }>(`${base}?kind=${kind}&ref=${encodeURIComponent(ref)}`)
@@ -114,6 +118,95 @@ export function QuestionReview({
     } finally {
       setBusy(null)
     }
+  }
+
+  if (summary) {
+    const isReady = (q: ReviewItem) => Boolean(q.textMl) && !q.mlNote && q.dayNumber !== null
+    const isUnsorted = (q: ReviewItem) => !q.textMl && !q.mlNote
+    const waiting = items ? items.length : summary.waiting
+    const ready = items ? items.filter(isReady).length : summary.ready
+    const toSort = items ? items.filter(isUnsorted).length : summary.toSort
+    const look = waiting - ready - toSort
+    const listed = (items ?? []).filter((q) => (open === 'ready' ? isReady(q) : !isReady(q) && !isUnsorted(q))).sort((a, b) => (a.dayNumber ?? 0) - (b.dayNumber ?? 0))
+    const retry = (items ?? []).some((q) => !q.textMl && q.mlNote)
+    const small = 'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold disabled:opacity-40'
+    const box = (n: React.ReactNode, label: string, action?: React.ReactNode, tone = 'bg-surface') => (
+      <div className={cn('flex flex-col gap-1 rounded-2xl p-3.5 shadow-soft', tone)}>
+        <p className="st-num text-3xl leading-none font-semibold">{n}</p>
+        <p className="text-[13px] font-bold">{label}</p>
+        {action && <div className="mt-auto pt-1.5">{action}</div>}
+      </div>
+    )
+    return (
+      <div className="space-y-3">
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          {box(summary.total, 'Questions', undefined, 'bg-lilac')}
+          {box(`${summary.topics}/90`, 'Topics', undefined, 'bg-lilac')}
+          {box(summary.total - waiting, 'Approved', undefined, 'bg-lilac')}
+          {box(ready, 'Ready to approve', ready > 0 && (
+            <div className="flex flex-wrap gap-1.5">
+              <button type="button" onClick={approveAll} disabled={busy !== null} className={cn(small, 'bg-[var(--pc-em)] text-white')}>
+                <Check className="size-3.5" aria-hidden /> Approve
+              </button>
+              <button type="button" onClick={() => setOpen(open === 'ready' ? null : 'ready')} aria-expanded={open === 'ready'} className={cn(small, 'border border-border')}>
+                {open === 'ready' ? 'Hide' : 'View'}
+              </button>
+            </div>
+          ))}
+          {box(toSort, 'To sort and translate', toSort > 0 && (
+            <button type="button" onClick={translate} disabled={busy !== null} className={cn(small, 'bg-night text-on-night')}>
+              <Languages className="size-3.5" aria-hidden /> Start
+            </button>
+          ))}
+          {box(look, 'Need a look', look > 0 && (
+            <button type="button" onClick={() => setOpen(open === 'look' ? null : 'look')} aria-expanded={open === 'look'} className={cn(small, 'bg-[#f2b705] text-[#14153b]')}>
+              {open === 'look' ? 'Hide' : 'Check'}
+            </button>
+          ))}
+        </div>
+        {busy && (
+          <p role="status" className="flex items-center gap-2 text-sm font-semibold text-fg-2">
+            <Loader2 className="size-4 animate-spin" aria-hidden /> {busy} Keep this page open.
+          </p>
+        )}
+        {message && (
+          <p role={message.ok ? 'status' : 'alert'} className={cn('text-sm font-semibold', message.ok ? 'text-emerald-700' : 'text-red-600')}>
+            {message.text}
+          </p>
+        )}
+        {open && items && (
+          <div className="space-y-2 rounded-3xl bg-surface p-3 shadow-soft">
+            {open === 'look' && retry && (
+              <button type="button" onClick={translate} disabled={busy !== null} className={cn(small, 'bg-night text-on-night')}>
+                <Languages className="size-3.5" aria-hidden /> Translate the failed ones again
+              </button>
+            )}
+            <ol className="space-y-2">
+              {listed.map((q, i) => (
+                <ReviewCard
+                  key={`${q.id}-${q.textMl ?? ''}-${q.approved}-${q.dayNumber}`}
+                  n={i + 1}
+                  q={q}
+                  bank
+                  topics={topics}
+                  locked={busy !== null}
+                  onSave={async (patch) => {
+                    await send(base, 'PATCH', { kind, ref, id: q.id, ...patch })
+                    await load()
+                    onChanged?.()
+                  }}
+                  onRemove={async () => {
+                    await call(`${base}?question=${q.id}`, { method: 'DELETE' })
+                    await load()
+                    onChanged?.()
+                  }}
+                />
+              ))}
+            </ol>
+          </div>
+        )}
+      </div>
+    )
   }
 
   if (items === null) {

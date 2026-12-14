@@ -22,6 +22,11 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string; n
       } catch (err) {
         // Reading the same notes again finds only questions the bank already holds: nothing to add, not a fault.
         if (err instanceof QuestionPaperValidationError && err.allSkipped) return { questions: [], skipped: 0 }
+        // The logs keep why a day could not be read; the screen shows it too.
+        console.warn(`[smart-topics] practice questions of day ${n} not read:`, err instanceof Error ? err.message : err)
+        if (err instanceof QuestionPaperValidationError && err.message.startsWith('no multiple-choice')) {
+          throw new QuestionPaperValidationError('no multiple-choice questions were found in the notes')
+        }
         throw err
       }
     })
