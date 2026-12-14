@@ -58,7 +58,7 @@ import {
   type ExamState,
 } from '../domain/schedule'
 import { hasQuestions, shownPages } from '../domain/notes-cut'
-import { DAILY, MAX_BANK_PER_TOPIC, examDayOf, planSplit, summarizeBank, type Shortfall, type TopicBankSummary } from '../domain/question-split'
+import { DAILY, MAX_BANK_PER_TOPIC, examDayOf, examPlans, planSplit, summarizeBank, type ExamPlan, type Shortfall, type TopicBankSummary } from '../domain/question-split'
 import type { DayContentReader, NewChoiceQuestion, ProgrammeRepository, SplitWrite, StoredFile } from './ports'
 
 // ── director: programme, days, questions, enrolment ─────────────────────────
@@ -1437,6 +1437,20 @@ export interface BankOverview {
   toSplit: number
   /** Places the banks are too small to fill. */
   short: Shortfall[]
+  /** Every exam, topic by topic. */
+  exams: ExamPlan[]
+  /** Every bank question, for reading by topic and by exam. */
+  questions: BankListItem[]
+}
+
+export interface BankListItem {
+  id: string
+  dayNumber: number | null
+  text: string
+  answer: string
+  /** The exam day it is placed in, or null. */
+  exam: number | null
+  waiting: boolean
 }
 
 /** The Bank tab: every topic's count, and what the next split would do. */
@@ -1453,6 +1467,8 @@ export async function getBankOverview(repo: ProgrammeRepository, programmeId: st
     topicsWithBank: topics.filter((t) => t.total + t.waiting > 0).length,
     toSplit: dry.assign.length,
     short: dry.short,
+    exams: examPlans(bank, { locked }),
+    questions: bank.map((q) => ({ id: q.id, dayNumber: q.dayNumber, text: q.text, answer: q.options[q.correctIndex] ?? '', exam: examDayOf(q.use), waiting: Boolean(q.pendingReview) })),
   }
 }
 
