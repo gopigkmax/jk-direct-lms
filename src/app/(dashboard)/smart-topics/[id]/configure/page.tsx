@@ -9,12 +9,13 @@ import { BankDesk, DayBankPanel } from '@/components/smart-topics/bank-desk'
 import { summarizeBank } from '@/modules/mentorship/domain/question-split'
 import { DayPicker, type DayReadiness } from '@/components/smart-topics/day-picker'
 import { NotesDesk } from '@/components/smart-topics/notes-desk'
+import { MalayalamBacklog } from '@/components/smart-topics/malayalam-backlog'
 import { EnrolForm, PublishToggle } from '@/components/smart-topics/manage-forms'
 import { ProgrammeSettings } from '@/components/smart-topics/programme-settings'
 import { StudentTracker } from '@/components/smart-topics/student-tracker'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getBankOverview, listStudentTracks } from '@/modules/mentorship/application/use-cases'
-import { isApproved } from '@/modules/mentorship/domain/bilingual'
+import { daysWithoutMalayalam, isApproved } from '@/modules/mentorship/domain/bilingual'
 import { PROGRAMME_DAYS, todayInAppZone } from '@/modules/mentorship/domain/schedule'
 
 const TABS = [
@@ -44,7 +45,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
 
   let content: React.ReactNode
   if (tab === 'notes') {
-    const [days, fileCounts] = await Promise.all([programmeRepository.listDays(id), programmeRepository.teacherFileCounts(id)])
+    const [days, fileCounts, quiz] = await Promise.all([programmeRepository.listDays(id), programmeRepository.teacherFileCounts(id), programmeRepository.listQuizQuestions(id)])
     const byDay = new Map(days.map((d) => [d.dayNumber, d]))
     const status: Record<number, DayReadiness> = {}
     for (let n = 1; n <= PROGRAMME_DAYS; n++) {
@@ -90,6 +91,7 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
         </aside>
 
         <div className="min-w-0 space-y-5">
+        <MalayalamBacklog programmeId={id} days={daysWithoutMalayalam(quiz)} />
         <NotesDesk
           key={selected}
           programmeId={id}
