@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { getStorage } from '@/modules/storage/application/storage'
 import { MAX_FILE_BYTES, normalizeFileType, type LlmFile } from '@/modules/ai/domain/files'
 import type { StoredFile } from '../application/ports'
+import { notesEnd, type PageText } from '../domain/notes-cut'
 
 /**
  * Handwritten-notes files as pages. A PDF is rendered page by page with mupdf (WASM,
@@ -52,8 +53,30 @@ export async function countPages(bytes: Uint8Array, contentType: string, filenam
   }
 }
 
-/** One page as a JPEG, about 1400px wide. */
-export async function renderPage(bytes: Uint8Array, contentType: string, filename: string, index: number): Promise<Buffer | null> {
+/** How many pages of a file are notes (see domain/notes-cut). Null when the file can't be fetched right now. */
+export async function findNotesEnd(file: { storageKey: string; contentType: string; filename: string; pageCount: number }): Promise<number | null> {
+  if (!isPdf(file.contentType, file.filename)) return file.pageCount
+  const bytes = await fetchObjectBytes(file.storageKey)
+  if (!bytes) return null
+  try {
+    const m = await loadMuPdf()
+    const doc = m.Document.openDocument(bytes, 'application/pdf')
+    const pages: PageText[] = []
+    for (let i = 0; i < doc.countPages(); i++) {
+      const page = doc.loadPage(i)
+      const [, y0, , y1] = page.getBounds()
+      const text = JSON.parse(page.toStructuredText('preserve-whitespace').asJSON()) as { blocks: { lines?: { text: string; bbox: { y: number } }[] }[] }
+      pages.push({ height: y1 - y0, lines: text.blocks.flatMap((b) => b.lines ?? []).map((l) => ({ text: l.text, y: l.bbox.y - y0 })) })
+    }
+    return notesEnd(pages)
+  } catch (err) {
+    console.error('[mentorship] could not look for practice questions in', file.storageKey, err)
+    return file.pageCount
+  }
+}
+
+/** One page as a JPEG, about 1400px wide. `keep` below 1 shows only that much of it, from the top. */
+export async function renderPage(bytes: Uint8Array, contentType: string, filename: string, index: number, keep = 1): Promise<Buffer | null> {
   if (!isPdf(contentType, filename)) {
     if (index !== 0) return null
     return sharp(bytes).rotate().resize({ width: 1400, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()
@@ -65,7 +88,12 @@ export async function renderPage(bytes: Uint8Array, contentType: string, filenam
   const [x0, , x1] = page.getBounds()
   const scale = Math.min(3, Math.max(1, 1400 / Math.max(1, x1 - x0)))
   const png = page.toPixmap(m.Matrix.scale(scale, scale), m.ColorSpace.DeviceRGB, false, true).asPNG()
-  return sharp(Buffer.from(png)).jpeg({ quality: 82 }).toBuffer()
+  const image = sharp(Buffer.from(png))
+  if (keep < 1) {
+    const { width = 0, height = 0 } = await image.metadata()
+    image.extract({ left: 0, top: 0, width, height: Math.max(1, Math.round(height * keep)) })
+  }
+  return image.jpeg({ quality: 82 }).toBuffer()
 }
 
 // Rendered pages, so the second student (and the second look) gets a page without opening the PDF again.
@@ -75,8 +103,8 @@ const PAGES_MAX = 120
 const rendering = new Map<string, Promise<Buffer | null>>()
 
 /** One page of a stored file as a JPEG, rendered once and then served from memory. */
-export async function renderStoredPage(file: { storageKey: string; contentType: string; filename: string }, index: number): Promise<Buffer | null> {
-  const key = `${file.storageKey}#${index}`
+export async function renderStoredPage(file: { storageKey: string; contentType: string; filename: string }, index: number, keep = 1): Promise<Buffer | null> {
+  const key = `${file.storageKey}#${index}@${keep}`
   const hit = pages.get(key)
   if (hit) {
     pages.delete(key)
@@ -88,7 +116,7 @@ export async function renderStoredPage(file: { storageKey: string; contentType: 
   if (running) return running
   const job = (async () => {
     const bytes = await fetchObjectBytes(file.storageKey)
-    const jpeg = bytes ? await renderPage(bytes, file.contentType, file.filename, index) : null
+    const jpeg = bytes ? await renderPage(bytes, file.contentType, file.filename, index, keep) : null
     if (jpeg) {
       pages.set(key, jpeg)
       if (pages.size > PAGES_MAX) pages.delete(pages.keys().next().value as string)

@@ -8,7 +8,7 @@ import { examSlots, todayInAppZone } from '../domain/schedule'
 type AttemptDb = Omit<AttemptRow, 'answers'> & { answers: unknown }
 const toAttempt = (r: AttemptDb): AttemptRow => ({ ...r, answers: (Array.isArray(r.answers) ? r.answers : []) as (number | null)[] })
 
-const fileSelect = { id: true, dayId: true, appUserId: true, filename: true, contentType: true, bytes: true, pageCount: true, language: true, createdAt: true } as const
+const fileSelect = { id: true, dayId: true, appUserId: true, filename: true, contentType: true, bytes: true, pageCount: true, notesEnd: true, language: true, createdAt: true } as const
 
 /** The only place in the mentorship module that knows about Prisma. */
 export class PrismaProgrammeRepository implements ProgrammeRepository {
@@ -83,6 +83,10 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
 
   addFile(data: { language: string; dayId: string; appUserId: string | null; storageKey: string; filename: string; contentType: string; bytes: number; pageCount: number }) {
     return prisma.programmeFile.create({ data, select: fileSelect })
+  }
+
+  async setNotesEnd(id: string, end: number) {
+    await prisma.programmeFile.updateMany({ where: { id }, data: { notesEnd: end } })
   }
 
   async teacherFiles(dayId: string) {

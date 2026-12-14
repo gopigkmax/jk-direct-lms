@@ -104,6 +104,7 @@ export function NotesDesk(props: {
   const [reading, setReading] = useState(false)
   const [translating, setTranslating] = useState(false)
   const [elapsed, setElapsed] = useState(0)
+  const [banking, setBanking] = useState(false)
   const [message, setMessage] = useState<{ tone: 'ok' | 'error'; text: string } | null>(null)
   const [removing, setRemoving] = useState<string | null>(null)
 
@@ -160,6 +161,19 @@ export function NotesDesk(props: {
     setDirty(false)
     router.refresh()
     if (r.questions > 0) await translate()
+    if (r.source !== 'offline') await bankPractice(true)
+  }
+
+  /** The practice questions printed after the notes go to the question bank. `quiet`: say nothing when there are none. */
+  async function bankPractice(quiet = false) {
+    setBanking(true)
+    const res = await postJson(`/api/smart-topics/programmes/${programmeId}/days/${dayNumber}/practice-questions`, {})
+    setBanking(false)
+    if (!res.ok) return setMessage({ tone: 'error', text: `The practice questions were not added: ${res.error === NOT_SET_UP ? 'AI is not set up yet.' : res.error}` })
+    const { added } = res.data as { added: number }
+    if (added > 0) setMessage({ tone: 'ok', text: `${added} practice questions from the notes are waiting for approval in the question bank.` })
+    else if (!quiet) setMessage({ tone: 'ok', text: 'No new practice questions in these notes.' })
+    router.refresh()
   }
 
   /** The Malayalam (or English) of the day's stored questions, checked against the original. */
@@ -455,7 +469,12 @@ export function NotesDesk(props: {
                 ? 'Add the notes first.'
                 : `${KEY_FACTS_PER_DAY} key facts and ${QUESTIONS_PER_DAY} multiple-choice questions, from ${readFiles.length} ${readFiles.length === 1 ? 'file' : 'files'}, checked twice against the notes.`}
             </p>
-            <button type="button" onClick={readWithAi} disabled={busy || locked || files.length === 0} className="pill-btn pill-btn-yellow shrink-0 justify-center disabled:opacity-50">
+            {files.length > 0 && (
+              <button type="button" onClick={() => bankPractice()} disabled={busy || banking} className="pill-btn shrink-0 justify-center border border-[#E6E8F0] bg-surface disabled:opacity-50">
+                {banking ? 'Adding…' : 'Practice questions to bank'}
+              </button>
+            )}
+            <button type="button" onClick={readWithAi} disabled={busy || banking || locked || files.length === 0} className="pill-btn pill-btn-yellow shrink-0 justify-center disabled:opacity-50">
               {hasDraft ? <RotateCw className="size-4" aria-hidden /> : <Sparkles className="size-4" aria-hidden />}
               {hasDraft ? 'Read again' : 'Read the notes'}
             </button>

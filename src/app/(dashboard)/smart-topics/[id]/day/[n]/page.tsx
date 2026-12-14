@@ -7,9 +7,10 @@ import { NotesMarkdown } from '@/components/smart-topics/notes-markdown'
 import { DayStudy } from '@/components/smart-topics/day-study'
 import { DayHero } from '@/components/smart-topics/day-hero'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { getDirectorDayView } from '@/modules/mentorship/application/use-cases'
+import { notesOnly, getDirectorDayView } from '@/modules/mentorship/application/use-cases'
 import { MentorshipNotFoundError } from '@/modules/mentorship/domain/programme'
 import { PROGRAMME_DAYS, todayInAppZone } from '@/modules/mentorship/domain/schedule'
+import { findNotesEnd } from '@/modules/mentorship/infrastructure/notes-files'
 
 /**
  * A day as a director sees it: the SAME three steps a student gets (notes, key facts, quick check), with
@@ -28,6 +29,8 @@ export default async function DirectorDayPage({ params }: { params: Promise<{ id
     if (err instanceof MentorshipNotFoundError) notFound()
     throw err
   }
+  // Students study from the notes; the practice questions after them are not shown.
+  const notes = await notesOnly(programmeRepository, view.teacherFiles, findNotesEnd)
   const home = `/smart-topics?p=${id}`
   const editHref = `/smart-topics/${id}/configure?tab=notes&day=${dayNumber}`
   const watermark = session.user?.name?.trim() || session.email?.split('@')[0] || 'Director'
@@ -67,7 +70,7 @@ export default async function DirectorDayPage({ params }: { params: Promise<{ id
         <DayStudy
           key={dayNumber}
           dayNumber={dayNumber}
-          files={view.teacherFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, language: f.language }))}
+          files={notes.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, language: f.language }))}
           watermark={watermark}
           keyFacts={view.day.keyFacts}
           typedNotes={view.day.notes ? <section className="rounded-3xl bg-surface p-5 shadow-soft sm:p-6"><NotesMarkdown>{view.day.notes}</NotesMarkdown></section> : null}

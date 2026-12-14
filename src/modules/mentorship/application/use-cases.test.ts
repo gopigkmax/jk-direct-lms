@@ -94,6 +94,7 @@ function fakeRepo(options: Options = {}) {
     },
     listDayQuestions: async () => dayQs,
     findDayQuestions: async (ids: string[]) => dayQs.filter((q) => ids.includes(q.id)).map((q) => ({ ...q, dayNumber: 1 })),
+    setNotesEnd: async () => {},
     teacherFiles: async () => [
       { id: 'f1', dayId: 'day1', appUserId: null, filename: 'n.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 2, createdAt: new Date(0), storageKey: 'k', programmeId: 'p1', dayNumber: 1 },
       { id: 'f2', dayId: 'day1', appUserId: null, filename: 'n2.pdf', contentType: 'application/pdf', bytes: 1, pageCount: 3, createdAt: new Date(1), storageKey: 'k2', programmeId: 'p1', dayNumber: 1 },
