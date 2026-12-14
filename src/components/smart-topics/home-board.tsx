@@ -12,7 +12,7 @@ import { MedalBadge, StreakFire } from './badges'
 import { PROGRAMME_DAYS, dateOfDay } from '@/modules/mentorship/domain/schedule'
 import { classSummary } from '@/modules/mentorship/domain/class-summary'
 import { formatDate } from './format'
-import { MyAnalysis } from './my-analysis'
+import { BAND, MyAnalysis } from './my-analysis'
 import { StudentAnalysisPicker } from './student-analysis-picker'
 import { Fold } from './fold'
 import { analyse } from '@/modules/mentorship/domain/analysis'
@@ -75,6 +75,42 @@ function Goal({ href, title, detail, value, max, done }: { href: string; title: 
 }
 
 /** A small figure beside the ring. */
+function AnalysisCard({ analysis, cls, director }: { analysis: ReturnType<typeof analyse> | null; cls: ReturnType<typeof classSummary> | null; director: boolean }) {
+  const band = analysis?.band ? BAND[analysis.band] : null
+  const color = band?.colour ?? PC.em
+  return (
+    <Card title={director ? 'Student analysis' : 'My analysis'} icon="monitoring" color={PC.em} aside={<a href="#analysis-more" className="font-extrabold hover:underline" style={{ color: PC.em }}>Full analysis</a>} className="col-span-2 lg:col-span-1">
+      {director ? (
+        <div className="grid gap-1.5 max-sm:grid-cols-2 max-sm:gap-1">
+          <Fact label="Regular" value={cls?.regular ?? '–'} color={PC.em} />
+          <Fact label="Attention" value={cls?.needsAttention ?? '–'} color={PC.rose} />
+          <Fact label="Attendance" value={cls?.avgAttendance != null ? `${cls.avgAttendance}%` : '–'} color={PC.sky} />
+          <Fact label="Performance" value={cls?.avgScore ?? '–'} color={PC.tan} />
+        </div>
+      ) : (
+        <div className="flex min-h-0 flex-1 items-center gap-3">
+          <div className="flex shrink-0 flex-col items-center gap-1.5">
+            <Donut pct={analysis?.score ?? 0} color={color} className="w-24">
+              <span className="block text-2xl font-extrabold tabular-nums">{analysis?.score ?? '–'}</span>
+              <span className="block text-[10px] font-semibold text-fg-2">of 100</span>
+            </Donut>
+            {band && (
+              <span className="rounded-full px-2.5 py-0.5 text-[11px] font-extrabold text-white" style={{ background: band.colour }}>
+                {band.label}
+              </span>
+            )}
+          </div>
+          <div className="grid min-w-0 flex-1 gap-1.5 max-sm:gap-1">
+            <Fact label="Attendance" value={analysis?.attendancePct != null ? `${analysis.attendancePct}%` : '–'} color={PC.em} />
+            <Fact label="Exams" value={analysis?.examPct != null ? `${analysis.examPct}%` : '–'} color={PC.sky} />
+            <Fact label="Quick checks" value={analysis?.quickCheckPct != null ? `${analysis.quickCheckPct}%` : '–'} color={PC.tan} />
+          </div>
+        </div>
+      )}
+    </Card>
+  )
+}
+
 function Fact({ label, value, color }: { label: string; value: React.ReactNode; color: string }) {
   return (
     <div className="flex items-center justify-between gap-2 rounded-xl px-3 py-1 max-sm:px-2" style={{ background: tint(color, 12) }}>
@@ -191,7 +227,12 @@ export function HomeBoard({
           )}
         </Card>
 
-        <Card id="rank" title="Leaderboard" icon="trophy" color={PC.tan} aside={`${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`} footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : undefined}>
+      </div>
+
+      {/* Analysis first, then the leaderboard and speed run: three boxes in a row on desktop, two side by side under the analysis on phones */}
+      <div className="grid grid-cols-2 gap-3 max-sm:gap-2.5 lg:grid-cols-3">
+        <AnalysisCard analysis={analysis} cls={cls} director={director} />
+        <Card id="rank" className={speedRun ? undefined : "col-span-2 lg:col-span-1"} title="Leaderboard" icon="trophy" color={PC.tan} aside={`${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`} footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : undefined}>
           {leaders.length === 0 ? (
             <p className="flex flex-1 items-center justify-center py-4 text-center text-sm font-medium text-fg-2">Finish a day to appear here.</p>
           ) : (
@@ -202,6 +243,24 @@ export function HomeBoard({
             </ol>
           )}
         </Card>
+        {speedRun && (
+        <Card
+          title={`Speed run · day ${speedRun.dayNumber}`}
+          icon="military_tech"
+          color={PC.rose}
+          footer={speedRun.mineSeconds !== null ? `Your time: ${formatStudyTime(speedRun.mineSeconds)}` : undefined}
+        >
+          {speedRun.top.length === 0 ? (
+            <p className="py-3 text-center text-sm font-medium text-fg-2">Nobody has finished this topic yet.</p>
+          ) : (
+            <ol className="grid gap-0.5">
+              {speedRun.top.slice(0, 4).map((r, i) => (
+                <Ranked key={i} place={i + 1} name={r.name} value={formatStudyTime(r.seconds)} you={r.mine} medal={r.medal} streak={r.streak} />
+              ))}
+            </ol>
+          )}
+        </Card>
+        )}
       </div>
 
       {/* The 90 days, ten at a time */}
@@ -228,24 +287,6 @@ export function HomeBoard({
         </div>
       )}
 
-      {speedRun && (
-        <Card
-          title={`Speed run · day ${speedRun.dayNumber}`}
-          icon="military_tech"
-          color={PC.rose}
-          footer={speedRun.mineSeconds !== null ? `Your time: ${formatStudyTime(speedRun.mineSeconds)}` : speedRun.top[0] ? `Fastest so far: ${formatStudyTime(speedRun.top[0].seconds)}` : 'The three quickest win gold, silver and bronze'}
-        >
-          {speedRun.top.length === 0 ? (
-            <p className="py-3 text-center text-sm font-medium text-fg-2">Nobody has finished this topic yet.</p>
-          ) : (
-            <ol className="grid gap-1 sm:grid-cols-2 lg:grid-cols-3">
-              {speedRun.top.slice(0, 6).map((r, i) => (
-                <Ranked key={i} place={i + 1} name={r.name} value={formatStudyTime(r.seconds)} you={r.mine} medal={r.medal} streak={r.streak} />
-              ))}
-            </ol>
-          )}
-        </Card>
-      )}
 
       {revision.length > 0 && (
         <div id="revise" className="scroll-mt-20">
