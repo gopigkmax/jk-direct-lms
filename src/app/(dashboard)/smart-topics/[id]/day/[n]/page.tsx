@@ -76,7 +76,6 @@ export default async function DirectorDayPage({ params }: { params: Promise<{ id
           typedNotes={view.day.notes ? <section className="rounded-3xl bg-surface p-5 shadow-soft sm:p-6"><NotesMarkdown>{view.day.notes}</NotesMarkdown></section> : null}
           myNotes={null}
           quizSize={view.quizSize}
-          passMark={view.passMark}
           initialSeconds={0}
           isRead={false}
           checkPassed={false}

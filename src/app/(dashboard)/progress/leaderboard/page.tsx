@@ -5,6 +5,9 @@ import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { Board, Figure } from '@/components/app-shell/module-ui'
 import { ProgressHero } from '@/components/progress/progress-hero'
 import { TopList } from '@/components/progress/leaderboard'
+import { SmartRanking } from '@/components/progress/smart-ranking'
+import { listStudentAnalyses } from '@/modules/mentorship/application/use-cases'
+import { todayInAppZone } from '@/modules/mentorship/domain/schedule'
 import { getLeaderboard } from '@/modules/progress/application/leaderboard'
 import { POINTS } from '@/modules/progress/domain/points'
 import { PASS_POINTS, RIGHT_POINTS, SPEED_BONUS_BY_RANK, WRONG_PENALTY } from '@/modules/mentorship/domain/gamification'
@@ -14,12 +17,24 @@ import { dateInIst } from '@/modules/tasks/domain/task'
 
 /**
  * The class leaderboard: points for Smart Topics days, quick checks and exams, and for weekly tasks
- * and weekly exams (see modules/progress/domain/points). Kept short: the top five, and your own row
+ * and weekly exams (see modules/progress/domain/points). Kept short: the top three, and your own row
  * if you are further down; the side panel has your own points and how points are earned.
  */
-export default async function LeaderboardPage() {
+export default async function LeaderboardPage({ searchParams }: { searchParams: Promise<{ p?: string }> }) {
   const session = await getAccessSession()
   if (!session || !sessionCan(session, 'progress:view')) return <NotInYourRole what="progress" />
+  // `?p=` (staff): the full Smart Topics ranking of one programme.
+  const { p } = await searchParams
+  if (p && sessionCan(session, 'progress:view-class')) {
+    const students = await listStudentAnalyses(programmeRepository, p, todayInAppZone())
+    return (
+      <div>
+        <ProgressHero title="Smart Topics ranking" tabs={{ active: 'leaderboard', staff: true }} />
+        <AgentNotes place="leaderboard" label="Leaderboard" permission="progress:view" />
+        <SmartRanking students={students} />
+      </div>
+    )
+  }
   const meId = session.user?.id ?? null
   const rows = await getLeaderboard({ programmes: programmeRepository, tasks: taskRepository }, dateInIst(new Date()))
   const mine = meId ? (rows.find((r) => r.id === meId) ?? null) : null

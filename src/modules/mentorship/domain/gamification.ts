@@ -1,17 +1,7 @@
 /**
- * Daily-study rules: when a quick check passes, what a streak is, the weekly
- * ranking points, and how long the notes stay open. Pure, no I/O.
+ * Daily-study rules: what a streak is, the ranking points, and how long the notes stay open. Pure, no I/O.
  */
 import { PROGRAMME_DAYS, addDays } from './schedule'
-
-/** Questions right needed to finish a day: 60%, rounded up (6 of 10; 3 of 5 on older days). */
-export function passMark(total: number): number {
-  return Math.max(1, Math.ceil(total * 0.6))
-}
-
-export function hasPassed(correct: number, total: number): boolean {
-  return total > 0 && correct >= passMark(total)
-}
 
 /**
  * Consecutive days with a passed check, counted back from today. A streak that
@@ -197,6 +187,14 @@ export interface RankRow {
   points: number
   /** Days in a row with a saved day (a fire shows from STREAK_FIRE_DAYS). */
   streak?: number
+}
+
+export type RankMove = 'up' | 'down' | null
+
+/** Which way a rank went: a smaller number is higher up. Null when unchanged or there was no rank before. */
+export function rankMove(rank: number, before: number | null | undefined): RankMove {
+  if (before === null || before === undefined || before === rank) return null
+  return rank < before ? 'up' : 'down'
 }
 
 /** Sorted by points; ties share a rank. Returns the top `limit` plus the viewer's own row. */

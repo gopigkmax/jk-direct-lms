@@ -7,24 +7,18 @@ import type { Journey, RevisionQuestion, StudentAnalysis } from '@/modules/mento
 import { JourneyPlan, type DayRecord } from './journey-plan'
 import { RevisionCard } from './revision-card'
 import { percent } from '@/modules/mentorship/application/use-cases'
-import { formatStudyTime, type Medal } from '@/modules/mentorship/domain/gamification'
-import { MedalBadge, StreakFire } from './badges'
 import { PROGRAMME_DAYS, dateOfDay } from '@/modules/mentorship/domain/schedule'
 import { classSummary } from '@/modules/mentorship/domain/class-summary'
 import { formatDate } from './format'
-import { BAND, MyAnalysis } from './my-analysis'
-import { StudentAnalysisPicker } from './student-analysis-picker'
-import { Fold } from './fold'
+import { BAND } from './my-analysis'
+import { MessyCard, type MessyUpdate } from './messy-card'
+import { PodiumCard, SpeedRunCard } from './race-cards'
+import type { SetupTask } from '@/modules/mentorship/domain/setup'
 import { analyse } from '@/modules/mentorship/domain/analysis'
 
 const WEEKLY_GOAL = 5
 /** Ranks show once this many students are on the board. */
 const MIN_RANKED = 3
-/** Gold, silver and bronze for the top three initials. */
-const PLACE = ['#ffc53d', '#c9d3e6', '#ffb893'] as const
-
-const initialOf = (name: string) => (name.trim()[0] ?? '?').toUpperCase()
-
 function Card({ id, title, icon, color, aside, children, footer, className }: { id?: string; title: string; icon: string; color: string; aside?: React.ReactNode; children: React.ReactNode; footer?: React.ReactNode; className?: string }) {
   return (
     <section id={id} className={cn(box, 'flex min-h-0 scroll-mt-28 flex-col gap-2.5 p-4 max-sm:gap-2 max-sm:p-3 sm:p-5', className)}>
@@ -32,24 +26,6 @@ function Card({ id, title, icon, color, aside, children, footer, className }: { 
       {children}
       {footer && <p className="mt-auto text-xs font-medium text-fg-2">{footer}</p>}
     </section>
-  )
-}
-
-/** One ranked person: place, initial, name and the value. */
-function Ranked({ place, name, value, you, medal, streak = 0 }: { place: number; name: string; value: React.ReactNode; you?: boolean; medal?: Medal | null; streak?: number }) {
-  return (
-    <li className="flex min-h-8 items-center gap-2.5 rounded-xl px-2" style={you ? { background: tint(PC.tan, 14) } : undefined}>
-      <span className="w-4 shrink-0 text-center text-xs font-bold text-fg-2 tabular-nums">{place}</span>
-      <span className="flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-bold" style={{ background: place <= 3 ? PLACE[place - 1] : tint(PC.em, 16), color: place <= 3 ? '#161320' : undefined }}>
-        {initialOf(name)}
-      </span>
-      <span className="flex min-w-0 flex-1 items-center gap-1.5">
-        <span className="truncate text-[13px] font-semibold">{you ? 'You' : name}</span>
-        <StreakFire streak={streak} />
-      </span>
-      {medal && <MedalBadge medal={medal} />}
-      <span className="shrink-0 text-[13px] font-extrabold tabular-nums">{value}</span>
-    </li>
   )
 }
 
@@ -75,19 +51,11 @@ function Goal({ href, title, detail, value, max, done }: { href: string; title: 
 }
 
 /** A small figure beside the ring. */
-function AnalysisCard({ analysis, cls, director }: { analysis: ReturnType<typeof analyse> | null; cls: ReturnType<typeof classSummary> | null; director: boolean }) {
+function AnalysisCard({ analysis }: { analysis: ReturnType<typeof analyse> | null }) {
   const band = analysis?.band ? BAND[analysis.band] : null
   const color = band?.colour ?? PC.em
   return (
-    <Card title={director ? 'Student analysis' : 'My analysis'} icon="monitoring" color={PC.em} aside={<a href="#analysis-more" className="font-extrabold hover:underline" style={{ color: PC.em }}>Full analysis</a>} className="col-span-2 lg:col-span-1">
-      {director ? (
-        <div className="grid gap-1.5 max-sm:grid-cols-2 max-sm:gap-1">
-          <Fact label="Regular" value={cls?.regular ?? '–'} color={PC.em} />
-          <Fact label="Attention" value={cls?.needsAttention ?? '–'} color={PC.rose} />
-          <Fact label="Attendance" value={cls?.avgAttendance != null ? `${cls.avgAttendance}%` : '–'} color={PC.sky} />
-          <Fact label="Performance" value={cls?.avgScore ?? '–'} color={PC.tan} />
-        </div>
-      ) : (
+    <Card title="My analysis" icon="monitoring" color={PC.em} aside={<Link href="/progress" className="font-extrabold hover:underline" style={{ color: PC.em }}>Full analysis</Link>}>
         <div className="flex min-h-0 flex-1 items-center gap-3">
           <div className="flex shrink-0 flex-col items-center gap-1.5">
             <Donut pct={analysis?.score ?? 0} color={color} className="w-24">
@@ -106,7 +74,6 @@ function AnalysisCard({ analysis, cls, director }: { analysis: ReturnType<typeof
             <Fact label="Quick checks" value={analysis?.quickCheckPct != null ? `${analysis.quickCheckPct}%` : '–'} color={PC.tan} />
           </div>
         </div>
-      )}
     </Card>
   )
 }
@@ -127,9 +94,12 @@ function Fact({ label, value, color }: { label: string; value: React.ReactNode; 
  */
 export function HomeBoard({
   journey,
+  setup,
   revision = [],
   studentAnalyses,
 }: {
+  /** Staff: the next thing to fill in. */
+  setup?: SetupTask
   journey: Journey
   revision?: RevisionQuestion[]
   /** Director only: every student's analysis, picked one at a time. */
@@ -145,8 +115,8 @@ export function HomeBoard({
   const readiness = next ? journey.days.filter((d) => d.dayNumber >= next.slot.coversFrom && d.dayNumber <= next.slot.coversTo) : []
   const readyDone = readiness.filter((d) => d.state === 'read').length
   const focusDay = today ?? (started ? journey.days[Math.min(currentDay, PROGRAMME_DAYS) - 1] : null)
-  // Four rows fit the card: the top four, or the top three and you.
-  const leaders = ranking.me ? [...ranking.top.slice(0, 3), ranking.me] : ranking.top.slice(0, 4)
+  // The top three, and you under them when you are further down.
+  const leaders = ranking.me ? [...ranking.top, ranking.me] : ranking.top
   const missedDays = director ? [] : journey.days.filter((d) => d.state === 'behind')
   const analysis = director
     ? null
@@ -164,7 +134,49 @@ export function HomeBoard({
   const ranked = mine && mine.points > 0 && !fewYet
   const todayDate = dateOfDay(startsOn, Math.max(1, currentDay))
   const dateLine = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${todayDate}T00:00:00Z`))
-  const examIn = next ? (next.state === 'open' ? `Exam open, ${next.daysLeft} ${next.daysLeft === 1 ? 'day' : 'days'} left` : `Next exam in ${next.daysUntil} ${next.daysUntil === 1 ? 'day' : 'days'}`) : null
+  // Links into Progress keep the programme picked here.
+  const inProgress = (tab: 'students' | 'smart') => `/progress?tab=${tab}&p=${encodeURIComponent(journey.programme.id)}`
+  // What Messy holds up today: one board per update, most urgent first.
+  const updates: MessyUpdate[] = []
+  const dayHref = focusDay ? `${links.dayBase}/${focusDay.dayNumber}` : '#plan'
+  const examUpdate: MessyUpdate | null = !director && next
+    ? {
+        tag: next.state === 'open' ? 'Exam is open' : 'Next exam',
+        big: next.state === 'open' ? `${next.daysLeft} ${next.daysLeft === 1 ? 'day' : 'days'} left` : `In ${next.daysUntil} ${next.daysUntil === 1 ? 'day' : 'days'}`,
+        line: `After day ${next.slot.dayNumber}`,
+        href: '#plan',
+        label: 'See plan',
+      }
+    : null
+  // Staff: what to fill in next, or a review once nothing is missing.
+  const configure = `/smart-topics/${journey.programme.id}/configure`
+  const setupUpdate: MessyUpdate | null = !setup
+    ? null
+    : setup.kind === 'topic'
+      ? { tag: 'Next to do', big: `Day ${setup.dayNumber}`, line: 'Add the topic and quiz', href: `${configure}?tab=notes&day=${setup.dayNumber}`, label: 'Add topic' }
+      : setup.kind === 'exam'
+        ? { tag: 'Next to do', big: `Day ${setup.dayNumber} exam`, line: 'Add the question paper', href: `${configure}?tab=exams`, label: 'Add paper' }
+        : { tag: 'All filled', big: 'Review', line: 'Check exams and quizzes', href: `${configure}?tab=exams`, label: 'Review', party: true }
+  const byPoints = [...(studentAnalyses ?? [])].sort((a, b) => (b.standing?.points ?? 0) - (a.standing?.points ?? 0) || a.name.localeCompare(b.name))
+  const star = byPoints[0]?.standing?.points ? byPoints[0] : null
+  if (!started) {
+    if (setupUpdate) updates.push(setupUpdate)
+    updates.push({ tag: 'Get ready', big: formatDate(startsOn), line: `${PROGRAMME_DAYS} days begin`, href: '#plan', label: 'See plan' })
+  } else if (director) {
+    const left = (cls?.started ?? 0) - (cls?.doneToday ?? 0)
+    if (cls?.started) updates.push({ tag: 'Today', big: left > 0 ? `${left} to go` : 'All done!', line: `${cls.doneToday} of ${cls.started} finished`, href: inProgress('smart'), label: 'See who', party: left <= 0 })
+    if (setupUpdate) updates.push(setupUpdate)
+    if (cls?.needsAttention) updates.push({ tag: 'Reminder', big: `${cls.needsAttention} slipping`, line: 'They need a nudge', href: inProgress('students'), label: 'Students' })
+    if (star) updates.push({ tag: 'Star student', big: star.name, line: `${star.standing!.points} points`, href: `/progress/leaderboard?p=${encodeURIComponent(journey.programme.id)}`, label: 'Ranking', party: true })
+  } else {
+    if (today && today.state !== 'read') updates.push({ tag: 'Today', big: `Day ${today.dayNumber}`, line: 'Your topic is waiting', href: dayHref, label: 'Start' })
+    if (missedDays.length > 0) updates.push({ tag: 'Reminder', big: `${missedDays.length} to catch up`, line: `Start with day ${missedDays[0].dayNumber}`, href: `${links.dayBase}/${missedDays[0].dayNumber}`, label: 'Open' })
+    if (examUpdate) updates.push(examUpdate)
+    if (streak > 1) updates.push({ tag: 'Streak', big: `${streak} days`, line: 'Keep it going!', href: '/progress', label: 'My progress' })
+    if (ranking.move === 'up' && mine) updates.push({ tag: 'Well done', big: `#${mine.rank}`, line: 'You moved up', href: '#rank', label: 'Leaderboard', party: true })
+    if (updates.length === 0) updates.push({ tag: 'Today', big: 'All done!', line: 'You are caught up', href: '/progress', label: 'My progress' })
+  }
+  if (updates.length === 0 && examUpdate) updates.push(examUpdate)
 
   return (
     <div className="space-y-4 max-sm:space-y-2.5">
@@ -174,7 +186,6 @@ export function HomeBoard({
           eyebrow={started ? `${director ? 'Latest day, ' : 'Day '}${Math.min(currentDay, PROGRAMME_DAYS)} of ${PROGRAMME_DAYS} · ${dateLine}` : '90-day programme'}
           title={started && focusDay ? (focusDay.title ?? 'Topic coming soon') : `Opens ${formatDate(startsOn)}`}
           sub={!director && focusDay && focusDay.dayNumber < currentDay ? `Catch up on day ${focusDay.dayNumber}` : undefined}
-          facts={examIn ? [{ icon: <Sym name="event" />, text: examIn }] : undefined}
           actions={
             <>
               {started && focusDay && (
@@ -187,9 +198,9 @@ export function HomeBoard({
                   Edit notes and quiz
                 </Link>
               ) : (
-                <a href="#analysis-more" className={btnGhost}>
+                <Link href={director ? inProgress('smart') : '/progress'} className={btnGhost}>
                   {director ? 'Analysis' : 'My analysis'}
-                </a>
+                </Link>
               )}
             </>
           }
@@ -227,6 +238,7 @@ export function HomeBoard({
           )}
         </Card>
 
+        <MessyCard updates={updates} />
       </div>
 
       {/* The 90 days, ten at a time */}
@@ -241,38 +253,14 @@ export function HomeBoard({
         </div>
       </section>
 
-      {/* Below the days: the analysis, then the leaderboard and speed run: three boxes in a row on desktop, two side by side under the analysis on phones */}
-      <div className="grid grid-cols-2 gap-3 max-sm:gap-2.5 lg:grid-cols-3">
-        <AnalysisCard analysis={analysis} cls={cls} director={director} />
-        <Card id="rank" className={speedRun ? undefined : "col-span-2 lg:col-span-1"} title="Leaderboard" icon="trophy" color={PC.tan} aside={`${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`} footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : undefined}>
-          {leaders.length === 0 ? (
-            <p className="flex flex-1 items-center justify-center py-4 text-center text-sm font-medium text-fg-2">Finish a day to appear here.</p>
-          ) : (
-            <ol className="grid gap-0.5">
-              {leaders.map((r) => (
-                <Ranked key={r.id} place={r.rank} name={r.name} value={r.points} you={r.id === mine?.id} streak={r.streak} />
-              ))}
-            </ol>
-          )}
-        </Card>
-        {speedRun && (
-        <Card
-          title={`Speed run · day ${speedRun.dayNumber}`}
-          icon="military_tech"
-          color={PC.rose}
-          footer={speedRun.mineSeconds !== null ? `Your time: ${formatStudyTime(speedRun.mineSeconds)}` : undefined}
-        >
-          {speedRun.top.length === 0 ? (
-            <p className="py-3 text-center text-sm font-medium text-fg-2">Nobody has finished this topic yet.</p>
-          ) : (
-            <ol className="grid gap-0.5">
-              {speedRun.top.slice(0, 4).map((r, i) => (
-                <Ranked key={i} place={i + 1} name={r.name} value={formatStudyTime(r.seconds)} you={r.mine} medal={r.medal} streak={r.streak} />
-              ))}
-            </ol>
-          )}
-        </Card>
-        )}
+      {/* Below the days: a student's own analysis, then the leaderboard and speed run */}
+      <div className="grid gap-3 lg:grid-cols-2">
+        {!director && <AnalysisCard analysis={analysis} />}
+        {/* The two scoreboards: side by side for staff, stacked beside a student's analysis. */}
+        <div className={cn('grid min-w-0 gap-3', director && speedRun && 'lg:col-span-2 lg:grid-cols-2', director && !speedRun && 'lg:col-span-2')}>
+          <PodiumCard rows={leaders} mine={director ? null : mine} total={director && mine?.points === 0 ? ranking.total - 1 : ranking.total} move={director ? undefined : ranking.move} rival={director ? null : ranking.rival} />
+          {speedRun && <SpeedRunCard dayNumber={speedRun.dayNumber} top={speedRun.top} mineSeconds={speedRun.mineSeconds} start={director ? undefined : `${links.dayBase}/${speedRun.dayNumber}`} />}
+        </div>
       </div>
 
       {/* This week */}
@@ -292,13 +280,6 @@ export function HomeBoard({
         <div id="revise" className="scroll-mt-20">
           <RevisionCard questions={revision} />
         </div>
-      )}
-
-      {/* The full analysis, folded to keep the board short */}
-      {(analysis || studentAnalyses) && (
-        <Fold id="analysis-more" title={director ? 'Student analysis' : 'My full analysis'} sub={director ? `${studentAnalyses?.length ?? 0} ${studentAnalyses?.length === 1 ? 'student' : 'students'}` : undefined}>
-          {analysis ? <MyAnalysis analysis={analysis} /> : <StudentAnalysisPicker students={studentAnalyses ?? []} />}
-        </Fold>
       )}
     </div>
   )

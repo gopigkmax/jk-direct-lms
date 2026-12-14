@@ -22,11 +22,11 @@ interface Item {
 /**
  * Settings: the app's control panel. Everything the director sets up lives here — people and roles,
  * Home's updates, previous year papers, Smart Topics sessions — each tile in the colour of the module
- * it changes. Students see only their own app settings.
+ * it changes. Everyone admitted can open it; students see only their own app settings (theme, notifications).
  */
 export default async function SettingsPage() {
   const session = await getAccessSession()
-  if (!session || !sessionCan(session, 'settings:view')) return <NotInYourRole what="Settings" />
+  if (!session) return <NotInYourRole what="Settings" />
   const content: Item[] = [
     ...(sessionCan(session, 'update:manage') ? [{ href: '/updates', icon: Megaphone, t: 'Updates', d: 'PSC news, current affairs and exam dates on Home.', tone: 'ink' as const }] : []),
   ]
@@ -40,7 +40,8 @@ export default async function SettingsPage() {
   return (
     <div>
       <ModuleHeader href="/settings" title="Settings" />
-      <AgentNotes place="settings" label="Settings" permission="settings:view" />
+      {/* Shared notes here are about setting the app up, so only staff who manage content see them. */}
+      <AgentNotes place="settings" label="Settings" permission="update:manage" />
       <div className="space-y-6">
         {programmes.length > 0 && (
           <section>

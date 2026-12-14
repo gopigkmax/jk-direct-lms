@@ -6,7 +6,7 @@ import { submitDayCheck } from '@/modules/mentorship/application/use-cases'
 import { MentorshipValidationError } from '@/modules/mentorship/domain/programme'
 import { todayInAppZone } from '@/modules/mentorship/domain/schedule'
 
-/** Submit the day's quick check. 3 of 5 finishes the day; retakes are fine. */
+/** Save the day with its quick check. One attempt, whatever the score. */
 export async function POST(req: Request, ctx: { params: Promise<{ n: string }> }) {
   try {
     const session = await requirePermission('smart-topic:view')

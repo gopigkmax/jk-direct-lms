@@ -10,6 +10,7 @@ import { WelcomeTour } from '@/components/smart-topics/welcome-tour'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getDirectorJourney, getJourney, getRevision, listProgrammes, listStudentAnalyses } from '@/modules/mentorship/application/use-cases'
 import { todayInAppZone } from '@/modules/mentorship/domain/schedule'
+import { nextSetupTask } from '@/modules/mentorship/domain/setup'
 
 /**
  * Smart Topics home. Students and directors get the SAME game board. A director also gets
@@ -27,9 +28,13 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
     const { p } = await searchParams
     const programmes = await listProgrammes(programmeRepository, { canManage: true })
     const selected = programmes.find((x) => x.id === p) ?? programmes[0] ?? null
-    const [journey, studentAnalyses] = selected
-      ? await Promise.all([getDirectorJourney(programmeRepository, selected.id, session.user?.id ?? 'director', today), listStudentAnalyses(programmeRepository, selected.id, today)])
-      : [null, []]
+    const [journey, studentAnalyses, setup] = selected
+      ? await Promise.all([
+          getDirectorJourney(programmeRepository, selected.id, session.user?.id ?? 'director', today),
+          listStudentAnalyses(programmeRepository, selected.id, today),
+          Promise.all([programmeRepository.listDays(selected.id), programmeRepository.listExams(selected.id)]).then(([days, exams]) => nextSetupTask(days, exams)),
+        ])
+      : [null, [], undefined]
 
     return (
       <div className="space-y-3">
@@ -58,7 +63,7 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
 
         {selected && journey ? (
           // Setting the session up (configure, notes) lives in Settings; this is the same board students see.
-          <HomeBoard journey={journey} studentAnalyses={studentAnalyses} />
+          <HomeBoard journey={journey} studentAnalyses={studentAnalyses} setup={setup} />
         ) : (
           <div className="sticker mx-auto max-w-md p-8 text-center">
             

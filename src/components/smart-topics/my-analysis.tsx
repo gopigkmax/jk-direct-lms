@@ -1,151 +1,205 @@
-import { TrendingDown, TrendingUp } from 'lucide-react'
+import { CalendarCheck, CheckSquareOffset, Exam, Fire, NotePencil, Star, Timer, TrendDown, TrendUp, Trophy } from '@phosphor-icons/react/dist/ssr'
 import { cn } from '@/lib/utils'
-import { Donut, PC, tint } from '@/components/porcelain/ui'
-import { WEIGHTS, type Analysis, type ExamPoint, type PerformanceBand } from '@/modules/mentorship/domain/analysis'
+import { PC, card, tint } from '@/components/porcelain/ui'
+import { BAND_LOOK } from '@/components/progress/band-look'
+import { bandFor, type Analysis, type ExamPoint, type PerformanceBand } from '@/modules/mentorship/domain/analysis'
+import type { SavedDay, StudentStanding } from '@/modules/mentorship/application/use-cases'
+import type { ExamAverage } from '@/modules/mentorship/domain/class-summary'
 import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
+import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
 
-export const BAND: Record<PerformanceBand, { label: string; colour: string; note: string }> = {
-  excellent: { label: 'Excellent', colour: '#0e9f6e', note: 'Steady every day and strong in the exams. Keep it up.' },
-  'on-track': { label: 'On track', colour: '#0b7a55', note: 'Good rhythm. A few more full days will lift you higher.' },
-  'needs-attention': { label: 'Needs attention', colour: '#e8741f', note: 'Some days or exams were missed. Catch up on the days marked red.' },
-  'falling-behind': { label: 'Falling behind', colour: '#d23c66', note: 'Several days are pending. Finish today, then clear the missed days.' },
+const NOTES: Record<PerformanceBand, string> = {
+  excellent: 'Steady every day and strong in the exams. Keep it up.',
+  'on-track': 'Good rhythm. A few more full days will lift you higher.',
+  'needs-attention': 'Some days or exams were missed. Catch up on the days marked red.',
+  'falling-behind': 'Several days are pending. Finish today, then clear the missed days.',
 }
+export const BAND = Object.fromEntries(Object.entries(BAND_LOOK).map(([k, v]) => [k, { ...v, note: NOTES[k as PerformanceBand] }])) as Record<PerformanceBand, { label: string; colour: string; note: string }>
 
-const panel = 'min-w-0 rounded-3xl border border-border bg-surface p-4'
+const examName = (e: ExamPoint) => (e.kind === 'final' ? 'Final' : e.kind === 'mega' ? `Mega ${e.dayNumber}` : `Day ${e.dayNumber}`)
 
-const examName = (kind: string, day: number) => (kind === 'final' ? 'Final' : kind === 'mega' ? `Mega ${day}` : `D${day}`)
-
-/** One part of the score: its value, how much it counts and the numbers behind it. */
-function Part({ label, weight, value, detail, color }: { label: string; weight: number; value: number | null; detail: string; color: string }) {
+function Figure({ icon: Icon, label, value, detail, color }: { icon: React.ElementType; label: string; value: React.ReactNode; detail: string; color: string }) {
   return (
-    <li>
-      <div className="flex items-baseline justify-between gap-2">
-        <span className="text-[13px] font-bold">
-          {label} <span className="text-[11px] font-semibold text-fg-2">· {weight * 100}%</span>
-        </span>
-        <span className="text-base font-extrabold tabular-nums">{value === null ? '–' : `${value}%`}</span>
-      </div>
-      <span className="mt-1 block h-2 overflow-hidden rounded-full" style={{ background: tint(color, 14) }}>
-        <span className="block h-full rounded-full" style={{ width: `${value ?? 0}%`, background: color }} />
+    <li className="min-w-0 rounded-2xl px-3 py-3" style={{ background: tint(color, 10) }}>
+      <span className="flex items-center gap-1.5 text-xs font-bold text-fg-2">
+        <Icon className="size-[18px] shrink-0" style={{ color }} weight="fill" aria-hidden />
+        <span className="truncate">{label}</span>
       </span>
-      <span className="mt-1 block text-[11.5px] font-medium text-fg-2">{detail}</span>
+      <b className="mt-1 block text-[26px] leading-none font-extrabold tabular-nums">{value}</b>
+      <span className="mt-1 block truncate text-[11.5px] font-semibold text-fg-2 tabular-nums">{detail}</span>
     </li>
   )
 }
 
-/** One exam as a column: the bar is the percentage; a missed or still-open exam says so. */
-function ExamBar({ exam }: { exam: ExamPoint }) {
-  const color = exam.pct === null ? (exam.state === 'missed' ? PC.rose : PC.sky) : exam.pct >= 70 ? PC.em : exam.pct >= 50 ? PC.tan : PC.rose
+/** Every day of the programme as a numbered square. */
+function DayMap({ a }: { a: Analysis }) {
+  const missed = new Set(a.missedDays)
+  const todayOpen = a.recent.at(-1)?.mark === 'today'
   return (
-    <li className="flex w-11 shrink-0 flex-col items-center gap-1 first:mr-auto">
-      <span className="text-[11px] font-bold tabular-nums" style={exam.pct === null ? { color } : undefined}>
-        {exam.pct !== null ? `${exam.pct}%` : exam.state === 'missed' ? 'Missed' : 'Open'}
-      </span>
-      <span className="flex h-20 w-full items-end overflow-hidden rounded-xl" style={{ background: tint(color, 12) }}>
-        <span className="block w-full rounded-xl" style={{ height: `${exam.pct ?? 0}%`, background: color }} />
-      </span>
-      <span className="text-[11px] font-semibold whitespace-nowrap text-fg-2">{examName(exam.kind, exam.dayNumber)}</span>
-    </li>
+    <div className="min-w-0">
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs font-bold">
+        <h3 className="text-sm font-extrabold">{PROGRAMME_DAYS} days</h3>
+        <span className="flex gap-3 tabular-nums">
+          <span style={{ color: PC.em }}>{a.attended} done</span>
+          <span style={{ color: '#dc2f2f' }}>{a.missed} missed</span>
+          <span className="text-fg-2">{Math.max(0, PROGRAMME_DAYS - a.elapsed)} to come</span>
+        </span>
+      </div>
+      <ol className="grid grid-cols-15 gap-[3px] sm:gap-1">
+        {Array.from({ length: PROGRAMME_DAYS }, (_, i) => {
+          const n = i + 1
+          const state = n > a.elapsed ? 'to come' : missed.has(n) ? 'missed' : n === a.elapsed && todayOpen ? 'today' : 'done'
+          return (
+            <li
+              key={n}
+              title={`Day ${n} · ${state}`}
+              aria-label={`Day ${n}, ${state}`}
+              className={cn(
+                'flex h-6 items-center justify-center rounded-md text-[9px] font-bold tabular-nums sm:h-8 sm:rounded-lg sm:text-[11px]',
+                state === 'done' && 'bg-[#0e9f6e] text-white',
+                state === 'missed' && 'bg-[#dc2f2f] text-white',
+                state === 'today' && 'ring-2 ring-[#ff8a3d] ring-inset',
+                state === 'to come' && 'bg-[var(--jk-track)] text-fg-2',
+              )}
+            >
+              {n}
+            </li>
+          )
+        })}
+      </ol>
+    </div>
+  )
+}
+
+/** The last days they saved: the quiz score and how long it took. */
+function SavedDays({ log }: { log: SavedDay[] }) {
+  return (
+    <div>
+      <h3 className="mb-2 text-sm font-extrabold">Last saved days</h3>
+      {log.length === 0 ? (
+        <p className="rounded-xl bg-canvas px-3 py-4 text-center text-xs font-semibold text-fg-2">No day saved yet</p>
+      ) : (
+        <ul className="space-y-1">
+          {log.map((d) => {
+            const pct = d.total ? Math.round(((d.score ?? 0) / d.total) * 100) : null
+            return (
+              <li key={d.dayNumber} className="flex items-center gap-2 rounded-xl bg-canvas px-3 py-1.5 text-[13px] font-bold tabular-nums">
+                <span className="w-14 shrink-0">Day {d.dayNumber}</span>
+                <span className="h-2 flex-1 overflow-hidden rounded-full bg-[var(--jk-track)]">
+                  <span className="block h-full rounded-full" style={{ width: `${pct ?? 0}%`, background: pct === null ? undefined : BAND_LOOK[bandFor(pct)].colour }} />
+                </span>
+                <span className="w-10 text-right">{d.total ? `${d.score}/${d.total}` : '–'}</span>
+                <span className="w-12 text-right text-[11.5px] text-fg-2">{d.studySeconds != null ? formatStudyTime(d.studySeconds) : '–'}</span>
+              </li>
+            )
+          })}
+        </ul>
+      )}
+    </div>
+  )
+}
+
+/** Each exam that has opened: the score in its colour, with the class average beside it when known. */
+function Exams({ a, averages }: { a: Analysis; averages?: ExamAverage[] }) {
+  const up = (a.examTrend ?? 0) > 0
+  const Trend = up ? TrendUp : TrendDown
+  const average = new Map(averages?.map((e) => [e.dayNumber, e.average]))
+  return (
+    <div>
+      <div className="mb-1.5 flex items-center gap-2">
+        <h3 className="text-[13px] font-extrabold">Exams</h3>
+        {!!a.examTrend && (
+          <span className="inline-flex items-center gap-1 text-xs font-bold tabular-nums" style={{ color: up ? PC.em : '#dc2f2f' }}>
+            <Trend className="size-3.5" weight="bold" aria-hidden />
+            {up ? '+' : ''}
+            {a.examTrend}
+          </span>
+        )}
+      </div>
+      {a.exams.length === 0 ? (
+        <p className="text-xs font-semibold text-fg-2">First after day 5</p>
+      ) : (
+        // Newest first in the DOM and reversed on screen, so a long run opens scrolled to the latest.
+        <ol className="flex flex-row-reverse justify-end gap-1.5 overflow-x-auto pb-0.5">
+          {[...a.exams].reverse().map((e) => {
+            const color = e.pct !== null ? BAND_LOOK[bandFor(e.pct)].colour : e.state === 'missed' ? '#dc2f2f' : PC.sky
+            const cls = average.get(e.dayNumber)
+            return (
+              <li key={e.dayNumber} className="flex shrink-0 flex-col rounded-xl border-l-4 px-2.5 py-1" style={{ borderColor: color, background: tint(color, 9) }}>
+                <span className="text-[10.5px] font-bold whitespace-nowrap text-fg-2">{examName(e)}</span>
+                <b className="text-sm leading-tight tabular-nums" style={{ color }}>
+                  {e.pct !== null ? `${e.pct}%` : e.state === 'missed' ? 'Missed' : 'Open'}
+                </b>
+                {cls != null && <span className="text-[10px] font-semibold whitespace-nowrap text-fg-2 tabular-nums">class {cls}%</span>}
+              </li>
+            )
+          })}
+        </ol>
+      )}
+    </div>
   )
 }
 
 /**
- * The analysis, read in place (nothing here navigates): the score and its band beside the four parts
- * that make it up, then the recent days and the exams. It draws no card around itself: the fold has
- * one. The layout follows its own width, so it also works beside the director's student list.
+ * The analysis on one card: the score in its colour, eight Smart Topics figures, every day of the
+ * programme beside the exams and the last saved days.
  */
-export function MyAnalysis({ analysis: a, title = 'My analysis', header }: { analysis: Analysis; title?: string; header?: React.ReactNode }) {
+export function MyAnalysis({
+  analysis: a,
+  title = 'My analysis',
+  name,
+  averages,
+  standing,
+  log = [],
+}: {
+  analysis: Analysis
+  title?: string
+  name?: string
+  /** The class average for each exam, for staff. */
+  averages?: ExamAverage[]
+  standing?: StudentStanding
+  log?: SavedDay[]
+}) {
   const band = a.band ? BAND[a.band] : null
-  // Missed days older than the strip below; the ones inside it are already red there.
-  const earlier = a.recent.length > 0 ? a.missedDays.filter((n) => n < a.recent[0].dayNumber) : a.missedDays
-  const color = band?.colour ?? PC.em
+  const color = band?.colour ?? '#56675f'
+  const medals = standing?.medals
   return (
-    <section id="analysis" aria-labelledby="my-analysis" className="@container min-w-0 scroll-mt-28 space-y-3">
-      <h2 id="my-analysis" className="sr-only">
-        {title}
-      </h2>
-      {header}
-
-      <div className="grid gap-3 @2xl:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
-        <div className="flex flex-col items-center justify-center rounded-3xl p-4 text-center" style={{ background: tint(color, 10) }}>
-          <Donut pct={a.score ?? 0} color={color} className="w-36">
-            <span className="block text-4xl font-extrabold tabular-nums">{a.score ?? '–'}</span>
-            <span className="block text-[11px] font-semibold text-fg-2">out of 100</span>
-          </Donut>
-          {band ? (
-            <>
-              <span className="mt-3 rounded-full px-3 py-1 text-xs font-extrabold text-white" style={{ background: band.colour }}>
-                {band.label}
-              </span>
-              <p className="mt-2 max-w-xs text-xs leading-relaxed font-medium text-fg-2">{band.note}</p>
-            </>
-          ) : (
-            <p className="mt-3 text-xs font-medium text-fg-2">The reading starts on day 1.</p>
+    <section id="analysis" aria-label={title} className={cn(card, '@container min-w-0 scroll-mt-28 space-y-4 p-3 sm:p-5')}>
+      <div className="flex items-center gap-3 sm:gap-4">
+        <span className="flex size-16 shrink-0 flex-col items-center justify-center rounded-full text-white sm:size-20" style={{ background: color }}>
+          <span className="text-2xl leading-none font-extrabold tabular-nums sm:text-3xl">{a.score ?? '–'}</span>
+          <span className="text-[10px] font-bold opacity-85">of 100</span>
+        </span>
+        {/* The band sits under the name on a phone, at the far end from a tablet up, so a long name keeps its room. */}
+        <div className="flex min-w-0 flex-1 flex-col items-start gap-1 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+          <div className="max-w-full min-w-0">
+            <p className="truncate text-lg leading-tight font-extrabold">{name ?? 'Smart Topics'}</p>
+            <p className="text-[13px] font-semibold text-fg-2 tabular-nums">{a.elapsed === 0 ? 'Not started' : `Day ${a.elapsed} of ${PROGRAMME_DAYS}`}</p>
+          </div>
+          {band && (
+            <span className="shrink-0 rounded-full px-3 py-1 text-[13px] font-extrabold text-white sm:py-1.5" style={{ background: color }}>
+              {band.label}
+            </span>
           )}
         </div>
-
-        <ul className={cn(panel, 'grid content-center gap-3')}>
-          <Part label="Attendance" weight={WEIGHTS.attendance} value={a.attendancePct} color={PC.em} detail={a.elapsed > 0 ? `${a.attended} of ${a.elapsed} days · ${a.missed} missed` : 'Not started'} />
-          <Part label="Exams" weight={WEIGHTS.exams} value={a.examPct} color={PC.sky} detail={a.examPct === null ? 'No result yet' : 'Average, missed exams count as 0'} />
-          <Part label="Quick checks" weight={WEIGHTS.quickCheck} value={a.quickCheckPct} color={PC.tan} detail={a.quickCheckPct === null ? 'None taken yet' : 'Right answers'} />
-          <Part label="Notes" weight={WEIGHTS.notes} value={a.notesPct} color={PC.rose} detail={`${a.notesSaved} ${a.notesSaved === 1 ? 'day' : 'days'} saved${a.avgStudySeconds !== null ? ` · ${formatStudyTime(a.avgStudySeconds)} a day` : ''}`} />
-        </ul>
       </div>
 
-      <div className="grid gap-3 @2xl:grid-cols-2">
-        <div className={panel}>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold">{a.recent.length > 0 ? `Last ${a.recent.length} days` : 'Days'}</h3>
-            <span className="flex items-center gap-3 text-[11.5px] font-semibold text-fg-2">
-              <span className="flex items-center gap-1">
-                <span className="size-2.5 rounded-full" style={{ background: PC.em }} /> done
-              </span>
-              <span className="flex items-center gap-1">
-                <span className="size-2.5 rounded-full" style={{ background: PC.rose }} /> missed
-              </span>
-            </span>
-          </div>
-          {a.recent.length === 0 ? (
-            <p className="py-4 text-center text-xs font-medium text-fg-2">The programme has not started.</p>
-          ) : (
-            <ol className="grid grid-cols-7 gap-1.5">
-              {a.recent.map((r) => (
-                <li
-                  key={r.dayNumber}
-                  title={`Day ${r.dayNumber} · ${r.mark}`}
-                  aria-label={`Day ${r.dayNumber}, ${r.mark}`}
-                  className={cn('flex h-9 items-center justify-center rounded-xl text-xs font-bold tabular-nums', r.mark === 'done' && 'text-white', r.mark === 'today' && 'bg-night text-on-night')}
-                  style={r.mark === 'done' ? { background: PC.em } : r.mark === 'missed' ? { background: tint(PC.rose, 18), color: PC.rose } : undefined}
-                >
-                  {r.dayNumber}
-                </li>
-              ))}
-            </ol>
-          )}
-          {earlier.length > 0 && <p className="mt-3 text-xs font-medium text-fg-2">Also missed earlier: day {earlier.join(', ')}</p>}
-        </div>
+      <ul className="grid grid-cols-2 gap-2 @xl:grid-cols-4">
+        <Figure icon={CalendarCheck} label="Attendance" value={a.attendancePct === null ? '–' : `${a.attendancePct}%`} color={PC.em} detail={`${a.attended} of ${a.elapsed} days`} />
+        <Figure icon={Exam} label="Exams" value={a.examPct === null ? '–' : `${a.examPct}%`} color={PC.sky} detail={`${a.exams.filter((e) => e.pct !== null).length} of ${a.exams.length} taken`} />
+        <Figure icon={CheckSquareOffset} label="Quick checks" value={a.quickCheckPct === null ? '–' : `${a.quickCheckPct}%`} color={PC.tan} detail={a.quickCheckPct === null ? 'None yet' : 'Right answers'} />
+        <Figure icon={NotePencil} label="Notes" value={a.notesSaved} color={PC.rose} detail={a.notesPct === null ? 'Days with notes' : `${a.notesPct}% of days done`} />
+        <Figure icon={Star} label="Points" value={standing?.points ?? '–'} color={PC.tan} detail="Smart Topics points" />
+        <Figure icon={Trophy} label="Rank" value={standing?.rank ? `#${standing.rank}` : '–'} color={PC.em} detail={medals ? `${medals.gold} gold · ${medals.silver} silver · ${medals.bronze} bronze` : standing ? `of ${standing.of}` : 'No points yet'} />
+        <Figure icon={Fire} label="Streak" value={standing?.streak ?? '–'} color={PC.rose} detail="Days in a row" />
+        <Figure icon={Timer} label="Time a day" value={a.avgStudySeconds === null ? '–' : formatStudyTime(a.avgStudySeconds)} color={PC.sky} detail="Average study" />
+      </ul>
 
-        <div className={panel}>
-          <div className="mb-3 flex items-center justify-between gap-2">
-            <h3 className="text-sm font-bold">Exams</h3>
-            {a.examTrend !== null && a.examTrend !== 0 && (
-              <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-bold tabular-nums" style={{ color: a.examTrend > 0 ? PC.em : PC.rose, background: tint(a.examTrend > 0 ? PC.em : PC.rose) }}>
-                {a.examTrend > 0 ? <TrendingUp className="size-3.5" aria-hidden /> : <TrendingDown className="size-3.5" aria-hidden />}
-                {a.examTrend > 0 ? '+' : ''}
-                {a.examTrend} since last
-              </span>
-            )}
-          </div>
-          {a.exams.length === 0 ? (
-            <p className="py-4 text-center text-xs font-medium text-fg-2">The first exam comes after day 5.</p>
-          ) : (
-            // Newest first in the DOM and reversed on screen, so a long run opens scrolled to the latest.
-            <ol className="flex flex-row-reverse gap-2 overflow-x-auto pb-1">
-              {[...a.exams].reverse().map((e) => (
-                <ExamBar key={e.dayNumber} exam={e} />
-              ))}
-            </ol>
-          )}
+      <div className="grid gap-4 @3xl:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
+        <DayMap a={a} />
+        <div className="min-w-0 space-y-4">
+          <Exams a={a} averages={averages} />
+          <SavedDays log={log.slice(0, 6)} />
         </div>
       </div>
     </section>

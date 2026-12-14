@@ -345,11 +345,16 @@ export interface TaskTally {
   examPcts: number[]
 }
 
-/** Every student's tally over the weeks on the board (next week left out: nothing is due yet). */
-export async function getTaskTallies(repo: TaskRepository, today: string): Promise<{ students: PersonRef[]; tallies: Record<string, TaskTally> }> {
+/**
+ * Every student's tally over the weeks on the board (next week left out: nothing is due yet). With `before`, only
+ * work sent in before that date counts: the tally as it stood then.
+ */
+export async function getTaskTallies(repo: TaskRepository, today: string, before?: string): Promise<{ students: PersonRef[]; tallies: Record<string, TaskTally> }> {
   const weeks = (await ensureWeeks(repo, today)).filter((w) => tagOf(w.startsOn, today) !== 'next')
   const tasks = weeks.flatMap((w) => w.tasks)
-  const [students, data] = await Promise.all([repo.listStudents(), loadData(repo, tasks.map((t) => t.id))])
+  const [students, all] = await Promise.all([repo.listStudents(), loadData(repo, tasks.map((t) => t.id))])
+  const earlier = (at: Date) => !before || dateInIst(at) < before
+  const data: StudentData = { files: all.files.filter((f) => earlier(f.createdAt)), reviews: all.reviews.filter((r) => earlier(r.reviewedAt)), starts: all.starts, attempts: all.attempts.filter((a) => earlier(a.createdAt)) }
   const tallies: Record<string, TaskTally> = {}
   for (const s of students) {
     const t: TaskTally = { onTime: 0, late: 0, examPcts: [] }

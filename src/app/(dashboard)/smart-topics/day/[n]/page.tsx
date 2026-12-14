@@ -112,7 +112,6 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
             </section>
           }
           quizSize={view.quizSize}
-          passMark={view.passMark}
           initialSeconds={view.check?.passed ? (view.check.studySeconds ?? 0) : view.activeSeconds}
           isRead={view.isRead}
           checkPassed={Boolean(view.check?.passed)}

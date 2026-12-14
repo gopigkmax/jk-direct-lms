@@ -4,8 +4,8 @@ import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { EmptyState, RingCard } from '@/components/app-shell/detail-ui'
-import { QuizPlayer } from '@/components/subjects/quiz-player'
-import { ACCENT, Chip, EXAM_HEX, ExamHead } from '@/components/exam-papers/look'
+import { PaperExam } from '@/components/exam-papers/paper-exam'
+import { Chip, EXAM_HEX, ExamHead } from '@/components/exam-papers/look'
 import { examPaperRepository } from '@/modules/exam-papers/infrastructure/prisma-exam-paper-repository'
 import { getMixedQuiz } from '@/modules/exam-papers/application/use-cases'
 import { ExamPaperNotFoundError } from '@/modules/exam-papers/domain/exam-papers'
@@ -27,7 +27,7 @@ export default async function MixedQuizPage({ params }: { params: Promise<{ key:
     throw e
   }
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl">
       <ExamHead
         back={back}
         backLabel={quiz.exam.name}
@@ -48,14 +48,15 @@ export default async function MixedQuizPage({ params }: { params: Promise<{ key:
       {quiz.questions.length === 0 ? (
         <EmptyState art={<Shuffle className="size-8 text-[#d23c66]" aria-hidden />} title="No questions yet" className="bg-surface" />
       ) : (
-        <QuizPlayer
+        <PaperExam
           key={quiz.questions.map((q) => q.id).join()}
           endpoint={`/api/exams/${encodeURIComponent(key)}/attempts`}
           extraBody={{ questionIds: quiz.questions.map((q) => q.id) }}
+          title={`${quiz.exam.name} mixed`}
+          storageKey={`paper-exam:mixed:${quiz.questions.map((q) => q.id).join()}`}
           questions={quiz.questions}
           best={quiz.best}
           tries={quiz.tries}
-          accent={ACCENT}
         />
       )}
     </div>

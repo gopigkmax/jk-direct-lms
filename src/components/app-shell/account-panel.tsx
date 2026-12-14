@@ -42,10 +42,9 @@ function useClerkPhoto(): string | undefined {
 
 /**
  * The avatar in the top bar opens the app's own account panel (instead of Clerk's pop-up) — who you
- * are, Settings (for people whose role can see it), App & notifications, your Clerk account (name,
- * email, sign-in methods) and Sign out.
+ * are, Settings, App & notifications, your Clerk account (name, email, sign-in methods) and Sign out.
  */
-export function AccountPanel({ name, email, canOpenSettings }: { name: string; email: string; canOpenSettings: boolean }) {
+export function AccountPanel({ name, email }: { name: string; email: string }) {
   const pathname = usePathname()
   const photo = useClerkPhoto()
   const [open, setOpen] = useState(false)
@@ -76,8 +75,9 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
     </span>
   )
 
-  const row = 'flex h-12 w-full items-center gap-3 rounded-xl px-3 text-left text-[15px] font-semibold text-[#14153b] transition-colors hover:bg-[#F4F5FA] active:bg-[#EEF0F8]'
-  const tile = 'flex size-8 shrink-0 items-center justify-center rounded-lg'
+  const row = 'group flex h-12 w-full items-center gap-3 rounded-2xl px-2.5 text-left text-[15px] font-semibold text-[#14153b] transition-colors hover:bg-[#F4F5FA] active:bg-[#EEF0F8]'
+  const tile = 'flex size-9 shrink-0 items-center justify-center rounded-xl transition-transform duration-200 group-hover:scale-105'
+  const caret = 'ml-auto size-4 text-[#8a8a9c] transition-transform duration-200 group-hover:translate-x-0.5'
 
   return (
     <>
@@ -86,19 +86,21 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
         aria-label="Your account"
         aria-expanded={open}
         onClick={() => setOpen((o) => !o)}
-        className="flex size-11 items-center justify-center rounded-full shadow-soft transition active:scale-95"
+        className="flex size-11 items-center justify-center rounded-full shadow-soft transition duration-200 active:scale-95"
+        // Inline: the gold ring is the same in dark mode.
+        style={open ? { boxShadow: '0 0 0 2px #f2b705' } : undefined}
       >
         {avatar('size-11 text-base')}
       </button>
 
-      <div className={cn('fixed inset-0 z-40', open ? 'visible' : 'pointer-events-none invisible')} aria-hidden={!open}>
+      <div className={cn('fixed inset-0 z-40 transition-[visibility] duration-200', open ? 'visible' : 'pointer-events-none invisible')} aria-hidden={!open}>
         <button type="button" tabIndex={-1} aria-label="Close" onClick={() => setOpen(false)} className={cn('absolute inset-0 bg-[#0b0c24]/45 backdrop-blur-[2px] transition-opacity', open ? 'opacity-100' : 'opacity-0')} />
         <div
           role="dialog"
           aria-label="Your account"
           className={cn(
-            'absolute right-3 w-[min(20rem,calc(100vw-1.5rem))] origin-top-right overflow-hidden rounded-3xl bg-surface shadow-[0_24px_60px_-20px_rgba(20,21,59,0.55)] shadow-soft transition-[transform,opacity] duration-200',
-            open ? 'scale-100 opacity-100' : 'scale-95 opacity-0',
+            'absolute right-3 max-h-[calc(100dvh-var(--view-as-h,0px)-var(--bar-h)-1rem)] w-[min(20rem,calc(100vw-1.5rem))] origin-top-right overflow-x-hidden overflow-y-auto rounded-3xl bg-surface shadow-[0_24px_60px_-20px_rgba(20,21,59,0.55)] transition-[transform,opacity] duration-200 ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none',
+            open ? 'translate-y-0 scale-100 opacity-100' : '-translate-y-1 scale-95 opacity-0',
           )}
           style={{ top: 'calc(var(--view-as-h, 0px) + var(--bar-h) + 0.25rem)' }}
         >
@@ -112,21 +114,19 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
           </div>
 
           <nav className="p-2" aria-label="Account">
-            {canOpenSettings && (
-              <Link href="/settings" tabIndex={open ? 0 : -1} className={row}>
-                <span className={cn(tile, 'bg-[#EEF0F8] text-[#14153b]')}>
-                  <GearSix weight="duotone" className="size-[18px]" />
-                </span>
-                Settings
-                <CaretRight className="ml-auto size-4 text-[#8a8a9c]" aria-hidden />
-              </Link>
-            )}
+            <Link href="/settings" tabIndex={open ? 0 : -1} className={row}>
+              <span className={cn(tile, 'bg-[var(--jk-track)] text-fg')}>
+                <GearSix weight="duotone" className="size-[18px]" />
+              </span>
+              Settings
+              <CaretRight className={caret} aria-hidden />
+            </Link>
             <Link href="/install" tabIndex={open ? 0 : -1} className={row}>
               <span className={cn(tile, 'bg-[#E8EEFB] text-[#1d3f87]')}>
                 <DeviceMobile weight="duotone" className="size-[18px]" />
               </span>
               App &amp; notifications
-              <CaretRight className="ml-auto size-4 text-[#8a8a9c]" aria-hidden />
+              <CaretRight className={caret} aria-hidden />
             </Link>
             <button
               type="button"
@@ -141,7 +141,7 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
                 <UserCircle weight="duotone" className="size-[18px]" />
               </span>
               My account
-              <CaretRight className="ml-auto size-4 text-[#8a8a9c]" aria-hidden />
+              <CaretRight className={caret} aria-hidden />
             </button>
 
             <div className="my-1.5 h-px bg-[#EEF0F5]" />
@@ -153,19 +153,6 @@ export function AccountPanel({ name, email, canOpenSettings }: { name: string; e
               Sign out
             </button>
           </nav>
-
-          {/* Credit the licence of the Home exam card's photo requires (public/home/CREDITS.md). */}
-          <p className="border-t border-border px-4 py-2.5 text-[11px] text-fg-2">
-            Exam photo:{' '}
-            <a href="https://commons.wikimedia.org/wiki/File:Exams_in_Jaura,_India.jpg" target="_blank" rel="noreferrer" tabIndex={open ? 0 : -1} className="underline">
-              Yann
-            </a>
-            ,{' '}
-            <a href="https://creativecommons.org/licenses/by-sa/4.0" target="_blank" rel="noreferrer" tabIndex={open ? 0 : -1} className="underline">
-              CC BY-SA 4.0
-            </a>
-            , shown faded
-          </p>
         </div>
       </div>
     </>

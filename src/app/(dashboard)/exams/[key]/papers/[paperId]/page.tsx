@@ -4,8 +4,8 @@ import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { EmptyState, RingCard } from '@/components/app-shell/detail-ui'
-import { QuizPlayer } from '@/components/subjects/quiz-player'
-import { ACCENT, Chip, EXAM_HEX, ExamHead } from '@/components/exam-papers/look'
+import { PaperExam } from '@/components/exam-papers/paper-exam'
+import { Chip, EXAM_HEX, ExamHead } from '@/components/exam-papers/look'
 import { examPaperRepository } from '@/modules/exam-papers/infrastructure/prisma-exam-paper-repository'
 import { getPaperQuiz } from '@/modules/exam-papers/application/use-cases'
 import { ExamPaperNotFoundError } from '@/modules/exam-papers/domain/exam-papers'
@@ -31,7 +31,7 @@ export default async function PaperPage({ params }: { params: Promise<{ key: str
   if (!session.user?.id) return <NotInYourRole what="previous year papers" />
   const { exam, paper, questions, tries, best } = await orNotFound(getPaperQuiz(examPaperRepository, key, paperId, session.user.id))
   return (
-    <div className="mx-auto max-w-3xl">
+    <div className="mx-auto max-w-5xl">
       <ExamHead
         back={back}
         backLabel={exam.name}
@@ -54,7 +54,7 @@ export default async function PaperPage({ params }: { params: Promise<{ key: str
       {questions.length === 0 ? (
         <EmptyState art={<FileText className="size-8 text-[#d23c66]" aria-hidden />} title="This paper has no quiz yet" sub="Read the paper above." className="bg-surface" />
       ) : (
-        <QuizPlayer endpoint={`/api/exams/${encodeURIComponent(key)}/attempts`} extraBody={{ paperId: paper.id }} questions={questions} best={best} tries={tries} accent={ACCENT} />
+        <PaperExam endpoint={`/api/exams/${encodeURIComponent(key)}/attempts`} extraBody={{ paperId: paper.id }} title={`${exam.name} ${paper.year}`} storageKey={`paper-exam:${paper.id}`} questions={questions} best={best} tries={tries} />
       )}
     </div>
   )

@@ -3,6 +3,8 @@ import { cn } from '@/lib/utils'
 import { AreaChart, Banner, CardTitle, Donut, PC, Podium, Sym, TextLink, btnDark, btnGhost, btnMain, btnSoft, card, tint, type PodiumPerson } from './ui'
 import { AutoScrollList } from './auto-scroll-list'
 import { PaperTile, type PaperTileData } from './paper-tile'
+import { RankMove as MoveArrow } from '@/components/progress/rank-move'
+import type { RankMove } from '@/modules/mentorship/domain/gamification'
 
 export interface Action {
   href: string
@@ -18,8 +20,7 @@ export interface HomeData {
   chart: { title: string; big: string; caption: string; values: number[]; empty: string; badge?: string }
   news: { id: string; tag: 'PSC' | 'News'; title: string; link: string | null; source: string | null; ml?: boolean }[]
   canPost: boolean
-  podium: { title: string; people: PodiumPerson[]; href: string; empty: string }
-  photo: string | null
+  podium: { title: string; people: PodiumPerson[]; href: string; empty: string; /** Your own place, when you are below the top three. */ you?: { rank: number; value: string; move: RankMove } }
 }
 
 /**
@@ -65,14 +66,8 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
             </Link>
           </section>
 
-          {/* The next exam: the days left lead, over a faded photo. */}
+          {/* The next exam: the days left lead. */}
           <section className={cn(card, 'relative isolate col-span-2 flex min-h-64 flex-col overflow-hidden p-4 text-center max-sm:col-span-1 max-sm:min-h-0 max-sm:p-3 sm:col-span-1 sm:min-h-56 xl:min-h-0')}>
-            {data.photo && (
-              <>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={data.photo} alt="" className="pointer-events-none absolute inset-0 -z-10 size-full object-cover opacity-20 blur-[1px]" />
-              </>
-            )}
             <p className="flex flex-1 flex-col items-center justify-center pt-1 xl:min-h-0 xl:[container-type:size]">
               <span className={cn('font-extrabold tracking-[-0.05em] tabular-nums', exam.days === 0 ? 'text-6xl max-sm:text-4xl' : 'text-[6.5rem] max-sm:text-6xl xl:text-[length:clamp(2.5rem,calc(100cqh_-_5rem),6.5rem)]', 'leading-[0.9]')} style={{ color: PC.tan }}>
                 {exam.days === null ? '–' : exam.days === 0 ? 'Today' : exam.days}
@@ -160,6 +155,12 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
           <section className={cn(card, 'flex min-h-44 flex-col gap-2 p-4 xl:min-h-0 xl:pr-16')}>
             <CardTitle icon={<Sym name="trophy" />} color={PC.tan} title={podium.title} right={<TextLink href={podium.href} color={PC.tan}>All</TextLink>} />
             {podium.people.length === 0 ? <p className="flex flex-1 items-center justify-center text-center text-sm font-semibold text-fg-2">{podium.empty}</p> : <Podium people={podium.people} />}
+            {podium.you && (
+              <p className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-[13px] font-semibold" style={{ background: tint(PC.tan, 14) }}>
+                <span className="font-extrabold tabular-nums">#{podium.you.rank}</span> You <MoveArrow move={podium.you.move} />
+                <span className="ml-auto font-extrabold tabular-nums">{podium.you.value}</span>
+              </p>
+            )}
           </section>
         </div>
       </div>

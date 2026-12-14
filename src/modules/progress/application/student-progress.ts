@@ -1,9 +1,9 @@
 import type { ProgrammeRepository } from '@/modules/mentorship/application/ports'
-import { getJourney, listProgrammes, listStudentAnalyses, percent, type StudentAnalysis } from '@/modules/mentorship/application/use-cases'
+import { getJourney, listProgrammes, listStudentAnalyses, percent, type SavedDay, type StudentAnalysis, type StudentStanding } from '@/modules/mentorship/application/use-cases'
 import { analyse, type Analysis } from '@/modules/mentorship/domain/analysis'
 import { classSummary, type ClassSummary } from '@/modules/mentorship/domain/class-summary'
 import type { TaskRepository } from '@/modules/tasks/application/ports'
-import { getStaffBoard, getStudentBoard, joinedOn } from '@/modules/tasks/application/use-cases'
+import { getStaffBoard, getStudentBoard, joinedOn, type StaffBoardWeek } from '@/modules/tasks/application/use-cases'
 import { TASK_KIND_INFO, weekLabel } from '@/modules/tasks/domain/task'
 import type { SubjectRepository } from '@/modules/subjects/application/ports'
 import { listSubjectCards } from '@/modules/subjects/application/use-cases'
@@ -22,6 +22,9 @@ export interface ProgressData {
   /** Smart Topics days finished; null when not enrolled. */
   readCount: number | null
   analysis: Analysis | null
+  /** Points, place and streak, and the last saved days (Smart Topics). */
+  standing?: StudentStanding
+  log?: SavedDay[]
   /** Weekly exam scores, oldest first (the last 8). */
   examScores: { label: string; pct: number }[]
   tasksDone: number
@@ -61,6 +64,8 @@ export async function getStudentProgress(repos: ProgressRepos, appUserId: string
     enrolled: !!journey,
     readCount: journey?.readCount ?? null,
     analysis,
+    standing: journey?.ranking.mine ? { points: journey.ranking.mine.points, rank: journey.ranking.mine.points > 0 ? journey.ranking.mine.rank : null, of: journey.ranking.total, streak: journey.streak } : undefined,
+    log: journey?.dayLog.slice(0, 6),
     examScores,
     tasksDone: weeks.reduce((n, w) => n + w.done, 0),
     tasksMissed: weeks.reduce((n, w) => n + w.cards.filter((c) => c.mark === 'missed').length, 0),
@@ -85,6 +90,12 @@ export interface ClassProgress {
   programmes: { id: string; title: string }[]
   summary: ClassSummary
   students: ClassStudentRow[]
+  /** The programme's students with their full Smart Topics analysis. */
+  analyses: StudentAnalysis[]
+  /** The programme's topic titles by day number. */
+  dayTitles: Record<number, string>
+  /** Weekly tasks, past weeks and this one, oldest first. */
+  weeks: StaffBoardWeek[]
 }
 
 /**
@@ -96,6 +107,7 @@ export async function getClassProgress(repos: ProgressRepos, today: string, prog
   const [programmes, tasks] = await Promise.all([listProgrammes(repos.programmes, { canManage: true }), getStaffBoard(repos.tasks, today)])
   const programme = programmes.find((p) => p.id === programmeId) ?? [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
   const analyses: StudentAnalysis[] = programme ? await listStudentAnalyses(repos.programmes, programme.id, today) : []
+  const dayTitles = Object.fromEntries((programme ? await repos.programmes.listDays(programme.id) : []).map((d) => [d.dayNumber, d.title]))
   const taskTotal = tasks.weeks.find((w) => w.tag === 'this')?.summaries.length ?? 0
 
   const byUser = new Map(analyses.map((a) => [a.appUserId, a]))
@@ -112,5 +124,8 @@ export async function getClassProgress(repos: ProgressRepos, today: string, prog
     programmes: programmes.map((p) => ({ id: p.id, title: p.title })),
     summary: classSummary(analyses),
     students,
+    analyses,
+    dayTitles,
+    weeks: tasks.weeks.filter((w) => w.tag !== 'next'),
   }
 }
