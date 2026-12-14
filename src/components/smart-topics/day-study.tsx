@@ -9,7 +9,7 @@ import { formatStudyTime, PASS_POINTS, RIGHT_POINTS, WRONG_PENALTY, type Medal }
 import { splitAtBlank } from '@/modules/mentorship/domain/blank-answer'
 import { pickQuiz } from '@/modules/mentorship/domain/quiz'
 import { MedalBadge, StreakFire } from './badges'
-import { inLanguage, LanguageToggle, useStudyLanguage } from '@/components/study-language'
+import { inLanguage, QuestionLanguageToggle, useStudyLanguage } from '@/components/study-language'
 import type { MlText } from '@/modules/mentorship/domain/bilingual'
 import { NotesViewer, type ViewerFile } from './notes-viewer'
 
@@ -424,14 +424,11 @@ function ReviewRow({ q: item, i }: { q: ReviewItem; i: number }) {
 
 /** The answered questions, with the language toggle above them when any has Malayalam. */
 function ReviewList({ items }: { items: ReviewItem[] }) {
-  const [language, choose] = useStudyLanguage()
   return (
     <div className="space-y-2">
-      {items.some((q) => q.ml) && (
-        <div className="flex justify-end">
-          <LanguageToggle value={language} onChange={choose} label="Question language" />
-        </div>
-      )}
+      <div className="flex justify-end">
+        <QuestionLanguageToggle hasMl={items.some((q) => q.ml)} />
+      </div>
       <ol className="space-y-2">
         {items.map((q, i) => (
           <ReviewRow key={i} q={q} i={i} />
@@ -490,8 +487,11 @@ function QuizStep({
   onBackToNotes,
   onWaiting,
   after,
+  timer,
 }: {
   dayNumber: number
+  /** The study clock, shown in the full-screen header on phones. */
+  timer?: React.ReactNode
   beforeSubmit: () => Promise<void>
   onPassed: () => void
   onBackToNotes: () => void
@@ -506,7 +506,7 @@ function QuizStep({
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  const [language, chooseLanguage] = useStudyLanguage()
+  const [language] = useStudyLanguage()
   const waiting = (!questions && !error) || busy
   useEffect(() => onWaiting(waiting), [waiting, onWaiting])
 
@@ -694,30 +694,31 @@ function QuizStep({
   const progress = (answered / total) * 100
 
   return (
-    <section className="relative overflow-hidden rounded-3xl bg-surface shadow-soft">
-      <header className="flex items-center gap-3 px-4 py-3 sm:px-5">
-        <span className="text-[11.5px] font-semibold text-[#0e9f6e]">
+    // Phones: the quiz takes the whole screen (question, options and Next together, no scrolling, nothing under the
+    // dock). From lg it is the card on the page.
+    <section className="relative overflow-hidden bg-surface max-lg:fixed max-lg:inset-0 max-lg:z-[60] max-lg:flex max-lg:flex-col lg:rounded-3xl lg:shadow-soft">
+      <header className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-5 lg:py-3">
+        <button type="button" onClick={onBackToNotes} aria-label="Back to the notes" className="flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e2ebe7] hover:bg-[#f4f8f6] lg:hidden">
+          <ChevronLeft className="size-5" aria-hidden />
+        </button>
+        <span className="text-[13px] font-semibold text-[#0e9f6e]">
           <span className="st-num">{at + 1}</span> / <span className="st-num">{total}</span>
         </span>
-        {questions.some((x) => x.ml) && (
-          <span className="ml-auto">
-            <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" />
-          </span>
-        )}
-        <span className={cn('st-num inline-flex h-7 items-center gap-1.5 rounded-full bg-[#eaf4f0] px-2.5 text-xs font-semibold text-[#0b7a55]', !questions.some((x) => x.ml) && 'ml-auto')}>
-          <Check className="size-3.5" strokeWidth={3} aria-hidden /> {answered} answered
+        <span className="ml-auto flex items-center gap-2">
+          <QuestionLanguageToggle hasMl={questions.some((x) => x.ml)} />
+          {timer && <span className="lg:hidden">{timer}</span>}
         </span>
       </header>
-      <span className="block h-1 bg-[#e9f0ed]" aria-hidden>
+      <span className="block h-1 shrink-0 bg-[#e9f0ed]" aria-hidden>
         <span className="block h-full bg-[#ff8a3d] transition-[width] duration-300" style={{ width: `${progress}%` }} />
       </span>
 
       {at === 0 && q.kind === 'blank' && (
-        <p className="flex items-center gap-2 bg-[#fff0e2] px-4 py-2 text-xs font-semibold text-[#8a4708] sm:px-5">
+        <p className="flex shrink-0 items-center gap-2 bg-[#fff0e2] px-4 py-2 text-xs font-semibold text-[#8a4708] sm:px-5">
           <PencilLine className="size-3.5 shrink-0" aria-hidden /> Type the missing word in the gap. Small spelling slips are OK.
         </p>
       )}
-      <div key={q.id} className="animate-in fade-in slide-in-from-right-4 px-4 py-5 duration-300 sm:px-6 sm:py-6">
+      <div key={q.id} className="animate-in fade-in slide-in-from-right-4 px-4 py-4 duration-300 max-lg:min-h-0 max-lg:flex-1 max-lg:overflow-y-auto max-lg:overscroll-contain sm:px-6 sm:py-6">
         {q.kind === 'blank' ? (
           <BlankSentence
             text={q.text}
@@ -763,7 +764,7 @@ function QuizStep({
         )}
       </div>
 
-      <footer className="flex items-center gap-2 border-t border-[#e9f0ed] p-3 sm:p-4">
+      <footer className="flex shrink-0 items-center gap-2 border-t border-[#e9f0ed] p-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
         <button
           type="button"
           onMouseDown={keepFocus}
@@ -780,7 +781,9 @@ function QuizStep({
             {busy ? 'Checking…' : 'Check my answers'}
           </button>
         ) : !chosen ? (
-          <p className="flex h-12 flex-1 items-center justify-center text-center text-[13px] font-bold text-[#83938d]">{q.kind === 'blank' ? 'Type your answer' : 'Pick one answer'}</p>
+          <button type="button" disabled className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-night text-sm font-semibold text-on-night opacity-40">
+            Next question <ArrowRight className="size-4" aria-hidden />
+          </button>
         ) : last ? (
           <button
             type="button"
@@ -1102,7 +1105,7 @@ export function DayStudy(props: {
               </Link>
             </div>
           ) : (
-            <QuizStep dayNumber={dayNumber} beforeSubmit={() => flush()} onPassed={() => setSaved(true)} onBackToNotes={() => setStep('read')} onWaiting={onQuizWaiting} after={after} />
+            <QuizStep dayNumber={dayNumber} beforeSubmit={() => flush()} onPassed={() => setSaved(true)} onBackToNotes={() => setStep('read')} onWaiting={onQuizWaiting} after={after} timer={timer} />
           )}
         </div>
       )}

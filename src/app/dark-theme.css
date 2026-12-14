@@ -107,6 +107,7 @@
 .dark .bg-\[repeating-linear-gradient\(135deg\,\#e9f0ed_0_6px\,\#F6F7FA_6px_12px\)\]{background-image:repeating-linear-gradient(135deg,#1e322c 0 6px,#13142e 6px 12px)}
 .dark .bg-amber-50{background-color:#363018}
 .dark .bg-black\/30{background-color:rgb(255 255 255 / 0.3)}
+.dark .bg-black\/50{background-color:rgb(0 0 0 / 0.5)}
 .dark .bg-emerald-100{background-color:#063a27}
 .dark .bg-emerald-50{background-color:#1b372c}
 .dark .bg-emerald-50\/60{background-color:rgb(27 55 44 / 0.6)}
@@ -123,6 +124,7 @@
 .dark .bg-rose-50{background-color:#42282b}
 .dark .bg-sky-100{background-color:#1b3442}
 .dark .bg-sky-50{background-color:#13142e}
+.dark .bg-slate-100{background-color:#13142e}
 .dark .bg-white\/\[0\.06\]{background-color:rgb(255 255 255 / 0.06)}
 .dark .bg-white\/\[0\.07\]{background-color:rgb(255 255 255 / 0.07)}
 .dark .bg-white\/\[0\.16\]{background-color:rgb(255 255 255 / 0.16)}
@@ -151,7 +153,6 @@
 .dark .border-\[\#E3E6F3\]{border-color:#2b2e5a}
 .dark .border-\[\#e6e7ef\]{border-color:#2b2e5a}
 .dark .border-\[\#E6E8F0\]{border-color:#2b2e5a}
-.dark .border-\[\#E88A9A\]{border-color:#e88a9a}
 .dark .border-\[\#e8a33d\]{border-color:#e8a33d}
 .dark .border-\[\#e9f0ed\]{border-color:#253b34}
 .dark .border-\[\#EEF0F5\]{border-color:#2b2e5a}
@@ -314,6 +315,7 @@
 .dark .text-\[\#b3263a\]{color:#f98387}
 .dark .text-\[\#b3c0bb\]{color:#b3c0bb}
 .dark .text-\[\#bccac4\]{color:#bccac4}
+.dark .text-\[\#C0314F\]{color:#fa7788}
 .dark .text-\[\#c2412d\]{color:#f87963}
 .dark .text-\[\#c3c5d3\]{color:#c3c5d3}
 .dark .text-\[\#c3d2cc\]{color:#c3d2cc}
@@ -345,6 +347,7 @@
 .dark .text-rose-700{color:#ff7b85}
 .dark .text-sky-700{color:#6bb4ec}
 .dark .text-sky-800{color:#78bded}
+.dark .text-slate-700{color:#adc0dc}
 .dark .text-white{color:#ffffff}
 .dark .text-white\/50{color:rgb(255 255 255 / 0.5)}
 .dark .text-white\/70{color:rgb(255 255 255 / 0.7)}
@@ -483,6 +486,7 @@
 .dark .bg-\[\#E88A9A\].text-red-900,.dark .bg-\[\#E88A9A\] .text-red-900{color:#82181a}
 .dark .bg-\[\#E88A9A\].text-red-950,.dark .bg-\[\#E88A9A\] .text-red-950{color:#460809}
 .dark .bg-\[\#E88A9A\].text-sky-800,.dark .bg-\[\#E88A9A\] .text-sky-800{color:#095984}
+.dark .bg-\[\#E88A9A\].text-slate-700,.dark .bg-\[\#E88A9A\] .text-slate-700{color:#314158}
 .dark .bg-\[\#F4A3B1\].text-\[\#08402f\],.dark .bg-\[\#F4A3B1\] .text-\[\#08402f\]{color:#08402f}
 .dark .bg-\[\#F4A3B1\].text-\[\#0f5a40\],.dark .bg-\[\#F4A3B1\] .text-\[\#0f5a40\]{color:#0f5a40}
 .dark .bg-\[\#F4A3B1\].text-\[\#13231e\],.dark .bg-\[\#F4A3B1\] .text-\[\#13231e\]{color:#13231e}
@@ -503,6 +507,7 @@
 .dark .bg-\[\#F4A3B1\].text-red-900,.dark .bg-\[\#F4A3B1\] .text-red-900{color:#82181a}
 .dark .bg-\[\#F4A3B1\].text-red-950,.dark .bg-\[\#F4A3B1\] .text-red-950{color:#460809}
 .dark .bg-\[\#F4A3B1\].text-sky-800,.dark .bg-\[\#F4A3B1\] .text-sky-800{color:#095984}
+.dark .bg-\[\#F4A3B1\].text-slate-700,.dark .bg-\[\#F4A3B1\] .text-slate-700{color:#314158}
 .dark .bg-\[\#e9a514\].text-\[\#08402f\],.dark .bg-\[\#e9a514\] .text-\[\#08402f\]{color:#08402f}
 .dark .bg-\[\#e9a514\].text-\[\#0f5a40\],.dark .bg-\[\#e9a514\] .text-\[\#0f5a40\]{color:#0f5a40}
 .dark .bg-\[\#e9a514\].text-\[\#13231e\],.dark .bg-\[\#e9a514\] .text-\[\#13231e\]{color:#13231e}
@@ -523,6 +528,7 @@
 .dark .bg-\[\#e9a514\].text-red-900,.dark .bg-\[\#e9a514\] .text-red-900{color:#82181a}
 .dark .bg-\[\#e9a514\].text-red-950,.dark .bg-\[\#e9a514\] .text-red-950{color:#460809}
 .dark .bg-\[\#e9a514\].text-sky-800,.dark .bg-\[\#e9a514\] .text-sky-800{color:#095984}
+.dark .bg-\[\#e9a514\].text-slate-700,.dark .bg-\[\#e9a514\] .text-slate-700{color:#314158}
 .dark .bg-\[\#f2b705\].text-\[\#08402f\],.dark .bg-\[\#f2b705\] .text-\[\#08402f\]{color:#08402f}
 .dark .bg-\[\#f2b705\].text-\[\#0f5a40\],.dark .bg-\[\#f2b705\] .text-\[\#0f5a40\]{color:#0f5a40}
 .dark .bg-\[\#f2b705\].text-\[\#13231e\],.dark .bg-\[\#f2b705\] .text-\[\#13231e\]{color:#13231e}
@@ -543,6 +549,7 @@
 .dark .bg-\[\#f2b705\].text-red-900,.dark .bg-\[\#f2b705\] .text-red-900{color:#82181a}
 .dark .bg-\[\#f2b705\].text-red-950,.dark .bg-\[\#f2b705\] .text-red-950{color:#460809}
 .dark .bg-\[\#f2b705\].text-sky-800,.dark .bg-\[\#f2b705\] .text-sky-800{color:#095984}
+.dark .bg-\[\#f2b705\].text-slate-700,.dark .bg-\[\#f2b705\] .text-slate-700{color:#314158}
 .dark .bg-\[\#ff8a3d\].text-\[\#08402f\],.dark .bg-\[\#ff8a3d\] .text-\[\#08402f\]{color:#08402f}
 .dark .bg-\[\#ff8a3d\].text-\[\#0f5a40\],.dark .bg-\[\#ff8a3d\] .text-\[\#0f5a40\]{color:#0f5a40}
 .dark .bg-\[\#ff8a3d\].text-\[\#13231e\],.dark .bg-\[\#ff8a3d\] .text-\[\#13231e\]{color:#13231e}
@@ -563,3 +570,4 @@
 .dark .bg-\[\#ff8a3d\].text-red-900,.dark .bg-\[\#ff8a3d\] .text-red-900{color:#82181a}
 .dark .bg-\[\#ff8a3d\].text-red-950,.dark .bg-\[\#ff8a3d\] .text-red-950{color:#460809}
 .dark .bg-\[\#ff8a3d\].text-sky-800,.dark .bg-\[\#ff8a3d\] .text-sky-800{color:#095984}
+.dark .bg-\[\#ff8a3d\].text-slate-700,.dark .bg-\[\#ff8a3d\] .text-slate-700{color:#314158}
