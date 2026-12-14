@@ -105,7 +105,7 @@ describe('summarizeBank', () => {
     bank[0].use = 'daily'
     bank[1].use = 'exam-5'
     const row = summarizeBank(bank)[1]
-    expect(row).toEqual({ dayNumber: 2, total: 5, daily: 1, exams: 1, spare: 3, need: 11 })
+    expect(row).toEqual({ dayNumber: 2, total: 5, waiting: 0, daily: 1, exams: 1,spare: 3, need: 11 })
   })
 
   it('reads the exam day out of a use', () => {

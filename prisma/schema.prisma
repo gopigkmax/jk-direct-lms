@@ -336,6 +336,7 @@ model ProgrammeFile {
   bytes       Int
   pageCount   Int      @default(1) // pages the viewer shows (1 for a photo)
   notesEnd    Float? // pages of notes before the practice questions; null = not looked yet
+  questionsBankedAt DateTime? // when its practice questions were collected into the question bank
   language    String   @default("en") // 'en' | 'ml': which set of the teacher's notes this is
   createdAt   DateTime @default(now())
 

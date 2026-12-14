@@ -214,8 +214,9 @@ export async function notesOnly(repo: ProgrammeRepository, shown: DayFileEntity[
 }
 
 /**
- * The practice questions at the end of a day's notes join that topic's bank, waiting for approval like any
- * uploaded file. Reads one language's set (the other says the same); a question already there is skipped.
+ * The practice questions printed in a day's notes join that topic's bank, waiting for approval like any
+ * uploaded file. The two language sets carry the same questions, so one is read: English when it has them
+ * (preparing the bank adds the Malayalam). Each file is collected once; a question already banked is skipped.
  */
 export async function importNotesQuestions(
   repo: ProgrammeRepository,
@@ -226,18 +227,22 @@ export async function importNotesQuestions(
 ): Promise<{ added: number }> {
   const day = await repo.findDay(programmeId, dayNumber)
   if (!day) return { added: 0 }
-  // A question already in the day's quick check is not banked too, so it is not asked again in an exam.
-  const inQuiz = knownTexts(await repo.listDayQuestions(day.id))
+  const files: StoredFile[] = []
+  for (const stored of await repo.teacherFiles(day.id)) files.push(await withNotesEnd(repo, stored, scan))
+  const language = files.some((f) => noteLanguage(f.language) === 'en' && hasQuestions(f)) ? 'en' : 'ml'
+  // Once one set has been collected, the other is only its translation.
+  const otherDone = files.some((f) => f.questionsBankedAt && noteLanguage(f.language) !== language)
+  const unread = otherDone ? [] : files.filter((f) => !f.questionsBankedAt && noteLanguage(f.language) === language && hasQuestions(f))
   let added = 0
-  for (const stored of filesIn(await repo.teacherFiles(day.id), 'en')) {
-    const file = await withNotesEnd(repo, stored, scan)
-    if (!hasQuestions(file)) continue
+  for (const file of unread) {
     const bank = await repo.listBank(programmeId)
     const room = MAX_BANK_PER_TOPIC - bank.filter((q) => q.dayNumber === dayNumber).length
-    if (room <= 0) break
-    const { questions } = await read(file, { label: `Day ${dayNumber}: ${day.title}`, existingTexts: [...knownTexts(bank), ...inQuiz], room })
+    if (room <= 0) return { added }
+    const { questions } = await read(file, { label: `Day ${dayNumber}: ${day.title}`, existingTexts: knownTexts(bank), room })
     added += await repo.addBankQuestions(programmeId, dayNumber, questions)
   }
+  // A file that could not be opened (no cut yet) is left to be tried again.
+  await repo.setQuestionsBanked(files.filter((f) => f.notesEnd != null).map((f) => f.id))
   return { added }
 }
 
@@ -1445,7 +1450,7 @@ export async function getBankOverview(repo: ProgrammeRepository, programmeId: st
     total: bank.length,
     pending: bank.filter((q) => q.pendingReview).length,
     used: bank.filter((q) => q.use !== null).length,
-    topicsWithBank: topics.filter((t) => t.total > 0).length,
+    topicsWithBank: topics.filter((t) => t.total + t.waiting > 0).length,
     toSplit: dry.assign.length,
     short: dry.short,
   }

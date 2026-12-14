@@ -110,7 +110,8 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
       </div>
     )
   } else if (tab === 'bank') {
-    content = <BankDesk programmeId={id} overview={await getBankOverview(programmeRepository, id)} />
+    const [overview, noteDays] = await Promise.all([getBankOverview(programmeRepository, id), programmeRepository.daysToCollect(id)])
+    content = <BankDesk programmeId={id} overview={overview} noteDays={noteDays} />
   } else if (tab === 'exams') {
     content = <ExamBank programmeId={id} exams={await programmeRepository.listExams(id)} />
   } else if (tab === 'students') {

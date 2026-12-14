@@ -149,15 +149,18 @@ export interface TopicBankSummary {
   spare: number
   /** What the topic needs in all (quick check + its exams). */
   need: number
+  /** Questions collected or uploaded that staff have not approved yet. */
+  waiting: number
 }
 
-/** Per topic: how many questions it has, and how many went to the quick check, the exams, or are spare. */
+/** Per topic: how many approved questions it has, how many went to the quick check, the exams or are spare, and how many wait. */
 export function summarizeBank(bank: readonly BankItem[]): TopicBankSummary[] {
   return Array.from({ length: PROGRAMME_DAYS }, (_, i) => {
     const dayNumber = i + 1
     const mine = bank.filter((q) => q.dayNumber === dayNumber && !q.pendingReview)
     const daily = mine.filter((q) => q.use === DAILY).length
     const exams = mine.filter((q) => examDayOf(q.use) !== null).length
-    return { dayNumber, total: mine.length, daily, exams, spare: mine.length - daily - exams, need: topicNeed(dayNumber) }
+    const waiting = bank.filter((q) => q.dayNumber === dayNumber && q.pendingReview).length
+    return { dayNumber, total: mine.length, daily, exams, spare: mine.length - daily - exams, need: topicNeed(dayNumber), waiting }
   })
 }

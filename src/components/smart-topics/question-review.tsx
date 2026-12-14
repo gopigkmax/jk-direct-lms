@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Languages, Loader2, Trash2, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { QuestionScope, ReviewItem } from '@/modules/mentorship/application/question-language'
@@ -159,9 +159,15 @@ export function QuestionReview({
       )}
       <ol className="space-y-2">
         {shown.map((q, i) => (
+          // A fresh translation or approval from the server resets the card's draft.
+          <Fragment key={`${q.id}-${q.textMl ?? ''}-${q.approved}-${q.dayNumber}`}>
+          {kind === 'bank' && (i === 0 || shown[i - 1].dayNumber !== q.dayNumber) && (
+            <li className="pt-2 text-sm font-bold">
+              {q.dayNumber === null ? 'Not sorted into a topic yet' : `Day ${q.dayNumber} · ${topics.find((t) => t.dayNumber === q.dayNumber)?.title ?? 'No topic name'}`}
+              <span className="ml-2 font-semibold text-fg-2">{shown.filter((x) => x.dayNumber === q.dayNumber).length}</span>
+            </li>
+          )}
           <ReviewCard
-            // A fresh translation or approval from the server resets the card's draft.
-            key={`${q.id}-${q.textMl ?? ''}-${q.approved}-${q.dayNumber}`}
             n={i + 1}
             q={q}
             bank={kind === 'bank'}
@@ -178,6 +184,7 @@ export function QuestionReview({
               onChanged?.()
             }}
           />
+          </Fragment>
         ))}
       </ol>
     </div>
