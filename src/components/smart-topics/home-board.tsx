@@ -229,7 +229,19 @@ export function HomeBoard({
 
       </div>
 
-      {/* Analysis first, then the leaderboard and speed run: three boxes in a row on desktop, two side by side under the analysis on phones */}
+      {/* The 90 days, ten at a time */}
+      <section id="plan" className={cn(box, 'scroll-mt-24 p-3 sm:p-4')}>
+        <CardTitle
+          icon={<Sym name="menu_book" />}
+          color={PC.sky}
+          title={director ? 'The 90 days' : 'My 90 days'}
+        />
+        <div className="mt-2.5">
+          <JourneyPlan days={journey.days} exams={exams} currentDay={currentDay} startsOn={startsOn} dayBase={links.dayBase} examBase={links.examBase} director={director} records={records} />
+        </div>
+      </section>
+
+      {/* Below the days: the analysis, then the leaderboard and speed run: three boxes in a row on desktop, two side by side under the analysis on phones */}
       <div className="grid grid-cols-2 gap-3 max-sm:gap-2.5 lg:grid-cols-3">
         <AnalysisCard analysis={analysis} cls={cls} director={director} />
         <Card id="rank" className={speedRun ? undefined : "col-span-2 lg:col-span-1"} title="Leaderboard" icon="trophy" color={PC.tan} aside={`${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`} footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : undefined}>
@@ -262,18 +274,6 @@ export function HomeBoard({
         </Card>
         )}
       </div>
-
-      {/* The 90 days, ten at a time */}
-      <section id="plan" className={cn(box, 'scroll-mt-24 p-3 sm:p-4')}>
-        <CardTitle
-          icon={<Sym name="menu_book" />}
-          color={PC.sky}
-          title={director ? 'The 90 days' : 'My 90 days'}
-        />
-        <div className="mt-2.5">
-          <JourneyPlan days={journey.days} exams={exams} currentDay={currentDay} startsOn={startsOn} dayBase={links.dayBase} examBase={links.examBase} director={director} records={records} />
-        </div>
-      </section>
 
       {/* This week */}
       {!director && (
