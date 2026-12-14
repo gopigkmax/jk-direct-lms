@@ -14,6 +14,11 @@
  *
  * A topic uses 2–12 questions; the rest stay spare. When a topic has too few, the exams are filled in the order
  * students meet them. Uploads nobody has approved yet are left alone.
+ *
+ * ONE QUESTION, ONE EXAM — even across rows. The bank upload and the questions pulled from the notes can hold the
+ * same question twice (different rows). A question's wording is its identity (`questionKey`): the split never gives
+ * two questions with the same wording a use, in this topic or any other, so no exam repeats a question another exam
+ * already has. The extra copy stays spare and is shown to staff as a duplicate.
  */
 import { PROGRAMME_DAYS, examSlots, type ExamKind } from './schedule'
 
@@ -79,6 +84,37 @@ export function examPaperSize(examDay: number): number {
   return n
 }
 
+/**
+ * A question's identity: its wording with case, spacing, punctuation and numbering ignored (letters, marks and digits
+ * of any script are kept — Malayalam vowel signs are marks). Two rows with the same key are the same question.
+ */
+export function questionKey(text: string | null | undefined): string {
+  return (text ?? '')
+    .normalize('NFC')
+    .toLowerCase()
+    .replace(/^\s*(?:q(?:uestion)?\s*)?\(?\d{1,3}\s*[).:-]\s+/u, '')
+    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
+    .trim()
+}
+
+/** Every key a bank question can be recognised by: its English and its Malayalam wording. */
+export function questionKeys(q: { text: string; textMl?: string | null }): string[] {
+  return [questionKey(q.text), questionKey(q.textMl)].filter((k) => k !== '')
+}
+
+/** Keep only the questions whose wording is new: not in `known`, and not earlier in the same list. */
+export function dropRepeats<T extends { text: string; textMl?: string | null }>(items: readonly T[], known: readonly { text: string; textMl?: string | null }[]): { fresh: T[]; repeats: number } {
+  const seen = new Set(known.flatMap(questionKeys))
+  const fresh: T[] = []
+  for (const q of items) {
+    const keys = questionKeys(q)
+    if (keys.length === 0 || keys.some((k) => seen.has(k))) continue
+    for (const k of keys) seen.add(k)
+    fresh.push(q)
+  }
+  return { fresh, repeats: items.length - fresh.length }
+}
+
 export interface BankItem {
   id: string
   /** null = not sorted into a topic yet. */
@@ -86,6 +122,30 @@ export interface BankItem {
   /** null = spare. */
   use: string | null
   pendingReview?: boolean
+  /** Wording, for spotting the same question twice. Without it a row is treated as unique. */
+  text?: string
+  textMl?: string | null
+}
+
+/**
+ * Spare questions that repeat another one: a question that already has a use (or an earlier spare, or an unapproved
+ * upload that was approved first) with the same wording. They are never placed. The first of each wording is kept.
+ */
+export function findRepeats(bank: readonly BankItem[]): Set<string> {
+  const repeats = new Set<string>()
+  const seen = new Set<string>()
+  const keysOf = (q: BankItem) => (q.text === undefined ? [] : questionKeys({ text: q.text, textMl: q.textMl }))
+  // Questions already in use claim their wording first, then approved spares in order, then the ones awaiting approval.
+  const order = [...bank.filter((q) => q.use !== null), ...bank.filter((q) => q.use === null && !q.pendingReview), ...bank.filter((q) => q.use === null && q.pendingReview)]
+  for (const q of order) {
+    const keys = keysOf(q)
+    if (keys.some((k) => seen.has(k))) {
+      if (q.use === null) repeats.add(q.id)
+      continue
+    }
+    for (const k of keys) seen.add(k)
+  }
+  return repeats
 }
 
 export interface Shortfall {
@@ -120,11 +180,15 @@ export function planSplit(bank: readonly BankItem[], opts: { locked?: ReadonlySe
   const random = opts.random ?? Math.random
   const assign: SplitPlan['assign'] = []
   const short: Shortfall[] = []
+  const repeats = findRepeats(bank)
+  // Wordings already placed in this run: two spares with the same wording must not both be given a use.
+  const placed = new Set<string>()
+  const keysOf = (q: BankItem) => (q.text === undefined ? [] : questionKeys({ text: q.text, textMl: q.textMl }))
   for (let topic = 1; topic <= PROGRAMME_DAYS; topic++) {
     const mine = bank.filter((q) => q.dayNumber === topic && !q.pendingReview)
     if (mine.length === 0) continue
     const spare = shuffled(
-      mine.filter((q) => q.use === null),
+      mine.filter((q) => q.use === null && !repeats.has(q.id)),
       random,
     )
     for (const { use, count } of quotasFor(topic)) {
@@ -132,7 +196,11 @@ export function planSplit(bank: readonly BankItem[], opts: { locked?: ReadonlySe
       const have = mine.filter((q) => q.use === use).length
       let need = Math.max(0, count - have)
       while (need > 0 && spare.length > 0) {
-        assign.push({ id: spare.shift()!.id, dayNumber: topic, use })
+        const next = spare.shift()!
+        const keys = keysOf(next)
+        if (keys.some((k) => placed.has(k))) continue
+        for (const k of keys) placed.add(k)
+        assign.push({ id: next.id, dayNumber: topic, use })
         need -= 1
       }
       if (need > 0) short.push({ dayNumber: topic, use, missing: need })
@@ -151,17 +219,21 @@ export interface TopicBankSummary {
   need: number
   /** Questions collected or uploaded that staff have not approved yet. */
   waiting: number
+  /** Approved spares that repeat another question and so will never be placed. */
+  repeats: number
 }
 
 /** Per topic: how many approved questions it has, how many went to the quick check, the exams or are spare, and how many wait. */
 export function summarizeBank(bank: readonly BankItem[]): TopicBankSummary[] {
+  const repeated = findRepeats(bank)
   return Array.from({ length: PROGRAMME_DAYS }, (_, i) => {
     const dayNumber = i + 1
     const mine = bank.filter((q) => q.dayNumber === dayNumber && !q.pendingReview)
     const daily = mine.filter((q) => q.use === DAILY).length
     const exams = mine.filter((q) => examDayOf(q.use) !== null).length
     const waiting = bank.filter((q) => q.dayNumber === dayNumber && q.pendingReview).length
-    return { dayNumber, total: mine.length, daily, exams, spare: mine.length - daily - exams, need: topicNeed(dayNumber), waiting }
+    const repeats = mine.filter((q) => repeated.has(q.id)).length
+    return { dayNumber, total: mine.length, daily, exams, spare: mine.length - daily - exams, need: topicNeed(dayNumber), waiting, repeats }
   })
 }
 

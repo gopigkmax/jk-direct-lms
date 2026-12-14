@@ -383,6 +383,7 @@ function TopicRow({ programmeId, topic: t, questions }: { programmeId: string; t
                 <span className="font-bold text-foreground">{has} questions</span> · needs {t.need}
                 {short ? <span className="font-semibold text-[#9a6b00]"> · {t.need - has} more needed</span> : <span className="font-semibold text-emerald-700"> · enough</span>}
                 {t.waiting > 0 && ` · ${t.waiting} waiting for approval`}
+                {t.repeats > 0 && ` · ${t.repeats} repeat${t.repeats === 1 ? 's' : ''} left out`}
               </>
             )}
           </span>
@@ -449,6 +450,7 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
         </div>
         {short && <p className="text-xs font-semibold text-[#9a6b00]">This topic needs {t.need} to fill every exam.</p>}
         {t.waiting > 0 && <p className="text-xs font-semibold text-[#5f6178]">{t.waiting} more waiting for approval on the Questions tab.</p>}
+        {t.repeats > 0 && <p className="text-xs font-semibold text-[#5f6178]">{t.repeats} question{t.repeats === 1 ? ' repeats' : 's repeat'} another one already in the bank, so {t.repeats === 1 ? 'it is' : 'they are'} never put in an exam.</p>}
 
         <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" aria-label={`Question bank files for day ${t.dayNumber}`} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} />
         <button
