@@ -21,6 +21,7 @@ import { TASK_KIND_INFO, dateInIst, type TaskKind } from '@/modules/tasks/domain
 import { updatesRepository } from '@/modules/updates/infrastructure/prisma-updates-repository'
 import { getHomeUpdates } from '@/modules/updates/application/use-cases'
 import { daysUntil, nextExam } from '@/modules/updates/domain/updates'
+import { storyLink } from '@/modules/updates/domain/gather'
 import { partOfDay } from '@/components/home/home-blocks'
 
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
@@ -66,7 +67,7 @@ export default async function HomePage() {
   if (!emptyExam) after(() => fetchExams())
 
   // Two of each first, so neither side crowds the other out; the rest follow and scroll inside the box.
-  const rows = (items: typeof updates.psc, tag: 'PSC' | 'News') => items.map((n) => ({ id: n.id, tag, title: n.title, link: n.link, source: n.source ?? null, ml: tag === 'PSC' }))
+  const rows = (items: typeof updates.psc, tag: 'PSC' | 'News') => items.map((n) => ({ id: n.id, tag, title: n.title, link: storyLink(n.link, n.source), source: n.source ?? null, ml: tag === 'PSC' }))
   const psc = rows(updates.psc, 'PSC')
   const affairs = rows(updates.affairs, 'News')
   const news = [...psc.slice(0, 2), ...affairs.slice(0, 2), ...psc.slice(2), ...affairs.slice(2)]
@@ -115,7 +116,6 @@ async function studentBoard(me: string | null, today: string, greeting: string):
       ? {
           eyebrow: greeting,
           title: started.days[day - 1]?.title ?? 'Topic coming soon',
-          sub: `${started.programme.title} · Day ${day} of ${PROGRAMME_DAYS}`,
           facts: [
             { icon: <Sym name="local_fire_department" />, text: `${started.streak}-day streak` },
             { icon: <Sym name="task_alt" />, text: left ? `${left} ${left === 1 ? 'task' : 'tasks'} left this week` : 'Tasks all done' },
@@ -193,7 +193,6 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
       ? {
           eyebrow: greeting,
           title: row.title || 'Topic coming soon',
-          sub: `${programme.title} · Latest day, ${day} of ${PROGRAMME_DAYS}`,
           facts: [
             { icon: <Sym name="menu_book" />, text: `${notes.length} note ${notes.length === 1 ? 'file' : 'files'}` },
             { icon: <Sym name="quiz" />, text: `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}` },
@@ -205,7 +204,6 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
       : {
           eyebrow: greeting,
           title: programme ? 'The programme has not started yet' : 'Create your first programme',
-          sub: programme?.title,
           primary: { href: '/smart-topics', label: 'Open Smart Topics' },
         }
 

@@ -116,23 +116,26 @@ export function Banner({ eyebrow, title, sub, facts, actions, className }: {
   className?: string
 }) {
   return (
-    <section className={cn('relative isolate flex min-h-0 flex-col overflow-hidden rounded-[1.9rem] p-5 text-white max-sm:rounded-[1.25rem] max-sm:p-3.5 sm:px-8 sm:py-6', className)} style={{ background: 'linear-gradient(120deg,#063a2b,#0e9f6e)' }}>
+    <section className={cn('relative isolate flex min-h-0 flex-col overflow-hidden rounded-[1.9rem] p-5 text-white [--gap:clamp(0.375rem,calc((100dvh_-_640px)/12),1.25rem)] max-sm:rounded-[1.25rem] max-sm:p-4 sm:px-9 sm:py-[clamp(1.25rem,calc((100dvh_-_640px)/6),2.25rem)]', className)} style={{ background: 'linear-gradient(120deg,#063a2b,#0e9f6e)' }}>
       <BookArt className="pointer-events-none absolute right-0 bottom-0 -z-10 hidden h-full w-[42%] sm:block" />
       <div className="flex min-h-0 flex-1 flex-col sm:max-w-[62%]">
-        <p className="text-[13px] font-semibold text-[#a9eed3] max-sm:truncate max-sm:text-[11px]">{eyebrow}</p>
-        <h1 className="mt-2 line-clamp-3 text-2xl xl:line-clamp-2 leading-[1.12] font-extrabold tracking-[-0.02em] [overflow-wrap:anywhere] max-sm:mt-1 max-sm:line-clamp-2 max-sm:text-[1.2rem] max-sm:leading-snug sm:text-[2.2rem]">{title}</h1>
-        {sub && <p className="mt-1.5 text-sm font-medium text-[#d6f7ea] max-sm:line-clamp-1 max-sm:text-xs sm:text-base">{sub}</p>}
-        {facts && facts.length > 0 && (
-          <ul className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm font-semibold max-sm:mt-1.5 max-sm:gap-x-3 max-sm:text-xs">
-            {facts.map((f) => (
-              <li key={f.text} className="flex items-center gap-2">
-                <span className="flex text-[#ffd97a]">{f.icon}</span>
-                {f.text}
-              </li>
-            ))}
-          </ul>
-        )}
-        {actions && <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-4 max-sm:gap-2 max-sm:pt-3 max-sm:[&>*]:min-h-9 max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center max-sm:[&>*]:px-2.5 max-sm:[&>*]:text-xs max-sm:[&_.sym]:hidden">{actions}</div>}
+        <p className="text-[17px] leading-6 font-semibold text-[#a9eed3] max-sm:text-[13px] max-sm:leading-5">{eyebrow}</p>
+        {/* The heading and its facts sit in the middle, apart from the greeting above and the buttons below. */}
+        <div className="flex min-h-0 flex-1 flex-col justify-center py-[var(--gap)] max-sm:py-3">
+          <h1 className="line-clamp-3 text-2xl leading-[1.18] font-extrabold tracking-[-0.015em] [overflow-wrap:anywhere] max-sm:line-clamp-2 max-sm:text-[1.2rem] max-sm:leading-snug sm:text-[2.2rem] xl:line-clamp-2">{title}</h1>
+          {sub && <p className="mt-[var(--gap)] text-sm font-medium text-[#d6f7ea] max-sm:mt-1 max-sm:line-clamp-1 max-sm:text-xs sm:text-base">{sub}</p>}
+          {facts && facts.length > 0 && (
+            <ul className="mt-[calc(var(--gap)*1.5)] flex flex-wrap gap-2.5 text-[13px] font-semibold max-sm:mt-2.5 max-sm:gap-1.5 max-sm:text-[11px]">
+              {facts.map((f) => (
+                <li key={f.text} className="flex h-8 items-center gap-2 rounded-full bg-white/10 pr-3.5 pl-3 max-sm:h-7 max-sm:gap-1.5 max-sm:pr-2.5 max-sm:pl-2">
+                  <span className="flex size-5 items-center justify-center text-[#ffd97a]">{f.icon}</span>
+                  <span className="leading-none whitespace-nowrap">{f.text}</span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+        {actions && <div className="flex flex-wrap items-center gap-3 max-sm:gap-2 max-sm:[&>*]:min-h-9 max-sm:[&>*]:flex-1 max-sm:[&>*]:justify-center max-sm:[&>*]:px-2.5 max-sm:[&>*]:text-xs max-sm:[&_.sym]:hidden">{actions}</div>}
       </div>
     </section>
   )
