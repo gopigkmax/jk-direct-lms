@@ -2,8 +2,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, Loader2, TriangleAlert } from 'lucide-react'
+import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
-import { inLanguage, LanguageToggle, useStudyLanguage } from '@/components/study-language'
+import { inLanguage, QuestionLanguageToggle, useStudyLanguage } from '@/components/study-language'
 import type { MlText } from '@/modules/mentorship/domain/bilingual'
 
 /**
@@ -264,11 +265,12 @@ export function ExamPlayer({
   const answered = answers.filter((a) => a !== null).length
   const unanswered = n - answered
   const marked = review.filter(Boolean).length
-  const [language, chooseLanguage] = useStudyLanguage()
+  const [language] = useStudyLanguage()
+  const router = useRouter()
   const bilingual = questions.some((x) => x.ml)
   const q = questions[at] && inLanguage(questions[at], language)
   const inMl = language === 'ml' && Boolean(q?.ml)
-    const countdown = secondsLeft !== undefined
+  const countdown = secondsLeft !== undefined
   const low = countdown && clock <= 60
   const last = at >= n - 1
 
@@ -315,7 +317,7 @@ export function ExamPlayer({
   }
 
   const options = (cols: string, big: boolean) => (
-    <div className={cn('grid gap-2.5', cols)} role="radiogroup" aria-label={`Question ${at + 1}`}>
+    <div className={cn('grid gap-2', cols)} role="radiogroup" aria-label={`Question ${at + 1}`}>
       {q.options.map((opt, oi) => {
         const chosen = answers[at] === oi
         return (
@@ -326,8 +328,8 @@ export function ExamPlayer({
             aria-checked={chosen}
             onClick={() => choose(oi)}
             className={cn(
-              'flex w-full items-center gap-3.5 rounded-3xl border-2 px-3.5 py-2.5 text-left font-medium text-fg transition',
-              big ? 'min-h-20 text-[17px]' : 'min-h-14 text-base',
+              'flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-2 text-left font-medium text-fg transition',
+              big ? 'min-h-20 gap-3.5 rounded-3xl px-3.5 py-2.5 text-[17px]' : 'min-h-12 text-[15px] leading-snug',
               chosen ? 'border-[#5B6BC0] bg-peri' : 'border-border bg-surface hover:border-[#5B6BC0]/50',
             )}
           >
@@ -388,87 +390,69 @@ export function ExamPlayer({
           {error}
         </p>
       )}
-      {confirming && (
-        <div className="rounded-2xl border border-[#E88A9A] bg-[#FCEBEE] p-4">
-          <p className="flex items-start gap-2 text-sm font-bold text-[#7d2337]">
-            <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-            <span>
-              Finish now?
-              {unanswered > 0 ? ` ${unanswered} not answered.` : ''}
-              {marked > 0 ? ` ${marked} flagged for review.` : ''}
-              {confirmText ? ` ${confirmText}` : ''}
-            </span>
-          </p>
-          <div className="mt-3 grid grid-cols-2 gap-2">
-            <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="h-11 rounded-xl border-[1.5px] border-[#D7DBEE] bg-surface text-sm font-semibold text-[#14153b]">
-              Keep going
-            </button>
-            <button type="button" onClick={finish} disabled={busy} className="inline-flex h-11 items-center justify-center gap-2 rounded-full bg-night text-sm font-semibold text-on-night disabled:opacity-60">
-              {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
-              {busy ? 'Sending…' : 'Yes, finish'}
-            </button>
-          </div>
-        </div>
-      )}
       {blocked && <p className="text-xs font-semibold text-[#5d6180]">Answer all {n} questions to finish.</p>}
     </>
   )
 
   return (
     <div className="overflow-hidden rounded-[1.9rem] bg-canvas text-fg shadow-soft">
-      {/* ── Phones and tablets: number strip ─────────────────────────────── */}
-      <div className="lg:hidden">
-        <div className="flex items-center gap-3 bg-night px-4 py-3 text-on-night">
+      {/* ── Phones and tablets: the exam takes the whole screen (question, options, Previous / Flag / Next together) ── */}
+      <div className="fixed inset-0 z-[60] flex flex-col bg-canvas lg:hidden">
+        <div className="flex shrink-0 items-center gap-2 bg-night px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 text-on-night">
+          <button type="button" onClick={() => router.back()} aria-label="Leave the exam (your answers are kept)" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10">
+            <ChevronLeft className="size-5" aria-hidden />
+          </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] font-bold opacity-70">{title}</p>
-            <p className="text-[15px] font-semibold">
+            <p className="truncate text-[11px] leading-tight font-bold opacity-70">{title}</p>
+            <p className="text-[15px] leading-tight font-semibold">
               Question {at + 1} <span className="font-semibold opacity-70">/ {n}</span>
             </p>
           </div>
-          {bilingual && <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" dark compact />}
+          <QuestionLanguageToggle hasMl={bilingual} dark compact />
           {clockPill('sm')}
         </div>
 
-        <section aria-label="Question palette" className="space-y-2.5 border-b border-[#E3E6F3] bg-surface pt-3 pb-3.5">
-          <div className="flex items-center gap-2 px-4">
-            <ul className="flex flex-1 flex-wrap gap-x-3 gap-y-1 text-xs font-bold text-[#5d6180]">
-              {LEGEND.map((l) => (
-                <li key={l.mark} className="flex items-center gap-1.5" title={l.label}>
-                  <span className={cn('size-2.5 rounded-[3px] border-2', MARK_STYLE[l.mark])} aria-hidden />
-                  <span className="sr-only">{l.label}</span>
-                  <span className="tabular-nums">{counts[l.mark]}</span>
-                </li>
-              ))}
-            </ul>
+        <section aria-label="Question palette" className="shrink-0 border-b border-[#E3E6F3] bg-surface py-2">
+          <div className="flex items-center gap-2 pr-3">
+            <div ref={strip} className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto px-3 [scrollbar-width:none]">
+              {questions.map((_, i) => cell(i, 'size-10 shrink-0 rounded-xl text-sm'))}
+            </div>
             <button
               type="button"
               onClick={() => setGridOpen((v) => !v)}
               aria-expanded={gridOpen}
-              className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#C9D0EE] bg-[#EEF0F8] px-2.5 text-xs font-semibold text-[#3c4a9e]"
+              aria-label={gridOpen ? 'Hide all questions' : `Show all ${n} questions`}
+              className="inline-flex size-10 shrink-0 items-center justify-center rounded-xl border border-[#C9D0EE] bg-[#EEF0F8] text-[#3c4a9e]"
             >
-              <LayoutGrid className="size-3.5" aria-hidden />
-              {gridOpen ? 'Hide' : `All ${n}`}
+              <LayoutGrid className="size-4" aria-hidden />
             </button>
-            <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-9 rounded-lg bg-night px-3 text-xs font-semibold text-on-night disabled:opacity-40">
+            <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-10 shrink-0 rounded-xl bg-night px-3.5 text-sm font-semibold text-on-night disabled:opacity-40">
               {finishLabel}
             </button>
           </div>
-
-          {gridOpen && <div className="grid grid-cols-8 gap-1.5 px-4 sm:grid-cols-10">{questions.map((_, i) => cell(i, 'h-9 rounded-lg text-xs'))}</div>}
-
-          <div ref={strip} className="flex gap-2 overflow-x-auto px-4 pb-1 [scrollbar-width:none]">
-            {questions.map((_, i) => cell(i, 'size-11 shrink-0 rounded-xl text-sm'))}
-          </div>
         </section>
 
-        <div className="space-y-4 px-4 py-5">
-          {note && <p className="text-xs font-semibold text-[#5d6180]">{note}</p>}
-          <h3 lang={inMl ? 'ml' : 'en'} className={cn('text-[19px] leading-snug font-bold', inMl && 'ml')}>{q.text}</h3>
-          {options('', false)}
-          {alerts}
+        <div className="relative min-h-0 flex-1">
+          <div className="absolute inset-0 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
+            <h3 lang={inMl ? 'ml' : 'en'} className={cn('text-[18px] leading-snug font-bold', inMl && 'ml')}>{q.text}</h3>
+            {options('', false)}
+            {alerts}
+          </div>
+          {gridOpen && (
+            <div className="absolute inset-0 space-y-3 overflow-y-auto overscroll-contain bg-canvas px-4 py-4">
+              <div className="grid grid-cols-6 gap-2 sm:grid-cols-8">
+                {questions.map((_, i) => (
+                  <span key={questions[i].id} className="contents" onClickCapture={() => setGridOpen(false)}>
+                    {cell(i, 'h-11 rounded-xl text-sm')}
+                  </span>
+                ))}
+              </div>
+              {legend}
+            </div>
+          )}
         </div>
 
-        <div className="grid grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.6fr)] gap-2.5 border-t border-[#E3E6F3] bg-surface px-4 py-3">
+        <div className="grid shrink-0 grid-cols-[3rem_minmax(0,1fr)_minmax(0,1.6fr)] gap-2.5 border-t border-[#E3E6F3] bg-surface px-3 pt-2.5 pb-[max(0.625rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
             onClick={() => go(at - 1)}
@@ -522,11 +506,9 @@ export function ExamPlayer({
               of {n}
               <span className="block text-[13px] font-semibold text-[#3c4a9e] xl:hidden">{title}</span>
             </span>
-            {bilingual && (
-              <span className="ml-auto">
-                <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" />
-              </span>
-            )}
+            <span className="ml-auto">
+              <QuestionLanguageToggle hasMl={bilingual} />
+            </span>
           </div>
           <h3 lang={inMl ? 'ml' : 'en'} className={cn('max-w-2xl text-2xl leading-snug font-bold', inMl && 'ml')}>{q.text}</h3>
           {options('grid-cols-2', true)}
@@ -594,6 +576,41 @@ export function ExamPlayer({
           </button>
         </aside>
       </div>
+
+      {confirming && (
+        <div className="fixed inset-0 z-[80] flex items-end justify-center bg-black/50 p-3 sm:items-center sm:p-6" role="alertdialog" aria-modal="true" aria-labelledby="exam-confirm-title">
+          <div className="w-full max-w-md rounded-3xl bg-surface p-5 text-fg shadow-2xl">
+            <span className="flex size-11 items-center justify-center rounded-full bg-[#FCEBEE] text-[#C0314F]">
+              <TriangleAlert className="size-5" aria-hidden />
+            </span>
+            <h2 id="exam-confirm-title" className="mt-3 text-xl font-bold">
+              Submit your exam?
+            </h2>
+            <dl className="mt-3 grid grid-cols-3 gap-2 text-center">
+              {[
+                { k: 'Answered', v: answered, tone: 'bg-[#EEF0F8] text-[#3c4a9e]' },
+                { k: 'Not answered', v: unanswered, tone: unanswered > 0 ? 'bg-[#FCEBEE] text-[#9e2f45]' : 'bg-canvas text-fg-2' },
+                { k: 'Flagged', v: marked, tone: marked > 0 ? 'bg-butter text-fg' : 'bg-canvas text-fg-2' },
+              ].map((x) => (
+                <div key={x.k} className={cn('rounded-2xl px-2 py-2.5', x.tone)}>
+                  <dd className="text-2xl leading-none font-bold tabular-nums">{x.v}</dd>
+                  <dt className="mt-1 text-[11px] font-semibold">{x.k}</dt>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 text-sm font-semibold text-[#7d2337]">{confirmText ?? "This is your only attempt. Once you submit, you can't change your answers."}</p>
+            <div className="mt-4 grid grid-cols-2 gap-2.5">
+              <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="h-12 rounded-full border-[1.5px] border-[#D7DBEE] bg-surface text-[15px] font-semibold text-[#14153b]">
+                Keep going
+              </button>
+              <button type="button" onClick={finish} disabled={busy} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-night text-[15px] font-semibold text-on-night disabled:opacity-60">
+                {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
+                {busy ? 'Submitting…' : 'Yes, submit'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

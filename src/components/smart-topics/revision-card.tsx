@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Check, RotateCcw, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { isBlankRight, splitAtBlank } from '@/modules/mentorship/domain/blank-answer'
-import { inLanguage, LanguageToggle, useStudyLanguage } from '@/components/study-language'
+import { inLanguage, QuestionLanguageToggle, useStudyLanguage } from '@/components/study-language'
 import type { MlText } from '@/modules/mentorship/domain/bilingual'
 
 interface RQ {
@@ -36,7 +36,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
-  const [language, chooseLanguage] = useStudyLanguage()
+  const [language] = useStudyLanguage()
 
   if (questions.length === 0) return null
   const done = i >= questions.length
@@ -113,7 +113,7 @@ export function RevisionCard({ questions }: { questions: RQ[] }) {
         <p className="text-[11px] font-semibold text-[#5B6BC0]">
           From day {q.dayNumber} · {i + 1} of {questions.length}
         </p>
-        {questions.some((x) => x.ml) && <LanguageToggle value={language} onChange={chooseLanguage} label="Question language" />}
+        <QuestionLanguageToggle hasMl={questions.some((x) => x.ml)} />
       </div>
       {q.kind === 'blank' ? (
         <form

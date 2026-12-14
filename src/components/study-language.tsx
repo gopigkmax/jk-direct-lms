@@ -49,17 +49,25 @@ export function inLanguage<T extends { text: string; options: string[]; explanat
 
 const SHORT_NAME: Record<NoteLanguage, { short: string; long: string }> = { en: { short: 'EN', long: 'English' }, ml: { short: 'മല', long: 'മലയാളം' } }
 
-export function LanguageToggle({ value, onChange, dark, compact, label = 'Language' }: { value: NoteLanguage; onChange: (l: NoteLanguage) => void; dark?: boolean; compact?: boolean; label?: string }) {
+/**
+ * The English / Malayalam switch. It is on every notes, quiz and exam screen for everyone; `available` lists the
+ * languages this content actually has, and a language it lacks stays visible but dimmed and can't be picked.
+ */
+export function LanguageToggle({ value, onChange, dark, compact, label = 'Language', available }: { value: NoteLanguage; onChange: (l: NoteLanguage) => void; dark?: boolean; compact?: boolean; label?: string; available?: readonly NoteLanguage[] }) {
   return (
     <span role="group" aria-label={label} className={cn('flex h-10 shrink-0 items-center rounded-full p-0.5 shadow-sm', dark ? 'bg-white/10' : 'bg-white/95 ring-1 ring-[#e2ebe7] backdrop-blur')}>
-      {(['en', 'ml'] as const).map((l) => (
+      {(['en', 'ml'] as const).map((l) => {
+        const off = available ? !available.includes(l) : false
+        return (
         <button
           key={l}
           type="button"
           aria-pressed={value === l}
           aria-label={NOTE_LANGUAGE_NAME[l]}
+          disabled={off}
+          title={off ? `${NOTE_LANGUAGE_NAME[l]} is not available here yet` : undefined}
           onClick={() => onChange(l)}
-          className={cn('flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-colors', value === l ? 'bg-[#0e9f6e] text-white' : dark ? 'text-white/80' : 'text-[#13231e] hover:bg-[#eaf4f0]')}
+          className={cn('flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-colors', value === l ? 'bg-[#0e9f6e] text-white' : dark ? 'text-white/80' : 'text-[#13231e] hover:bg-[#eaf4f0]', off && 'cursor-not-allowed opacity-40 hover:bg-transparent')}
         >
           {compact ? (
             SHORT_NAME[l].short
@@ -70,7 +78,14 @@ export function LanguageToggle({ value, onChange, dark, compact, label = 'Langua
             </>
           )}
         </button>
-      ))}
+        )
+      })}
     </span>
   )
+}
+
+/** The switch for a set of questions: always shown; Malayalam is dimmed where no question has it. */
+export function QuestionLanguageToggle({ hasMl, dark, compact }: { hasMl: boolean; dark?: boolean; compact?: boolean }) {
+  const [language, choose] = useStudyLanguage()
+  return <LanguageToggle value={hasMl ? language : 'en'} onChange={choose} label="Question language" available={hasMl ? undefined : ['en']} dark={dark} compact={compact} />
 }

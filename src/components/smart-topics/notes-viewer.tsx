@@ -461,14 +461,14 @@ export function NotesViewer({
             <ZoomButtons zoom={zoom} setZoom={setZoom} />
           </span>
           <span className="pointer-events-auto flex items-center gap-1.5">
-            {languages.length > 1 && <LanguageToggle value={language} onChange={switchLanguage} label="Notes language" />}
+            <LanguageToggle value={language} onChange={switchLanguage} label="Notes language" available={languages} />
             <button
               type="button"
               onClick={() => setFull(true)}
               aria-label="Full screen"
               className="inline-flex h-10 min-w-10 items-center justify-center gap-1.5 rounded-full bg-night px-3 text-xs font-bold whitespace-nowrap text-on-night shadow-md active:scale-95 sm:px-3.5"
             >
-              <Expand className="size-4" aria-hidden /> <span className={cn(languages.length > 1 && 'hidden sm:inline')}>Full screen</span>
+              <Expand className="size-4" aria-hidden /> <span className="hidden sm:inline">Full screen</span>
             </button>
           </span>
         </div>
@@ -490,7 +490,7 @@ export function NotesViewer({
                 <X className="size-5" aria-hidden />
               </button>
               <p className="min-w-0 flex-1 truncate text-sm font-bold">{readableName(current.file.filename)}</p>
-              {languages.length > 1 && <LanguageToggle value={language} onChange={switchLanguage} label="Notes language" dark />}
+              <LanguageToggle value={language} onChange={switchLanguage} label="Notes language" available={languages} dark />
               <ZoomButtons zoom={zoom} setZoom={setZoom} dark />
             </header>
             <ZoomFrame frameRef={frame} zoom={zoom} setZoom={setZoom} onSwipe={(d) => go(index + d)} className="min-h-0 flex-1 bg-[#e6eeea]">

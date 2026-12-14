@@ -191,7 +191,7 @@ export function HomeBoard({
           )}
         </Card>
 
-        <Card id="rank" title="Leaderboard" icon="trophy" color={PC.tan} aside={`${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`} footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : fewYet && mine && mine.points > 0 ? `Ranks show once ${MIN_RANKED} classmates have points` : undefined}>
+        <Card id="rank" title="Leaderboard" icon="trophy" color={PC.tan} aside={`${ranking.total} ${ranking.total === 1 ? 'student' : 'students'}`} footer={ranked ? (ranking.rival ? `${ranking.rival.gap} points behind ${ranking.rival.name}` : 'You are first overall') : undefined}>
           {leaders.length === 0 ? (
             <p className="flex flex-1 items-center justify-center py-4 text-center text-sm font-medium text-fg-2">Finish a day to appear here.</p>
           ) : (
@@ -210,13 +210,6 @@ export function HomeBoard({
           icon={<Sym name="menu_book" />}
           color={PC.sky}
           title={director ? 'The 90 days' : 'My 90 days'}
-          right={
-            !director && (
-              <span className="shrink-0 text-xs font-semibold text-fg-2 tabular-nums">
-                {readCount} finished · {dayLog.filter((d) => d.notesSaved).length} with my notes
-              </span>
-            )
-          }
         />
         <div className="mt-2.5">
           <JourneyPlan days={journey.days} exams={exams} currentDay={currentDay} startsOn={startsOn} dayBase={links.dayBase} examBase={links.examBase} director={director} records={records} />
