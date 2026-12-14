@@ -12,6 +12,7 @@ export const maxDuration = 120
 export async function GET() {
   try {
     const session = await requirePermission('companion:use')
+    await requirePermission('progress:view-class') // staff only
     const person = companionPerson(session)
     const chat = await openChat(companionDeps(), person)
     return NextResponse.json({ mode: person.mode, aiLeft: chat.aiLeft, messages: chat.messages.map(toDto) })
@@ -27,6 +28,7 @@ export async function GET() {
 export async function POST(req: Request) {
   try {
     const session = await requirePermission('companion:use')
+    await requirePermission('progress:view-class') // staff only
     const person = companionPerson(session)
     const deps = companionDeps()
 

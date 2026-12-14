@@ -43,6 +43,13 @@ export class TestValidationError extends Error {
   }
 }
 
+export class TestConflictError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'TestConflictError'
+  }
+}
+
 export class TestNotFoundError extends Error {
   constructor(id: string) {
     super(`test ${id} not found`)

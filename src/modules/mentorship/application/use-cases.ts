@@ -854,10 +854,18 @@ export interface DayQuiz {
 
 const isBlank = (q: { answer: string | null }) => q.answer !== null
 
+/** A saved day is closed for good: it can be read again, but its quick check cannot be redone. */
+async function assertDayNotSaved(repo: ProgrammeRepository, enrolment: EnrolmentEntity, dayNumber: number) {
+  if ((await finishedDays(repo, enrolment)).has(dayNumber)) {
+    throw new MentorshipConflictError('you have already saved this day, so its quiz is closed')
+  }
+}
+
 /** The quick check: TEN random questions from the day's bank, in a fresh order every time, without answers. */
 export async function getDayQuiz(repo: ProgrammeRepository, appUserId: string, dayNumber: number, today: string, random: () => number = Math.random): Promise<DayQuiz> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   await assertDayOpen(repo, enrolment, dayNumber, today)
+  await assertDayNotSaved(repo, enrolment, dayNumber)
   const day = await studentDay(repo, enrolment.programmeId, dayNumber)
   const bank = day ? await repo.listDayQuestions(day.id) : []
   if (!day || bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
@@ -932,8 +940,7 @@ export interface CheckReview {
  * Score the quick check. `answers` maps question id to what was typed in the blank (or, for an older choice
  * question, the chosen option). The quiz must be exactly the questions asked (5, or the whole bank when it is
  * smaller), and the key facts must have been ticked off first. Passing (60%: 6 of 10) SAVES the day and stops the
- * clock: the first pass is timed, ranked against the batch, and earns the points. The score that saved the
- * day is the one kept: replaying a saved day changes nothing.
+ * clock: the pass is timed, ranked against the batch, and earns the points. A saved day takes no more tries.
  */
 export async function submitDayCheck(
   repo: ProgrammeRepository,
@@ -944,6 +951,7 @@ export async function submitDayCheck(
 ): Promise<DayCheckResult> {
   const enrolment = await enrolmentOrThrow(repo, appUserId)
   await assertDayOpen(repo, enrolment, dayNumber, today)
+  await assertDayNotSaved(repo, enrolment, dayNumber)
   const day = await studentDay(repo, enrolment.programmeId, dayNumber)
   const bank = day ? await repo.listDayQuestions(day.id) : []
   if (!day || bank.length === 0) throw new MentorshipValidationError('this day has no quick check yet')
@@ -963,11 +971,11 @@ export async function submitDayCheck(
   const marks = { correct: rights.filter(Boolean).length, total: quiz.length }
   const passedNow = hasPassed(marks.correct, marks.total)
   const prev = await repo.findDayCheck(enrolment.id, dayNumber)
-  const justPassed = passedNow && !prev?.passed
+  const justPassed = passedNow
   const studySeconds = prev?.studySeconds ?? (justPassed ? cleanActiveSeconds(await repo.getActiveSeconds(enrolment.id, dayNumber)) : null)
   const missedNow = quiz.filter((_, i) => !rights[i]).map((q) => q.id)
   // Right answers and explanations show only once the day is saved; before that a try shows right or wrong only.
-  const revealed = passedNow || Boolean(prev?.passed)
+  const revealed = passedNow
   const fullReview: CheckReview[] = quiz.map((q, i) => ({
     kind: isBlank(q) ? 'blank' : 'choice',
     text: q.text,
@@ -982,17 +990,16 @@ export async function submitDayCheck(
   await repo.saveDayCheck({
     enrolmentId: enrolment.id,
     dayNumber,
-    // The score that saved the day is final; before that, the best try is kept.
-    score: prev?.passed ? prev.score : passedNow ? marks.correct : Math.max(prev?.score ?? 0, marks.correct),
-    total: prev?.passed ? prev.total : marks.total,
+    // The score that saves the day is the one kept; before that, the best try is.
+    score: passedNow ? marks.correct : Math.max(prev?.score ?? 0, marks.correct),
+    total: marks.total,
     attempts: (prev?.attempts ?? 0) + 1,
-    passed: Boolean(prev?.passed) || passedNow,
-    passedOn: prev?.passedOn ?? (passedNow ? today : null),
+    passed: passedNow,
+    passedOn: passedNow ? today : null,
     studySeconds,
     // questions from this quiz are re-judged; ones from other draws keep their status
     missedQuestionIds: [...(prev?.missedQuestionIds ?? []).filter((id) => !byId.has(id) || !ids.includes(id)), ...missedNow],
-    // The answers that saved the day are kept as they were; a replay of a saved day changes nothing.
-    savedAnswers: prev?.passed ? (prev.savedAnswers ?? null) : passedNow ? fullReview : null,
+    savedAnswers: passedNow ? fullReview : null,
   })
   if (passedNow) await repo.markRead(enrolment.id, dayNumber)
   const checks = await repo.listDayChecks(enrolment.id)

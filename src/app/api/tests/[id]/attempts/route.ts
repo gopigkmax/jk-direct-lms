@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requirePermission } from '@/modules/access/session'
+import { requirePermission, sessionCan } from '@/modules/access/session'
 import { jsonError } from '@/modules/shared/api'
 import { testRepository } from '@/modules/tests/infrastructure/prisma-test-repository'
 import { submitAttempt } from '@/modules/tests/application/use-cases'
@@ -14,7 +14,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const { id } = await ctx.params
     const body = (await req.json()) as { answers?: (number | null)[] }
     if (!Array.isArray(body.answers)) throw new TestValidationError('answers are required')
-    const result = await submitAttempt(testRepository, id, appUserId, body.answers)
+    const result = await submitAttempt(testRepository, id, appUserId, body.answers, { canRetake: sessionCan(session, 'course:manage') })
     return NextResponse.json(result, { status: 201 })
   } catch (err) {
     return jsonError(err)

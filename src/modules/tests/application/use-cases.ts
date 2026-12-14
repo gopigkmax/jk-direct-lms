@@ -1,4 +1,5 @@
 import {
+  TestConflictError,
   TestNotFoundError,
   normalizeNewQuestion,
   normalizeNewTest,
@@ -63,8 +64,11 @@ export async function submitAttempt(
   testId: string,
   appUserId: string,
   answers: (number | null)[],
+  who: { canRetake: boolean } = { canRetake: false },
 ): Promise<AttemptResult> {
   if (!(await repo.findTest(testId))) throw new TestNotFoundError(testId)
+  // One attempt: only the staff who build tests may run one again, to check it.
+  if (!who.canRetake && (await repo.listAttempts(testId, appUserId)).length > 0) throw new TestConflictError('you have already taken this test')
   const questions = await repo.listQuestions(testId)
   const marks = scoreAttempt(questions, answers)
   const clean = questions.map((_, i) => (typeof answers[i] === 'number' ? answers[i] : null))
@@ -77,15 +81,29 @@ export async function submitAttempt(
     wrong: marks.wrong,
     answers: clean,
   })
+  return resultOf(questions, attempt)
+}
+
+function resultOf(questions: QuestionEntity[], attempt: AttemptEntity): AttemptResult {
   return {
-    ...marks,
+    score: attempt.score,
+    total: attempt.total,
+    correct: attempt.correct,
+    wrong: attempt.wrong,
+    unanswered: attempt.total - attempt.correct - attempt.wrong,
     attempt,
     review: questions.map((q, i) => ({
       correctIndex: q.correctIndex,
       explanation: q.explanation,
-      chosen: clean[i],
+      chosen: attempt.answers[i] ?? null,
     })),
   }
+}
+
+/** The result of a test this person has already taken, or null. */
+export async function getMyResult(repo: TestRepository, testId: string, appUserId: string): Promise<AttemptResult | null> {
+  const attempt = (await repo.listAttempts(testId, appUserId))[0]
+  return attempt ? resultOf(await repo.listQuestions(testId), attempt) : null
 }
 
 export function listMyAttempts(repo: TestRepository, testId: string, appUserId: string) {

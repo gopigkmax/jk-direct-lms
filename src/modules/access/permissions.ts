@@ -124,7 +124,7 @@ export const PERMISSIONS = [
     key: 'companion:use',
     label: 'Chat with Mithra',
     group: 'Study',
-    description: 'Open Mithra, the companion: ask doubts, take quick quizzes, see weak areas. With “See the class’s progress” it also answers about the class.',
+    description: 'Open Mithra, the assistant that answers about the class. Also needs “See the class’s progress”; students don’t get it.',
   },
   {
     key: 'progress:view',
