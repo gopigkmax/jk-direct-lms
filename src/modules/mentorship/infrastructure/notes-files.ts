@@ -53,7 +53,7 @@ export async function countPages(bytes: Uint8Array, contentType: string, filenam
   }
 }
 
-/** How many pages of a file are notes (see domain/notes-cut). Null when the file can't be fetched right now. */
+/** How many pages of a file are notes (see domain/notes-cut). Null when it can't be told right now: try again later. */
 export async function findNotesEnd(file: { storageKey: string; contentType: string; filename: string; pageCount: number }): Promise<number | null> {
   if (!isPdf(file.contentType, file.filename)) return file.pageCount
   const bytes = await fetchObjectBytes(file.storageKey)
@@ -71,7 +71,7 @@ export async function findNotesEnd(file: { storageKey: string; contentType: stri
     return notesEnd(pages)
   } catch (err) {
     console.error('[mentorship] could not look for practice questions in', file.storageKey, err)
-    return file.pageCount
+    return null
   }
 }
 

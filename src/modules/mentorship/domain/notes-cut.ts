@@ -60,6 +60,8 @@ export function shownPages(file: { pageCount: number; notesEnd?: number | null }
 export function shownPart(file: { appUserId: string | null; pageCount: number; notesEnd?: number | null }, index: number): number | null {
   // A student's own upload is theirs to see in full.
   if (file.appUserId !== null) return 1
+  // Not looked at yet (the file couldn't be fetched): show nothing rather than risk the answers.
+  if (file.notesEnd == null) return null
   if (!Number.isInteger(index) || index < 0 || index >= shownPages(file)) return null
   return Math.min(1, (file.notesEnd ?? file.pageCount) - index)
 }

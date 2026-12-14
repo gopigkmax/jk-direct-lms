@@ -6,7 +6,7 @@ import { activityRepository } from '@/modules/activity/infrastructure/prisma-act
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { findNotesEnd, loadLlmFile } from '@/modules/mentorship/infrastructure/notes-files'
 import { importNotesQuestions } from '@/modules/mentorship/application/use-cases'
-import { readQuestionPaper } from '@/modules/exam-papers/application/question-paper'
+import { QuestionPaperValidationError, readQuestionPaper } from '@/modules/exam-papers/application/question-paper'
 import { aiQuestionPaperReader } from '@/modules/exam-papers/infrastructure/ai-paper-reader'
 
 export const maxDuration = 300
@@ -16,9 +16,15 @@ export async function POST(_req: Request, ctx: { params: Promise<{ id: string; n
   try {
     const session = await requirePermission('smart-topic:manage')
     const { id, n } = await ctx.params
-    const out = await importNotesQuestions(programmeRepository, findNotesEnd, id, Number(n), async (file, target) =>
-      readQuestionPaper(aiQuestionPaperReader, await loadLlmFile(file), target, session.user?.id ?? null),
-    )
+    const out = await importNotesQuestions(programmeRepository, findNotesEnd, id, Number(n), async (file, target) => {
+      try {
+        return await readQuestionPaper(aiQuestionPaperReader, await loadLlmFile(file), target, session.user?.id ?? null)
+      } catch (err) {
+        // Reading the same notes again finds only questions the bank already holds: nothing to add, not a fault.
+        if (err instanceof QuestionPaperValidationError && err.allSkipped) return { questions: [], skipped: 0 }
+        throw err
+      }
+    })
     if (out.added > 0) {
       await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.bank_read', subjectKind: 'programme', subjectId: id, summary: `Added ${out.added} practice questions from the day ${n} notes to the question bank, waiting for approval` })
     }

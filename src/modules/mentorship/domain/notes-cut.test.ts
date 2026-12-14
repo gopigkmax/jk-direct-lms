@@ -68,8 +68,8 @@ describe('shownPart', () => {
     for (const n of [5, 8, -1, 1.5, Number.NaN]) expect(shownPart(teacher, n), String(n)).toBeNull()
   })
 
-  it('never trims a student’s own file, and shows all of a file not looked at yet', () => {
+  it('never trims a student’s own file, and serves nothing of a teacher file not looked at yet', () => {
     expect(shownPart({ ...teacher, appUserId: 's1' }, 8)).toBe(1)
-    expect(shownPart({ appUserId: null, pageCount: 3, notesEnd: null }, 2)).toBe(1)
+    expect(shownPart({ appUserId: null, pageCount: 3, notesEnd: null }, 0)).toBeNull()
   })
 })

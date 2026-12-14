@@ -35,17 +35,21 @@ export function AutoScrollList({ children, className }: { children: React.ReactN
     }
   }, [count])
 
+  // The second copy is there only to be seen: keyboards and screen readers get each story once. After every
+  // render, because a refresh can swap a story without changing how many there are.
   useEffect(() => {
-    const list = ref.current
-    if (!list || !loop) return
-    // The second copy is there only to be seen: keyboards and screen readers get each story once.
-    Array.from(list.children)
+    if (!loop) return
+    Array.from(ref.current?.children ?? [])
       .slice(count)
       .forEach((row) => {
         row.setAttribute('aria-hidden', 'true')
         row.querySelectorAll('a').forEach((a) => (a.tabIndex = -1))
       })
+  })
 
+  useEffect(() => {
+    const list = ref.current
+    if (!list || !loop) return
     let restUntil = 0
     const rest = () => (restUntil = Date.now() + REST_MS)
     const timer = setInterval(() => {
