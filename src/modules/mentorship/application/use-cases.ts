@@ -971,6 +971,8 @@ export async function submitDayCheck(
   const marks = { correct: rights.filter(Boolean).length, total: quiz.length }
   const passedNow = hasPassed(marks.correct, marks.total)
   const prev = await repo.findDayCheck(enrolment.id, dayNumber)
+  // Asked again on the fresh record: another tab may have saved the day since the check above.
+  if (prev?.passed) throw new MentorshipConflictError('you have already saved this day, so its quiz is closed')
   const justPassed = passedNow
   const studySeconds = prev?.studySeconds ?? (justPassed ? cleanActiveSeconds(await repo.getActiveSeconds(enrolment.id, dayNumber)) : null)
   const missedNow = quiz.filter((_, i) => !rights[i]).map((q) => q.id)

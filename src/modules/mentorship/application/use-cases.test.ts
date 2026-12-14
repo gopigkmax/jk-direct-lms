@@ -394,6 +394,16 @@ describe('the pop-up quiz', () => {
     expect((await getDayQuiz(repo, 'u1', 1, '2026-11-24')).questions[0]).toMatchObject({ kind: 'blank', options: [] })
   })
 
+  it('does not un-save a day that another tab saved while this send was being marked', async () => {
+    const { repo, checks } = await enrolled()
+    await takeQuiz(repo, 3)
+    // As a slower send would see it: nothing saved at the guard, saved by the time the record is read.
+    repo.listDayChecks = async () => []
+    repo.listReadDays = async () => []
+    await expect(takeQuiz(repo, 0)).rejects.toThrow(/already saved/)
+    expect(checks[0]).toMatchObject({ score: 3, passed: true, attempts: 1 })
+  })
+
   it('closes the quiz once the day is saved: no second go, the score stays', async () => {
     const { repo, checks } = await enrolled()
     await takeQuiz(repo, 3)
