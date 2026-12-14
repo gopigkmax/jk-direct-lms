@@ -10,8 +10,6 @@ import { MetaBuilderMark } from '@/components/intel/metabuilder-mark'
 import { useUnreadNotes } from '@/modules/intel/client/use-notes'
 import { AccountPanel } from './account-panel'
 import { NotificationsBell } from './notifications-bell'
-import { MithraAvatar } from '@/components/companion/mithra-avatar'
-import { toggleMithra } from '@/components/companion/companion'
 import { MODULES, activeModuleHref, splitForDock } from './modules'
 
 /**
@@ -114,7 +112,7 @@ function Tabs({ tabs }: { tabs: MenuItem[] }) {
 }
 
 /** The top bar, on every page and every screen size. */
-export function TopBar({ name, email, canOpenSettings, canUseCompanion, ...nav }: NavProps & { name: string; email: string; canOpenSettings: boolean; canUseCompanion: boolean }) {
+export function TopBar({ name, email, canOpenSettings, ...nav }: NavProps & { name: string; email: string; canOpenSettings: boolean }) {
   // Settings has its own button beside the bell, so it isn't a tab.
   const tabs = useMenu(nav).filter((i) => i.href !== '/settings')
   const settingsActive = activeModuleHref(usePathname()) === '/settings'
@@ -127,12 +125,6 @@ export function TopBar({ name, email, canOpenSettings, canUseCompanion, ...nav }
           <Link href="/settings" aria-label="Settings" aria-current={settingsActive ? 'page' : undefined} className="glass-btn hidden lg:flex">
             <Sym name="settings" />
           </Link>
-        )}
-        {/* Phones open Mithra here; computers have its round button in the corner. */}
-        {canUseCompanion && (
-          <button type="button" onClick={toggleMithra} aria-label="Chat with Mithra" className="glass-btn overflow-hidden lg:hidden">
-            <MithraAvatar size={40} />
-          </button>
         )}
         <NotificationsBell />
         <AccountPanel name={name} email={email} canOpenSettings={canOpenSettings} />
