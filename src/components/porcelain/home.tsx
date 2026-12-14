@@ -20,6 +20,8 @@ export interface HomeData {
   chart: { title: string; big: string; caption: string; values: number[]; empty: string; badge?: string }
   news: { id: string; tag: 'PSC' | 'News'; title: string; link: string | null; source: string | null; ml?: boolean }[]
   canPost: boolean
+  /** Set only when the monthly exam is a few days off or open: a blinking label on the banner. */
+  examSoon?: { label: string; href: string }
   podium: { title: string; people: PodiumPerson[]; href: string; empty: string; /** Your own place, when you are below the top three. */ you?: { rank: number; value: string; move: RankMove } }
 }
 
@@ -38,6 +40,14 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
         <div className="grid min-h-0 grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_16rem] xl:grid-cols-[minmax(0,1fr)_15rem_18rem] xl:gap-4">
           <Banner
             {...bannerProps}
+            flag={
+              data.examSoon && (
+                <Link href={data.examSoon.href} className="mb-2 inline-flex min-h-9 items-center gap-2 self-start rounded-full bg-[#ff8a3d] px-3.5 text-xs font-extrabold text-[color:var(--pc-on-color)] motion-safe:animate-[blink_1.4s_ease-in-out_infinite]">
+                  <span className="size-2 rounded-full bg-current" aria-hidden />
+                  {data.examSoon.label}
+                </Link>
+              )
+            }
             className="col-span-2 lg:col-span-1"
             actions={
               <>

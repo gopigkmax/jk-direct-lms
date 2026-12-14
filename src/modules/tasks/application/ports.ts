@@ -5,6 +5,7 @@ import type {
   TaskWeekEntity,
   WeeklyTaskEntity,
 } from '../domain/task'
+import type { MonthlyExamEntity } from '../domain/monthly-exam'
 
 export interface PersonRef {
   id: string
@@ -61,4 +62,56 @@ export interface TaskRepository {
   listAttempts(taskIds: string[], appUserId?: string): Promise<TaskAttemptEntity[]>
   /** Throws TaskConflictError if this student already has an attempt. */
   saveAttempt(data: Omit<TaskAttemptEntity, 'id' | 'createdAt'>): Promise<TaskAttemptEntity>
+}
+
+// ── the monthly current affairs exam ─────────────────────────────────────────
+
+export type MonthlyExamSummary = MonthlyExamEntity & { materials: number; questions: number; starts: number; attempts: number }
+
+export interface MonthlyMaterialRow {
+  id: string
+  examId: string
+  title: string
+  storageKey: string
+  filename: string
+  contentType: string
+  bytes: number
+  createdAt: Date
+}
+
+export type MonthlyQuestionRow = Omit<TaskQuestionRow, 'taskId'> & { examId: string }
+
+export interface MonthlyResultRow {
+  appUserId: string
+  name: string
+  score: number
+  total: number
+}
+
+export interface MonthlyExamRepository {
+  /** Newest month first. */
+  list(): Promise<MonthlyExamSummary[]>
+  find(id: string): Promise<MonthlyExamSummary | null>
+  /** Creates the month's exam, or changes its dates and time limit. */
+  save(data: Omit<MonthlyExamEntity, 'id'>): Promise<MonthlyExamEntity>
+  delete(id: string): Promise<void>
+
+  listMaterials(examId: string): Promise<MonthlyMaterialRow[]>
+  findMaterial(id: string): Promise<MonthlyMaterialRow | null>
+  addMaterial(data: Omit<MonthlyMaterialRow, 'id' | 'createdAt'>): Promise<MonthlyMaterialRow>
+  deleteMaterial(id: string): Promise<void>
+
+  listQuestions(examId: string): Promise<MonthlyQuestionRow[]>
+  addQuestion(examId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<MonthlyQuestionRow>
+  /** False when the question is not in this exam. */
+  deleteQuestion(examId: string, questionId: string): Promise<boolean>
+
+  /** Records the first start only; returns when it started. */
+  startExam(examId: string, appUserId: string): Promise<Date>
+  findStart(examId: string, appUserId: string): Promise<Date | null>
+  findAttempt(examId: string, appUserId: string): Promise<{ answers: (number | null)[]; score: number; total: number } | null>
+  /** Throws TaskConflictError if this student already has an attempt. */
+  saveAttempt(data: { examId: string; appUserId: string; score: number; total: number; correct: number; wrong: number; answers: (number | null)[] }): Promise<void>
+  /** Who has sat it, best first. */
+  listResults(examId: string): Promise<MonthlyResultRow[]>
 }

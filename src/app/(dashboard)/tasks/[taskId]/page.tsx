@@ -32,6 +32,9 @@ import { QuestionPaperImport } from '@/components/exam-papers/question-paper-imp
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview, type TaskProgress } from '@/modules/tasks/application/use-cases'
 import type { TaskWithWeek } from '@/modules/tasks/application/ports'
+import { MonthlyExamCard } from '@/components/current-affairs/monthly-card'
+import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
+import { getMonthlyCard } from '@/modules/tasks/application/monthly-exam'
 import { TASK_KIND_INFO, TaskNotFoundError, dateInIst, defaultTaskBrief, daysBetween, isHandedIn, shortDate, weekLabel } from '@/modules/tasks/domain/task'
 import { bucketOf, classCounts, dateProgress, matchesFilter, nextToCheck, parseClassFilter, scoreBands, type ClassFilter } from '@/modules/tasks/domain/class-view'
 
@@ -156,14 +159,14 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
       <div className={cn(running && 'mx-auto max-w-5xl')}>
         <TaskHero task={task} back={back} today={today} right={running ? undefined : right} slim={running} />
         {exam.state === 'running' ? (
-          <ExamRunner taskId={task.id} title={task.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />
+          <ExamRunner endpoint={`/api/tasks/${task.id}/exam`} storageKey={`task-exam:${task.id}`} title={task.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />
         ) : (
           <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
             <div className="min-w-0 space-y-4">
               {exam.state === 'done' && <ExamResult result={exam.result} />}
               {exam.state === 'ready' && (
                 <Window title="Ready when you are" hex={hex}>
-                  <StartExam taskId={task.id} questionCount={exam.questionCount} minutes={task.durationMinutes ?? 30} />
+                  <StartExam endpoint={`/api/tasks/${task.id}/exam`} questionCount={exam.questionCount} minutes={task.durationMinutes ?? 30} />
                 </Window>
               )}
               {(exam.state === 'upcoming' || exam.state === 'missed' || exam.state === 'not_ready') && (
@@ -191,12 +194,18 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
     )
   }
 
+  const monthly = task.kind === 'current_affairs' ? await getMonthlyCard(monthlyExamRepository, me, today) : null
   const locked = progress.review?.status === 'checked'
   const opened = progress.status !== 'upcoming'
   const pages = files.reduce((n, f) => n + f.pageCount, 0)
   return (
     <div>
       <TaskHero task={task} back={back} today={today} right={right} />
+      {monthly && (
+        <div className="mb-4">
+          <MonthlyExamCard card={monthly} />
+        </div>
+      )}
       {progress.review && (
         <div className={cn('mb-4 flex gap-3 rounded-2xl p-4 ring-1', progress.review.status === 'redo' ? 'bg-red-50 ring-red-200' : 'bg-emerald-50 ring-emerald-200')}>
           <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl text-white', progress.review.status === 'redo' ? 'bg-red-500' : 'bg-emerald-600')}>

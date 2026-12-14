@@ -107,7 +107,9 @@ function BookArt({ className }: { className?: string }) {
 }
 
 /** The green banner that leads each screen: what it is, its title, a few facts and the actions. */
-export function Banner({ eyebrow, title, sub, facts, actions, className }: {
+export function Banner({ flag, eyebrow, title, sub, facts, actions, className }: {
+  /** A short notice above the greeting. */
+  flag?: React.ReactNode
   eyebrow: React.ReactNode
   title: React.ReactNode
   sub?: React.ReactNode
@@ -119,6 +121,7 @@ export function Banner({ eyebrow, title, sub, facts, actions, className }: {
     <section className={cn('relative isolate flex min-h-0 flex-col overflow-hidden rounded-[1.9rem] p-5 text-white [--gap:clamp(0.375rem,calc((100dvh_-_640px)/12),1.25rem)] max-sm:rounded-[1.25rem] max-sm:p-4 sm:px-9 sm:py-[clamp(1.25rem,calc((100dvh_-_640px)/6),2.25rem)]', className)} style={{ background: 'linear-gradient(120deg,#063a2b,#0e9f6e)' }}>
       <BookArt className="pointer-events-none absolute right-0 bottom-0 -z-10 hidden h-full w-[42%] sm:block" />
       <div className="flex min-h-0 flex-1 flex-col sm:max-w-[62%]">
+        {flag}
         <p className="text-[17px] leading-6 font-semibold text-[#a9eed3] max-sm:text-[13px] max-sm:leading-5">{eyebrow}</p>
         {/* The heading and its facts sit in the middle, apart from the greeting above and the buttons below. */}
         <div className="flex min-h-0 flex-1 flex-col justify-center py-[var(--gap)] max-sm:py-3">

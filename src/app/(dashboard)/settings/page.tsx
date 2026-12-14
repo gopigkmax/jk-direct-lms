@@ -28,6 +28,7 @@ export default async function SettingsPage() {
   const session = await getAccessSession()
   if (!session) return <NotInYourRole what="Settings" />
   const content: Item[] = [
+    ...(sessionCan(session, 'task:manage') ? [{ href: '/settings/uploads', icon: Upload, t: 'Uploads', d: 'Current affairs notes, the monthly exam and its questions.', tone: 'blue' as const }] : []),
     ...(sessionCan(session, 'update:manage') ? [{ href: '/updates', icon: Megaphone, t: 'Updates', d: 'PSC news, current affairs and exam dates on Home.', tone: 'ink' as const }] : []),
   ]
   const app: Item[] = [

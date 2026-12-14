@@ -21,6 +21,9 @@ import { getHomeUpdates } from '@/modules/updates/application/use-cases'
 import { daysUntil, nextExam } from '@/modules/updates/domain/updates'
 import { storyLink } from '@/modules/updates/domain/gather'
 import { partOfDay } from '@/components/home/home-blocks'
+import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
+import { examSoonLabel } from '@/modules/tasks/domain/monthly-exam'
+import { getMonthlyCard } from '@/modules/tasks/application/monthly-exam'
 
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
@@ -72,6 +75,10 @@ export default async function HomePage() {
   const greeting = `Good ${partOfDay(now)}, ${name} · ${fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}`
   const board = isStaff ? await staffBoard(today, greeting, sessionCan(session, 'smart-topic:manage')) : await studentBoard(session.user?.id ?? null, today, greeting)
 
+  // The monthly current affairs exam lives on Tasks; Home only says when it is near.
+  const monthly = sessionCan(session, 'task:view') ? await getMonthlyCard(monthlyExamRepository, session.user?.id ?? null, today) : null
+  const soon = monthly ? examSoonLabel(monthly.exam, today, { submitted: monthly.status === 'done', questions: monthly.exam.questions }) : null
+
   const data: HomeData = {
     ...board,
     exam: {
@@ -82,6 +89,7 @@ export default async function HomePage() {
     },
     news,
     canPost: sessionCan(session, 'update:manage'),
+    examSoon: soon ? { label: `Current affairs: ${soon.charAt(0).toLowerCase()}${soon.slice(1)}`, href: '/tasks' } : undefined,
   }
 
   return (

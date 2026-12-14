@@ -1,0 +1,95 @@
+import { notFound, redirect } from 'next/navigation'
+import { FileText, Hourglass, Lock } from 'lucide-react'
+import { getAccessSession, sessionCan } from '@/modules/access/session'
+import { AgentNotes } from '@/components/intel/agent-notes'
+import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
+import { DetailHero, EmptyState, Window } from '@/components/app-shell/detail-ui'
+import { ExamResult, ExamRunner, StartExam } from '@/components/tasks/task-exam'
+import { ACCENT, KindIcon } from '@/components/tasks/task-bits'
+import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
+import { getMonthlyExam } from '@/modules/tasks/application/monthly-exam'
+import { monthLabel } from '@/modules/tasks/domain/monthly-exam'
+import { TaskNotFoundError, shortDate } from '@/modules/tasks/domain/task'
+import { cn } from '@/lib/utils'
+
+/** Tasks → the month's current affairs: its notes, and the exam on its day. */
+export default async function MonthlyExamPage({ params }: { params: Promise<{ id: string }> }) {
+  const session = await getAccessSession()
+  if (!session || !sessionCan(session, 'task:view')) return <NotInYourRole what="weekly tasks" />
+  const { id } = await params
+  // Staff set it up rather than sit it.
+  if (sessionCan(session, 'task:manage')) redirect(`/settings/uploads/${id}`)
+  const me = session.user?.id
+  if (!me) return <NotInYourRole what="weekly tasks" />
+
+  const exam = await getMonthlyExam(monthlyExamRepository, id, me, new Date()).catch((e: unknown) => {
+    if (e instanceof TaskNotFoundError) notFound()
+    throw e
+  })
+  const { month, opensOn, durationMinutes } = exam.exam
+  const materials = await monthlyExamRepository.listMaterials(id)
+  const running = exam.state === 'running'
+  const hex = ACCENT.current_affairs.ring
+  const title = `Current affairs · ${monthLabel(month)}`
+  const api = `/api/current-affairs/${id}/exam`
+
+  return (
+    <div className={cn(running && 'mx-auto max-w-5xl')}>
+      <DetailHero
+        back={{ href: '/tasks', label: 'Tasks' }}
+        hex={hex}
+        art={<KindIcon kind="current_affairs" className={running ? 'size-9' : 'size-12 sm:size-14'} />}
+        eyebrow="Monthly exam"
+        title={title}
+        sub={`Exam on ${shortDate(opensOn)} · ${durationMinutes} minutes · one attempt`}
+      />
+      <AgentNotes place="monthly-exam" id={id} label={title} kindLabel="Exam" permission="task:view" />
+
+      {exam.state === 'running' ? (
+        // The notes stay away while the exam is on.
+        <ExamRunner endpoint={api} storageKey={`monthly-exam:${id}`} title={title} questions={exam.questions} secondsLeft={exam.secondsLeft} />
+      ) : (
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="min-w-0 space-y-4">
+            {exam.state === 'done' && <ExamResult result={exam.result} />}
+            {exam.state === 'ready' && (
+              <Window title="Ready when you are" hex={hex}>
+                <StartExam endpoint={api} questionCount={exam.exam.questions} minutes={durationMinutes} />
+              </Window>
+            )}
+            {(exam.state === 'upcoming' || exam.state === 'missed' || exam.state === 'not_ready') && (
+              <EmptyState
+                className="bg-surface"
+                art={
+                  <span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#94a39d' : hex }}>
+                    {exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}
+                  </span>
+                }
+                title={exam.state === 'upcoming' ? `The exam button opens on ${shortDate(opensOn)}` : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}
+              />
+            )}
+          </div>
+          <div className="min-w-0">
+            <Window title="Notes" hex={hex} right={materials.length || undefined}>
+              {materials.length === 0 ? (
+                <p className="text-sm font-semibold text-muted-foreground">This month’s notes will show here.</p>
+              ) : (
+                <ul className="space-y-2">
+                  {materials.map((m) => (
+                    <li key={m.id}>
+                      <a href={`/api/current-affairs/materials/${m.id}`} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-xl bg-[#f4f8f6] px-3 py-2.5 text-sm font-semibold">
+                        <FileText className="size-5 shrink-0 text-[#0b7a55]" aria-hidden />
+                        <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{m.title}</span>
+                        <span className="text-xs font-bold text-[#0b7a55]">Open</span>
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </Window>
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

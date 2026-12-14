@@ -72,13 +72,13 @@ export const PERMISSIONS = [
     key: 'task:view',
     label: 'See weekly tasks',
     group: 'Study',
-    description: 'Open the Tasks page, hand in weekly papers and sit the weekly exam.',
+    description: 'Open the Tasks page, hand in weekly papers and sit the weekly and monthly current affairs exams.',
   },
   {
     key: 'task:manage',
     label: 'Manage weekly tasks',
     group: 'Study',
-    description: 'Set up each week, write the weekly exam, and check what students hand in.',
+    description: 'Set up each week and its exam, check what students hand in, and run the monthly current affairs uploads and exam.',
     implies: ['task:view'],
   },
   {
