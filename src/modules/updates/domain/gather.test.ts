@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_PER_SOURCE, RECHECK_AFTER_MS, SOURCES, affairsWithoutAi, draftsFromTriage, freshItems, draftsWithoutAi, isDue, parseRss, triagePrompt, type NewsSourceDef } from './gather'
+import { MAX_PER_SOURCE, RECHECK_AFTER_MS, SOURCES, affairsWithoutAi, draftsFromTriage, freshItems, draftsWithoutAi, isDue, parseRss, storyLink, triagePrompt, type NewsSourceDef } from './gather'
 import { CATEGORIES } from './updates'
 
 // Shapes copied from the real feeds: Kerala PSC escapes its HTML once inside
@@ -24,8 +24,8 @@ const HINDU_XML = `<rss><channel><title>The Hindu</title>
 </channel></rss>`
 
 // Stand-ins, so the tests do not depend on which real feeds are listed.
-const psc: NewsSourceDef = { id: 'psc-test', name: 'Kerala PSC', kind: 'psc', url: 'https://example.com/psc.xml', fallbackCategory: 'General', deepLinks: false }
-const sci: NewsSourceDef = { id: 'sci-test', name: 'The Hindu · Sci-Tech', kind: 'affairs', url: 'https://example.com/sci.xml', fallbackCategory: 'Science', deepLinks: true }
+const psc: NewsSourceDef = { id: 'psc-test', name: 'Kerala PSC', kind: 'psc', url: 'https://example.com/psc.xml', fallbackCategory: 'General', deepLinks: false, home: 'https://example.com/' }
+const sci: NewsSourceDef = { id: 'sci-test', name: 'The Hindu · Sci-Tech', kind: 'affairs', url: 'https://example.com/sci.xml', fallbackCategory: 'Science', deepLinks: true, home: 'https://example.com/' }
 
 describe('parseRss', () => {
   it('reads escaped-HTML feeds: decodes, strips tags, drops the #fragment', () => {
@@ -128,7 +128,7 @@ describe('freshItems', () => {
 })
 
 describe('affairsWithoutAi', () => {
-  const pib: NewsSourceDef = { id: 'pib', name: 'PIB', kind: 'affairs', url: 'https://pib.gov.in/rss', fallbackCategory: 'National', deepLinks: true }
+  const pib: NewsSourceDef = { id: 'pib', name: 'PIB', kind: 'affairs', url: 'https://pib.gov.in/rss', fallbackCategory: 'National', deepLinks: true, home: 'https://example.com/' }
   const item = (title: string) => ({ title, link: `https://pib.gov.in/${encodeURIComponent(title)}`, description: '', publishedAt: null })
 
   it('keeps news, drops courtesies and condolences', () => {
@@ -140,5 +140,13 @@ describe('affairsWithoutAi', () => {
     ])
     expect(drafts.map((d) => d.title)).toEqual(['Lok Sabha passes women’s reservation-related Bills'])
     expect(drafts[0]).toMatchObject({ kind: 'affairs', category: 'National', source: 'PIB', summary: null })
+  })
+})
+
+describe('storyLink', () => {
+  it('keeps a story’s own link, else opens its source’s front page', () => {
+    expect(storyLink('https://example.com/a', 'Kerala PSC')).toBe('https://example.com/a')
+    expect(storyLink(null, 'Kerala PSC')).toBe('https://www.keralapsc.gov.in/')
+    expect(storyLink(null, null)).toBeNull()
   })
 })

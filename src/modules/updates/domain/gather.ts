@@ -8,7 +8,7 @@
  *
  * LEGAL: only sources whose own terms allow reuse are listed (see SOURCES). We keep
  * a headline and a short summary in our own words, name the source, and link to
- * the original only where the site allows deep links — never its full text.
+ * the original only where the site allows deep links (else to its front page) — never its full text.
  */
 import { z } from 'zod'
 import { CATEGORIES, type NewsKind } from './updates'
@@ -24,6 +24,8 @@ export interface NewsSourceDef {
   fallbackCategory: string
   /** May we link straight to the story's own page? False when the site's policy asks permission for deep links. */
   deepLinks: boolean
+  /** The site's front page — where a story opens when we may not link to its own page. */
+  home: string
 }
 
 /**
@@ -37,9 +39,14 @@ export interface NewsSourceDef {
  * The Hindu was dropped: its terms could not be confirmed to allow use in a commercial app.
  */
 export const SOURCES: readonly NewsSourceDef[] = [
-  { id: 'kerala-psc', name: 'Kerala PSC', kind: 'psc', url: 'https://www.keralapsc.gov.in/rss.xml', fallbackCategory: 'General', deepLinks: false },
-  { id: 'pib-english', name: 'PIB · Government of India', kind: 'affairs', url: 'https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3', fallbackCategory: 'National', deepLinks: true },
+  { id: 'kerala-psc', name: 'Kerala PSC', kind: 'psc', url: 'https://www.keralapsc.gov.in/rss.xml', fallbackCategory: 'General', deepLinks: false, home: 'https://www.keralapsc.gov.in/' },
+  { id: 'pib-english', name: 'PIB · Government of India', kind: 'affairs', url: 'https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3&reg=3', fallbackCategory: 'National', deepLinks: true, home: 'https://www.pib.gov.in/' },
 ]
+
+/** Where a story on Home opens: its own link, else its source's front page. Null for a staff post with no link. */
+export function storyLink(link: string | null, source: string | null | undefined): string | null {
+  return link ?? SOURCES.find((s) => s.name === source)?.home ?? null
+}
 
 /** Sources no longer used: their stories already on Home are hidden (see the updates repository). */
 export const RETIRED_SOURCE_PREFIXES = ['The Hindu'] as const

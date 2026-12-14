@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { cn } from '@/lib/utils'
 import { AreaChart, Banner, CardTitle, Donut, PC, Podium, Sym, TextLink, btnDark, btnGhost, btnMain, btnSoft, card, tint, type PodiumPerson } from './ui'
+import { AutoScrollList } from './auto-scroll-list'
 import { PaperTile, type PaperTileData } from './paper-tile'
 
 export interface Action {
@@ -121,36 +122,39 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
         <div className="grid min-h-0 gap-3 xl:grid-cols-[minmax(0,1.35fr)_minmax(0,1fr)] xl:gap-4">
           <section className={cn(card, 'flex min-h-0 flex-col gap-2 overflow-hidden p-4')}>
             <CardTitle icon={<Sym name="campaign" />} color={PC.sky} title="PSC and current affairs" right={data.canPost && <TextLink href="/updates" color={PC.sky}><span className="inline-flex items-center gap-1">+ Post</span></TextLink>} />
+            {/* Moves by itself and has no scrollbar; the soft fade at the foot says there is more. */}
             {news.length === 0 ? (
               <p className="flex flex-1 items-center justify-center text-sm font-semibold text-fg-2">News will appear here through the day.</p>
             ) : (
-              <ul className="grid max-h-72 min-h-0 flex-1 max-sm:max-h-[9.5rem] auto-rows-[1.9rem] content-start overflow-y-auto xl:max-h-none">
+              <AutoScrollList className="grid max-h-72 min-h-0 flex-1 auto-rows-[2.25rem] grid-cols-[minmax(0,1fr)] content-start overflow-x-hidden overflow-y-auto overscroll-contain pb-5 [mask-image:linear-gradient(to_bottom,#000_calc(100%-1.5rem),transparent)] [scrollbar-width:none] max-sm:max-h-44 xl:max-h-none [&::-webkit-scrollbar]:hidden">
                 {news.map((n) => {
                   const color = n.tag === 'PSC' ? PC.sky : PC.rose
                   const body = (
                     <>
-                      <span className="w-11 shrink-0 rounded-lg py-0.5 text-center text-[11px] font-extrabold" style={{ background: tint(color, 14), color }}>
+                      <span className="w-11 shrink-0 rounded-full py-0.5 text-center text-[11px] font-extrabold" style={{ background: tint(color, 14), color }}>
                         {n.tag}
                       </span>
-                      <span className={cn('min-w-0 truncate text-[13px] font-semibold', n.ml && 'ml')} title={n.title}>
-                        {n.title}
-                      </span>
-                      {n.source && <span className="ml-auto hidden max-w-32 shrink-0 truncate pl-2 text-[11px] font-medium text-fg-2 sm:inline">{n.source}</span>}
+                      <span className={cn('min-w-0 flex-1 truncate text-[13px] font-semibold', n.ml && 'ml')}>{n.title}</span>
+                      {n.source && <span className="hidden max-w-44 shrink-0 truncate text-[11px] font-medium text-fg-2 sm:inline">{n.source}</span>}
+                      <Sym name="arrow_outward" className={cn('shrink-0 text-[16px] text-fg-2 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5', !n.link && 'invisible')} />
                     </>
                   )
+                  const row = 'flex h-full items-center gap-3 rounded-xl px-2'
                   return (
                     <li key={n.id} className="min-h-0">
                       {n.link ? (
-                        <a href={n.link} target="_blank" rel="noreferrer" className="flex h-full min-h-7 items-center gap-3 rounded-lg hover:underline">
+                        <a href={n.link} target="_blank" rel="noreferrer" title={n.title} className={cn(row, 'group transition-colors hover:bg-[color-mix(in_srgb,currentColor_6%,transparent)] focus-visible:-outline-offset-2')}>
                           {body}
                         </a>
                       ) : (
-                        <span className="flex h-full min-h-7 items-center gap-3">{body}</span>
+                        <span title={n.title} className={row}>
+                          {body}
+                        </span>
                       )}
                     </li>
                   )
                 })}
-              </ul>
+              </AutoScrollList>
             )}
           </section>
           <section className={cn(card, 'flex min-h-44 flex-col gap-2 p-4 xl:min-h-0 xl:pr-16')}>

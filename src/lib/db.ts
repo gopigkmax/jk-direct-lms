@@ -35,7 +35,9 @@ function getPrisma(): PrismaClient {
   }
 
   const client = new PrismaClient({
-    adapter: new PrismaPg({ connectionString }),
+    // Opening a connection takes a second or two when the database is far away, and each new one is a
+    // chance to time out: keep idle ones for a minute (the default is 10 seconds) so pages reuse them.
+    adapter: new PrismaPg({ connectionString, idleTimeoutMillis: 60_000 }),
     log: ['error', 'warn'],
   })
 

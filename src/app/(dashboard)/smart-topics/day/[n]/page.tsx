@@ -9,9 +9,10 @@ import { DayStudy } from '@/components/smart-topics/day-study'
 import { DayHero } from '@/components/smart-topics/day-hero'
 import { formatDate } from '@/components/smart-topics/format'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
-import { getDayView, type DayView } from '@/modules/mentorship/application/use-cases'
+import { notesOnly, getDayView, type DayView } from '@/modules/mentorship/application/use-cases'
 import { MentorshipNotFoundError, MentorshipValidationError } from '@/modules/mentorship/domain/programme'
 import { PROGRAMME_DAYS, addDays, todayInAppZone } from '@/modules/mentorship/domain/schedule'
+import { findNotesEnd } from '@/modules/mentorship/infrastructure/notes-files'
 
 /** The name stamped over every page of the notes: the student's own. */
 function watermarkName(session: { user: { name: string | null } | null; email: string | null }): string {
@@ -47,6 +48,8 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
       </div>
     )
   }
+  // Students study from the notes; the practice questions after them are not shown.
+  const notes = await notesOnly(programmeRepository, view.teacherFiles, findNotesEnd)
 
   const backHref = '/smart-topics'
   const prev = dayNumber > 1 ? dayNumber - 1 : null
@@ -92,7 +95,7 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
         <DayStudy
           key={dayNumber}
           dayNumber={dayNumber}
-          files={view.teacherFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, language: f.language }))}
+          files={notes.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount, language: f.language }))}
           watermark={watermarkName(session)}
           keyFacts={view.day.keyFacts}
           typedNotes={view.day.notes ? <section className="rounded-3xl bg-surface p-4 shadow-soft sm:p-6"><NotesMarkdown>{view.day.notes}</NotesMarkdown></section> : null}

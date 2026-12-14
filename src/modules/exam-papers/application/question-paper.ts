@@ -14,7 +14,11 @@ export interface QuestionPaperReader {
 }
 
 export class QuestionPaperValidationError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    /** Questions were read, but every one was skipped (no sure answer, or already there). */
+    readonly allSkipped = false,
+  ) {
     super(message)
     this.name = 'QuestionPaperValidationError'
   }
@@ -36,6 +40,7 @@ export async function readQuestionPaper(
       out.skipped > 0
         ? `no question could be used: ${out.skipped} had no sure answer or were already in the exam`
         : 'no multiple-choice questions could be read from this paper. Is it clear and upright?',
+      out.skipped > 0,
     )
   }
   return out

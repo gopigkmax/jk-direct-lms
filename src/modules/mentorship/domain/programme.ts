@@ -24,6 +24,8 @@ export interface DayFileEntity {
   contentType: string
   bytes: number
   pageCount: number
+  /** How many of those pages are notes, before the practice questions (see domain/notes-cut). Null = not looked yet. */
+  notesEnd?: number | null
   /** 'en' | 'ml' (see domain/note-language). */
   language: string
   createdAt: Date

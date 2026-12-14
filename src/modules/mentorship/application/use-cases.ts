@@ -57,6 +57,7 @@ import {
   type ExamSlot,
   type ExamState,
 } from '../domain/schedule'
+import { hasQuestions, shownPages } from '../domain/notes-cut'
 import { DAILY, MAX_BANK_PER_TOPIC, examDayOf, planSplit, summarizeBank, type Shortfall, type TopicBankSummary } from '../domain/question-split'
 import type { DayContentReader, NewChoiceQuestion, ProgrammeRepository, SplitWrite, StoredFile } from './ports'
 
@@ -187,6 +188,57 @@ export async function removeTeacherFile(repo: ProgrammeRepository, programmeId: 
   const left = (await repo.teacherFiles(file.dayId)).length
   if (left === 0) await repo.clearDayContent(file.dayId, file.dayNumber)
   return { filesLeft: left, dayCleared: left === 0 }
+}
+
+/** Looks in a file for where its practice questions start, once, and remembers the answer. */
+export type NotesScanner = (file: StoredFile) => Promise<number | null>
+
+export async function withNotesEnd(repo: ProgrammeRepository, file: StoredFile, scan: NotesScanner): Promise<StoredFile> {
+  // A student's own upload is theirs to see in full.
+  if (file.appUserId !== null || file.notesEnd != null) return file
+  const end = await scan(file)
+  if (end === null) return file
+  await repo.setNotesEnd(file.id, end)
+  return { ...file, notesEnd: end }
+}
+
+/** A day's notes files as they are shown: the pages of notes only, without the practice questions. */
+export async function notesOnly(repo: ProgrammeRepository, shown: DayFileEntity[], scan: NotesScanner): Promise<DayFileEntity[]> {
+  return Promise.all(
+    shown.map(async (f) => {
+      if (f.notesEnd != null) return { ...f, pageCount: shownPages(f) }
+      const stored = await repo.findFile(f.id)
+      return stored ? { ...f, pageCount: shownPages(await withNotesEnd(repo, stored, scan)) } : f
+    }),
+  )
+}
+
+/**
+ * The practice questions at the end of a day's notes join that topic's bank, waiting for approval like any
+ * uploaded file. Reads one language's set (the other says the same); a question already there is skipped.
+ */
+export async function importNotesQuestions(
+  repo: ProgrammeRepository,
+  scan: NotesScanner,
+  programmeId: string,
+  dayNumber: number,
+  read: (file: StoredFile, target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: NewChoiceQuestion[]; skipped: number }>,
+): Promise<{ added: number }> {
+  const day = await repo.findDay(programmeId, dayNumber)
+  if (!day) return { added: 0 }
+  // A question already in the day's quick check is not banked too, so it is not asked again in an exam.
+  const inQuiz = knownTexts(await repo.listDayQuestions(day.id))
+  let added = 0
+  for (const stored of filesIn(await repo.teacherFiles(day.id), 'en')) {
+    const file = await withNotesEnd(repo, stored, scan)
+    if (!hasQuestions(file)) continue
+    const bank = await repo.listBank(programmeId)
+    const room = MAX_BANK_PER_TOPIC - bank.filter((q) => q.dayNumber === dayNumber).length
+    if (room <= 0) break
+    const { questions } = await read(file, { label: `Day ${dayNumber}: ${day.title}`, existingTexts: [...knownTexts(bank), ...inQuiz], room })
+    added += await repo.addBankQuestions(programmeId, dayNumber, questions)
+  }
+  return { added }
 }
 
 /** Refile one of the teacher's notes files as English or Malayalam. */

@@ -61,7 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
             href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;1,9..144,500;1,9..144,600&family=Manjari:wght@400;700&family=Manrope:wght@400;500;600;700;800&display=swap"
           />
           {/* eslint-disable-next-line @next/next/no-page-custom-font, @next/next/google-font-display */}
-          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=arrow_forward,assignment,auto_awesome,calculate,campaign,check_circle,event,grid_view,groups,local_fire_department,lock,menu_book,military_tech,monitoring,newspaper,notifications,quiz,school,settings,shopping_bag,task_alt,translate,trending_up,trophy,upload&display=block" />
+          <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Rounded:opsz,wght,FILL,GRAD@24,500,1,0&icon_names=arrow_forward,arrow_outward,assignment,auto_awesome,calculate,campaign,check_circle,event,grid_view,groups,local_fire_department,lock,menu_book,military_tech,monitoring,newspaper,notifications,quiz,school,settings,shopping_bag,task_alt,translate,trending_up,trophy,upload&display=block" />
         </head>
         <body className="antialiased">
           {/* The JK DIRECT opening: first in the body so it paints before anything else. */}
