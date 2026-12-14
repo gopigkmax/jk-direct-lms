@@ -950,10 +950,8 @@ model ExamPaperAttempt {
 }
 
 // ─── JK Direct LMS: Mithra, the companion ────────────────────────────────────
-// One chat thread per person with their companion (src/modules/companion). `author` is 'me' (the
-// person) or 'mithra'. `kind` says how the app draws it: plain text, or a card the app built from its
-// own data with no AI (quiz, weak areas, today's topic, who's behind, welcome back). `usedAi` marks
-// the replies the AI wrote: they are what the daily limit counts. People are soft references.
+// NOT IN USE: Mithra was removed on 2026-12-14. The table is kept so no stored chat is dropped.
+// People are soft references.
 model CompanionMessage {
   id        String   @id @default(cuid())
   appUserId String

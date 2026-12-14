@@ -12,7 +12,6 @@ import { INTELLIGENCE_IN_MENU, MODULES } from '@/components/app-shell/modules'
 import { PageContainer } from '@/components/page-container'
 import { UpdatePrompt } from '@/components/pwa/update-prompt'
 import { PushSync } from '@/components/pwa/notifications-toggle'
-import { Companion } from '@/components/companion/companion'
 import { BUILD_ID } from '@/modules/pwa/build-id'
 
 import { NoAccessScreen } from './no-access'
@@ -46,8 +45,6 @@ export default async function DashboardLayout({
   const isSuperAdmin = session.isSuperAdmin
   // Intelligence is off the menus for now (INTELLIGENCE_IN_MENU in modules.ts).
   const canSeeIntelligence = INTELLIGENCE_IN_MENU && sessionCan(session, 'intelligence:view')
-  // Mitra is for staff only: students study and leave, so a chat was of no use to them.
-  const canUseCompanion = sessionCan(session, 'companion:use') && sessionCan(session, 'progress:view-class')
   const viewAs = await viewAsBarProps(session)
   const nav = {
     // The menus (top bar tabs and phone dock) show these; a module marked offMenu is left out of both.
@@ -60,7 +57,7 @@ export default async function DashboardLayout({
     // `--view-as-h` reserves room for the "view as" band; anything sticky offsets by it (and by `--bar-h`, the top bar).
     <div className="app-shell min-h-screen" style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
       {viewAs && <ViewAsBar {...viewAs} />}
-      <TopBar {...nav} name={session.user?.name ?? ''} email={session.email ?? ''} canOpenSettings={nav.allowed.includes('/settings')} canUseCompanion={canUseCompanion} />
+      <TopBar {...nav} name={session.user?.name ?? ''} email={session.email ?? ''} canOpenSettings={nav.allowed.includes('/settings')} />
       {/* Below lg the dock floats at the bottom: leave room so it never covers the last thing on a page. */}
       <main className="app-ui pt-3 pb-32 sm:pt-4 lg:pb-8">
         {/* Full width, no cap: the pages fill the screen edge to edge (with a gutter) and lay
@@ -72,8 +69,6 @@ export default async function DashboardLayout({
       <UpdatePrompt buildId={BUILD_ID} />
       {/* Phones and tablets: the menu, a floating glass dock with the logo in its middle. */}
       <Dock {...nav} />
-      {/* Mithra, the companion: its round button and chat window (phones open it from the top bar). */}
-      {canUseCompanion && <Companion />}
       {/* Re-binds this device's push subscription to whoever is signed in. */}
       <PushSync />
     </div>
