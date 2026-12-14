@@ -65,7 +65,7 @@ export async function getStudentProgress(repos: ProgressRepos, appUserId: string
     readCount: journey?.readCount ?? null,
     analysis,
     standing: journey?.ranking.mine ? { points: journey.ranking.mine.points, rank: journey.ranking.mine.points > 0 ? journey.ranking.mine.rank : null, of: journey.ranking.total, streak: journey.streak } : undefined,
-    log: journey?.dayLog.slice(0, 6),
+    log: journey?.dayLog.filter((d) => d.done).slice(0, 6),
     examScores,
     tasksDone: weeks.reduce((n, w) => n + w.done, 0),
     tasksMissed: weeks.reduce((n, w) => n + w.cards.filter((c) => c.mark === 'missed').length, 0),
