@@ -1,6 +1,6 @@
 import { cn } from '@/lib/utils'
 
-export type MessyPose = 'wave' | 'point' | 'cheer' | 'think' | 'book'
+export type MessyPose = 'wave' | 'point' | 'cheer' | 'think' | 'book' | 'hold'
 
 const SKIN = '#FFDCC0'
 const SHADE = '#F2C1A0'
@@ -19,13 +19,15 @@ const ARMS: Record<MessyPose, Arm[]> = {
   point: [LEFT, ['M118 140 Q138 142 156 130', 161, 127]],
   cheer: [['M62 138 Q40 128 34 102', 33, 96], ['M118 138 Q140 128 146 102', 147, 96]],
   think: [LEFT],
+  // Both hands up, gripping whatever is just above his head.
+  hold: [['M62 138 Q4 98 20 -38', 20, -38], ['M118 138 Q176 98 160 -38', 160, -38]],
   book: [['M62 140 Q52 164 74 166', 76, 166], ['M118 140 Q128 164 106 166', 104, 166]],
 }
 
 /** Messy, the study buddy: a little boy with a mushroom haircut, a red shirt and a school bag. */
 export function Messy({ pose, className }: { pose: MessyPose; className?: string }) {
   const mouth =
-    pose === 'cheer' ? (
+    pose === 'cheer' || pose === 'hold' ? (
       <path d="M78 100 Q90 116 102 100 Z" fill="#9B2D3A" />
     ) : pose === 'wave' ? (
       <path d="M80 101 Q90 112 100 101 Z" fill="#9B2D3A" />

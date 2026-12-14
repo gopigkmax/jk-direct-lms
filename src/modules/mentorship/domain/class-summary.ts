@@ -116,3 +116,68 @@ export function classSummary(students: ClassStudent[], opts: { top?: number; sli
     slipping: slippingRows.sort((a, b) => a.score - b.score).slice(0, opts.slipping ?? 3),
   }
 }
+
+export interface ClassParts {
+  attendance: number | null
+  quickCheck: number | null
+  exams: number | null
+  notes: number | null
+}
+
+/** The class mean of each part of the reading, over students who have started. */
+export function classParts(students: ClassStudent[]): ClassParts {
+  const started = students.filter((s) => s.analysis.elapsed > 0)
+  const of = (pick: (a: Analysis) => number | null) => mean(started.flatMap((s) => pick(s.analysis) ?? []))
+  return { attendance: of((a) => a.attendancePct), quickCheck: of((a) => a.quickCheckPct), exams: of((a) => a.examPct), notes: of((a) => a.notesPct) }
+}
+
+export interface ExamAverage {
+  dayNumber: number
+  kind: Analysis['exams'][number]['kind']
+  /** Mean score of those who sat it, 0–100; null if nobody has. */
+  average: number | null
+  sat: number
+  /** Students it has opened for. */
+  of: number
+  /** Who scored highest (the first by name on a tie); null if nobody sat it. */
+  top: string | null
+}
+
+/** Each opened exam across the class, oldest first. */
+export function examAverages(students: ClassStudent[]): ExamAverage[] {
+  const byDay = new Map<number, { kind: ExamAverage['kind']; scores: number[]; of: number; best: { name: string; pct: number } | null }>()
+  for (const s of students) {
+    for (const e of s.analysis.exams) {
+      const row = byDay.get(e.dayNumber) ?? { kind: e.kind, scores: [], of: 0, best: null }
+      row.of += 1
+      if (e.pct !== null) {
+        row.scores.push(e.pct)
+        if (!row.best || e.pct > row.best.pct || (e.pct === row.best.pct && s.name.localeCompare(row.best.name) < 0)) row.best = { name: s.name, pct: e.pct }
+      }
+      byDay.set(e.dayNumber, row)
+    }
+  }
+  return [...byDay].sort(([a], [b]) => a - b).map(([dayNumber, r]) => ({ dayNumber, kind: r.kind, average: mean(r.scores), sat: r.scores.length, of: r.of, top: r.best?.name ?? null }))
+}
+
+export interface DayAverage {
+  dayNumber: number
+  /** Mean quiz score of those who saved it, 0–100. */
+  average: number
+  saved: number
+}
+
+/** The topics the class did worst on, by the quiz scores of the days they saved: lowest first. */
+export function hardestDays(students: { log?: { dayNumber: number; score: number | null; total: number | null }[] }[], limit = 5): DayAverage[] {
+  const byDay = new Map<number, number[]>()
+  for (const s of students) {
+    for (const d of s.log ?? []) {
+      if (d.score === null || !d.total) continue
+      byDay.set(d.dayNumber, [...(byDay.get(d.dayNumber) ?? []), (d.score / d.total) * 100])
+    }
+  }
+  return [...byDay]
+    .map(([dayNumber, scores]) => ({ dayNumber, average: mean(scores) as number, saved: scores.length }))
+    .sort((a, b) => a.average - b.average || a.dayNumber - b.dayNumber)
+    .slice(0, limit)
+}

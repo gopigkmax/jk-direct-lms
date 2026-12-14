@@ -152,7 +152,7 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
                       )}
                       {p.questionCount > 0 && (
                         <Link href={paperHref} className={cn('inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90', !p.hasFile && 'sm:col-span-2')}>
-                          <Play className="size-4" aria-hidden /> {p.tries ? 'Again' : 'Quiz'}
+                          <Play className="size-4" aria-hidden /> {p.tries ? 'Again' : 'Start'}
                         </Link>
                       )}
                     </div>

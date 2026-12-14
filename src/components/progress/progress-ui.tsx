@@ -10,7 +10,6 @@ import type { ConsistencyMark } from '@/modules/mentorship/domain/analysis'
  */
 
 const BLUE = '#0e9f6e'
-const BLUE_SOFT = 'var(--jk-bar)'
 const TRACK = 'var(--jk-track)'
 
 /** A card that fades up into place; `i` staggers it. */
@@ -156,61 +155,41 @@ function Tip({ children }: { children: React.ReactNode }) {
   )
 }
 
-/**
- * Weekly exam scores as bars on a 0–100 scale: recessive guides at 50 and 100, the average as a
- * dashed line, the latest bar dark and labelled, the rest light and labelled on hover.
- */
-export function ScoreBars({ scores }: { scores: { label: string; pct: number }[] }) {
-  const H = 130
-  const avg = Math.round(scores.reduce((n, s) => n + s.pct, 0) / scores.length)
+/** A share over time as a line: one labelled point each, the latest in tangerine. */
+export function TrendLine({ points, label }: { points: { label: string; pct: number }[]; label: string }) {
+  const x = (i: number) => ((i + 0.5) / points.length) * 100
+  const y = (pct: number) => 100 - Math.max(0, Math.min(100, pct))
+  const line = points.map((p, i) => `${x(i)},${y(p.pct)}`).join(' ')
   return (
-    <div className="flex gap-3" role="img" aria-label={`Weekly exam scores: ${scores.map((s) => `${s.label} ${s.pct}%`).join(', ')}. Average ${avg}%.`}>
-      <div className="relative w-8 shrink-0 text-right text-[11px] font-semibold text-[#94a39d] tabular-nums" style={{ height: H }} aria-hidden>
-        {[100, 50, 0].map((g) => (
-          <span key={g} className="absolute right-0 -translate-y-1/2" style={{ top: H - (g / 100) * H }}>
-            {g}%
+    <div role="img" aria-label={`${label}: ${points.map((p) => `${p.label} ${p.pct}%`).join(', ')}.`}>
+      <div className="relative mt-6 mb-3 h-24">
+        <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible" aria-hidden>
+          {[0, 50, 100].map((g) => (
+            <line key={g} x1="0" x2="100" y1={g} y2={g} stroke={TRACK} strokeWidth="1" strokeDasharray="4 4" vectorEffect="non-scaling-stroke" />
+          ))}
+          {points.length > 1 && (
+            <>
+              <polygon points={`${x(0)},100 ${line} ${x(points.length - 1)},100`} fill={BLUE} opacity="0.1" />
+              <polyline points={line} fill="none" stroke={BLUE} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" vectorEffect="non-scaling-stroke" />
+            </>
+          )}
+        </svg>
+        {points.map((p, i) => {
+          const last = i === points.length - 1
+          return (
+            <span key={i} className="absolute -translate-x-1/2 translate-y-1/2" style={{ left: `${x(i)}%`, bottom: `${100 - y(p.pct)}%` }}>
+              <span className={cn('block size-3.5 rounded-full border-[3px] border-surface', last ? 'bg-[#ff8a3d]' : 'bg-[#0e9f6e]')} />
+              <b className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-[11px] whitespace-nowrap tabular-nums">{p.pct}%</b>
+            </span>
+          )
+        })}
+      </div>
+      <div className="flex" aria-hidden>
+        {points.map((p, i) => (
+          <span key={i} className="flex-1 text-center text-[10px] font-semibold text-[#83938d]">
+            {p.label}
           </span>
         ))}
-      </div>
-      <div className="min-w-0 flex-1">
-        <div className="relative" style={{ height: H }}>
-          {[100, 50].map((g) => (
-            <span key={g} className="absolute inset-x-0 border-t border-dashed border-[#e2ebe7]" style={{ top: H - (g / 100) * H }} aria-hidden />
-          ))}
-          <span className="absolute inset-x-0 bottom-0 border-t border-[#d5e0db]" aria-hidden />
-          <span className="absolute inset-x-0 z-[1] border-t-2 border-dashed border-[#ff8a3d]" style={{ top: H - (avg / 100) * H }} aria-hidden>
-            <span className="absolute -top-[22px] left-0 rounded-md bg-[#fff0e2] px-1.5 py-0.5 text-[11px] font-semibold text-[#9a4f0a]">Avg {avg}%</span>
-          </span>
-          <div className="absolute inset-0 flex items-end gap-2 sm:gap-3">
-            {scores.map((s, i) => {
-              const last = i === scores.length - 1
-              return (
-                <div key={i} className="group relative flex h-full flex-1 items-end justify-center">
-                  <span
-                    className="pg-bar block w-full max-w-11 rounded-t-[6px] transition-[filter] group-hover:brightness-95"
-                    style={{ height: `${Math.max(3, (s.pct / 100) * H)}px`, background: last ? BLUE : BLUE_SOFT, '--i': i } as React.CSSProperties}
-                  />
-                  {last ? (
-                    <span className="absolute left-1/2 -translate-x-1/2 rounded-md bg-night px-1.5 py-0.5 text-[11px] font-semibold text-on-night tabular-nums" style={{ bottom: Math.max(3, (s.pct / 100) * H) + 6 }}>
-                      {s.pct}%
-                    </span>
-                  ) : (
-                    <span className="pointer-events-none absolute left-1/2 -translate-x-1/2 rounded-md bg-night px-1.5 py-0.5 text-[11px] font-semibold text-on-night tabular-nums opacity-0 transition-opacity group-hover:opacity-100" style={{ bottom: Math.max(3, (s.pct / 100) * H) + 6 }}>
-                      {s.pct}%
-                    </span>
-                  )}
-                </div>
-              )
-            })}
-          </div>
-        </div>
-        <div className="mt-2 flex gap-2 sm:gap-3" aria-hidden>
-          {scores.map((s, i) => (
-            <span key={i} className={cn('flex-1 truncate text-center text-[11px] font-semibold', i === scores.length - 1 ? 'text-[#13231e]' : 'text-[#83938d]')}>
-              {s.label}
-            </span>
-          ))}
-        </div>
       </div>
     </div>
   )

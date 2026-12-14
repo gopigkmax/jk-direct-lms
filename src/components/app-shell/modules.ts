@@ -32,7 +32,9 @@ export const MODULES: readonly AppModule[] = [
   // (/purchases/admin) is super-admin-only and checked on the page and its APIs.
   { href: '/purchases', label: 'Purchases', blurb: 'Buy materials and test series', icon: duo(ShoppingBagOpen), tone: 'amber' },
   { href: '/progress', label: 'Progress', blurb: 'How you are doing', icon: duo(ChartLineUp), permission: 'progress:view', tone: 'indigo' },
-  { href: '/settings', label: 'Settings', blurb: 'Set up the app and its content', icon: duo(GearSix), permission: 'settings:view', tone: 'slate' },
+  // No permission on purpose: everyone has their own app settings (theme, notifications) here. What the
+  // director sets up on the same page is guarded tile by tile.
+  { href: '/settings', label: 'Settings', blurb: 'Set up the app and its content', icon: duo(GearSix), tone: 'slate' },
 ]
 
 /**

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { rankByPoints, smartPoints, taskPoints } from './points'
+import { rankByPoints, withMoves, smartPoints, taskPoints } from './points'
 
 describe('smartPoints', () => {
   it('is zero with no record', () => {
@@ -53,5 +53,18 @@ describe('rankByPoints', () => {
   it('ranks people with no records last, with zero points', () => {
     const rows = rankByPoints([{ id: 'z', name: 'Zara', smart: null, tasks: null }, person('a', 'Anu', 1, 0)])
     expect(rows.at(-1)).toMatchObject({ id: 'z', total: 0, rank: 2 })
+  })
+})
+
+describe('withMoves', () => {
+  const row = (id: string, total: number, rank: number) => ({ id, name: id, total, rank, smart: total, tasks: 0, daysDone: 0, tasksDone: 0, streak: 0 })
+
+  it('marks who climbed and who slipped since the earlier board', () => {
+    const out = withMoves([row('b', 30, 1), row('a', 20, 2), row('c', 5, 3)], [row('a', 20, 1), row('b', 10, 2), row('c', 5, 3)])
+    expect(out.map((r) => r.move)).toEqual(['up', 'down', null])
+  })
+
+  it('shows no arrows when nobody had points then', () => {
+    expect(withMoves([row('b', 30, 1), row('a', 0, 2)], [row('a', 0, 1), row('b', 0, 1)]).map((r) => r.move)).toEqual([null, null])
   })
 })

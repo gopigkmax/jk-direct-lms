@@ -1,15 +1,14 @@
 import Link from 'next/link'
-import { ArrowRight, Books, CalendarCheck, ChartBar, CheckSquareOffset, Exam, Target, Timer } from '@phosphor-icons/react/dist/ssr'
-import { BAND } from '@/components/smart-topics/my-analysis'
+import { ArrowRight, Books, CalendarCheck, ChartBar, CheckSquareOffset, Target, Timer } from '@phosphor-icons/react/dist/ssr'
+import { BAND, MyAnalysis } from '@/components/smart-topics/my-analysis'
 import { GROUP_LOOK } from '@/components/subjects/look'
 import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
 import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
 import type { ProgressData } from '@/modules/progress/application/student-progress'
-import { BarRow, ChartPlaceholder, DayStrip, EmptyNote, MoreLink, Panel, PanelHead, ScoreBars, ScoreRing, SplitRing, StatTile, TrendChip } from './progress-ui'
+import { BarRow, ChartPlaceholder, DayStrip, EmptyNote, MoreLink, Panel, PanelHead, TrendLine, ScoreRing, SplitRing, StatTile, TrendChip } from './progress-ui'
 
 const BLUE_HEX = '#0e9f6e'
 
-const examName = (kind: string) => (kind === 'mega' ? 'Mega exam' : kind === 'final' ? 'Final exam' : 'Exam')
 const pctText = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v)}%`)
 
 /**
@@ -17,15 +16,17 @@ const pctText = (v: number | null | undefined) => (v == null ? '–' : `${Math.r
  * the last fortnight; the weekly exam chart beside the tasks ring; then Smart Topics exams and subject
  * quizzes side by side. Everything stacks into one column on a phone.
  */
-export function ProgressView({ enrolled, readCount, analysis, examScores, tasksDone, tasksMissed, quizzed }: ProgressData) {
-  const smartExams = (analysis?.exams ?? []).filter((e) => e.pct !== null)
+export function ProgressView({ enrolled, readCount, analysis, standing, log, examScores, tasksDone, tasksMissed, quizzed }: ProgressData) {
   const examTrend = examScores.length >= 2 ? examScores[examScores.length - 1].pct - examScores[examScores.length - 2].pct : null
-  const band = analysis?.band ? { ...BAND[analysis.band], ...(analysis.band === 'on-track' ? { colour: BLUE_HEX } : {}) } : null
+  const band = analysis?.band ? BAND[analysis.band] : null
   const days = enrolled ? (readCount ?? 0) : null
 
   return (
     <div className="space-y-4">
-      {/* Overall: the ring, what it means, the four figures and the last fortnight */}
+      {/* Once the programme has started: the full Smart Topics analysis */}
+      {analysis && analysis.elapsed > 0 ? (
+        <MyAnalysis analysis={analysis} standing={standing} log={log} />
+      ) : (
       <Panel i={0} className="overflow-hidden p-0 sm:p-0">
         <div className="flex flex-col gap-5 p-4 max-sm:gap-3 max-sm:p-3 sm:p-5 lg:flex-row lg:items-center">
           <div className="flex items-center gap-5 max-sm:gap-3 lg:w-[22rem] lg:shrink-0">
@@ -56,12 +57,13 @@ export function ProgressView({ enrolled, readCount, analysis, examScores, tasksD
           </div>
         )}
       </Panel>
+      )}
 
       {/* Weekly exams + weekly tasks */}
       <div className="grid gap-4 lg:grid-cols-3">
         <Panel i={1} className="lg:col-span-2">
-          <PanelHead title="Weekly exam scores" sub={examScores.length ? `Your last ${examScores.length} weekly ${examScores.length === 1 ? 'exam' : 'exams'}` : 'One bar for every weekly exam'} right={<TrendChip value={examTrend} />} />
-          {examScores.length === 0 ? <ChartPlaceholder icon={ChartBar} title="No exam scores yet" sub="Your weekly exam scores show here after your first exam." /> : <ScoreBars scores={examScores} />}
+          <PanelHead title="Weekly exam scores" sub={examScores.length ? `Your last ${examScores.length} weekly ${examScores.length === 1 ? 'exam' : 'exams'}` : 'One point for every weekly exam'} right={<TrendChip value={examTrend} />} />
+          {examScores.length === 0 ? <ChartPlaceholder icon={ChartBar} title="No exam scores yet" sub="Your weekly exam scores show here after your first exam." /> : <TrendLine points={examScores} label="Weekly exam scores" />}
         </Panel>
 
         <Panel i={2}>
@@ -87,24 +89,8 @@ export function ProgressView({ enrolled, readCount, analysis, examScores, tasksD
         </Panel>
       </div>
 
-      {/* Smart Topics exams + subject quizzes */}
-      <div className="grid gap-4 md:grid-cols-2">
-        <Panel i={3}>
-          <PanelHead title="Smart Topics exams" sub="The exams in your 90-day programme" right={<TrendChip value={analysis?.examTrend ?? null} />} />
-          {smartExams.length === 0 ? (
-            <div className="flex justify-center py-2">
-              <EmptyNote icon={Exam} title="No exams taken yet" sub="The first one opens after day 5." />
-            </div>
-          ) : (
-            <div className="-mx-3">
-              {smartExams.slice(-6).map((e) => (
-                <BarRow key={e.dayNumber} dot={e.kind === 'mega' || e.kind === 'final' ? 'bg-[#ff8a3d]' : 'bg-[#0e9f6e]'} name={`${examName(e.kind)} · after day ${e.dayNumber}`} pct={Math.round(e.pct ?? 0)} />
-              ))}
-            </div>
-          )}
-          <MoreLink href="/smart-topics">Open Smart Topics</MoreLink>
-        </Panel>
-
+      {/* Subject quizzes */}
+      <div>
         <Panel i={4}>
           <PanelHead title="Subject quizzes" sub={quizzed.length ? `Average of your best scores · ${quizzed.length} ${quizzed.length === 1 ? 'subject' : 'subjects'}` : 'Your best scores, by subject'} />
           {quizzed.length === 0 ? (

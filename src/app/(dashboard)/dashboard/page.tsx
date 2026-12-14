@@ -1,5 +1,3 @@
-import { existsSync } from 'node:fs'
-import path from 'node:path'
 import { after } from 'next/server'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
@@ -25,9 +23,6 @@ import { storyLink } from '@/modules/updates/domain/gather'
 import { partOfDay } from '@/components/home/home-blocks'
 
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
-
-/** Optional backdrop photo for the exam card. Its CC licence requires a credit: it is in the account menu (public/home/CREDITS.md). */
-const EXAM_PHOTO = '/home/psc-exam.jpg'
 
 const SHORT: Record<TaskKind, string> = { current_affairs: 'Current affairs', maths: 'Maths', vocabulary: 'Vocabulary', exam: 'Weekly exam' }
 
@@ -87,7 +82,6 @@ export default async function HomePage() {
     },
     news,
     canPost: sessionCan(session, 'update:manage'),
-    photo: existsSync(path.join(process.cwd(), 'public', EXAM_PHOTO)) ? EXAM_PHOTO : null,
   }
 
   return (
@@ -150,7 +144,8 @@ async function studentBoard(me: string | null, today: string, greeting: string):
     }
   })
 
-  const ranked = started?.ranking.top.filter((r) => r.points > 0).slice(0, 3) ?? []
+  const ranked = started?.ranking.top.filter((r) => r.points > 0) ?? []
+  const below = started?.ranking.me
 
   return {
     banner,
@@ -169,6 +164,7 @@ async function studentBoard(me: string | null, today: string, greeting: string):
       people: ranked.map((r) => ({ name: r.id === me ? 'You' : r.name.split(' ')[0], value: `${r.points}` })),
       href: '/smart-topics#rank',
       empty: 'Finish a day to appear here.',
+      you: below && below.points > 0 ? { rank: below.rank, value: `${below.points}`, move: started.ranking.move } : undefined,
     },
   }
 }
@@ -221,6 +217,8 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
     }
   })
 
+  // The class figures here are this programme's: Progress opens on the same one.
+  const classHref = `/progress?tab=smart${programme ? `&p=${encodeURIComponent(programme.id)}` : ''}`
   const top = analyses
     .filter((x) => x.analysis.score !== null)
     .sort((a, b) => (b.analysis.score ?? 0) - (a.analysis.score ?? 0))
@@ -236,7 +234,7 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
       value: cls.doneToday,
       total: cls.started,
       caption: `of ${cls.started} students`,
-      action: { href: '/smart-topics#analysis-more', label: 'Class analysis' },
+      action: { href: classHref, label: 'Class analysis' },
     },
     tiles,
     noTiles: 'No tasks set this week yet.',
@@ -251,7 +249,7 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
     podium: {
       title: 'Top students',
       people: top.map((x) => ({ name: x.name.split(' ')[0], value: `${Math.round(x.analysis.score ?? 0)}` })),
-      href: '/smart-topics#analysis-more',
+      href: classHref,
       empty: 'Scores appear once students start.',
     },
   }

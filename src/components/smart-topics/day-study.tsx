@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
-import { ArrowRight, Check, ChevronLeft, Flame, Lightbulb, Loader2, PauseCircle, PencilLine, RotateCcw, Timer, Trophy, X } from 'lucide-react'
+import { ArrowRight, Check, ChevronLeft, Flame, Lightbulb, Loader2, PauseCircle, PencilLine, RotateCcw, Timer, Trophy } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { formatStudyTime, PASS_POINTS, RIGHT_POINTS, WRONG_PENALTY, type Medal } from '@/modules/mentorship/domain/gamification'
 import { splitAtBlank } from '@/modules/mentorship/domain/blank-answer'
@@ -12,6 +12,7 @@ import { MedalBadge, StreakFire } from './badges'
 import { inLanguage, QuestionLanguageToggle, useStudyLanguage } from '@/components/study-language'
 import type { MlText } from '@/modules/mentorship/domain/bilingual'
 import { NotesViewer, type ViewerFile } from './notes-viewer'
+import { ScoreReport, type ReportRow } from './score-report'
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 const FLUSH_EVERY_SECONDS = 10
@@ -46,9 +47,6 @@ interface ReviewItem {
 interface CheckResult {
   correct: number
   total: number
-  passMark: number
-  passed: boolean
-  justPassed: boolean
   studySeconds: number | null
   pointsEarned: number
   speedBonus: number
@@ -246,12 +244,17 @@ function Quickest({ people }: { people: FastPerson[] }) {
   )
 }
 
-/** Step 2: every key fact gets its own "Got it", so each one is really read. */
+/**
+ * Step 2: every key fact gets its own "Got it", so each one is really read. Phones: the whole screen, one fact
+ * at a time (nothing to scroll). From lg: the list on the page.
+ */
 function FactsStep({
   facts,
   acked,
   onAck,
   onContinue,
+  onBackToNotes,
+  timer,
   busy,
   finalLabel,
   error,
@@ -260,71 +263,115 @@ function FactsStep({
   acked: boolean[]
   onAck: (i: number) => void
   onContinue: () => void
+  onBackToNotes: () => void
+  /** The study clock, shown in the full-screen header on phones. */
+  timer?: React.ReactNode
   busy: boolean
   finalLabel: string
   error: string | null
 }) {
   const count = acked.filter(Boolean).length
   const all = count === facts.length
+  const [at, setAt] = useState(() => Math.max(0, acked.indexOf(false)))
+  const last = at === facts.length - 1
+  /** The first fact still unticked, other than the one on screen. */
+  const otherLeft = acked.findIndex((a, i) => i !== at && !a)
+  const gotIt = () => {
+    onAck(at)
+    if (!last) return setAt(at + 1)
+    if (otherLeft >= 0) return setAt(otherLeft)
+    onContinue()
+  }
+  const finishing = last && otherLeft < 0
   return (
-    // No overflow-hidden here: it would trap the sticky button bar inside the card.
-    <section className="rounded-3xl bg-surface shadow-soft">
-      <header className="flex items-center gap-3 rounded-t-2xl bg-lilac px-4 py-3.5 text-fg sm:px-5">
-        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#ff8a3d] text-[color:var(--pc-on-color)]">
-          <Lightbulb className="size-5" aria-hidden />
-        </span>
-        <div className="min-w-0 flex-1">
-          <h2 className="text-lg leading-tight font-semibold">Must remember</h2>
-          <p className="text-xs text-fg-2">Tick each one once you know it</p>
-        </div>
-        <span className="st-num shrink-0 text-sm font-semibold text-fg">
-          {count}/{facts.length}
-        </span>
-      </header>
-      <span className="block h-1 bg-[#e9f0ed]">
-        <span className="block h-full bg-[#ff8a3d] transition-all duration-300" style={{ width: `${(count / Math.max(1, facts.length)) * 100}%` }} />
-      </span>
-      <ol className="space-y-2.5 p-3 sm:p-4">
-        {facts.map((f, i) => (
-          <li key={i}>
-            <button
-              type="button"
-              onClick={() => onAck(i)}
-              aria-pressed={acked[i]}
-              className={cn(
-                'flex w-full items-start gap-3 rounded-xl p-3.5 text-left ring-1 transition sm:p-4',
-                acked[i] ? 'bg-[#eaf4f0] ring-[#0e9f6e]/40' : 'bg-surface ring-[#e2ebe7] hover:ring-[#0e9f6e]/60',
-              )}
-            >
-              <span
-                className={cn(
-                  'st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold',
-                  acked[i] ? 'bg-[#0e9f6e] text-white' : 'bg-[#f4f8f6] text-[#0b7a55] ring-1 ring-[#e2ebe7]',
-                )}
-              >
-                {acked[i] ? <Check className="size-4 animate-[st-pop_0.3s_ease-out]" strokeWidth={3} aria-hidden /> : i + 1}
-              </span>
-              <span className="ml min-w-0 flex-1 text-[15px] leading-snug font-semibold text-[#13231e]">{f}</span>
-              <span className={cn('mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold', acked[i] ? 'bg-surface text-[#0b7a55]' : 'bg-night text-on-night')}>
-                {acked[i] ? 'Got it' : 'Tick'}
-              </span>
+    <>
+      {facts.length > 0 && (
+        <section className="flex flex-col bg-surface max-lg:fixed max-lg:inset-0 max-lg:z-[60] lg:hidden">
+          <header className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
+            <button type="button" onClick={onBackToNotes} aria-label="Back to the notes" className="flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e2ebe7]">
+              <ChevronLeft className="size-5" aria-hidden />
             </button>
-          </li>
-        ))}
-      </ol>
-      <div className="sticky bottom-[calc(4.75rem+env(safe-area-inset-bottom))] z-20 rounded-b-2xl border-t border-[#e9f0ed] bg-surface p-3 backdrop-blur sm:p-4 lg:bottom-0">
-        <button type="button" onClick={onContinue} disabled={!all || busy} className="st-start !h-12 w-full !rounded-full disabled:opacity-40 disabled:!shadow-none disabled:[animation:none]">
-          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
-          {all ? finalLabel : `Tick ${facts.length - count} more to continue`}
-          {all && !busy && <ArrowRight className="size-4" aria-hidden />}
-        </button>
-        {error && (
-          <p role="alert" className="mt-2 text-center text-sm text-red-700">
-            {error}
-          </p>
-        )}
-      </div>
-    </section>
+            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#0e9f6e]">
+              <Lightbulb className="size-4" aria-hidden /> Key fact <span className="st-num">{at + 1}</span> / <span className="st-num">{facts.length}</span>
+            </span>
+            {timer && <span className="ml-auto">{timer}</span>}
+          </header>
+          <span className="block h-1 shrink-0 bg-[#e9f0ed]" aria-hidden>
+            <span className="block h-full bg-[#ff8a3d] transition-[width] duration-300" style={{ width: `${(count / facts.length) * 100}%` }} />
+          </span>
+          {/* my-auto centres a short fact and still lets a very long one scroll from its top. */}
+          <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4">
+            <div key={at} className={cn('animate-in fade-in slide-in-from-right-4 my-auto rounded-3xl p-5 ring-1 duration-300', acked[at] ? 'bg-[#eaf4f0] ring-[#0e9f6e]/40' : 'bg-[#f4f8f6] ring-[#e2ebe7]')}>
+              <span className={cn('st-num flex size-10 items-center justify-center rounded-full text-sm font-semibold', acked[at] ? 'bg-[#0e9f6e] text-white' : 'bg-surface text-[#0b7a55] ring-1 ring-[#e2ebe7]')}>
+                {acked[at] ? <Check className="size-5" strokeWidth={3} aria-label="Ticked" /> : at + 1}
+              </span>
+              <p className="ml mt-4 text-xl leading-relaxed font-semibold break-words text-[#13231e]">{facts[at]}</p>
+            </div>
+          </div>
+          {error && (
+            <p role="alert" className="px-4 pb-2 text-center text-sm text-red-700">
+              {error}
+            </p>
+          )}
+          <footer className="flex shrink-0 items-center gap-2 border-t border-[#e9f0ed] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <button type="button" onClick={() => setAt(Math.max(0, at - 1))} disabled={at === 0 || busy} aria-label="Previous fact" className="flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e2ebe7] disabled:opacity-30">
+              <ChevronLeft className="size-5" aria-hidden />
+            </button>
+            <button type="button" onClick={gotIt} disabled={busy} className="st-start !h-12 flex-1 !rounded-full disabled:!shadow-none disabled:[animation:none]">
+              {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+              {finishing ? finalLabel : acked[at] ? 'Next' : 'Got it'}
+              {!busy && <ArrowRight className="size-4" aria-hidden />}
+            </button>
+          </footer>
+        </section>
+      )}
+
+      {/* No overflow-hidden here: it would trap the sticky button bar inside the card. */}
+      <section className={cn('rounded-3xl bg-surface shadow-soft', facts.length > 0 && 'max-lg:hidden')}>
+        <header className="flex items-center gap-3 rounded-t-2xl bg-lilac px-4 py-3.5 text-fg sm:px-5">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#ff8a3d] text-[color:var(--pc-on-color)]">
+            <Lightbulb className="size-5" aria-hidden />
+          </span>
+          <h2 className="min-w-0 flex-1 text-lg leading-tight font-semibold">Must remember</h2>
+          <span className="st-num shrink-0 text-sm font-semibold text-fg">
+            {count}/{facts.length}
+          </span>
+        </header>
+        <span className="block h-1 bg-[#e9f0ed]">
+          <span className="block h-full bg-[#ff8a3d] transition-all duration-300" style={{ width: `${(count / Math.max(1, facts.length)) * 100}%` }} />
+        </span>
+        <ol className="space-y-2.5 p-4">
+          {facts.map((f, i) => (
+            <li key={i}>
+              <button
+                type="button"
+                onClick={() => onAck(i)}
+                aria-pressed={acked[i]}
+                className={cn('flex w-full items-start gap-3 rounded-xl p-4 text-left ring-1 transition', acked[i] ? 'bg-[#eaf4f0] ring-[#0e9f6e]/40' : 'bg-surface ring-[#e2ebe7] hover:ring-[#0e9f6e]/60')}
+              >
+                <span className={cn('st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold', acked[i] ? 'bg-[#0e9f6e] text-white' : 'bg-[#f4f8f6] text-[#0b7a55] ring-1 ring-[#e2ebe7]')}>
+                  {acked[i] ? <Check className="size-4 animate-[st-pop_0.3s_ease-out]" strokeWidth={3} aria-hidden /> : i + 1}
+                </span>
+                <span className="ml min-w-0 flex-1 text-[15px] leading-snug font-semibold text-[#13231e]">{f}</span>
+                <span className={cn('mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold', acked[i] ? 'bg-surface text-[#0b7a55]' : 'bg-night text-on-night')}>{acked[i] ? 'Got it' : 'Tick'}</span>
+              </button>
+            </li>
+          ))}
+        </ol>
+        <div className="sticky bottom-0 z-20 rounded-b-2xl border-t border-[#e9f0ed] bg-surface p-4 backdrop-blur">
+          <button type="button" onClick={onContinue} disabled={!all || busy} className="st-start !h-12 w-full !rounded-full disabled:opacity-40 disabled:!shadow-none disabled:[animation:none]">
+            {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
+            {all ? finalLabel : `Tick ${facts.length - count} more to continue`}
+            {all && !busy && <ArrowRight className="size-4" aria-hidden />}
+          </button>
+          {error && (
+            <p role="alert" className="mt-2 text-center text-sm text-red-700">
+              {error}
+            </p>
+          )}
+        </div>
+      </section>
+    </>
   )
 }
 
@@ -371,70 +418,60 @@ function BlankSentence({
   )
 }
 
-/**
- * The review of one answered question. Once the day is saved: the sentence with the right answer in, what was
- * typed if wrong, and why. Before that (`answer` empty): only whether it was right, so a retry stays a real test.
- */
-function ReviewRow({ q: item, i }: { q: ReviewItem; i: number }) {
-  const [language] = useStudyLanguage()
-  const shownIn = inLanguage(item, language)
-  // A choice question's answer is one of its options, so it follows the language too.
-  const q = shownIn !== item && item.answer ? { ...shownIn, answer: shownIn.options[item.correctIndex] ?? item.answer } : shownIn
+/** One question of the director's preview, with its answer filled in. */
+function PreviewRow({ q, i }: { q: BankQuestion; i: number }) {
   const { before, after } = splitAtBlank(q.text)
-  const hidden = !q.answer
-  const shown = hidden ? (q.right ? String(q.given ?? '') : '_____') : q.answer
   return (
-    <li className={cn('rounded-xl p-3.5 ring-1', q.right ? 'bg-emerald-50/60 ring-emerald-200' : 'bg-red-50/60 ring-red-200')}>
-      <div className="flex items-start gap-2.5">
-        <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full', q.right ? 'bg-emerald-600 text-white' : 'bg-red-600 text-white')}>
-          {q.right ? <Check className="size-3.5" strokeWidth={3} aria-label="Right" /> : <X className="size-3.5" strokeWidth={3} aria-label="Wrong" />}
-        </span>
-        <div className="min-w-0 flex-1 text-sm leading-relaxed">
-          <span className="st-num mr-1.5 font-semibold text-[#83938d]">{i + 1}.</span>
-          {q.kind === 'blank' ? (
-            <>
-              {before}
-              <b className={cn('rounded px-1', hidden && !q.right ? 'bg-red-100 text-red-900' : 'bg-emerald-100 text-emerald-900')}>{shown}</b>
-              {after}
-            </>
-          ) : (
-            <>
-              {q.text} {!hidden && <b className="rounded bg-emerald-100 px-1 text-emerald-900">{q.answer}</b>}
-            </>
-          )}
-          {!q.right && (
-            <p className="mt-1 text-xs text-red-700">
-              You{' '}
-              {q.given === null || q.given === '' ? (
-                'left it empty'
-              ) : (
-                <>
-                  wrote <s>{q.kind === 'choice' && typeof q.given === 'number' ? q.options[q.given] : String(q.given)}</s>
-                </>
-              )}
-              {hidden && ' · the right answer shows once you save the day'}
-            </p>
-          )}
-          {q.explanation && <p className="mt-1.5 text-xs text-[#5a6b65]">{q.explanation}</p>}
-        </div>
-      </div>
+    <li className="rounded-xl bg-emerald-50/60 p-3.5 text-sm leading-relaxed ring-1 ring-emerald-200">
+      <span className="st-num mr-1.5 font-semibold text-[#83938d]">{i + 1}.</span>
+      {q.answer ? (
+        <>
+          {before}
+          <b className="rounded bg-emerald-100 px-1 text-emerald-900">{q.answer}</b>
+          {after}
+        </>
+      ) : (
+        <>
+          {q.text} <b className="rounded bg-emerald-100 px-1 text-emerald-900">{q.options[q.correctIndex]}</b>
+        </>
+      )}
+      {q.explanation && <p className="mt-1.5 text-xs text-[#5a6b65]">{q.explanation}</p>}
     </li>
   )
 }
 
-/** The answered questions, with the language toggle above them when any has Malayalam. */
-function ReviewList({ items }: { items: ReviewItem[] }) {
+/** A saved quick check on the app's result screen: marks, right/wrong/skipped, mistakes with the right answers. */
+function QuizReport({ dayNumber, items, children }: { dayNumber: number; items: ReviewItem[]; children?: React.ReactNode }) {
+  const rows: ReportRow[] = items.map((r) => {
+    const skipped = r.given === null || r.given === ''
+    return {
+      text: r.text,
+      options: r.kind === 'blank' ? [] : r.options,
+      correctIndex: r.correctIndex,
+      chosen: typeof r.given === 'number' ? r.given : null,
+      right: r.right,
+      skipped,
+      explanation: r.explanation,
+      ml: r.ml,
+      typed: r.kind === 'blank' ? String(r.given ?? '') : null,
+      answer: r.kind === 'blank' ? r.answer : undefined,
+    }
+  })
+  const correct = rows.filter((r) => r.right).length
+  const skipped = rows.filter((r) => r.skipped).length
   return (
-    <div className="space-y-2">
-      <div className="flex justify-end">
-        <QuestionLanguageToggle hasMl={items.some((q) => q.ml)} />
-      </div>
-      <ol className="space-y-2">
-        {items.map((q, i) => (
-          <ReviewRow key={i} q={q} i={i} />
-        ))}
-      </ol>
-    </div>
+    <ScoreReport
+      title={`Day ${dayNumber} quick check`}
+      marks={correct}
+      total={rows.length}
+      pct={rows.length ? Math.round((correct / rows.length) * 100) : 0}
+      correct={correct}
+      wrong={rows.length - correct - skipped}
+      skipped={skipped}
+      rows={rows}
+    >
+      {children}
+    </ScoreReport>
   )
 }
 
@@ -477,13 +514,13 @@ function DayComplete({ dayNumber, streak, after }: { dayNumber: number; streak: 
 }
 
 /**
- * Step 3: the quick check, one question at a time: pick one of four options, then Next. Nothing says right or
- * wrong until the end, so a retry is still a real test. Passing (60%, 6 of 10) saves the day and stops the clock.
+ * Step 3: the quick check, one question at a time: pick one of four options, then Next. There is ONE attempt:
+ * the last button, "Save day", hands it in, saves the day and stops the clock. Then the result shows.
  */
 function QuizStep({
   dayNumber,
   beforeSubmit,
-  onPassed,
+  onSaved,
   onBackToNotes,
   onWaiting,
   after,
@@ -493,7 +530,7 @@ function QuizStep({
   /** The study clock, shown in the full-screen header on phones. */
   timer?: React.ReactNode
   beforeSubmit: () => Promise<void>
-  onPassed: () => void
+  onSaved: () => void
   onBackToNotes: () => void
   /** True while the questions load or the answers are being marked: the clock holds. */
   onWaiting: (waiting: boolean) => void
@@ -526,12 +563,8 @@ function QuizStep({
     }
   }, [dayNumber])
 
-  /** A fresh try: clear the last one and draw the questions again. */
+  /** After a failed load. */
   function load() {
-    setQuestions(null)
-    setAnswers({})
-    setAt(0)
-    setResult(null)
     setError(null)
     void fetchQuestions()
   }
@@ -574,13 +607,13 @@ function QuizStep({
       })
       // Saved already (an earlier send got through): reload to show the saved day.
       if (res.status === 409) return window.location.reload()
-      if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong. Tap Check my answers again.')
+      if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong. Tap Save day again.')
       const r = (await res.json()) as CheckResult
       setResult(r)
       window.scrollTo({ top: 0, behavior: 'smooth' })
-      if (r.passed) onPassed()
+      onSaved()
     } catch {
-      setError('Could not reach the server. Check your connection and tap Check my answers again.')
+      setError('Could not reach the server. Check your connection and tap Save day again.')
     } finally {
       sending.current = false
       setBusy(false)
@@ -606,34 +639,20 @@ function QuizStep({
   if (result) {
     const wrong = result.total - result.correct
     return (
-      <div className="space-y-4">
-        <section className={cn('relative overflow-hidden rounded-[1.9rem] p-5 sm:p-6', result.passed ? 'bg-sage text-fg' : 'bg-blush text-fg')}>
-          <div className="flex items-center gap-4">
-            <span
-              className={cn(
-                'st-num flex size-20 shrink-0 flex-col items-center justify-center rounded-full ring-4',
-                result.passed ? 'bg-night text-on-night ring-surface' : 'bg-surface text-fg ring-surface',
-              )}
-            >
-              <span className="text-3xl leading-none font-semibold">{result.correct}</span>
-              <span className="text-[11px] font-bold opacity-70">of {result.total}</span>
-            </span>
-            <div className="min-w-0 flex-1">
-              <p className="text-[13px] font-medium text-sub">{result.passed ? 'Day saved' : 'Not yet'}</p>
-              <p className="mt-0.5 text-xl leading-tight font-semibold">
-                {result.passed ? (result.justPassed ? `+${result.pointsEarned} points` : 'Already saved') : `You need ${result.passMark} right`}
-              </p>
-              {result.passed && result.justPassed && (
-                <p className="st-num mt-1 text-xs text-fg-2">
+      <div className="space-y-3 sm:space-y-4">
+        <QuizReport dayNumber={dayNumber} items={result.review}>
+          <section className="rounded-3xl bg-sage p-3.5 text-fg sm:p-4">
+            <div className="flex items-center gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-lg leading-tight font-semibold">Day saved · +{result.pointsEarned} points</p>
+                <p className="st-num mt-0.5 text-xs text-fg-2">
                   {PASS_POINTS} for the day + {RIGHT_POINTS}×{result.correct} right{wrong > 0 ? ` − ${WRONG_PENALTY}×${wrong} wrong` : ''}
                   {result.speedBonus > 0 ? ` + ${result.speedBonus} speed` : ''}
                 </p>
-              )}
+              </div>
+              {result.medal && <MedalBadge medal={result.medal} size="lg" />}
             </div>
-            {result.medal && <MedalBadge medal={result.medal} size="lg" />}
-          </div>
-          {result.passed && (
-            <div className="mt-4 flex flex-wrap gap-2">
+            <div className="mt-2.5 flex flex-wrap gap-2">
               {result.studySeconds !== null && (
                 <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold">
                   <Timer className="size-3.5" aria-hidden /> {formatStudyTime(result.studySeconds)}
@@ -648,27 +667,9 @@ function QuizStep({
                 </span>
               )}
             </div>
-          )}
-        </section>
-
-        <ReviewList items={result.review} />
-
-        {result.passed ? (
-          <DayComplete dayNumber={dayNumber} streak={result.streak} after={after} />
-        ) : (
-          <div className="grid gap-2 sm:grid-cols-2">
-            <button type="button" onClick={load} className="st-start w-full">
-              <RotateCcw className="size-4" aria-hidden /> Try again
-            </button>
-            <button
-              type="button"
-              onClick={onBackToNotes}
-              className="inline-flex h-[3.25rem] items-center justify-center gap-1.5 rounded-full text-sm font-bold ring-1 ring-[#e2ebe7] hover:bg-[#f4f8f6]"
-            >
-              <ChevronLeft className="size-4" aria-hidden /> Back to the notes
-            </button>
-          </div>
-        )}
+          </section>
+        </QuizReport>
+        <DayComplete dayNumber={dayNumber} streak={result.streak} after={after} />
       </div>
     )
   }
@@ -780,7 +781,7 @@ function QuizStep({
         {last && firstEmpty < 0 ? (
           <button type="button" onMouseDown={keepFocus} onClick={() => void submit()} disabled={busy} aria-busy={busy} className="st-start !h-12 flex-1 !rounded-full disabled:!shadow-none disabled:[animation:none]">
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Check className="size-4" strokeWidth={3} aria-hidden />}
-            {busy ? 'Checking…' : 'Check my answers'}
+            {busy ? 'Saving…' : 'Save day'}
           </button>
         ) : !chosen ? (
           <button type="button" disabled className="inline-flex h-12 flex-1 items-center justify-center gap-1.5 rounded-full bg-night text-sm font-semibold text-on-night opacity-40">
@@ -817,7 +818,7 @@ function QuizStep({
       {busy && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface backdrop-blur-[2px]" role="status">
           <Loader2 className="size-8 animate-spin text-[#0e9f6e]" aria-hidden />
-          <p className="text-sm font-bold text-[#13231e]">Checking your answers…</p>
+          <p className="text-sm font-bold text-[#13231e]">Saving your day…</p>
         </div>
       )}
     </section>
@@ -844,20 +845,7 @@ function BankPreview({ bank, editHref }: { bank: BankQuestion[]; editHref?: stri
       ) : (
         <ol className="space-y-2 p-3 sm:p-4">
           {drawn.map((q, i) => (
-            <ReviewRow
-              key={i}
-              i={i}
-              q={{
-                kind: q.answer ? 'blank' : 'choice',
-                text: q.text,
-                given: null,
-                right: true,
-                answer: q.answer ?? q.options[q.correctIndex] ?? '',
-                options: q.options,
-                correctIndex: q.correctIndex,
-                explanation: q.explanation,
-              }}
-            />
+            <PreviewRow key={i} i={i} q={q} />
           ))}
         </ol>
       )}
@@ -874,7 +862,7 @@ function BankPreview({ bank, editHref }: { bank: BankQuestion[]; editHref?: stri
 
 /**
  * One day in three steps: READ the notes (one page at a time, with your name on them), tick off the KEY FACTS
- * one by one, then the QUICK CHECK: ten multiple-choice questions. Six right saves the day. A clock
+ * one by one, then the QUICK CHECK: ten multiple-choice questions, one attempt, ending in "Save day". A clock
  * runs the whole time the day is on screen, from the moment the first page has loaded (never while something
  * is still loading), and stops at the save. Among the students who get every answer right, the three quickest
  * win gold, silver and bronze. Each step's next action sits in the bar pinned to the bottom of the screen.
@@ -887,7 +875,6 @@ export function DayStudy(props: {
   typedNotes: React.ReactNode
   myNotes: React.ReactNode
   quizSize: number
-  passMark: number
   isRead: boolean
   checkPassed: boolean
   /** Active seconds already on the clock (so it resumes), or the saved time once the day is saved. */
@@ -1024,7 +1011,7 @@ export function DayStudy(props: {
             <Check className="size-5" strokeWidth={3} aria-hidden />
           </span>
           <p className="min-w-0 flex-1 text-sm font-bold text-[#0b7a55]">
-            Saved · {props.saved.score} of {props.saved.total} right
+            Saved · {props.saved.score} / {props.saved.total} right
             {props.saved.points !== null ? ` · ${props.saved.points} points` : ''}
           </p>
           {props.saved.medal && <MedalBadge medal={props.saved.medal} size="md" />}
@@ -1069,6 +1056,8 @@ export function DayStudy(props: {
         <div hidden={step !== 'facts'}>
           <FactsStep
             facts={keyFacts}
+            onBackToNotes={() => setStep('read')}
+            timer={timer}
             acked={acked}
             onAck={(i) => setAcked((a) => a.map((v, k) => (k === i ? true : v)))}
             onContinue={saved || (factsDone && hasQuiz) ? () => setStep('quiz') : finishFacts}
@@ -1085,30 +1074,24 @@ export function DayStudy(props: {
             <BankPreview bank={props.review ?? []} editHref={props.editHref} />
           ) : savedOnLoad ? (
             <div className="space-y-3">
-              <div className="rounded-3xl bg-surface p-5 text-center shadow-soft">
-                <p className="text-lg font-semibold">This day is saved</p>
-                <p className="mt-1 text-sm text-[#5a6b65]">
-                  {props.saved ? (
-                    <>
-                      You scored{' '}
-                      <b className="st-num text-[#13231e]">
-                        {props.saved.score}/{props.saved.total}
-                      </b>
-                      .{' '}
-                    </>
-                  ) : null}
-                  {props.savedReview?.length ? 'Your answers are below, with the right ones.' : 'The score that saved it stays. Go over the notes and facts any time.'}
-                </p>
-              </div>
-              {props.savedReview && props.savedReview.length > 0 && (
-                <ReviewList items={props.savedReview} />
+              {props.savedReview && props.savedReview.length > 0 ? (
+                <QuizReport dayNumber={dayNumber} items={props.savedReview} />
+              ) : (
+                <div className="rounded-3xl bg-surface p-5 text-center shadow-soft">
+                  <p className="text-lg font-semibold">This day is saved</p>
+                  {props.saved && (
+                    <p className="st-num mt-1 text-sm text-[#5a6b65]">
+                      You scored {props.saved.score} / {props.saved.total}
+                    </p>
+                  )}
+                </div>
               )}
               <Link href={props.backHref} className="st-start flex w-full !h-11 justify-center !text-sm">
                 Back to Smart Topics
               </Link>
             </div>
           ) : (
-            <QuizStep dayNumber={dayNumber} beforeSubmit={() => flush()} onPassed={() => setSaved(true)} onBackToNotes={() => setStep('read')} onWaiting={onQuizWaiting} after={after} timer={timer} />
+            <QuizStep dayNumber={dayNumber} beforeSubmit={() => flush()} onSaved={() => setSaved(true)} onBackToNotes={() => setStep('read')} onWaiting={onQuizWaiting} after={after} timer={timer} />
           )}
         </div>
       )}

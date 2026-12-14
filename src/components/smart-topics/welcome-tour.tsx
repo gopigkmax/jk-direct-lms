@@ -6,7 +6,7 @@ import Link from 'next/link'
 import { ArrowRight, ChevronLeft, Pause, Play } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { APP_CONFIG } from '@/app-config'
-import { PASS_POINTS, RIGHT_POINTS, SPEED_BONUS_BY_RANK, UPLOAD_POINTS, WRONG_PENALTY, passMark } from '@/modules/mentorship/domain/gamification'
+import { PASS_POINTS, RIGHT_POINTS, SPEED_BONUS_BY_RANK, UPLOAD_POINTS, WRONG_PENALTY } from '@/modules/mentorship/domain/gamification'
 import { QUIZ_SIZE } from '@/modules/mentorship/domain/quiz'
 import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
 import { Messy, type MessyPose } from './messy'
@@ -116,7 +116,7 @@ const STEPS: Step[] = [
         rows={[
           { badge: 1, title: 'Key facts', sub: 'Tick each one once you know it' },
           { badge: 2, title: 'Quick check', sub: `${QUIZ_SIZE} questions` },
-          { badge: passMark(QUIZ_SIZE), title: `${passMark(QUIZ_SIZE)} right saves the day`, sub: 'Once saved, the quiz is closed', tone: 'tan' },
+          { badge: 1, title: 'One attempt only', sub: '“Save day” keeps your score and closes the quiz', tone: 'tan' },
         ]}
       />
     ),

@@ -7,6 +7,7 @@
  *                 up to 20 an exam by its score (40 for a mega or final exam)
  *   Tasks         10 a task handed in on time · 5 handed in late · up to 20 a weekly exam by score
  */
+import { rankMove, type RankMove } from '@/modules/mentorship/domain/gamification'
 
 export const POINTS = {
   exam: 20,
@@ -40,6 +41,8 @@ export interface PointsInput {
 }
 
 export interface PointsRow {
+  /** Which way the rank went since yesterday (see withMoves). */
+  move?: RankMove
   /** Smart Topics days in a row (a fire shows next to the name from 5). */
   streak: number
   id: string
@@ -92,4 +95,10 @@ export function rankByPoints(people: readonly PointsInput[]): PointsRow[] {
     r.rank = i > 0 && rows[i - 1].total === r.total ? rows[i - 1].rank : i + 1
   })
   return rows
+}
+
+/** Today's board with each row's movement against an earlier one. No arrows while nobody had points then. */
+export function withMoves(now: readonly PointsRow[], before: readonly PointsRow[]): PointsRow[] {
+  const ranks = new Map(before.some((r) => r.total > 0) ? before.map((r) => [r.id, r.rank]) : [])
+  return now.map((r) => ({ ...r, move: rankMove(r.rank, ranks.get(r.id)) }))
 }

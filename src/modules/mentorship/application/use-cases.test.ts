@@ -3,6 +3,7 @@ import type { DayContentReader, ProgrammeRepository } from './ports'
 import type { DayCheckRow } from '../domain/programme'
 import { tickIncrement } from '../domain/gamification'
 import {
+  listStudentAnalyses,
   acknowledgeFacts,
   authoriseFile,
   enrolStudent,
@@ -199,7 +200,6 @@ describe('enrolment and days', () => {
     const { repo } = await enrolled({ bank: 12 })
     const v = await getDayView(repo, 'u1', 1, '2026-11-24')
     expect(v.quizSize).toBe(10)
-    expect(v.passMark).toBe(6)
     expect(JSON.stringify(v)).not.toContain('DQ')
   })
 })
@@ -281,7 +281,7 @@ describe('typing quick-check questions by hand', () => {
     const answers = Object.fromEntries(quiz.questions.map((q) => [q.id, q.text.includes('SNDP') ? 0 : 1]))
     // the old blanks are never asked, so answers to them are refused
     await expect(submitDayCheck(repo, 'u1', 1, { d1q0: 'yes', d1q1: 'yes' }, '2026-11-24')).rejects.toThrow(/not the questions/)
-    expect(await submitDayCheck(repo, 'u1', 1, answers, '2026-11-24')).toMatchObject({ correct: 2, total: 2, passed: true })
+    expect(await submitDayCheck(repo, 'u1', 1, answers, '2026-11-24')).toMatchObject({ correct: 2, total: 2 })
   })
 
   it('refuses a bad question with a message the director can fix', async () => {
@@ -310,7 +310,6 @@ describe('the pop-up quiz', () => {
     expect(new Set(a.questions.map((q) => q.id)).size).toBe(10)
     expect(JSON.stringify(a)).not.toContain('correctIndex')
     expect(a.questions.map((q) => q.id)).not.toEqual(b.questions.map((q) => q.id))
-    expect(a.passMark).toBe(6)
   })
 
   it('asks every question when the bank is small, and rejects a day with none', async () => {
@@ -320,20 +319,14 @@ describe('the pop-up quiz', () => {
     await expect(getDayQuiz(none.repo, 'u1', 1, '2026-11-24')).rejects.toThrow(/no quick check/)
   })
 
-  it('needs 3 of 5: a fail saves nothing, a pass saves the day and starts the streak', async () => {
+  it('one attempt: a low score still saves the day and starts the streak', async () => {
     const { repo } = await enrolled()
-    const fail = await takeQuiz(repo, 2)
-    expect(fail).toMatchObject({ correct: 2, passed: false, justPassed: false, pointsEarned: 0 })
-    expect((await getJourney(repo, 'u1', '2026-11-24'))?.days[0].state).toBe('today')
-
-    const pass = await takeQuiz(repo, 3)
-    expect(pass).toMatchObject({ correct: 3, passed: true, justPassed: true, streak: 1 })
+    const r = await takeQuiz(repo, 2)
+    expect(r).toMatchObject({ correct: 2, total: 5, streak: 1 })
     const j = await getJourney(repo, 'u1', '2026-11-24')
     expect(j?.days[0].state).toBe('read')
     expect(j?.doneToday).toBe(true)
-    // no retake once saved, and the pass stays
-    await expect(takeQuiz(repo, 0)).rejects.toThrow(/already saved/)
-    expect((await getJourney(repo, 'u1', '2026-11-24'))?.days[0].state).toBe('read')
+    await expect(takeQuiz(repo, 5)).rejects.toThrow(/already saved/)
   })
 
   it('refuses answers that are not the questions that were asked', async () => {
@@ -420,7 +413,7 @@ describe('speed against the batch', () => {
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:20Z'))
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:40Z')) // 60 s of reading, then the student wandered off for hours
     const r = await takeQuiz(repo, 5)
-    expect(r).toMatchObject({ justPassed: true, studySeconds: 60, fastestRank: 1, speedBonus: 3, medal: 'gold', pointsEarned: 10 + 15 + 3 })
+    expect(r).toMatchObject({ studySeconds: 60, fastestRank: 1, speedBonus: 3, medal: 'gold', pointsEarned: 10 + 15 + 3 })
   })
 
   it('ranks you against the others: earlier finishers get the bigger bonus', async () => {
@@ -438,7 +431,7 @@ describe('speed against the batch', () => {
     const { repo } = await enrolled()
     await tickDay(repo, 'u1', 1, 20, '2026-11-24', new Date('2026-11-24T05:00:00Z'))
     const r = await takeQuiz(repo, 4)
-    expect(r).toMatchObject({ justPassed: true, fastestRank: null, speedBonus: 0, medal: null, pointsEarned: 10 + 12 - 1 })
+    expect(r).toMatchObject({ fastestRank: null, speedBonus: 0, medal: null, pointsEarned: 10 + 12 - 1 })
   })
 
   it('gives no speed bonus when no reading time was counted', async () => {
@@ -682,32 +675,19 @@ describe('saving a day', () => {
   })
 })
 
-describe('answers stay hidden until the day is saved', () => {
-  it('a try that does not save the day shows right or wrong only: no answers, no explanations', async () => {
+describe('one go at the quick check', () => {
+  it('saves the day whatever the score, shows the answers, and they come back when the day is opened again', async () => {
     const { repo } = await enrolled()
-    const r = await takeQuiz(repo, 1) // 1 of 5: not saved
-    expect(r.passed).toBe(false)
-    expect(r.review.every((q) => q.answer === '' && q.explanation === null)).toBe(true)
-    expect(r.review.filter((q) => q.right)).toHaveLength(1)
-    expect((await getDayView(repo, 'u1', 1, '2026-11-24')).savedReview).toBeNull()
-  })
-
-  it('revision never brings back questions from a day not saved yet', async () => {
-    const { repo } = await enrolled()
-    await takeQuiz(repo, 2)
-    expect(await getRevision(repo, 'u1')).toEqual([])
-  })
-
-  it('the try that saves the day shows the answers, and they come back when the day is opened again', async () => {
-    const { repo } = await enrolled()
-    const r = await takeQuiz(repo, 4)
-    expect(r.passed).toBe(true)
+    const r = await takeQuiz(repo, 1) // 1 of 5
+    expect(r).toMatchObject({ correct: 1, total: 5 })
     expect(r.review.every((q) => q.answer === 'yes')).toBe(true)
     const view = await getDayView(repo, 'u1', 1, '2026-11-24')
+    expect(view.check).toMatchObject({ score: 1, passed: true })
     expect(view.savedReview).toHaveLength(5)
-    expect(view.savedReview!.filter((q) => q.right)).toHaveLength(4)
+    expect(view.savedReview!.filter((q) => q.right)).toHaveLength(1)
     expect(view.savedReview![0]).toMatchObject({ kind: 'blank', given: 'Yes', answer: 'yes', right: true })
     expect(view.savedReview![4]).toMatchObject({ given: 'no', right: false })
+    await expect(getDayQuiz(repo, 'u1', 1, '2026-11-24')).rejects.toThrow(/already saved/)
   })
 
   it('a refused second go leaves the saved answers as they were', async () => {
@@ -716,5 +696,27 @@ describe('answers stay hidden until the day is saved', () => {
     const first = (await getDayView(repo, 'u1', 1, '2026-11-24')).savedReview
     await expect(takeQuiz(repo, 5)).rejects.toThrow(/already saved/)
     expect((await getDayView(repo, 'u1', 1, '2026-11-24')).savedReview).toEqual(first)
+  })
+})
+
+describe('the class sheet: standing and saved days', () => {
+  it('shares a tied rank, gives no rank without points, and lists only saved days, newest first', async () => {
+    const { repo } = fakeRepo()
+    const check = (dayNumber: number, passed: boolean) => ({ enrolmentId: 'x', dayNumber, score: 4, total: 5, passed, passedOn: passed ? '2026-12-01' : null, studySeconds: 300, answers: null, updatedAt: new Date(0) })
+    const days = [1, 2, 3, 4, 5, 6, 7, 8]
+    const checksOf: Record<string, ReturnType<typeof check>[]> = { e1: [...days.map((d) => check(d, true)), check(9, false)], e2: [], e3: [] }
+    const sheet = {
+      ...repo,
+      listEnrolments: async () => ['u1', 'u2', 'u3'].map((id, i) => ({ id: `e${i + 1}`, programmeId: 'p1', appUserId: id, startsOn: '2026-11-24', status: 'active', person: { id, email: `${id}@x.com`, name: id }, daysRead: 0, examsTaken: 0 })),
+      listDayChecks: async (id: string) => checksOf[id],
+      listPassesForProgramme: async () => ['u1', 'u2'].map((appUserId) => ({ appUserId, name: appUserId, dayNumber: 1, passedOn: '2026-12-01', score: 4, total: 5, studySeconds: 300 })),
+    } as unknown as ProgrammeRepository
+
+    const [a, b, c] = await listStudentAnalyses(sheet, 'p1', '2026-12-04')
+    expect(a.standing!.points).toBeGreaterThan(0)
+    expect([a.standing!.rank, b.standing!.rank, c.standing!.rank]).toEqual([1, 1, null])
+    expect(a.standing!.of).toBe(3)
+    expect(a.log!.map((d) => d.dayNumber)).toEqual([8, 7, 6, 5, 4, 3, 2, 1])
+    expect(c.log).toEqual([])
   })
 })

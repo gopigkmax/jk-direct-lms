@@ -4,14 +4,13 @@ import {
   dayPoints,
   dayRanks,
   formatStudyTime,
-  hasPassed,
   hasStreakFire,
   medalForRank,
   leaderboard,
   levelFor,
   medalFor,
   notesOpen,
-  passMark,
+  rankMove,
   racesForSpeed,
   RIGHT_POINTS,
   speedBonusForRank,
@@ -25,13 +24,11 @@ import {
 } from './gamification'
 
 describe('gamification', () => {
-  it('needs 3 of 5 to pass', () => {
-    expect(passMark(5)).toBe(3)
-    expect(hasPassed(2, 5)).toBe(false)
-    expect(hasPassed(3, 5)).toBe(true)
-    expect(passMark(3)).toBe(2)
-    expect(passMark(1)).toBe(1)
-    expect(hasPassed(0, 0)).toBe(false)
+  it('tells which way a rank went', () => {
+    expect(rankMove(2, 5)).toBe('up')
+    expect(rankMove(6, 3)).toBe('down')
+    expect(rankMove(4, 4)).toBeNull()
+    expect(rankMove(1, null)).toBeNull()
   })
 
   it('counts a streak of consecutive passing days', () => {

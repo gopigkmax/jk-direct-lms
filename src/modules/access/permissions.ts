@@ -140,12 +140,6 @@ export const PERMISSIONS = [
     description: 'Open the People page: students, their tasks and progress.',
   },
   {
-    key: 'settings:view',
-    label: 'Open settings',
-    group: 'Coaching centre',
-    description: 'Open the Settings page.',
-  },
-  {
     key: 'course:view',
     label: 'See classes, notes and mock tests',
     group: 'Classes',
