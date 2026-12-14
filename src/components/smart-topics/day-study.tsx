@@ -572,6 +572,8 @@ function QuizStep({
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ answers: payload }),
       })
+      // Saved already (an earlier send got through): reload to show the saved day.
+      if (res.status === 409) return window.location.reload()
       if (!res.ok) return setError(((await res.json().catch(() => ({}))) as { error?: string }).error ?? 'Something went wrong. Tap Check my answers again.')
       const r = (await res.json()) as CheckResult
       setResult(r)
@@ -1011,7 +1013,8 @@ export function DayStudy(props: {
   /** What the last page of the notes leads to. */
   const nextLabel = saved && !director ? (keyFacts.length > 0 ? 'Key facts' : 'My answers') : straightToQuiz || (keyFacts.length === 0 && hasQuiz) ? 'Quick check' : keyFacts.length > 0 ? 'Key facts' : 'Save day'
 
-  const timer = director ? null : <MiniTimer seconds={saved && props.saved ? props.initialSeconds : seconds} paused={paused} stopped={saved} waiting={timed && waiting} />
+  // No clock on a day opened again after it was saved; right after saving, it shows stopped.
+  const timer = director || savedOnLoad ? null : <MiniTimer seconds={seconds} paused={paused} stopped={saved} waiting={timed && waiting} />
 
   return (
     <div className="space-y-4 pb-10 sm:space-y-5">

@@ -25,9 +25,9 @@ interface Result {
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
 /** The student-facing test: tap an answer, watch progress, submit, see the key. */
-export function TestRunner({ testId, questions }: { testId: string; questions: PublicQuestion[] }) {
-  const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null))
-  const [result, setResult] = useState<Result | null>(null)
+export function TestRunner({ testId, questions, taken, canRetake }: { testId: string; questions: PublicQuestion[]; taken: Result | null; canRetake: boolean }) {
+  const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map((_, i) => taken?.review[i]?.chosen ?? null))
+  const [result, setResult] = useState<Result | null>(taken)
   const [error, setError] = useState<string | null>(null)
   const [submitting, setSubmitting] = useState(false)
 
@@ -69,9 +69,11 @@ export function TestRunner({ testId, questions }: { testId: string; questions: P
           <p className="mt-2 text-sm text-fg-2">
             {result.correct} right · {result.wrong} wrong · {result.unanswered} skipped
           </p>
-          <Button onClick={retake} className="mt-4 bg-[#f2b705] text-[#14153b] hover:bg-[#f2b705]/90">
-            Try again
-          </Button>
+          {canRetake && (
+            <Button onClick={retake} className="mt-4 bg-[#f2b705] text-[#14153b] hover:bg-[#f2b705]/90">
+              Try again
+            </Button>
+          )}
         </div>
       ) : (
         <div className="sticky top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.5rem)] z-10 rounded-2xl border bg-background/95 p-3 backdrop-blur">

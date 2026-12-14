@@ -46,7 +46,8 @@ export default async function DashboardLayout({
   const isSuperAdmin = session.isSuperAdmin
   // Intelligence is off the menus for now (INTELLIGENCE_IN_MENU in modules.ts).
   const canSeeIntelligence = INTELLIGENCE_IN_MENU && sessionCan(session, 'intelligence:view')
-  const canUseCompanion = sessionCan(session, 'companion:use')
+  // Mitra is for staff only: students study and leave, so a chat was of no use to them.
+  const canUseCompanion = sessionCan(session, 'companion:use') && sessionCan(session, 'progress:view-class')
   const viewAs = await viewAsBarProps(session)
   const nav = {
     // The menus (top bar tabs and phone dock) show these; a module marked offMenu is left out of both.

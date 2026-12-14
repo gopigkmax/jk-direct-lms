@@ -3,7 +3,7 @@ import { notFound } from 'next/navigation'
 import { ChevronLeft } from 'lucide-react'
 import { requireAccess, sessionCan } from '@/modules/access/session'
 import { testRepository } from '@/modules/tests/infrastructure/prisma-test-repository'
-import { getTestForTaking } from '@/modules/tests/application/use-cases'
+import { getMyResult, getTestForTaking } from '@/modules/tests/application/use-cases'
 import { AddQuestionForm, TestRunner } from './test-runner'
 
 export default async function TestPage({ params }: { params: Promise<{ id: string }> }) {
@@ -14,6 +14,7 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
   if (!data) notFound()
   const { test, questions } = data
   const canManage = sessionCan(session, 'course:manage')
+  const taken = !canManage && session.user ? await getMyResult(testRepository, test.id, session.user.id) : null
 
   return (
     <div className="mx-auto max-w-2xl space-y-6">
@@ -39,7 +40,7 @@ export default async function TestPage({ params }: { params: Promise<{ id: strin
           No questions yet
         </div>
       ) : (
-        <TestRunner testId={test.id} questions={questions} />
+        <TestRunner testId={test.id} questions={questions} taken={taken} canRetake={canManage} />
       )}
     </div>
   )

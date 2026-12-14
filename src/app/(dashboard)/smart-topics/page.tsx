@@ -81,9 +81,8 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
     return (
       <div>
         {notes}
-        <div className="mb-3 flex justify-end">
-          <WelcomeTour personId={session.user.id} startHref={start.href} startLabel={start.label} />
-        </div>
+        {/* Only on the first day: later days, even on a new phone, go straight to the board. */}
+        {journey.currentDay <= 1 && <WelcomeTour personId={session.user.id} startHref={start.href} startLabel={start.label} />}
         <HomeBoard journey={journey} revision={revision} />
       </div>
     )

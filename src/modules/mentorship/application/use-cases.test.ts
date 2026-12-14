@@ -331,8 +331,8 @@ describe('the pop-up quiz', () => {
     const j = await getJourney(repo, 'u1', '2026-11-24')
     expect(j?.days[0].state).toBe('read')
     expect(j?.doneToday).toBe(true)
-    // a later retake keeps the pass
-    expect((await takeQuiz(repo, 0)).passed).toBe(false)
+    // no retake once saved, and the pass stays
+    await expect(takeQuiz(repo, 0)).rejects.toThrow(/already saved/)
     expect((await getJourney(repo, 'u1', '2026-11-24'))?.days[0].state).toBe('read')
   })
 
@@ -394,11 +394,22 @@ describe('the pop-up quiz', () => {
     expect((await getDayQuiz(repo, 'u1', 1, '2026-11-24')).questions[0]).toMatchObject({ kind: 'blank', options: [] })
   })
 
-  it('keeps the score that saved the day: a replay never changes the points', async () => {
+  it('does not un-save a day that another tab saved while this send was being marked', async () => {
     const { repo, checks } = await enrolled()
     await takeQuiz(repo, 3)
-    await takeQuiz(repo, 5)
-    expect(checks[0]).toMatchObject({ score: 3, total: 5, passed: true, attempts: 2 })
+    // As a slower send would see it: nothing saved at the guard, saved by the time the record is read.
+    repo.listDayChecks = async () => []
+    repo.listReadDays = async () => []
+    await expect(takeQuiz(repo, 0)).rejects.toThrow(/already saved/)
+    expect(checks[0]).toMatchObject({ score: 3, passed: true, attempts: 1 })
+  })
+
+  it('closes the quiz once the day is saved: no second go, the score stays', async () => {
+    const { repo, checks } = await enrolled()
+    await takeQuiz(repo, 3)
+    await expect(takeQuiz(repo, 5)).rejects.toThrow(/already saved/)
+    await expect(submitDayCheck(repo, 'u1', 1, {}, '2026-11-24')).rejects.toThrow(/already saved/)
+    expect(checks[0]).toMatchObject({ score: 3, total: 5, passed: true, attempts: 1 })
   })
 })
 
@@ -699,11 +710,11 @@ describe('answers stay hidden until the day is saved', () => {
     expect(view.savedReview![4]).toMatchObject({ given: 'no', right: false })
   })
 
-  it('replaying a saved day keeps the answers that saved it', async () => {
+  it('a refused second go leaves the saved answers as they were', async () => {
     const { repo } = await enrolled()
     await takeQuiz(repo, 4)
     const first = (await getDayView(repo, 'u1', 1, '2026-11-24')).savedReview
-    await takeQuiz(repo, 5)
+    await expect(takeQuiz(repo, 5)).rejects.toThrow(/already saved/)
     expect((await getDayView(repo, 'u1', 1, '2026-11-24')).savedReview).toEqual(first)
   })
 })
