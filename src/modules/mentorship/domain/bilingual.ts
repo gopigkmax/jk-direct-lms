@@ -80,3 +80,9 @@ export function translationProblems(english: EnglishQuestion, ml: MlText): strin
   if (new Set(ml.options.map((o) => o.toLowerCase())).size !== ml.options.length) problems.push('two Malayalam options are the same')
   return problems
 }
+
+/** Days whose quick check still has a question students can't read in Malayalam (none yet, or not approved). */
+export function daysWithoutMalayalam(quiz: readonly (EnglishQuestion & MlFields & { dayNumber: number; answer: string | null })[]): number[] {
+  // Old fill-in-the-blank questions (answer set) are no longer asked.
+  return [...new Set(quiz.filter((q) => q.answer === null && !isApproved(q)).map((q) => q.dayNumber))].sort((a, b) => a - b)
+}
