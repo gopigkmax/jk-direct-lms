@@ -137,9 +137,9 @@ export function fromLch(lch: Lch): string {
 
 /** Tailwind's own palette is written in oklch(); read "oklch(57.7% 0.245 27.325)" as a hex. */
 export function oklchToHex(css: string): string {
-  const m = css.match(/oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)/)
+  const m = css.match(/oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+|none)/)
   if (!m) throw new Error(`Not an oklch() colour: ${css}`)
-  return fromLch({ l: Number(m[1]) / 100, c: Number(m[2]), h: Number(m[3]) })
+  return fromLch({ l: Number(m[1]) / 100, c: Number(m[2]), h: m[3] === 'none' ? 0 : Number(m[3]) })
 }
 
 // ── the rule ────────────────────────────────────────────────────────────────
