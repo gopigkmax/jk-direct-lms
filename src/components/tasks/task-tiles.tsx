@@ -140,7 +140,7 @@ export function ClassPaper({ s, today }: { s: StaffTaskSummary; today: string })
       kind={s.task.kind}
       href={`/tasks/${s.task.id}`}
       title={s.task.title}
-      due={`${SHORT[s.task.kind]} · ${whenLabel(s.task, today)}`}
+      due={whenLabel(s.task, today)}
       figure={`${s.handedIn}`}
       caption={`of ${s.students} handed in`}
       pct={s.students ? (s.handedIn / s.students) * 100 : 0}

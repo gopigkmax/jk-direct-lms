@@ -35,10 +35,10 @@ export default async function PurchasesAdminPage() {
         }
       />
 
-      <section className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Amount received" value={formatRupees(revenue.receivedPaise)} note={`${revenue.paidOrders} paid orders`} />
-        <Stat label="Awaiting confirmation" value={formatRupees(revenue.pendingPaise)} note={`${revenue.pendingOrders} pending orders`} />
-        <Stat label="Open enquiries" value={String(enquiries.filter((e) => e.status === 'new').length)} note={`${enquiries.length} total`} />
+      <section className="grid grid-cols-3 gap-2 sm:gap-3">
+        <Stat label="Received" value={formatRupees(revenue.receivedPaise)} note={`${revenue.paidOrders} paid`} />
+        <Stat label="Awaiting" value={formatRupees(revenue.pendingPaise)} note={`${revenue.pendingOrders} pending`} />
+        <Stat label="Enquiries" value={String(enquiries.filter((e) => e.status === 'new').length)} note={`${enquiries.length} total`} />
       </section>
       {revenue.byKind.length > 0 && (
         <p className="-mt-6 text-sm text-muted-foreground">
@@ -122,10 +122,10 @@ export default async function PurchasesAdminPage() {
 
 function Stat({ label, value, note }: { label: string; value: string; note: string }) {
   return (
-    <div className="sticker-flat p-4">
-      <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
-      <p className="mt-1 text-2xl font-bold">{value}</p>
-      <p className="text-xs text-muted-foreground">{note}</p>
+    <div className="sticker-flat min-w-0 p-3 sm:p-4">
+      <p className="truncate text-[11px] font-semibold tracking-wide text-muted-foreground uppercase sm:text-xs">{label}</p>
+      <p className="mt-1 text-xl font-bold sm:text-2xl">{value}</p>
+      <p className="truncate text-[11px] text-muted-foreground sm:text-xs">{note}</p>
     </div>
   )
 }

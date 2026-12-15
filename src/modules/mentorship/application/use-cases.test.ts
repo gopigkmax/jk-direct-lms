@@ -197,9 +197,9 @@ describe('enrolment and days', () => {
   })
 
   it('does not send questions with the page: only how many the quiz will ask', async () => {
-    const { repo } = await enrolled({ bank: 12 })
+    const { repo } = await enrolled({ bank: 26 })
     const v = await getDayView(repo, 'u1', 1, '2026-11-24')
-    expect(v.quizSize).toBe(10)
+    expect(v.quizSize).toBe(20)
     expect(JSON.stringify(v)).not.toContain('DQ')
   })
 })
@@ -302,12 +302,12 @@ describe('typing quick-check questions by hand', () => {
 })
 
 describe('the pop-up quiz', () => {
-  it('draws ten random questions from a bigger bank, without answers, and a fresh draw each time', async () => {
-    const { repo } = await enrolled({ bank: 12 })
+  it('draws twenty random questions from a bigger bank, without answers, and a fresh draw each time', async () => {
+    const { repo } = await enrolled({ bank: 26 })
     const a = await getDayQuiz(repo, 'u1', 1, '2026-11-24', () => 0.1)
     const b = await getDayQuiz(repo, 'u1', 1, '2026-11-24', () => 0.9)
-    expect(a.questions).toHaveLength(10)
-    expect(new Set(a.questions.map((q) => q.id)).size).toBe(10)
+    expect(a.questions).toHaveLength(20)
+    expect(new Set(a.questions.map((q) => q.id)).size).toBe(20)
     expect(JSON.stringify(a)).not.toContain('correctIndex')
     expect(a.questions.map((q) => q.id)).not.toEqual(b.questions.map((q) => q.id))
   })
@@ -564,10 +564,10 @@ describe("the director's view of the same board", () => {
 
 describe("the director's view of a day", () => {
   it('is the same study screen, open on any day, with the whole question bank and its answers for review', async () => {
-    const { repo } = fakeRepo({ bank: 12 }) // no enrolment: a director is not on the programme
+    const { repo } = fakeRepo({ bank: 26 }) // no enrolment: a director is not on the programme
     const v = await getDirectorDayView(repo, 'p1', 1, '2026-11-24')
-    expect(v).toMatchObject({ programmeId: 'p1', dayNumber: 1, isRead: false, check: null, quizSize: 10, activeSeconds: 0 })
-    expect(v.review).toHaveLength(12)
+    expect(v).toMatchObject({ programmeId: 'p1', dayNumber: 1, isRead: false, check: null, quizSize: 20, activeSeconds: 0 })
+    expect(v.review).toHaveLength(26)
     expect(v.review?.[0]).toMatchObject({ answer: 'yes', options: [] })
   })
 

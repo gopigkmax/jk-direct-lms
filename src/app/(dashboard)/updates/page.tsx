@@ -30,7 +30,7 @@ export default async function UpdatesPage() {
           sources={review.sources.map((s) => ({ id: s.id, name: s.name, checkedAt: s.checkedAt?.toISOString() ?? null, error: s.error }))}
         />
       </Window>
-      <div className="grid gap-5 lg:grid-cols-2">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-5 lg:grid-cols-2">
         <div className="space-y-5">
           <Window title="Post news">
             <NewsForm />

@@ -4,6 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Sparkles, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Select } from '@/components/ui/select'
 
 type Mode = 'draft' | 'practice'
 const DIFFS = [
@@ -12,7 +13,6 @@ const DIFFS = [
   { v: 'hard', label: 'Hard' },
 ] as const
 const COUNTS: Record<Mode, number[]> = { draft: [5, 10, 15, 20, 25], practice: [5, 10] }
-const select = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
 
 /**
  * Make a quiz from notes with AI. Staff ('draft') get an unpublished quiz to check;
@@ -75,25 +75,13 @@ export function GenerateQuiz({
         {notes.length > 1 && (
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-muted-foreground">From notes</span>
-            <select value={noteId} onChange={(e) => setNoteId(e.target.value)} className={select} disabled={busy}>
-              {notes.map((n) => (
-                <option key={n.id} value={n.id}>
-                  {n.title}
-                </option>
-              ))}
-            </select>
+            <Select ariaLabel="From notes" value={noteId} onChange={setNoteId} disabled={busy} options={notes.map((n) => ({ value: n.id, label: n.title }))} />
           </label>
         )}
         <div className={cn('grid gap-3', mode === 'draft' ? 'sm:grid-cols-3' : 'sm:grid-cols-2')}>
           <label className="block space-y-1">
             <span className="text-xs font-semibold text-muted-foreground">Questions</span>
-            <select value={count} onChange={(e) => setCount(Number(e.target.value))} className={select} disabled={busy}>
-              {COUNTS[mode].map((c) => (
-                <option key={c} value={c}>
-                  {c}
-                </option>
-              ))}
-            </select>
+            <Select ariaLabel="Questions" value={String(count)} onChange={(c) => setCount(Number(c))} disabled={busy} options={COUNTS[mode].map((c) => ({ value: String(c), label: String(c) }))} />
           </label>
           <div className="space-y-1">
             <span className="text-xs font-semibold text-muted-foreground">Level</span>
@@ -116,10 +104,7 @@ export function GenerateQuiz({
           {mode === 'draft' && (
             <label className="block space-y-1">
               <span className="text-xs font-semibold text-muted-foreground">Language</span>
-              <select value={language} onChange={(e) => setLanguage(e.target.value)} className={select} disabled={busy}>
-                <option value="en">English</option>
-                <option value="ml">മലയാളം</option>
-              </select>
+              <Select ariaLabel="Language" value={language} onChange={setLanguage} disabled={busy} options={[{ value: 'en', label: 'English' }, { value: 'ml', label: 'മലയാളം' }]} />
             </label>
           )}
         </div>

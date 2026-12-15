@@ -12,19 +12,19 @@ const q = (over: Partial<{ question: string; options: string[]; correct_option: 
 const noShuffle = () => 0.999
 
 describe('normalizeDayContent', () => {
-  it('tidies the title and keeps exactly 5 facts and 10 questions', () => {
+  it('tidies the title and keeps exactly 5 facts and 20 questions', () => {
     const out = normalizeDayContent(
       {
         title: '  "Kerala Renaissance."  ',
         title_ml: null,
         key_facts: Array.from({ length: 9 }, (_, i) => `Fact ${i + 1}`),
-        questions: Array.from({ length: 14 }, (_, i) => q({ question: `Question ${i}?` })),
+        questions: Array.from({ length: 26 }, (_, i) => q({ question: `Question ${i}?` })),
       },
       noShuffle,
     )
     expect(out.title).toBe('Kerala Renaissance')
     expect(out.keyFacts).toHaveLength(5)
-    expect(out.questions).toHaveLength(10)
+    expect(out.questions).toHaveLength(20)
   })
 
   it('drops bad questions and repeats instead of guessing', () => {

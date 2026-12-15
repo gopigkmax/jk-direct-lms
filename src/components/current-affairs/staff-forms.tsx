@@ -4,8 +4,9 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileUp, Loader2, Save, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DatePicker, MonthPicker } from '@/components/ui/date-picker'
 
-const field = 'h-10 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-[#1a1f2b] focus:ring-2 focus:ring-[#1a1f2b]/10'
+const field = 'h-11 w-full min-w-0 rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 const label = 'block text-xs font-semibold text-muted-foreground'
 const primary = 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90 disabled:opacity-60'
 
@@ -53,16 +54,16 @@ export function MonthlyExamForm({ month, initial }: { month: string; initial?: {
         {!initial && (
           <label className="block space-y-1">
             <span className={label}>Month</span>
-            <input type="month" required value={v.month} onChange={set('month')} className={field} />
+            <MonthPicker ariaLabel="Month" value={v.month} onChange={(m) => (setSaved(false), setV((x) => ({ ...x, month: m })))} />
           </label>
         )}
         <label className="block space-y-1">
           <span className={label}>Exam date</span>
-          <input type="date" required value={v.opensOn} onChange={set('opensOn')} className={field} />
+          <DatePicker ariaLabel="Exam date" value={v.opensOn} onChange={(d) => (setSaved(false), setV((x) => ({ ...x, opensOn: d })))} />
         </label>
         <label className="block space-y-1">
           <span className={label}>Last day (optional)</span>
-          <input type="date" value={v.closesOn} min={v.opensOn} onChange={set('closesOn')} className={field} />
+          <DatePicker ariaLabel="Last day" value={v.closesOn} min={v.opensOn} onChange={(d) => (setSaved(false), setV((x) => ({ ...x, closesOn: d })))} />
         </label>
         <label className="block space-y-1">
           <span className={label}>Time limit (minutes)</span>

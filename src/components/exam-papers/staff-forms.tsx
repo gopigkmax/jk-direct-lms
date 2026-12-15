@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Download, Eye, EyeOff, FileUp, KeyRound, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#1a1f2b] focus:ring-2 focus:ring-[#1a1f2b]/10'
+const field = 'h-11 w-full min-w-0 rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 const label = 'block text-xs font-semibold text-muted-foreground'
 const navyBtn = 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-night px-4 text-sm font-semibold text-on-night disabled:opacity-60'
 const ghostBtn = 'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60'

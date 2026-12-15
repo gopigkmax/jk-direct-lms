@@ -2,13 +2,12 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Badge } from '@/components/ui/badge'
 import { Card, CardContent } from '@/components/ui/card'
-import { cn } from '@/lib/utils'
 import { startViewingAs } from '@/modules/access/application/view-as-actions'
+import { Select } from '@/components/ui/select'
 
 /** The shape the server sends down — a flattened, serializable view of AppUser. */
 export interface PersonRow {
@@ -27,36 +26,6 @@ export interface PersonRow {
 export interface RoleOption {
   key: string
   name: string
-}
-
-/**
- * A native <select> restyled to match <Input>/<Button>: the OS chrome is removed
- * (appearance-none) and we draw our own chevron, so it looks intentional and lines
- * up in a row. Stays a native select — accessible, keyboard-friendly, zero JS.
- */
-function RoleSelect({
-  containerClassName,
-  className,
-  children,
-  ...props
-}: React.ComponentProps<'select'> & { containerClassName?: string }) {
-  return (
-    <div className={cn('relative', containerClassName)}>
-      <select
-        className={cn(
-          'h-9 w-full appearance-none rounded-md border border-border bg-background pl-3 pr-10 text-sm shadow-sm transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-50',
-          className,
-        )}
-        {...props}
-      >
-        {children}
-      </select>
-      <ChevronDown
-        className="pointer-events-none absolute right-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        aria-hidden
-      />
-    </div>
-  )
 }
 
 async function patchUser(id: string, body: { role?: string; status?: string; name?: string | null; email?: string }) {
@@ -133,21 +102,19 @@ function PersonItem({
       <div className="flex items-center gap-2 sm:contents">
         {/* Changing your own role is blocked to prevent self-lockout;
             the last-super-admin guard is also enforced server-side. */}
-        <RoleSelect
-          aria-label={`Role for ${u.email}`}
-          containerClassName="min-w-0 flex-1 sm:flex-none"
+        <Select
+          compact
+          ariaLabel={`Role for ${u.email}`}
+          className="min-w-0 flex-1 sm:w-44 sm:flex-none"
           value={u.role}
           disabled={busy || isSelf}
-          onChange={(e) => run(() => patchUser(u.id, { role: e.target.value }))}
-        >
-          {/* A user could hold a role no longer in the list (edge); keep it selectable. */}
-          {!roles.some((r) => r.key === u.role) && <option value={u.role}>{u.roleName}</option>}
-          {roles.map((r) => (
-            <option key={r.key} value={r.key}>
-              {r.name}
-            </option>
-          ))}
-        </RoleSelect>
+          onChange={(role) => run(() => patchUser(u.id, { role }))}
+          options={[
+            // A user could hold a role no longer in the list (edge); keep it selectable.
+            ...(roles.some((r) => r.key === u.role) ? [] : [{ value: u.role, label: u.roleName }]),
+            ...roles.map((r) => ({ value: r.key, label: r.name })),
+          ]}
+        />
         <div className="shrink-0">
           {u.status === 'deactivated' ? (
             <Badge variant="secondary">Deactivated</Badge>
@@ -315,18 +282,7 @@ function AddPersonForm({
         aria-label="Email to add"
         className="sm:flex-1"
       />
-      <RoleSelect
-        aria-label="Starting role"
-        containerClassName="sm:w-44"
-        value={role}
-        onChange={(e) => setRole(e.target.value)}
-      >
-        {roles.map((r) => (
-          <option key={r.key} value={r.key}>
-            {r.name}
-          </option>
-        ))}
-      </RoleSelect>
+      <Select ariaLabel="Starting role" className="sm:w-44" value={role} onChange={setRole} options={roles.map((r) => ({ value: r.key, label: r.name }))} />
       <Button type="submit" disabled={submitting || name.trim().length === 0 || email.trim().length === 0}>
         Add user
       </Button>

@@ -13,6 +13,8 @@ import { MalayalamBacklog } from '@/components/smart-topics/malayalam-backlog'
 import { EnrolForm, PublishToggle } from '@/components/smart-topics/manage-forms'
 import { ProgrammeSettings } from '@/components/smart-topics/programme-settings'
 import { StudentTracker } from '@/components/smart-topics/student-tracker'
+import { accessUserRepository } from '@/modules/access/infrastructure/prisma-access-user-repository'
+import { listUsers } from '@/modules/access/application/use-cases'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getBankOverview, listStudentTracks } from '@/modules/mentorship/application/use-cases'
 import { daysWithoutMalayalam, isApproved } from '@/modules/mentorship/domain/bilingual'
@@ -117,11 +119,13 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
   } else if (tab === 'exams') {
     content = <ExamBank programmeId={id} exams={await programmeRepository.listExams(id)} />
   } else if (tab === 'students') {
-    const tracks = await listStudentTracks(programmeRepository, id, today)
+    const [tracks, people] = await Promise.all([listStudentTracks(programmeRepository, id, today), listUsers(accessUserRepository)])
+    const enrolled = new Set((await programmeRepository.listEnrolments(id)).map((e) => e.person?.email.toLowerCase()))
+    const pickable = people.filter((u) => u.status === 'active' && !enrolled.has(u.email.toLowerCase())).map((u) => ({ email: u.email, name: u.name }))
     content = (
       <div className="space-y-6">
         <div className="sticker tape p-5">
-          <EnrolForm programmeId={id} />
+          <EnrolForm programmeId={id} people={pickable} />
         </div>
         <StudentTracker programmeId={id} tracks={tracks} />
       </div>
@@ -139,37 +143,34 @@ export default async function ConfigurePage({ params, searchParams }: { params: 
 
   return (
     <div className={cn('mx-auto space-y-5', tab === 'notes' ? 'max-w-6xl' : 'max-w-3xl')}>
-      <header className={cn('relative overflow-hidden rounded-[1.9rem] bg-lilac text-fg')}>
-        <div className="px-5 pt-5 sm:px-7 sm:pt-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <Link href="/settings" className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface/70 px-3 text-[13px] font-semibold text-fg-2  hover:opacity-80 hover:text-fg">
-              <ArrowLeft className="size-3.5" aria-hidden /> Settings
-            </Link>
-            <div className="flex items-center gap-2.5">
-              <span className={cn('rounded-full px-3 py-1 text-xs font-bold', programme.published ? 'bg-[#f2b705] text-[#14153b]' : 'bg-surface/70 text-fg-2')}>{programme.published ? 'Live' : 'Draft'}</span>
-              <PublishToggle programmeId={id} published={programme.published} />
-            </div>
-          </div>
-          <p className="mt-4 text-[11px] font-bold text-fg">Configure · Smart Topics</p>
-          <h1 className="mt-0.5 text-[26px] leading-tight font-semibold tracking-[-0.01em] [overflow-wrap:anywhere] sm:text-[32px]">{programme.title}</h1>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-2">
+        <Link href="/settings" aria-label="Back to Settings" className="inline-flex size-10 shrink-0 items-center justify-center rounded-full bg-surface text-fg-2 shadow-soft hover:text-fg">
+          <ArrowLeft className="size-4" aria-hidden />
+        </Link>
+        <div className="min-w-0 flex-1">
+          <p className="text-[11px] font-bold text-fg-2">Smart Topic</p>
+          <h1 className="truncate text-xl leading-tight font-semibold tracking-[-0.01em] sm:text-2xl">{programme.title}</h1>
         </div>
-        {/* Five tabs: five equal cells on phones (icon over label) so none hides off the edge. */}
-        <nav className="mt-4 grid grid-cols-5 gap-1 px-3 pb-3 sm:flex sm:px-5" aria-label="Configure sections">
-          {TABS.map((t) => (
-            <Link
-              key={t.key}
-              href={`/smart-topics/${id}/configure?tab=${t.key}`}
-              aria-current={t.key === tab ? 'page' : undefined}
-              className={cn(
-                'flex h-14 min-w-0 flex-col items-center justify-center gap-0.5 rounded-2xl px-1 text-[12px] font-bold transition-colors sm:h-9 sm:shrink-0 sm:flex-row sm:gap-1.5 sm:rounded-full sm:px-3.5 sm:text-sm',
-                t.key === tab ? 'bg-night text-on-night' : 'text-fg-2 hover:text-fg',
-              )}
-            >
-              <t.icon className="size-4" aria-hidden /> {t.label}
-            </Link>
-          ))}
-        </nav>
+        <span className={cn('rounded-full px-3 py-1 text-xs font-bold', programme.published ? 'bg-[#f2b705] text-[#14153b]' : 'bg-lilac text-fg-2')}>{programme.published ? 'Live' : 'Draft'}</span>
+        <PublishToggle programmeId={id} published={programme.published} />
       </header>
+
+      {/* The five sections are the main way around this screen, so they are big, labelled tiles, not small pills. */}
+      <nav className="grid grid-cols-5 gap-1.5 rounded-3xl bg-surface p-1.5 shadow-soft" aria-label="Configure sections">
+        {TABS.map((t) => (
+          <Link
+            key={t.key}
+            href={`/smart-topics/${id}/configure?tab=${t.key}`}
+            aria-current={t.key === tab ? 'page' : undefined}
+            className={cn(
+              'flex h-16 min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-1 text-[12px] font-bold transition-colors sm:h-14 sm:flex-row sm:gap-2 sm:text-[15px]',
+              t.key === tab ? 'bg-night text-on-night' : 'text-fg hover:bg-lilac',
+            )}
+          >
+            <t.icon className="size-5" aria-hidden /> {t.label}
+          </Link>
+        ))}
+      </nav>
 
       {content}
     </div>

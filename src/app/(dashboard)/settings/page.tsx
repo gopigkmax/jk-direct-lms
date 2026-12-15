@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight, Bell, Megaphone, Palette, Settings2, ShieldCheck, Smartphone, Sparkles, Upload } from 'lucide-react'
+import { ArrowRight, Megaphone, Settings2, ShieldCheck, Smartphone, Sparkles, Upload } from 'lucide-react'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { listProgrammes } from '@/modules/mentorship/application/use-cases'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
@@ -28,22 +28,22 @@ export default async function SettingsPage() {
   const session = await getAccessSession()
   if (!session) return <NotInYourRole what="Settings" />
   const content: Item[] = [
-    ...(sessionCan(session, 'task:manage') ? [{ href: '/settings/uploads', icon: Upload, t: 'Uploads', d: 'Current affairs notes, the monthly exam and its questions.', tone: 'blue' as const }] : []),
-    ...(sessionCan(session, 'update:manage') ? [{ href: '/updates', icon: Megaphone, t: 'Updates', d: 'PSC news, current affairs and exam dates on Home.', tone: 'ink' as const }] : []),
+    ...(sessionCan(session, 'task:manage') ? [{ href: '/settings/uploads', icon: Upload, t: 'Uploads', d: 'Notes and the monthly exam', tone: 'blue' as const }] : []),
+    ...(sessionCan(session, 'update:manage') ? [{ href: '/updates', icon: Megaphone, t: 'Updates', d: 'News and exam dates shown on Home', tone: 'ink' as const }] : []),
   ]
   const app: Item[] = [
-    { href: '/install', icon: Smartphone, t: 'App & notifications', d: 'Add JK Direct to your home screen and turn on reminders.', tone: 'slate' },
-    ...(session.isSuperAdmin ? [{ href: '/admin', icon: ShieldCheck, t: 'People & roles', d: 'Invite students, create roles, choose what each can see.', tone: 'blue' as const }] : []),
+    { href: '/install', icon: Smartphone, t: 'App & notifications', d: 'Home screen shortcut and reminders', tone: 'slate' },
+    ...(session.isSuperAdmin ? [{ href: '/admin', icon: ShieldCheck, t: 'People & roles', d: 'Add people, create roles, set access', tone: 'blue' as const }] : []),
   ]
   // Smart Topics sessions are set up here, not on the Smart Topics board.
   const programmes = sessionCan(session, 'smart-topic:manage') ? await listProgrammes(programmeRepository, { canManage: true }) : []
 
   return (
     <div>
-      <ModuleHeader href="/settings" title="Settings" />
+      <ModuleHeader href="/settings" title="Settings" eyebrow={session.email ?? undefined} />
       {/* Shared notes here are about setting the app up, so only staff who manage content see them. */}
       <AgentNotes place="settings" label="Settings" permission="update:manage" />
-      <div className="space-y-6">
+      <div className="space-y-5">
         {programmes.length > 0 && (
           <section>
             <SectionTitle title="Smart Topics" right={`${programmes.length} ${programmes.length === 1 ? 'session' : 'sessions'}`} />
@@ -79,32 +79,11 @@ export default async function SettingsPage() {
         )}
 
         <section>
-          <SectionTitle title="Appearance" right="On this device" />
+          <SectionTitle title="Appearance" />
           <AppearancePicker />
         </section>
 
-        {content.length > 0 && <Group title="Content" items={content} />}
-        <Group title="App" items={app} />
-
-        <section className="max-sm:hidden">
-          <SectionTitle title="Coming soon" />
-          <ul className="grid gap-3 sm:grid-cols-2">
-            {[
-              { icon: Bell, t: 'Study reminders', d: 'A nudge when today’s topic is waiting.' },
-              { icon: Palette, t: 'Language', d: 'English / മലയാളം.' },
-            ].map((i) => (
-              <li key={i.t} className={cn(card, 'flex items-center gap-3 p-4 opacity-60')}>
-                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#EEF0F5]">
-                  <i.icon className="size-5" aria-hidden />
-                </span>
-                <span>
-                  <span className="block text-sm font-bold">{i.t}</span>
-                  <span className="block text-xs text-muted-foreground">{i.d}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </section>
+        <Group title="Manage" items={[...content, ...app]} />
       </div>
     </div>
   )
@@ -114,16 +93,16 @@ function Group({ title, items }: { title: string; items: Item[] }) {
   return (
     <section>
       <SectionTitle title={title} />
-      <ul className="grid gap-3 sm:grid-cols-2">
+      <ul className={cn(card, 'divide-y divide-[#eef0f5] overflow-hidden')}>
         {items.map((i) => (
           <li key={i.href}>
-            <Link href={i.href} className={cn(card, 'group flex h-full items-center gap-3.5 p-4 transition hover:-translate-y-0.5')}>
-              <span className={cn('flex size-11 shrink-0 items-center justify-center rounded-xl', TONE[i.tone].tile)}>
+            <Link href={i.href} className="group flex items-center gap-3 px-4 py-3 transition hover:bg-[#f4f6fb]">
+              <span className={cn('flex size-10 shrink-0 items-center justify-center rounded-xl', TONE[i.tone].tile)}>
                 <i.icon className="size-5" aria-hidden />
               </span>
               <span className="min-w-0 flex-1">
                 <span className="block text-[15px] font-semibold">{i.t}</span>
-                <span className="block text-xs text-muted-foreground">{i.d}</span>
+                <span className="block truncate text-xs text-muted-foreground">{i.d}</span>
               </span>
               <ArrowRight className="size-4 shrink-0 text-muted-foreground transition group-hover:translate-x-0.5" aria-hidden />
             </Link>

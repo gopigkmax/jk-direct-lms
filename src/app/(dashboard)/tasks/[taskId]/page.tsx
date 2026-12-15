@@ -364,7 +364,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
           )}
         </SideBlock>
       ) : (
-        <SideBlock title="Where the class is" right={`${rows.length} students`}>
+        <SideBlock title="Where the class is" right={`${rows.length} students`} className="max-sm:hidden">
           <SplitBar
             parts={[
               { label: 'Checked', value: counts.checked, hex: GREEN },
@@ -384,7 +384,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
         task={task}
         back={{ href: `/tasks?week=${task.week.id}`, label: weekLabel(task.week.startsOn) }}
         today={today}
-        right={<RingCard hex={hex} fraction={rows.length ? handedIn / rows.length : 0} center={`${rows.length ? Math.round((handedIn / rows.length) * 100) : 0}%`} title={`${handedIn} of ${rows.length}`} sub={exam ? 'have sat it' : 'handed in'} />}
+        right={<div className="max-sm:hidden"><RingCard hex={hex} fraction={rows.length ? handedIn / rows.length : 0} center={`${rows.length ? Math.round((handedIn / rows.length) * 100) : 0}%`} title={`${handedIn} of ${rows.length}`} sub={exam ? 'have sat it' : 'handed in'} /></div>}
       />
       <div className="space-y-4">
         <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 sm:gap-3">
@@ -502,7 +502,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
           </Window>
           </div>}
           <div className={cn('min-w-0 space-y-4 lg:col-start-2 lg:row-start-1', exam && 'xl:col-start-3')}>
-            <div className={cn(card, 'space-y-5 p-5')}>{side}</div>
+            <div className={cn(card, 'space-y-5 p-5', !next && !exam && 'max-sm:hidden')}>{side}</div>
         <details className={cn(card, 'group overflow-hidden')}>
           <summary className="flex cursor-pointer list-none items-center gap-3 px-4 py-3 sm:px-5 [&::-webkit-details-marker]:hidden">
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg" style={{ background: `${hex}1a`, color: hex }}>

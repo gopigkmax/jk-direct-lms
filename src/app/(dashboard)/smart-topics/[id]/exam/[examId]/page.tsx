@@ -24,9 +24,9 @@ export default async function EditExamPage({ params, searchParams }: { params: P
     <div className="mx-auto max-w-2xl">
       <BackBar href={fromConfigure ? `/smart-topics/${id}/configure?tab=exams` : `/smart-topics?p=${id}`} label={fromConfigure ? 'Exams' : 'Smart Topics'} />
       <h1 className="mt-2 text-3xl font-bold tracking-tight">{slot.title}</h1>
-      <p className="mb-6 text-sm text-muted-foreground">
-        Opens on day {slot.dayNumber} and stays open {slot.windowDays} days. Covers days {slot.coversFrom} to {slot.coversTo}. {questions.length} of {examQuestionTarget(slot.kind)} questions
-        {slot.minutes ? ` · ${slot.minutes} minutes` : ''} · +1 right, −⅓ wrong. The Question bank tab fills this exam.
+      <p className="mb-5 text-sm font-semibold text-fg-2">
+        <b className="text-fg">{questions.length}/{examQuestionTarget(slot.kind)}</b> questions · covers days {slot.coversFrom}–{slot.coversTo} · opens day {slot.dayNumber} for {slot.windowDays} days
+        {slot.minutes ? ` · ${slot.minutes} min` : ''} · +1 right, −⅓ wrong
       </p>
 
       <div className="mb-6 space-y-3">

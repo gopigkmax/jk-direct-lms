@@ -4,8 +4,9 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { DatePicker } from '@/components/ui/date-picker'
 
-const field = 'h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-[#1a1f2b] focus:ring-2 focus:ring-[#1a1f2b]/10'
+const field = 'h-11 w-full min-w-0 rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 const label = 'block text-xs font-semibold text-muted-foreground'
 const ghostBtn = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60'
 
@@ -67,12 +68,12 @@ export function TaskSettingsForm({
         {!isExam && (
           <label className="space-y-1">
             <span className={label}>Opens</span>
-            <input type="date" required value={v.opensOn} onChange={set('opensOn')} className={field} />
+            <DatePicker ariaLabel="Opens" value={v.opensOn} onChange={(d) => (setSaved(false), setV((x) => ({ ...x, opensOn: d })))} />
           </label>
         )}
         <label className="space-y-1">
           <span className={label}>{isExam ? 'Exam day' : 'Due'}</span>
-          <input type="date" required value={v.dueOn} onChange={set('dueOn')} className={field} />
+          <DatePicker ariaLabel={isExam ? 'Exam day' : 'Due'} value={v.dueOn} onChange={(d) => (setSaved(false), setV((x) => ({ ...x, dueOn: d })))} />
         </label>
         {isExam ? (
           <label className="space-y-1">

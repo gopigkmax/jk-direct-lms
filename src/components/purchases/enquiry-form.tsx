@@ -3,6 +3,7 @@
 import { useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 
 /** Enquiry form. Signed-in students leave name/email blank (taken from the account). */
 export function EnquiryForm({ mode, products }: { mode: 'student' | 'public'; products: { id: string; title: string }[] }) {
@@ -10,7 +11,7 @@ export function EnquiryForm({ mode, products }: { mode: 'student' | 'public'; pr
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [sent, setSent] = useState(false)
-  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
     setV((p) => ({ ...p, [k]: e.target.value }))
 
   async function submit(e: React.FormEvent) {
@@ -39,14 +40,12 @@ export function EnquiryForm({ mode, products }: { mode: 'student' | 'public'; pr
         {mode === 'public' && <Input required value={v.name} onChange={set('name')} placeholder="Your name" />}
         {mode === 'public' && <Input type="email" value={v.email} onChange={set('email')} placeholder="Email (optional)" />}
         <Input required value={v.phone} onChange={set('phone')} placeholder="Phone / WhatsApp" />
-        <select value={v.productId} onChange={set('productId')} className="h-9 rounded-md border bg-background px-3 text-sm">
-          <option value="">About: anything</option>
-          {products.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
+        <Select
+          ariaLabel="What it is about"
+          value={v.productId}
+          onChange={(id) => setV((p) => ({ ...p, productId: id }))}
+          options={[{ value: '', label: 'About: anything' }, ...products.map((p) => ({ value: p.id, label: p.title }))]}
+        />
       </div>
       <textarea
         value={v.message}

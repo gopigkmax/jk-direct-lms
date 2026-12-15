@@ -2,7 +2,8 @@
 
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import { Eye, ChevronDown } from 'lucide-react'
+import { Eye } from 'lucide-react'
+import { Select } from '@/components/ui/select'
 import { startViewingAs, stopViewingAs, type ViewAsResult } from '@/modules/access/application/view-as-actions'
 
 export interface ViewAsOption {
@@ -18,8 +19,7 @@ export interface ViewAsOption {
  * would normally get you to Admin is hidden while you are someone without it.
  * The page frame reserves its height through `--view-as-h`.
  *
- * Deliberately a native <select> for switching: zero extra components, the
- * phone's own picker on mobile, and it ports to any app on the template as is.
+ * Switching uses the app's own Select dropdown.
  * (The MetaBuilder chat keeps using your real Clerk identity — it is you
  * talking to the builder, not the person you're viewing as.)
  */
@@ -73,35 +73,16 @@ export function ViewAsBar({
         {error && <span className="ml-1 text-xs opacity-90">— {error}</span>}
       </p>
 
-      <label className="relative min-w-0 flex-1 sm:flex-none">
-        <span className="sr-only">Switch to someone else</span>
-        <select
-          value={current}
-          disabled={pending}
-          onChange={(e) => onPick(e.target.value)}
-          className="h-8 w-full appearance-none truncate rounded-md border border-background/25 bg-transparent pl-2.5 pr-7 text-sm text-background hover:bg-background/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-background/60 disabled:opacity-60 sm:w-auto sm:max-w-[14rem]"
-        >
-          {people.length > 0 && (
-            <optgroup label="People">
-              {people.map((p) => (
-                <option key={p.value} value={p.value} className="text-foreground">
-                  {p.label}
-                </option>
-              ))}
-            </optgroup>
-          )}
-          {roles.length > 0 && (
-            <optgroup label="Roles">
-              {roles.map((r) => (
-                <option key={r.value} value={r.value} className="text-foreground">
-                  {r.label}
-                </option>
-              ))}
-            </optgroup>
-          )}
-        </select>
-        <ChevronDown className="pointer-events-none absolute right-2 top-1/2 size-3.5 -translate-y-1/2 opacity-70" aria-hidden />
-      </label>
+      <Select
+        compact
+        ariaLabel="Switch to someone else"
+        className="min-w-0 flex-1 sm:w-56 sm:flex-none"
+        triggerClassName="h-8 border-background/30 bg-transparent text-background hover:bg-background/10 [&_svg]:text-background/70"
+        value={current}
+        disabled={pending}
+        onChange={onPick}
+        options={[...people.map((p) => ({ ...p, group: 'People' })), ...roles.map((r) => ({ ...r, group: 'Roles' }))]}
+      />
 
       <button
         type="button"

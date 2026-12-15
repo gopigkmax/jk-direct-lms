@@ -3,6 +3,8 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
+import { Combobox } from '@/components/ui/combobox'
+import { DatePicker } from '@/components/ui/date-picker'
 
 const field = 'w-full rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 py-2.5 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 const LETTERS = ['A', 'B', 'C', 'D']
@@ -20,7 +22,7 @@ function Feedback({ error, saved }: { error: string | null; saved?: boolean }) {
   return null
 }
 
-export function CreateProgrammeForm() {
+export function CreateProgrammeForm({ bare = false }: { bare?: boolean }) {
   const [title, setTitle] = useState('')
   const [targetExam, setTargetExam] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -34,18 +36,20 @@ export function CreateProgrammeForm() {
     const r = await send('/api/smart-topics/programmes', 'POST', { title, targetExam })
     setBusy(false)
     if (!r.ok) return setError(r.error)
-    router.push(`/smart-topics/${(r.data as { id: string }).id}`)
+    router.push(`/smart-topics/${(r.data as { id: string }).id}/configure?tab=notes`)
   }
 
   return (
-    <form onSubmit={submit} className="sticker tape space-y-3 p-5">
-      <h2 className="text-lg font-bold tracking-tight">
-        New <span className="serif-i">programme</span>
-      </h2>
+    <form onSubmit={submit} className={cn('space-y-3', !bare && 'sticker tape p-5')}>
+      {!bare && (
+        <h2 className="text-lg font-bold tracking-tight">
+          New <span className="serif-i">programme</span>
+        </h2>
+      )}
       <input className={field} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Name, e.g. LDC 2026 Mentorship" aria-label="Programme name" />
       <input className={field} value={targetExam} onChange={(e) => setTargetExam(e.target.value)} placeholder="Target PSC exam (optional)" aria-label="Target exam" />
       <Feedback error={error} />
-      <button type="submit" disabled={busy || !title.trim()} className="pill-btn pill-btn-yellow disabled:opacity-60">
+      <button type="submit" disabled={busy || !title.trim()} className={cn('pill-btn pill-btn-yellow disabled:opacity-60', bare && 'w-full')}>
         {busy ? 'Creating…' : 'Create programme'}
       </button>
     </form>
@@ -68,7 +72,7 @@ export function PublishToggle({ programmeId, published }: { programmeId: string;
   )
 }
 
-export function EnrolForm({ programmeId }: { programmeId: string }) {
+export function EnrolForm({ programmeId, people }: { programmeId: string; people: { email: string; name: string | null }[] }) {
   const [email, setEmail] = useState('')
   const [joinedOn, setJoinedOn] = useState('')
   const [error, setError] = useState<string | null>(null)
@@ -90,10 +94,19 @@ export function EnrolForm({ programmeId }: { programmeId: string }) {
   return (
     <form onSubmit={submit} className="space-y-3">
       <div className="grid gap-3 sm:grid-cols-2">
-        <input className={field} type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Student's email" aria-label="Student email" />
-        <input className={field} value={joinedOn} onChange={(e) => setJoinedOn(e.target.value)} placeholder="Joined on (YYYY-MM-DD), blank = today" aria-label="Joining date" />
+        <Combobox
+          type="email"
+          ariaLabel="Student"
+          value={email}
+          onChange={setEmail}
+          placeholder="Pick or type an email"
+          allowCustom
+          emptyText="Everyone added is already in this programme"
+          options={people.map((p) => ({ value: p.email, label: p.name || p.email, hint: p.name ? p.email : undefined }))}
+        />
+        <DatePicker ariaLabel="Joining date" value={joinedOn} onChange={setJoinedOn} placeholder="Joined on (today if blank)" />
       </div>
-      <p className="text-xs text-muted-foreground">Their Day 1 starts the day after they join. They must already be added under Admin → People.</p>
+      <p className="text-xs text-muted-foreground">Day 1 starts the day after they join. Not listed? Add them under Admin → People first.</p>
       <Feedback error={error} />
       <button type="submit" disabled={busy || !email.trim()} className="pill-btn disabled:opacity-60">
         {busy ? 'Adding…' : 'Add student'}

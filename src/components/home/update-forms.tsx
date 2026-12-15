@@ -5,8 +5,10 @@ import { useRouter } from 'next/navigation'
 import { CalendarPlus, Loader2, Send, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { CATEGORIES, type NewsKind } from '@/modules/updates/domain/updates'
+import { Select } from '@/components/ui/select'
+import { DatePicker } from '@/components/ui/date-picker'
 
-const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
+const field = 'h-11 w-full min-w-0 rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 const label = 'block text-xs font-semibold text-muted-foreground'
 
 async function send(method: string, url: string, body?: unknown): Promise<string | null> {
@@ -56,11 +58,7 @@ export function NewsForm() {
       </div>
       <label className="block space-y-1">
         <span className={label}>Category</span>
-        <select value={v.category} onChange={(e) => setV({ ...v, category: e.target.value })} className={field}>
-          {CATEGORIES[kind].map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
+        <Select ariaLabel="Category" value={v.category} onChange={(c) => setV({ ...v, category: c })} options={CATEGORIES[kind].map((c) => ({ value: c, label: c }))} />
       </label>
       <label className="block space-y-1">
         <span className={label}>Headline</span>
@@ -116,7 +114,7 @@ export function ExamDateForm({ today }: { today: string }) {
         </label>
         <label className="block space-y-1">
           <span className={label}>Date</span>
-          <input required type="date" min={today} value={v.examOn} onChange={(e) => setV({ ...v, examOn: e.target.value })} className={field} />
+          <DatePicker ariaLabel="Date" min={today} value={v.examOn} onChange={(d) => setV({ ...v, examOn: d })} />
         </label>
         <label className="block space-y-1">
           <span className={label}>Note (optional)</span>

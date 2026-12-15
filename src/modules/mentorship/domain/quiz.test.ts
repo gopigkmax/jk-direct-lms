@@ -11,12 +11,12 @@ function seeded(seed: number) {
 }
 
 describe('daily quiz', () => {
-  const bank = Array.from({ length: 12 }, (_, i) => `q${i + 1}`)
+  const bank = Array.from({ length: 26 }, (_, i) => `q${i + 1}`)
 
-  it('picks ten different questions from a bigger bank', () => {
+  it('picks twenty different questions from a bigger bank', () => {
     const quiz = pickQuiz(bank, QUIZ_SIZE, seeded(7))
-    expect(quiz).toHaveLength(10)
-    expect(new Set(quiz).size).toBe(10)
+    expect(quiz).toHaveLength(20)
+    expect(new Set(quiz).size).toBe(20)
     expect(quiz.every((q) => bank.includes(q))).toBe(true)
   })
 
@@ -29,7 +29,7 @@ describe('daily quiz', () => {
   it('gives every question when the bank is small, and never invents any', () => {
     expect(pickQuiz(['a', 'b', 'c'], 5, seeded(3)).sort()).toEqual(['a', 'b', 'c'])
     expect(pickQuiz([], 5)).toEqual([])
-    expect(quizSizeFor(12)).toBe(10)
+    expect(quizSizeFor(26)).toBe(20)
     expect(quizSizeFor(3)).toBe(3)
     expect(quizSizeFor(0)).toBe(0)
   })

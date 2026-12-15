@@ -1,5 +1,6 @@
 'use client'
 
+import { Select } from '@/components/ui/select'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Languages, Loader2, Trash2, TriangleAlert } from 'lucide-react'
 import { cn } from '@/lib/utils'
@@ -15,7 +16,12 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return data
 }
 
-const send = <T,>(url: string, method: string, body: unknown) => call<T>(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+const send = <T,>(url: string, method: string, body: unknown) =>
+  call<T>(url, {
+    method,
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  })
 
 /**
  * Staff read every question in English and Malayalam, fix what is wrong and approve it. Students see the
@@ -40,7 +46,13 @@ export function QuestionReview({
   /** Changes when more questions arrive, so the list is read again. */
   reloadKey?: number
   /** Bank only: show number boxes instead of the list, which opens from a box. Counts until the list is read. */
-  summary?: { total: number; topics: number; waiting: number; ready: number; toSort: number }
+  summary?: {
+    total: number
+    topics: number
+    waiting: number
+    ready: number
+    toSort: number
+  }
 }) {
   const base = `/api/smart-topics/programmes/${programmeId}/question-language`
   const kind = scope.kind
@@ -58,7 +70,11 @@ export function QuestionReview({
     return out.items
   }, [base, kind, ref])
 
-  const fail = (err: unknown) => setMessage({ ok: false, text: err instanceof Error ? err.message : 'That did not work. Try again.' })
+  const fail = (err: unknown) =>
+    setMessage({
+      ok: false,
+      text: err instanceof Error ? err.message : 'That did not work. Try again.',
+    })
 
   /** A few questions per request, until none is left or a round gets nowhere. */
   const translate = useCallback(async () => {
@@ -84,7 +100,11 @@ export function QuestionReview({
         done += out.translated
         await load()
         if (out.remaining <= 0 || out.translated === 0) {
-          if (out.remaining > 0) setMessage({ ok: false, text: `${out.remaining} could not be translated. Press Translate to try again.` })
+          if (out.remaining > 0)
+            setMessage({
+              ok: false,
+              text: `${out.remaining} could not be translated. Press Translate to try again.`,
+            })
           break
         }
       }
@@ -109,8 +129,15 @@ export function QuestionReview({
     setBusy('Approving…')
     setMessage(null)
     try {
-      const out = await send<{ approved: number; left: number }>(base, 'POST', { kind, ref, action: 'approve-all' })
-      setMessage({ ok: true, text: `${out.approved} approved${out.left ? ` · ${out.left} left to check one by one` : ''}` })
+      const out = await send<{ approved: number; left: number }>(base, 'POST', {
+        kind,
+        ref,
+        action: 'approve-all',
+      })
+      setMessage({
+        ok: true,
+        text: `${out.approved} approved${out.left ? ` · ${out.left} left to check one by one` : ''}`,
+      })
       await load()
       onChanged?.()
     } catch (err) {
@@ -130,39 +157,52 @@ export function QuestionReview({
     const listed = (items ?? []).filter((q) => (open === 'ready' ? isReady(q) : !isReady(q) && !isUnsorted(q))).sort((a, b) => (a.dayNumber ?? 0) - (b.dayNumber ?? 0))
     const retry = (items ?? []).some((q) => !q.textMl && q.mlNote)
     const small = 'inline-flex h-9 items-center gap-1.5 rounded-full px-3 text-xs font-bold disabled:opacity-40'
-    const box = (n: React.ReactNode, label: string, action?: React.ReactNode, tone = 'bg-surface') => (
-      <div className={cn('flex flex-col gap-1 rounded-2xl p-3.5 shadow-soft', tone)}>
-        <p className="st-num text-3xl leading-none font-semibold">{n}</p>
-        <p className="text-[13px] font-bold">{label}</p>
-        {action && <div className="mt-auto pt-1.5">{action}</div>}
-      </div>
-    )
+    const row = (n: number, label: string, action?: React.ReactNode) =>
+      n > 0 && (
+        <div className="flex items-center gap-3 rounded-2xl bg-surface p-3 shadow-soft">
+          <p className="st-num w-12 shrink-0 text-center text-2xl leading-none font-semibold">{n}</p>
+          <p className="min-w-0 flex-1 text-[13px] leading-tight font-bold">{label}</p>
+          {action && <div className="shrink-0">{action}</div>}
+        </div>
+      )
     return (
       <div className="space-y-3">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {box(summary.total, 'Questions', undefined, 'bg-lilac')}
-          {box(`${summary.topics}/90`, 'Topics', undefined, 'bg-lilac')}
-          {box(summary.total - waiting, 'Approved', undefined, 'bg-lilac')}
-          {box(ready, 'Ready to approve', ready > 0 && (
-            <div className="flex flex-wrap gap-1.5">
-              <button type="button" onClick={approveAll} disabled={busy !== null} className={cn(small, 'bg-[var(--pc-em)] text-white')}>
-                <Check className="size-3.5" aria-hidden /> Approve
+        <p className="px-1 text-[13px] font-semibold text-fg-2">
+          <b className="text-fg">{summary.total}</b> questions · <b className="text-fg">{summary.topics}/90</b> topics covered · <b className="text-fg">{summary.total - waiting}</b> approved
+        </p>
+        <div className="space-y-2">
+          {row(
+            ready,
+            'Ready to approve',
+            ready > 0 && (
+              <div className="flex gap-1.5">
+                <button type="button" onClick={approveAll} disabled={busy !== null} className={cn(small, 'bg-[var(--pc-em)] text-white')}>
+                  <Check className="size-3.5" aria-hidden /> Approve
+                </button>
+                <button type="button" onClick={() => setOpen(open === 'ready' ? null : 'ready')} aria-expanded={open === 'ready'} className={cn(small, 'border border-border')}>
+                  {open === 'ready' ? 'Hide' : 'View'}
+                </button>
+              </div>
+            ),
+          )}
+          {row(
+            toSort,
+            'To sort and translate',
+            toSort > 0 && (
+              <button type="button" onClick={translate} disabled={busy !== null} className={cn(small, 'bg-night text-on-night')}>
+                <Languages className="size-3.5" aria-hidden /> Start
               </button>
-              <button type="button" onClick={() => setOpen(open === 'ready' ? null : 'ready')} aria-expanded={open === 'ready'} className={cn(small, 'border border-border')}>
-                {open === 'ready' ? 'Hide' : 'View'}
+            ),
+          )}
+          {row(
+            look,
+            'Need a look',
+            look > 0 && (
+              <button type="button" onClick={() => setOpen(open === 'look' ? null : 'look')} aria-expanded={open === 'look'} className={cn(small, 'bg-[#f2b705] text-[#14153b]')}>
+                {open === 'look' ? 'Hide' : 'Check'}
               </button>
-            </div>
-          ))}
-          {box(toSort, 'To sort and translate', toSort > 0 && (
-            <button type="button" onClick={translate} disabled={busy !== null} className={cn(small, 'bg-night text-on-night')}>
-              <Languages className="size-3.5" aria-hidden /> Start
-            </button>
-          ))}
-          {box(look, 'Need a look', look > 0 && (
-            <button type="button" onClick={() => setOpen(open === 'look' ? null : 'look')} aria-expanded={open === 'look'} className={cn(small, 'bg-[#f2b705] text-[#14153b]')}>
-              {open === 'look' ? 'Hide' : 'Check'}
-            </button>
-          ))}
+            ),
+          )}
         </div>
         {busy && (
           <p role="status" className="flex items-center gap-2 text-sm font-semibold text-fg-2">
@@ -191,12 +231,19 @@ export function QuestionReview({
                   topics={topics}
                   locked={busy !== null}
                   onSave={async (patch) => {
-                    await send(base, 'PATCH', { kind, ref, id: q.id, ...patch })
+                    await send(base, 'PATCH', {
+                      kind,
+                      ref,
+                      id: q.id,
+                      ...patch,
+                    })
                     await load()
                     onChanged?.()
                   }}
                   onRemove={async () => {
-                    await call(`${base}?question=${q.id}`, { method: 'DELETE' })
+                    await call(`${base}?question=${q.id}`, {
+                      method: 'DELETE',
+                    })
                     await load()
                     onChanged?.()
                   }}
@@ -210,7 +257,12 @@ export function QuestionReview({
   }
 
   if (items === null) {
-    if (message) return <p role="alert" className="text-sm font-semibold text-red-600">{message.text}</p>
+    if (message)
+      return (
+        <p role="alert" className="text-sm font-semibold text-red-600">
+          {message.text}
+        </p>
+      )
     return (
       <p className="flex items-center gap-2 text-sm text-fg-2">
         <Loader2 className="size-4 animate-spin" aria-hidden /> Loading questions…
@@ -230,12 +282,22 @@ export function QuestionReview({
       <div className="flex flex-wrap items-center gap-2">
         <p className="min-w-0 flex-1 text-sm font-bold">{kind === 'bank' ? `${items.length} waiting for approval` : `${approved} of ${items.length} approved in Malayalam`}</p>
         {untranslated > 0 && (
-          <button type="button" onClick={translate} disabled={busy !== null} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-night px-4 text-[13px] font-bold text-on-night disabled:opacity-50">
+          <button
+            type="button"
+            onClick={translate}
+            disabled={busy !== null}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-night px-4 text-[13px] font-bold text-on-night disabled:opacity-50"
+          >
             <Languages className="size-4" aria-hidden /> Translate {untranslated}
           </button>
         )}
         {ready > 0 && (
-          <button type="button" onClick={approveAll} disabled={busy !== null} className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--pc-em)] px-4 text-[13px] font-bold text-white disabled:opacity-50">
+          <button
+            type="button"
+            onClick={approveAll}
+            disabled={busy !== null}
+            className="inline-flex h-10 items-center gap-1.5 rounded-full bg-[var(--pc-em)] px-4 text-[13px] font-bold text-white disabled:opacity-50"
+          >
             <Check className="size-4" aria-hidden /> Approve {ready} ready
           </button>
         )}
@@ -254,29 +316,29 @@ export function QuestionReview({
         {shown.map((q, i) => (
           // A fresh translation or approval from the server resets the card's draft.
           <Fragment key={`${q.id}-${q.textMl ?? ''}-${q.approved}-${q.dayNumber}`}>
-          {kind === 'bank' && (i === 0 || shown[i - 1].dayNumber !== q.dayNumber) && (
-            <li className="pt-2 text-sm font-bold">
-              {q.dayNumber === null ? 'Not sorted into a topic yet' : `Day ${q.dayNumber} · ${topics.find((t) => t.dayNumber === q.dayNumber)?.title ?? 'No topic name'}`}
-              <span className="ml-2 font-semibold text-fg-2">{shown.filter((x) => x.dayNumber === q.dayNumber).length}</span>
-            </li>
-          )}
-          <ReviewCard
-            n={i + 1}
-            q={q}
-            bank={kind === 'bank'}
-            topics={topics}
-            locked={busy !== null}
-            onSave={async (patch) => {
-              await send(base, 'PATCH', { kind, ref, id: q.id, ...patch })
-              await load()
-              onChanged?.()
-            }}
-            onRemove={async () => {
-              await call(`${base}?question=${q.id}`, { method: 'DELETE' })
-              await load()
-              onChanged?.()
-            }}
-          />
+            {kind === 'bank' && (i === 0 || shown[i - 1].dayNumber !== q.dayNumber) && (
+              <li className="pt-2 text-sm font-bold">
+                {q.dayNumber === null ? 'Not sorted into a topic yet' : `Day ${q.dayNumber} · ${topics.find((t) => t.dayNumber === q.dayNumber)?.title ?? 'No topic name'}`}
+                <span className="ml-2 font-semibold text-fg-2">{shown.filter((x) => x.dayNumber === q.dayNumber).length}</span>
+              </li>
+            )}
+            <ReviewCard
+              n={i + 1}
+              q={q}
+              bank={kind === 'bank'}
+              topics={topics}
+              locked={busy !== null}
+              onSave={async (patch) => {
+                await send(base, 'PATCH', { kind, ref, id: q.id, ...patch })
+                await load()
+                onChanged?.()
+              }}
+              onRemove={async () => {
+                await call(`${base}?question=${q.id}`, { method: 'DELETE' })
+                await load()
+                onChanged?.()
+              }}
+            />
           </Fragment>
         ))}
       </ol>
@@ -325,11 +387,42 @@ function ReviewCard({
       setSaving(false)
     }
   }
-  const save = (approve: boolean) => run(() => onSave({ text, options, correctIndex: correct, explanation: why || null, textMl, optionsMl, explanationMl: whyMl || null, ...(bank ? { dayNumber: day } : {}), approve }))
+  const save = (approve: boolean) =>
+    run(() =>
+      onSave({
+        text,
+        options,
+        correctIndex: correct,
+        explanation: why || null,
+        textMl,
+        optionsMl,
+        explanationMl: whyMl || null,
+        ...(bank ? { dayNumber: day } : {}),
+        approve,
+      }),
+    )
 
   const sides = [
-    { lang: 'English', code: 'en', value: text, set: setText, opts: options, setOpts: setOptions, why, setWhy },
-    { lang: 'Malayalam', code: 'ml', value: textMl, set: setTextMl, opts: optionsMl, setOpts: setOptionsMl, why: whyMl, setWhy: setWhyMl },
+    {
+      lang: 'English',
+      code: 'en',
+      value: text,
+      set: setText,
+      opts: options,
+      setOpts: setOptions,
+      why,
+      setWhy,
+    },
+    {
+      lang: 'Malayalam',
+      code: 'ml',
+      value: textMl,
+      set: setTextMl,
+      opts: optionsMl,
+      setOpts: setOptionsMl,
+      why: whyMl,
+      setWhy: setWhyMl,
+    },
   ]
 
   return (
@@ -337,14 +430,21 @@ function ReviewCard({
       <div className="flex flex-wrap items-center gap-2">
         <span className="text-xs font-extrabold text-fg-2 tabular-nums">Q{n}</span>
         {bank && (
-          <select aria-label={`Topic for question ${n}`} value={day ?? ''} onChange={(e) => setDay(e.target.value ? Number(e.target.value) : null)} disabled={locked || saving} className="h-9 min-w-0 flex-1 rounded-full border border-border bg-surface px-3 text-xs font-bold sm:max-w-xs sm:flex-none">
-            <option value="">Unsorted: choose a topic</option>
-            {topics.map((t) => (
-              <option key={t.dayNumber} value={t.dayNumber}>
-                Day {t.dayNumber} · {t.title}
-              </option>
-            ))}
-          </select>
+          <Select
+            compact
+            className="min-w-0 flex-1 sm:max-w-xs sm:flex-none"
+            ariaLabel={`Topic for question ${n}`}
+            value={day === null ? '' : String(day)}
+            onChange={(v) => setDay(v ? Number(v) : null)}
+            disabled={locked || saving}
+            options={[
+              { value: '', label: 'Unsorted: choose a topic' },
+              ...topics.map((t) => ({
+                value: String(t.dayNumber),
+                label: `Day ${t.dayNumber} · ${t.title}`,
+              })),
+            ]}
+          />
         )}
         <span className="ml-auto flex items-center gap-1">
           {q.approved && (
@@ -356,7 +456,13 @@ function ReviewCard({
             {open ? 'Close' : 'Edit'}
           </button>
           {bank && (
-            <button type="button" onClick={() => window.confirm('Remove this question?') && run(onRemove)} disabled={locked || saving} aria-label={`Remove question ${n}`} className="flex size-9 items-center justify-center rounded-full text-fg-2 hover:bg-red-50 hover:text-red-600 disabled:opacity-40">
+            <button
+              type="button"
+              onClick={() => window.confirm('Remove this question?') && run(onRemove)}
+              disabled={locked || saving}
+              aria-label={`Remove question ${n}`}
+              className="flex size-9 items-center justify-center rounded-full text-fg-2 hover:bg-red-50 hover:text-red-600 disabled:opacity-40"
+            >
               <Trash2 className="size-4" aria-hidden />
             </button>
           )}
@@ -382,14 +488,28 @@ function ReviewCard({
               {side.opts.map((o, i) => (
                 <li key={i} className={cn('flex items-center gap-2 rounded-lg px-2 py-1 text-[13px]', correct === i && 'bg-[color-mix(in_srgb,var(--pc-em)_12%,transparent)] font-bold')}>
                   {open && side.code === 'en' ? (
-                    <button type="button" onClick={() => setCorrect(i)} aria-pressed={correct === i} aria-label={`Option ${LETTERS[i]} is the right answer`} className={cn('flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold', correct === i ? 'border-[var(--pc-em)] bg-[var(--pc-em)] text-white' : 'border-border')}>
+                    <button
+                      type="button"
+                      onClick={() => setCorrect(i)}
+                      aria-pressed={correct === i}
+                      aria-label={`Option ${LETTERS[i]} is the right answer`}
+                      className={cn(
+                        'flex size-9 shrink-0 items-center justify-center rounded-full border-2 text-xs font-bold',
+                        correct === i ? 'border-[var(--pc-em)] bg-[var(--pc-em)] text-white' : 'border-border',
+                      )}
+                    >
                       {LETTERS[i]}
                     </button>
                   ) : (
                     <span className="w-4 shrink-0 text-xs font-bold text-fg-2">{LETTERS[i]}</span>
                   )}
                   {open ? (
-                    <input aria-label={`${side.lang} option ${LETTERS[i]}`} value={o} onChange={(e) => side.setOpts(side.opts.map((x, k) => (k === i ? e.target.value : x)))} className={cn(field, 'h-9 py-1')} />
+                    <input
+                      aria-label={`${side.lang} option ${LETTERS[i]}`}
+                      value={o}
+                      onChange={(e) => side.setOpts(side.opts.map((x, k) => (k === i ? e.target.value : x)))}
+                      className={cn(field, 'h-9 py-1')}
+                    />
                   ) : (
                     <span className="min-w-0 flex-1">{o || '…'}</span>
                   )}
@@ -397,7 +517,13 @@ function ReviewCard({
               ))}
             </ul>
             {open ? (
-              <input aria-label={`${side.lang} explanation ${n}`} value={side.why} placeholder="Why (shown after the exam)" onChange={(e) => side.setWhy(e.target.value)} className={cn(field, 'h-9 py-1')} />
+              <input
+                aria-label={`${side.lang} explanation ${n}`}
+                value={side.why}
+                placeholder="Why (shown after the exam)"
+                onChange={(e) => side.setWhy(e.target.value)}
+                className={cn(field, 'h-9 py-1')}
+              />
             ) : (
               side.why && <p className="text-xs leading-relaxed text-fg-2">{side.why}</p>
             )}
@@ -417,7 +543,12 @@ function ReviewCard({
               Save only
             </button>
           )}
-          <button type="button" onClick={() => save(true)} disabled={locked || saving || !textMl} className="inline-flex h-9 items-center gap-1.5 rounded-full bg-night px-4 text-xs font-bold text-on-night disabled:opacity-40">
+          <button
+            type="button"
+            onClick={() => save(true)}
+            disabled={locked || saving || !textMl}
+            className="inline-flex h-9 items-center gap-1.5 rounded-full bg-night px-4 text-xs font-bold text-on-night disabled:opacity-40"
+          >
             {saving ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Check className="size-3.5" aria-hidden />} Approve
           </button>
         </div>

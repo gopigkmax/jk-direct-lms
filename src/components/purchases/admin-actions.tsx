@@ -4,6 +4,7 @@ import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
+import { Select } from '@/components/ui/select'
 
 async function send(url: string, method: string, body: unknown): Promise<string | null> {
   const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
@@ -33,18 +34,21 @@ export function EnquiryStatus({ id, status }: { id: string; status: string }) {
   const router = useRouter()
   const [, start] = useTransition()
   return (
-    <select
+    <Select
+      compact
+      ariaLabel="Enquiry status"
       value={status}
-      onChange={async (e) => {
-        await send(`/api/shop/admin/enquiries/${id}`, 'PATCH', { status: e.target.value })
+      onChange={async (next) => {
+        await send(`/api/shop/admin/enquiries/${id}`, 'PATCH', { status: next })
         start(() => router.refresh())
       }}
-      className="h-8 rounded-md border bg-background px-2 text-xs"
-    >
-      <option value="new">New</option>
-      <option value="contacted">Contacted</option>
-      <option value="closed">Closed</option>
-    </select>
+      className="w-32"
+      options={[
+        { value: 'new', label: 'New' },
+        { value: 'contacted', label: 'Contacted' },
+        { value: 'closed', label: 'Closed' },
+      ]}
+    />
   )
 }
 
@@ -70,7 +74,7 @@ export function CreateProductForm({ programmes }: { programmes: { id: string; ti
   const [, start] = useTransition()
   const [v, setV] = useState({ kind: 'material', title: '', description: '', price: '', programmeId: '' })
   const [error, setError] = useState<string | null>(null)
-  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) =>
+  const set = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) =>
     setV((p) => ({ ...p, [k]: e.target.value }))
 
   async function submit(e: React.FormEvent) {
@@ -86,22 +90,28 @@ export function CreateProductForm({ programmes }: { programmes: { id: string; ti
   return (
     <form onSubmit={submit} className="space-y-2">
       <div className="grid gap-2 sm:grid-cols-2">
-        <select value={v.kind} onChange={set('kind')} className="h-9 rounded-md border bg-background px-3 text-sm">
-          <option value="material">Study material</option>
-          <option value="book">Book</option>
-          <option value="test_series">Test series</option>
-          <option value="smart_topics">Smart Topics programme (public)</option>
-        </select>
+        <Select
+          ariaLabel="Kind of product"
+          value={v.kind}
+          onChange={(k) => setV((p) => ({ ...p, kind: k }))}
+          options={[
+            { value: 'material', label: 'Study material' },
+            { value: 'book', label: 'Book' },
+            { value: 'test_series', label: 'Test series' },
+            { value: 'smart_topics', label: 'Smart Topics programme (public)' },
+          ]}
+        />
         <Input required value={v.price} onChange={set('price')} inputMode="decimal" placeholder="Price in ₹" />
         <Input required value={v.title} onChange={set('title')} placeholder="Product title" className="sm:col-span-2" />
         <Input value={v.description} onChange={set('description')} placeholder="Short description (optional)" className="sm:col-span-2" />
         {v.kind === 'smart_topics' && (
-          <select value={v.programmeId} onChange={set('programmeId')} className="h-9 rounded-md border bg-background px-3 text-sm sm:col-span-2">
-            <option value="">Programme it unlocks (optional)</option>
-            {programmes.map((p) => (
-              <option key={p.id} value={p.id}>{p.title}</option>
-            ))}
-          </select>
+          <Select
+            ariaLabel="Programme it unlocks"
+            className="sm:col-span-2"
+            value={v.programmeId}
+            onChange={(id) => setV((p) => ({ ...p, programmeId: id }))}
+            options={[{ value: '', label: 'Programme it unlocks (optional)' }, ...programmes.map((p) => ({ value: p.id, label: p.title }))]}
+          />
         )}
       </div>
       {error && <p className="text-sm text-red-600">{error}</p>}

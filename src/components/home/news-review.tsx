@@ -6,6 +6,7 @@ import { ArrowUpRight, Check, Loader2, RefreshCw, X } from 'lucide-react'
 import { LocalTime } from '@/components/local-time'
 import { cn } from '@/lib/utils'
 import { CATEGORIES, type NewsKind } from '@/modules/updates/domain/updates'
+import { Select } from '@/components/ui/select'
 
 export interface ReviewDraft {
   id: string
@@ -26,7 +27,7 @@ export interface ReviewSource {
   error: string | null
 }
 
-const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
+const field = 'h-11 w-full min-w-0 rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 
 async function send(method: string, url: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
@@ -171,11 +172,7 @@ function DraftCard({ d }: { d: ReviewDraft }) {
           className={cn(field, 'h-auto py-2', ml && 'ml')}
         />
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <select aria-label="Category" value={v.category} onChange={(e) => setV({ ...v, category: e.target.value })} className={cn(field, 'sm:w-44')}>
-            {CATEGORIES[d.kind].map((c) => (
-              <option key={c}>{c}</option>
-            ))}
-          </select>
+          <Select ariaLabel="Category" value={v.category} onChange={(c) => setV({ ...v, category: c })} options={CATEGORIES[d.kind].map((c) => ({ value: c, label: c }))} className="sm:w-44" />
           {d.link && (
             <a href={d.link} target="_blank" rel="noopener noreferrer" className="inline-flex h-9 items-center gap-1 text-sm font-semibold text-[#2757b8] hover:underline">
               Source <ArrowUpRight className="size-4" aria-hidden />
