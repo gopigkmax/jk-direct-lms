@@ -3,6 +3,7 @@
  * DRAFT paper (our own copies, "Source: Kerala PSC"), questions read by AI, answers from the key.
  * Nothing is published: staff check the draft and publish it. Depends on ports only.
  */
+import { parseAnswerKey } from '../domain/answer-key'
 import { examKeyOf } from '../domain/exam-papers'
 import { normalizeReadQuestions } from '../domain/paper-reading'
 import { PSC_SOURCE, pairPapers, type PscPaper, type PscRow } from '../domain/psc-list'
@@ -50,6 +51,8 @@ async function importOne(deps: PscImportDeps, found: PscPaper, actorId: string |
   const [paperPdf, keyPdf] = await Promise.all([deps.site.fetchPdf(found.questionUrl), deps.site.fetchPdf(found.keyUrl)])
   if (!paperPdf || !keyPdf) throw new Error('the PDF could not be downloaded')
   const keyText = await deps.pdfText(keyPdf)
+  // A key with no readable table (a scan) is turned away before paying for an AI reading.
+  if (parseAnswerKey(keyText).answers.size === 0) throw new Error('no answers could be read from the final key')
   const filename = `${found.pscCode.replace('/', '-')}.pdf`
   // Read and match first: a paper that can't be read leaves nothing behind.
   const raw = await deps.reader.read({ examName: found.examName, year: found.year, file: { bytes: paperPdf, contentType: 'application/pdf', fileName: filename } }, actorId)
