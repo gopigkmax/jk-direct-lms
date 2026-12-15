@@ -109,58 +109,78 @@ export function BannerForm({ heading, subtitle, examOn }: { heading: string; sub
   )
 }
 
-/** Name and time limit for a new topic. */
-export function AddTopic() {
-  const [open, setOpen] = useState(false)
-  const [v, setV] = useState({ title: '', durationMinutes: '20' })
-  const [busy, setBusy] = useState(false)
-  const [error, setError] = useState<string | null>(null)
-  const router = useRouter()
+const ACCEPT = 'application/pdf,image/*,.docx,.xlsx,.csv,.txt'
 
-  async function add(e: React.FormEvent) {
-    e.preventDefault()
-    setBusy(true)
-    setError(null)
-    try {
-      await call('/api/crash-course/topics', 'POST', v)
-      setV({ title: '', durationMinutes: '20' })
-      setOpen(false)
-      router.refresh()
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not add the topic')
-    } finally {
-      setBusy(false)
-    }
+interface FileState {
+  name: string
+  status: 'waiting' | 'sending' | 'reading' | 'done' | 'failed'
+  note?: string
+}
+
+/**
+ * The director's one upload button: pick one or many files (a PDF can hold one topic or several). Each goes
+ * to the bucket, the AI names its topics and copies the questions in, and the file is deleted.
+ */
+export function UploadFiles() {
+  const input = useRef<HTMLInputElement>(null)
+  const [files, setFiles] = useState<FileState[]>([])
+  const [busy, setBusy] = useState(false)
+  const router = useRouter()
+  const patch = (i: number, p: Partial<FileState>) => setFiles((fs) => fs.map((f, j) => (j === i ? { ...f, ...p } : f)))
+
+  async function one(file: File, i: number) {
+    patch(i, { status: 'sending' })
+    const meta = { filename: file.name, contentType: file.type }
+    const signed = (await call('/api/crash-course/import/presign', 'POST', { ...meta, bytes: file.size })) as { url: string; key: string; requiredHeaders: Record<string, string> }
+    const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
+    if (!put.ok) throw new Error('The upload did not go through. Try again.')
+    patch(i, { status: 'reading' })
+    const out = (await call('/api/crash-course/import', 'POST', { ...meta, key: signed.key })) as { topics: { title: string; added: number }[]; skipped: number }
+    const list = out.topics.map((t) => `${t.title} (${t.added})`).join(', ')
+    patch(i, { status: 'done', note: `${list}${out.skipped ? ` · ${out.skipped} skipped (no sure answer, or already there)` : ''}` })
   }
 
-  if (!open)
-    return (
-      <button type="button" onClick={() => setOpen(true)} className={dark}>
-        <Plus className="size-4" aria-hidden /> Add topic
-      </button>
-    )
+  async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
+    const picked = [...(e.target.files ?? [])]
+    e.target.value = ''
+    if (picked.length === 0) return
+    setFiles(picked.map((f) => ({ name: f.name, status: 'waiting' })))
+    setBusy(true)
+    for (const [i, f] of picked.entries()) {
+      try {
+        await one(f, i)
+      } catch (err) {
+        patch(i, { status: 'failed', note: err instanceof Error ? err.message : 'Something went wrong' })
+      }
+      router.refresh()
+    }
+    setBusy(false)
+  }
+
   return (
-    <form onSubmit={add} className="grid w-full gap-2 sm:grid-cols-[1fr_7rem_auto] sm:items-end">
-      <label className={label}>
-        Topic name
-        <input autoFocus required maxLength={120} value={v.title} onChange={(e) => setV({ ...v, title: e.target.value })} placeholder="Company Law · Basics" className={field} />
-      </label>
-      <label className={label}>
-        Minutes
-        <input type="number" required min={1} max={300} value={v.durationMinutes} onChange={(e) => setV({ ...v, durationMinutes: e.target.value })} className={field} />
-      </label>
-      <div className="flex gap-2">
-        <button type="submit" disabled={busy} className={dark}>
-          {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden />} Add
-        </button>
-        <button type="button" onClick={() => setOpen(false)} className={soft}>
-          Cancel
-        </button>
-      </div>
-      <div className="sm:col-span-3">
-        <Err error={error} />
-      </div>
-    </form>
+    <div className="space-y-2">
+      <input ref={input} type="file" multiple accept={ACCEPT} onChange={onPick} className="sr-only" aria-label="Question files" />
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={dark}>
+        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
+        {busy ? 'Reading…' : 'Upload question PDFs'}
+      </button>
+      {files.length > 0 && (
+        <ul className="space-y-1 text-xs">
+          {files.map((f, i) => (
+            <li key={i} className={cn('flex items-start gap-2 rounded-lg bg-[#f4f6fb] px-2.5 py-1.5', f.status === 'failed' && 'bg-red-50 text-red-700')}>
+              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                <b>{f.name}</b>
+                {f.note && <span className="block text-muted-foreground">{f.note}</span>}
+              </span>
+              <span className="shrink-0 font-bold">
+                {f.status === 'waiting' ? 'Waiting' : f.status === 'sending' ? 'Sending…' : f.status === 'reading' ? 'Reading topics…' : f.status === 'done' ? 'Done' : 'Failed'}
+              </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {busy && <p className="text-xs text-muted-foreground">Reading takes a minute or two for each file. Keep this page open.</p>}
+    </div>
   )
 }
 
@@ -169,25 +189,20 @@ export interface EditableQuestion {
   text: string
 }
 
-const ACCEPT = 'application/pdf,image/*,.docx,.xlsx,.csv'
-
 /** One topic's editor, opened in place: its name and time, the questions, an upload that is read by the AI, and typing one in. */
 export function TopicEditor({ topic, questions, locked }: { topic: { id: string; title: string; durationMinutes: number; attempts: number }; questions: EditableQuestion[]; /** Students have started: the questions can no longer change. */ locked: boolean }) {
   const [open, setOpen] = useState(false)
   const [v, setV] = useState({ title: topic.title, durationMinutes: String(topic.durationMinutes) })
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [note, setNote] = useState<string | null>(null)
   const [hand, setHand] = useState(false)
   const [q, setQ] = useState({ text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' })
-  const input = useRef<HTMLInputElement>(null)
   const router = useRouter()
   const base = `/api/crash-course/topics/${topic.id}`
 
   async function run(what: string, fn: () => Promise<void>) {
     setBusy(what)
     setError(null)
-    setNote(null)
     try {
       await fn()
       router.refresh()
@@ -204,20 +219,6 @@ export function TopicEditor({ topic, questions, locked }: { topic: { id: string;
     return run('remove', async () => void (await call(base, 'DELETE')))
   }
   const removeQuestion = (id: string) => run(`q${id}`, async () => void (await call(`${base}/questions/${id}`, 'DELETE')))
-
-  const upload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0]
-    e.target.value = ''
-    if (!file) return
-    return run('upload', async () => {
-      const meta = { filename: file.name, contentType: file.type }
-      const signed = (await call(`${base}/question-paper/presign`, 'POST', { ...meta, bytes: file.size })) as { url: string; key: string; requiredHeaders: Record<string, string> }
-      const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
-      if (!put.ok) throw new Error('The upload did not go through. Try again.')
-      const out = (await call(`${base}/question-paper`, 'POST', { ...meta, key: signed.key })) as { added: number; skipped: number }
-      setNote(`${out.added} questions added${out.skipped ? `, ${out.skipped} skipped (no sure answer, or already there)` : ''}. The file was deleted.`)
-    })
-  }
 
   const addByHand = (e: React.FormEvent) => {
     e.preventDefault()
@@ -252,19 +253,10 @@ export function TopicEditor({ topic, questions, locked }: { topic: { id: string;
           {locked ? (
             <p className="rounded-xl bg-[#fff1bf] px-3 py-2 text-xs font-semibold">Students have started this topic, so its questions are locked.</p>
           ) : (
-            <div className="flex flex-wrap gap-2">
-              <input ref={input} type="file" accept={ACCEPT} onChange={upload} className="sr-only" aria-label="Question paper" />
-              <button type="button" disabled={busy !== null} onClick={() => input.current?.click()} className={dark}>
-                {busy === 'upload' ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <FileUp className="size-3.5" aria-hidden />}
-                {busy === 'upload' ? 'Reading the paper…' : 'Upload questions'}
-              </button>
-              <button type="button" onClick={() => setHand((h) => !h)} className={soft}>
-                <Plus className="size-3.5" aria-hidden /> Type one in
-              </button>
-            </div>
+            <button type="button" onClick={() => setHand((h) => !h)} className={soft}>
+              <Plus className="size-3.5" aria-hidden /> Type a question in
+            </button>
           )}
-          {busy === 'upload' && <p className="text-xs text-muted-foreground">Reading takes a minute or two. Keep this page open.</p>}
-          {note && <p className="text-xs font-semibold text-emerald-700">{note}</p>}
           <Err error={error} />
 
           {hand && !locked && (

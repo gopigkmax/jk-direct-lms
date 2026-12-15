@@ -20,7 +20,7 @@ const MAX_PAGES = 60
  * A PDF as page images. Never sent as a PDF: PSC sets Malayalam in a pre-Unicode font, and the model
  * copies that garbled text layer instead of reading the page.
  */
-async function pageImages(file: LlmFile): Promise<LlmFile[]> {
+export async function pageImages(file: LlmFile): Promise<LlmFile[]> {
   if (normalizeFileType(file.contentType, file.fileName) !== 'application/pdf') return [{ ...file, detail: 'original' }]
   const m = await import('mupdf')
   const doc = m.Document.openDocument(file.bytes, 'application/pdf')
