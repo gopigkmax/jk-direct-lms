@@ -119,6 +119,7 @@ export async function submitTopicExam(repo: CrashCourseRepository, topicId: stri
   const topic = await mustFindTopic(repo, topicId)
   const [questions, startedAt, attempt] = await Promise.all([repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
   if (attempt) throw new CrashCourseConflictError('you have already sat this exam')
+  if (questions.length === 0) throw new CrashCourseValidationError('this exam has closed')
   if (!startedAt) throw new CrashCourseValidationError('start the exam first')
   if (!Array.isArray(answers)) throw new CrashCourseValidationError('answers are missing')
   // Same rule as the weekly exam: answers arriving after the limit (plus a short grace) do not count.

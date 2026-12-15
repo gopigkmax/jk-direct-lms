@@ -92,6 +92,13 @@ describe('topic exam', () => {
     expect((await getTopicExam(repo, 't1', 'u2', T0, TODAY)).state).toBe('closed')
     await expect(startTopicExam(repo, 't1', 'u2', T0, TODAY)).rejects.toThrow(/not open/)
   })
+  it('does not record a score once the questions are cleared', async () => {
+    const { repo } = fake()
+    await addQuestion(repo, 't1', Q)
+    await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    await getBanner(repo, '2026-12-20')
+    await expect(submitTopicExam(repo, 't1', 'u1', [1], T0)).rejects.toThrow(/closed/)
+  })
   it('keeps the score after the questions are cleared, without a review', async () => {
     const { repo } = fake()
     await addQuestion(repo, 't1', Q)
