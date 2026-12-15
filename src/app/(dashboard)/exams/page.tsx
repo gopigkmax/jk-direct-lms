@@ -46,7 +46,7 @@ export default async function ExamsPage() {
                       <span className="text-xs font-semibold text-muted-foreground">questions</span>
                     </span>
                   </span>
-                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#ff8a3d] text-[color:var(--pc-on-color)] transition group-hover:translate-x-0.5">
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#f2b705] text-[color:var(--pc-on-color)] transition group-hover:translate-x-0.5">
                     <ArrowRight className="size-4" aria-hidden />
                   </span>
                 </span>

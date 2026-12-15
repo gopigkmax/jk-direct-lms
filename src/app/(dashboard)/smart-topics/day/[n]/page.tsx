@@ -41,7 +41,7 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           <Lock className="size-5" aria-hidden />
         </span>
         <h1 className="mt-3 text-xl font-semibold">Not open yet</h1>
-        <p className="mt-1 text-sm text-[#5a6b65]">{problem}.</p>
+        <p className="mt-1 text-sm text-[#606774]">{problem}.</p>
         <Link href="/smart-topics" className="st-start mt-5 inline-flex !h-11 !px-6 !text-sm">
           Back to Smart Topics
         </Link>
@@ -96,7 +96,7 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           </Link>
         ) : (
           nextLocked && (
-            <span className="inline-flex min-w-0 items-center gap-1.5 text-right text-xs text-[#5a6b65] sm:text-sm">
+            <span className="inline-flex min-w-0 items-center gap-1.5 text-right text-xs text-[#606774] sm:text-sm">
               <Lock className="size-4" aria-hidden /> {nextLocked}
             </span>
           )
@@ -116,7 +116,7 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           myNotes={
             <section className="rounded-3xl bg-surface p-4 shadow-soft sm:p-5">
               <h2 className="text-base font-semibold">My notes</h2>
-              <p className="mt-0.5 mb-3 text-sm text-[#5a6b65]">Upload your own handwritten notes for +5 points (once a day).</p>
+              <p className="mt-0.5 mb-3 text-sm text-[#606774]">Upload your own handwritten notes for +5 points (once a day).</p>
               {view.myFiles.length > 0 && (
                 <div className="mb-3">
                   <MyNotesViewer files={view.myFiles.map((f) => ({ id: f.id, filename: f.filename, pageCount: f.pageCount }))} name={watermarkName(session)} />
@@ -137,7 +137,7 @@ export default async function DayPage({ params }: { params: Promise<{ n: string 
           savedReview={view.savedReview ?? null}
         />
       ) : (
-        <p className="rounded-3xl bg-surface p-6 text-sm text-[#5a6b65] shadow-soft">Your teacher is still preparing this day. Check back soon.</p>
+        <p className="rounded-3xl bg-surface p-6 text-sm text-[#606774] shadow-soft">Your teacher is still preparing this day. Check back soon.</p>
       )}
       </div>
 

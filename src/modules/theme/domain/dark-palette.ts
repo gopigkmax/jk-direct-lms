@@ -35,7 +35,7 @@ export const DARK = {
 } as const
 
 /** The signed-in app's dark greys (Porcelain), matching the variables in globals.css. */
-const PORCELAIN = { well: '#0f1c19', raised: '#1b2f29', track: '#1e322c', line: '#253b34' } as const
+const PORCELAIN = { well: '#151922', raised: '#232a39', track: '#262d3c', line: '#2e3646' } as const
 
 /** The light colours whose dark twin is chosen by hand; everything else is worked out. */
 const BY_HAND: Record<Role, Record<string, string>> = {
@@ -47,13 +47,16 @@ const BY_HAND: Record<Role, Record<string, string>> = {
     '#eef0f8': DARK.blueSoft,
     '#14153b': DARK.navy,
     '#000000': '#000000',
+    // Navy would vanish on a dark card: lifted, still dark enough for white text.
+    '#1e3a8a': '#3b62c4',
+    '#1b3380': '#34549f',
     // Porcelain's pale greens: green-grey surfaces, not the navy ones.
-    '#eaf4f0': PORCELAIN.raised,
+    '#e9eefa': PORCELAIN.raised,
     '#f1f6f4': PORCELAIN.well,
     '#f4f8f6': PORCELAIN.well,
     '#f8fbfa': PORCELAIN.well,
-    '#e9f0ed': PORCELAIN.track,
-    '#e2ebe7': PORCELAIN.track,
+    '#ebeef4': PORCELAIN.track,
+    '#e5e9f0': PORCELAIN.track,
   },
   text: {
     '#14153b': DARK.ink,
@@ -63,11 +66,11 @@ const BY_HAND: Record<Role, Record<string, string>> = {
   },
   line: {
     '#ffffff': DARK.card,
-    '#eef4f1': PORCELAIN.line,
-    '#e9f0ed': PORCELAIN.line,
-    '#e6eeea': PORCELAIN.line,
-    '#e2ebe7': PORCELAIN.line,
-    '#d5e0db': PORCELAIN.line,
+    '#f0f2f8': PORCELAIN.line,
+    '#ebeef4': PORCELAIN.line,
+    '#e8ecf3': PORCELAIN.line,
+    '#e5e9f0': PORCELAIN.line,
+    '#d9dde6': PORCELAIN.line,
   },
   paint: {
     '#ffffff': DARK.card,
@@ -134,9 +137,9 @@ export function fromLch(lch: Lch): string {
 
 /** Tailwind's own palette is written in oklch(); read "oklch(57.7% 0.245 27.325)" as a hex. */
 export function oklchToHex(css: string): string {
-  const m = css.match(/oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+)/)
+  const m = css.match(/oklch\(\s*([\d.]+)%\s+([\d.]+)\s+([\d.]+|none)/)
   if (!m) throw new Error(`Not an oklch() colour: ${css}`)
-  return fromLch({ l: Number(m[1]) / 100, c: Number(m[2]), h: Number(m[3]) })
+  return fromLch({ l: Number(m[1]) / 100, c: Number(m[2]), h: m[3] === 'none' ? 0 : Number(m[3]) })
 }
 
 // ── the rule ────────────────────────────────────────────────────────────────

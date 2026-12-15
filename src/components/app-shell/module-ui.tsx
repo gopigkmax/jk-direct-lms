@@ -11,17 +11,17 @@ import { moduleFor, type ModuleTone } from './modules'
  */
 
 export const TONE: Record<ModuleTone, { tile: string; text: string; soft: string; bar: string; hex: string }> = {
-  ink: { tile: 'bg-butter text-fg', text: 'text-fg', soft: 'bg-peri', bar: 'bg-night', hex: '#13231e' },
+  ink: { tile: 'bg-butter text-fg', text: 'text-fg', soft: 'bg-peri', bar: 'bg-night', hex: '#1a1f2b' },
   // The app's own blue (Home and Smart Topics).
-  indigo: { tile: 'bg-peri text-fg', text: 'text-[#0b7a55]', soft: 'bg-peri', bar: 'bg-[#0e9f6e]', hex: '#0e9f6e' },
-  gold: { tile: 'bg-butter text-fg', text: 'text-[#a8560c]', soft: 'bg-butter', bar: 'bg-[#ff8a3d]', hex: '#ff8a3d' },
-  violet: { tile: 'bg-lilac text-fg', text: 'text-[#1a6fae]', soft: 'bg-lilac', bar: 'bg-[#2f9be6]', hex: '#2f9be6' },
-  green: { tile: 'bg-sage text-fg', text: 'text-[#0b7a55]', soft: 'bg-sage', bar: 'bg-[#0b7a55]', hex: '#0b7a55' },
+  indigo: { tile: 'bg-peri text-fg', text: 'text-[#1b3380]', soft: 'bg-peri', bar: 'bg-[#1e3a8a]', hex: '#1e3a8a' },
+  gold: { tile: 'bg-butter text-fg', text: 'text-[#7a5d00]', soft: 'bg-butter', bar: 'bg-[#f2b705]', hex: '#f2b705' },
+  violet: { tile: 'bg-lilac text-fg', text: 'text-[#1a6fae]', soft: 'bg-lilac', bar: 'bg-[#0f766e]', hex: '#0f766e' },
+  green: { tile: 'bg-sage text-fg', text: 'text-[#1b3380]', soft: 'bg-sage', bar: 'bg-[#1b3380]', hex: '#1b3380' },
   coral: { tile: 'bg-blush text-fg', text: 'text-[#d23c66]', soft: 'bg-blush', bar: 'bg-[#f0507b]', hex: '#f0507b' },
-  amber: { tile: 'bg-butter text-fg', text: 'text-[#a8560c]', soft: 'bg-butter', bar: 'bg-[#ff8a3d]', hex: '#e8741f' },
+  amber: { tile: 'bg-butter text-fg', text: 'text-[#7a5d00]', soft: 'bg-butter', bar: 'bg-[#f2b705]', hex: '#c99700' },
   teal: { tile: 'bg-sage text-fg', text: 'text-[#0a6f84]', soft: 'bg-sage', bar: 'bg-[#0e8aa3]', hex: '#0e8aa3' },
-  blue: { tile: 'bg-peri text-fg', text: 'text-[#0b7a55]', soft: 'bg-peri', bar: 'bg-[#0b7a55]', hex: '#0b7a55' },
-  slate: { tile: 'bg-peri text-fg', text: 'text-[#33443e]', soft: 'bg-peri', bar: 'bg-[#33443e]', hex: '#33443e' },
+  blue: { tile: 'bg-peri text-fg', text: 'text-[#1b3380]', soft: 'bg-peri', bar: 'bg-[#1b3380]', hex: '#1b3380' },
+  slate: { tile: 'bg-peri text-fg', text: 'text-[#39404d]', soft: 'bg-peri', bar: 'bg-[#39404d]', hex: '#39404d' },
 }
 
 /** The standard card. */
@@ -77,7 +77,7 @@ export function SectionTitle({ title, right, className }: { title: React.ReactNo
   return (
     <div className={cn('mb-2.5 flex flex-wrap items-center justify-between gap-2', className)}>
       <h2 className="text-lg font-semibold">{title}</h2>
-      {right && <div className="flex items-center gap-2 text-xs font-semibold text-[#5a6b65]">{right}</div>}
+      {right && <div className="flex items-center gap-2 text-xs font-semibold text-[#606774]">{right}</div>}
     </div>
   )
 }
@@ -115,7 +115,7 @@ export function DateCard({ date, sub, tone = 'ink' }: { date: Date; sub?: React.
       </span>
       <span>
         <span className="block text-sm font-semibold max-sm:hidden">{f({ weekday: 'long' })}</span>
-        {sub && <span className="block text-xs font-semibold text-[#5a6b65]">{sub}</span>}
+        {sub && <span className="block text-xs font-semibold text-[#606774]">{sub}</span>}
       </span>
     </div>
   )

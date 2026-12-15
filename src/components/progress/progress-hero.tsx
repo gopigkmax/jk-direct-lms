@@ -21,7 +21,7 @@ export function ProgressHero({
   const Mark = tabs?.active === 'leaderboard' ? Trophy : tabs?.staff ? UsersThree : ChartLineUp
 
   return (
-    <header className="relative isolate mb-4 overflow-hidden rounded-[1.75rem] p-4 text-white max-sm:mb-2.5 max-sm:rounded-[1.25rem] max-sm:p-3 sm:px-6" style={{ background: 'linear-gradient(120deg,#063a2b,#0e9f6e)' }}>
+    <header className="relative isolate mb-4 overflow-hidden rounded-[1.75rem] p-4 text-white max-sm:mb-2.5 max-sm:rounded-[1.25rem] max-sm:p-3 sm:px-6" style={{ background: 'linear-gradient(120deg,#0a1a3f,#1e3a8a)' }}>
       <span className="pointer-events-none absolute -top-24 -right-10 -z-10 size-64 rounded-full bg-white/[0.07]" aria-hidden />
       <span className="pointer-events-none absolute right-72 -bottom-16 -z-10 size-32 rounded-full bg-white/[0.06]" aria-hidden />
       {back && (
@@ -35,7 +35,7 @@ export function ProgressHero({
             <Mark className="size-6" weight="fill" aria-hidden />
           </span>
           <div className="min-w-0">
-            <p className="text-[13px] font-semibold text-[#a9eed3]">Progress · {date}</p>
+            <p className="text-[13px] font-semibold text-[#ceddfc]">Progress · {date}</p>
             <h1 className="text-[24px] leading-tight font-extrabold max-sm:text-lg tracking-[-0.02em] [overflow-wrap:anywhere] sm:truncate sm:text-[30px]">{title}</h1>
           </div>
         </div>

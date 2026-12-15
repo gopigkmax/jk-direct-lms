@@ -77,7 +77,7 @@ export default async function PurchasesPage() {
                 </div>
                 <div className="mt-auto px-4 pb-4">
                 {paidIds.has(p.id) ? (
-                  <p className="inline-flex items-center rounded-full bg-[#E2F4EC] px-3 py-1 text-sm font-bold text-[#0f5a40]">✓ Purchased</p>
+                  <p className="inline-flex items-center rounded-full bg-[#e8effe] px-3 py-1 text-sm font-bold text-[#364a79]">✓ Purchased</p>
                 ) : (
                   <BuyPanel
                     productId={p.id}
@@ -108,7 +108,7 @@ export default async function PurchasesPage() {
                 <span className="text-muted-foreground">
                   {formatRupees(o.amountPaise)} · <LocalTime value={o.createdAt} mode="day" />
                 </span>
-                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold capitalize', o.status === 'paid' ? 'bg-[#E2F4EC] text-[#0f5a40]' : 'bg-[#FFF2D4] text-[#7a5a00]')}>
+                <span className={cn('rounded-full px-2.5 py-0.5 text-xs font-bold capitalize', o.status === 'paid' ? 'bg-[#e8effe] text-[#364a79]' : 'bg-[#FFF2D4] text-[#7a5a00]')}>
                   {o.status === 'pending' ? 'Awaiting confirmation' : o.status}
                 </span>
               </li>

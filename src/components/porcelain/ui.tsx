@@ -8,7 +8,7 @@ import { cn } from '@/lib/utils'
  * the same markup works in both themes.
  */
 
-export const PC = { em: 'var(--pc-em)', tan: 'var(--pc-tan)', rose: 'var(--pc-rose)', sky: 'var(--pc-sky)' } as const
+export const PC = { em: 'var(--pc-em)', tan: 'var(--pc-tan)', tanInk: 'var(--pc-tan-ink)', rose: 'var(--pc-rose)', sky: 'var(--pc-sky)' } as const
 
 export const tint = (color: string, pct = 14) => `color-mix(in srgb, ${color} ${pct}%, transparent)`
 
@@ -84,12 +84,12 @@ function BookArt({ className }: { className?: string }) {
       <circle cx="220" cy="180" r="100" fill="#fff" opacity=".07" />
       <ellipse cx="205" cy="298" rx="128" ry="16" fill="#000" opacity=".22" />
       <path d="M75 110c45-22 92-18 130 8v165c-38-24-85-28-130-8z" fill="#fff" />
-      <path d="M335 110c-45-22-92-18-130 8v165c38-24 85-28 130-8z" fill="#f1fbf6" />
-      <path d="M205 118v165" stroke="#bfe6d5" strokeWidth="3" />
+      <path d="M335 110c-45-22-92-18-130 8v165c38-24 85-28 130-8z" fill="#f5f8ff" />
+      <path d="M205 118v165" stroke="#ccdcfc" strokeWidth="3" />
       {[0, 1, 2, 3, 4].map((k) => (
         <g key={k} fill="none" strokeWidth="7" strokeLinecap="round">
-          <path d={`M96 ${142 + k * 24}c30-10 60-8 88 5`} stroke={k === 1 ? '#ff8a3d' : '#bcd9cf'} />
-          <path d={`M226 ${147 + k * 24}c28-13 58-15 88-5`} stroke={k === 3 ? '#0e9f6e' : '#bcd9cf'} />
+          <path d={`M96 ${142 + k * 24}c30-10 60-8 88 5`} stroke={k === 1 ? '#f2b705' : '#c7d2e8'} />
+          <path d={`M226 ${147 + k * 24}c28-13 58-15 88-5`} stroke={k === 3 ? 'var(--pc-em)' : '#c7d2e8'} />
         </g>
       ))}
       <g transform="rotate(38 300 80)">
@@ -98,10 +98,10 @@ function BookArt({ className }: { className?: string }) {
         <path d="M286 130h26l-13 28z" fill="#f4d3ad" />
         <path d="M293 145h12l-6 13z" fill="#3b2a1a" />
       </g>
-      <circle cx="84" cy="62" r="26" fill="#ff8a3d" />
+      <circle cx="84" cy="62" r="26" fill="#f2b705" />
       <path d="M72 62l9 9 16-18" stroke="#fff" strokeWidth="6" fill="none" strokeLinecap="round" strokeLinejoin="round" />
       <path d="M190 40l6 17 17 6-17 6-6 17-6-17-17-6 17-6z" fill="#ffd97a" />
-      <circle cx="142" cy="78" r="7" fill="#7ee8c3" />
+      <circle cx="142" cy="78" r="7" fill="#bbd0fd" />
     </svg>
   )
 }
@@ -118,15 +118,15 @@ export function Banner({ flag, eyebrow, title, sub, facts, actions, className }:
   className?: string
 }) {
   return (
-    <section className={cn('relative isolate flex min-h-0 flex-col overflow-hidden rounded-[1.9rem] p-5 text-white [--gap:clamp(0.375rem,calc((100dvh_-_640px)/12),1.25rem)] max-sm:rounded-[1.25rem] max-sm:p-4 sm:px-9 sm:py-[clamp(1.25rem,calc((100dvh_-_640px)/6),2.25rem)]', className)} style={{ background: 'linear-gradient(120deg,#063a2b,#0e9f6e)' }}>
+    <section className={cn('relative isolate flex min-h-0 flex-col overflow-hidden rounded-[1.9rem] p-5 text-white [--gap:clamp(0.375rem,calc((100dvh_-_640px)/12),1.25rem)] max-sm:rounded-[1.25rem] max-sm:p-4 sm:px-9 sm:py-[clamp(1.25rem,calc((100dvh_-_640px)/6),2.25rem)]', className)} style={{ background: 'linear-gradient(120deg,#0a1a3f,#1e3a8a)' }}>
       <BookArt className="pointer-events-none absolute right-0 bottom-0 -z-10 hidden h-full w-[42%] sm:block" />
       <div className="flex min-h-0 flex-1 flex-col sm:max-w-[62%]">
         {flag}
-        <p className="text-[17px] leading-6 font-semibold text-[#a9eed3] max-sm:text-[13px] max-sm:leading-5">{eyebrow}</p>
+        <p className="text-[17px] leading-6 font-semibold text-[#ceddfc] max-sm:text-[13px] max-sm:leading-5">{eyebrow}</p>
         {/* The heading and its facts sit in the middle, apart from the greeting above and the buttons below. */}
         <div className="flex min-h-0 flex-1 flex-col justify-center py-[var(--gap)] max-sm:py-3">
           <h1 className="line-clamp-3 text-2xl leading-[1.18] font-extrabold tracking-[-0.015em] [overflow-wrap:anywhere] max-sm:line-clamp-2 max-sm:text-[1.2rem] max-sm:leading-snug sm:text-[2.2rem] xl:line-clamp-2">{title}</h1>
-          {sub && <p className="mt-[var(--gap)] text-sm font-medium text-[#d6f7ea] max-sm:mt-1 max-sm:line-clamp-1 max-sm:text-xs sm:text-base">{sub}</p>}
+          {sub && <p className="mt-[var(--gap)] text-sm font-medium text-[#e7eefe] max-sm:mt-1 max-sm:line-clamp-1 max-sm:text-xs sm:text-base">{sub}</p>}
           {facts && facts.length > 0 && (
             <ul className="mt-[calc(var(--gap)*1.5)] flex flex-wrap gap-2.5 text-[13px] font-semibold max-sm:mt-2.5 max-sm:gap-1.5 max-sm:text-[11px]">
               {facts.map((f) => (

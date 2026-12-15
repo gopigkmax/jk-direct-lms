@@ -61,7 +61,7 @@ export function FilePages({ files, removable = false, large = false, base = '/ap
                 onClick={() => remove(file.id)}
                 disabled={removing === file.id}
                 aria-label={`Remove ${file.filename}`}
-                className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-white/95 text-[#13231e] shadow ring-1 ring-border"
+                className="absolute top-1.5 right-1.5 flex size-7 items-center justify-center rounded-full bg-white/95 text-[#1a1f2b] shadow ring-1 ring-border"
               >
                 {removing === file.id ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <X className="size-3.5" aria-hidden />}
               </button>
@@ -72,7 +72,7 @@ export function FilePages({ files, removable = false, large = false, base = '/ap
       </ul>
 
       {open !== null && (
-        <div role="dialog" aria-modal="true" aria-label={`Page ${open + 1}`} className="fixed inset-0 z-50 flex flex-col bg-[#13231e]/95" onClick={() => setOpen(null)}>
+        <div role="dialog" aria-modal="true" aria-label={`Page ${open + 1}`} className="fixed inset-0 z-50 flex flex-col bg-[#1a1f2b]/95" onClick={() => setOpen(null)}>
           <div className="flex items-center justify-between p-3 text-sm font-semibold text-white">
             <span>
               Page {open + 1} of {pages.length}

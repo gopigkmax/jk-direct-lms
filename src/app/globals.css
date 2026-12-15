@@ -85,7 +85,7 @@
 :root {
   --jk-paper: #f4f4f8;
   --jk-surface: #ffffff;
-  --jk-sage: #d4e9e1;
+  --jk-sage: #dbe4f4;
   --jk-lilac: #e0d3ee;
   --jk-butter: #fde8ae;
   --jk-peri: #d3daf5;
@@ -99,7 +99,7 @@
 .dark {
   --jk-paper: #101124;
   --jk-surface: #1b1d38;
-  --jk-sage: #1d3a35;
+  --jk-sage: #2b3447;
   --jk-lilac: #352a52;
   --jk-butter: #443813;
   --jk-peri: #262f5c;
@@ -134,75 +134,80 @@
   }
 }
 /* Only inside the signed-in app: the landing, sign-in and shop pages keep their own look.
-   The Porcelain look: white cards on a mint-and-peach page, deep green, emerald and tangerine. */
+   The Porcelain look: white cards on a cool white page, navy and gold. */
 body:has(.app-shell) {
-  --jk-ink: #13231e;
-  --jk-ink-2: #56675f;
-  --jk-ink-3: #82928c;
+  --jk-ink: #1a1f2b;
+  --jk-ink-2: #5c6271;
+  --jk-ink-3: #888e9b;
   --jk-card: #ffffff;
-  --jk-track: #e9f0ed;
-  --jk-bar: #bfe3d3;
-  --jk-bar-grey: #cdd9d4;
-  --jk-line: #e1eae6;
-  --jk-paper: #f4f7f5;
+  --jk-track: #ebeef4;
+  --jk-bar: #c5d0ee;
+  --jk-bar-grey: #d1d6e0;
+  --jk-line: #e4e8ef;
+  --jk-paper: #f3f4f8;
   --jk-surface: #ffffff;
-  --jk-sage: #dcf2e7;
-  --jk-lilac: #e3efea;
-  --jk-butter: #ffecd4;
+  --jk-sage: #dfe5f5;
+  --jk-lilac: #e7ecf6;
+  --jk-butter: #fff2cc;
   --jk-peri: #dcedfa;
   --jk-blush: #fde1e8;
-  --jk-night: #13231e;
+  --jk-night: #1a1f2b;
   --jk-on-night: #ffffff;
-  --jk-sub: #43544d;
+  --jk-sub: #49505d;
   --jk-glass: rgb(255 255 255 / 0.7);
-  --jk-shadow: 0 1px 2px rgb(13 40 30 / 0.06), 0 18px 40px -22px rgb(13 60 45 / 0.28);
-  --pc-em: #0e9f6e;
-  --pc-tan: #ff8a3d;
+  --jk-shadow: 0 1px 2px rgb(13 24 55 / 0.06), 0 18px 40px -22px rgb(16 34 80 / 0.28);
+  --pc-em: #1e3a8a;
+  --pc-tan: #f2b705;
   --pc-rose: #f0507b;
-  --pc-sky: #2f9be6;
-  --pc-deep: #08402f;
+  --pc-sky: #0f766e;
+  /* Gold as text on a white card: the button gold is too light to read. */
+  --pc-tan-ink: #8a6a00;
+  --pc-deep: #0a1a3f;
   /* Text on the orange button and the gold/silver/bronze steps: the same in both themes. */
   --pc-on-color: #1d1206;
   --background: var(--jk-paper);
   --card: var(--jk-surface);
-  --muted: #ecf2ef;
-  --muted-foreground: #56675f;
-  --border: #e1eae6;
+  --muted: #eef0f6;
+  --muted-foreground: #5c6271;
+  --border: #e4e8ef;
   --font-app: 'Manrope', 'Satoshi', system-ui, sans-serif;
   --radius-xl: 1.125rem;
   --radius-2xl: 1.6rem;
   --radius-3xl: 1.9rem;
   background-color: var(--jk-paper);
-  background-image: radial-gradient(800px 500px at 0% 0%, #d9f5e8, transparent 60%), radial-gradient(700px 500px at 100% 100%, #ffe6d3, transparent 60%);
+  background-image: radial-gradient(800px 500px at 0% 0%, #dfe6f7, transparent 60%), radial-gradient(700px 500px at 100% 100%, #fdf0c6, transparent 60%);
   background-attachment: fixed;
   font-family: var(--font-app);
 }
 .dark body:has(.app-shell) {
-  --jk-ink: #e9f3ef;
-  --jk-ink-2: #a5bab2;
-  --jk-ink-3: #859a92;
-  --jk-card: #13221e;
-  --jk-track: #1e322c;
-  --jk-bar: #2a5c4a;
-  --jk-bar-grey: #33493f;
-  --jk-line: #253b34;
-  --jk-paper: #0a1412;
-  --jk-surface: #13221e;
-  --jk-sage: #173a2e;
-  --jk-lilac: #1b332c;
+  --pc-tan-ink: #f2b705;
+  /* Navy disappears on a dark card: marks, rings and links turn a lighter blue. */
+  --pc-em: #6f8fe8;
+  --jk-ink: #ecf0f9;
+  --jk-ink-2: #acb5c5;
+  --jk-ink-3: #8c95a5;
+  --jk-card: #191e29;
+  --jk-track: #262d3c;
+  --jk-bar: #405074;
+  --jk-bar-grey: #3b4355;
+  --jk-line: #2e3646;
+  --jk-paper: #0e1219;
+  --jk-surface: #191e29;
+  --jk-sage: #27324a;
+  --jk-lilac: #252d3e;
   --jk-butter: #43331a;
   --jk-peri: #163247;
   --jk-blush: #45222e;
-  --jk-night: #e9f3ef;
-  --jk-on-night: #0a1412;
-  --jk-sub: #c2d2cc;
+  --jk-night: #ecf0f9;
+  --jk-on-night: #0e1219;
+  --jk-sub: #c8cedb;
   --jk-glass: rgb(255 255 255 / 0.08);
   --jk-shadow: 0 18px 40px -22px rgb(0 0 0 / 0.6);
-  --pc-deep: #0e7a56;
-  --muted: #1a2c27;
-  --muted-foreground: #a5bab2;
-  --border: #253b34;
-  background-image: radial-gradient(800px 500px at 0% 0%, #10302455, transparent 60%), radial-gradient(700px 500px at 100% 100%, #3a241555, transparent 60%);
+  --pc-deep: #1a2d66;
+  --muted: #222835;
+  --muted-foreground: #acb5c5;
+  --border: #2e3646;
+  background-image: radial-gradient(800px 500px at 0% 0%, #16224455, transparent 60%), radial-gradient(700px 500px at 100% 100%, #3a2f1055, transparent 60%);
 }
 /* Phones: tighter corners, a hairline edge instead of a wide soft shadow, and nothing
    that has to repaint while scrolling (no fixed background, no blur behind the top bar). */
@@ -211,7 +216,7 @@ body:has(.app-shell) {
     overscroll-behavior-y: none;
   }
   body:has(.app-shell) {
-    --jk-shadow: 0 0 0 1px var(--jk-line), 0 2px 8px -4px rgb(13 40 30 / 0.14);
+    --jk-shadow: 0 0 0 1px var(--jk-line), 0 2px 8px -4px rgb(13 24 55 / 0.14);
     --radius-2xl: 1rem;
     --radius-3xl: 1.125rem;
     background-attachment: scroll;
@@ -405,12 +410,12 @@ body:has(.app-shell) {
   border: 0;
   background: var(--jk-night);
   color: var(--color-on-night);
-  box-shadow: 0 6px 14px -8px rgba(16, 40, 32, 0.6);
+  box-shadow: 0 6px 14px -8px rgba(27, 34, 51, 0.6);
   font-weight: 700;
 }
 .app-ui .pill-btn:hover {
   transform: none;
-  box-shadow: 0 8px 18px -8px rgba(16, 40, 32, 0.6);
+  box-shadow: 0 8px 18px -8px rgba(27, 34, 51, 0.6);
   filter: brightness(1.08);
 }
 .app-ui .pill-btn-yellow {
@@ -452,9 +457,9 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
  * ─────────────────────────────────────────────────────────────────────────── */
 
 .st-stage {
-  --st-ink: #13231e;
-  --st-gold: #ff8a3d;
-  --st-blue: #0e9f6e;
+  --st-ink: #1a1f2b;
+  --st-gold: #f2b705;
+  --st-blue: #1e3a8a;
   position: relative;
   color: var(--foreground);
 }
@@ -537,7 +542,7 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   height: 2.75rem;
   padding: 0 1.4rem;
   border-radius: 0.75rem;
-  background: var(--st-gold, #ff8a3d);
+  background: var(--st-gold, #f2b705);
   color: var(--pc-on-color, #1d1206);
   font-size: 0.95rem;
   font-weight: 700;
@@ -945,7 +950,7 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
 }
 .dark .st-stage {
   --ring: #87aff9;
-  --st-blue: #5fd3a8;
+  --st-blue: #9bb9fb;
 }
 .dark .st-stage .sticker,
 .dark .st-stage .sticker-flat,

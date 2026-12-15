@@ -59,7 +59,7 @@ export function QuizPlayer({
 
   if (stage === 'start') {
     return (
-      <div className="rounded-[22px] bg-surface p-5 text-center shadow-[0_1px_3px_rgba(16,40,32,0.06)] ring-1 ring-[#e2ebe7] sm:p-6">
+      <div className="rounded-[22px] bg-surface p-5 text-center shadow-[0_1px_3px_rgba(27,34,51,0.06)] ring-1 ring-[#e5e9f0] sm:p-6">
         <div className="mx-auto grid max-w-xs grid-cols-2 gap-3">
           <div className="rounded-2xl bg-muted/70 p-3">
             <p className="text-2xl font-semibold">{questions.length}</p>
@@ -91,7 +91,7 @@ export function QuizPlayer({
 
   return (
     <div className="space-y-3">
-      <div className="sticky top-[calc(var(--view-as-h,0px)+3.75rem)] z-10 rounded-2xl bg-surface p-3 ring-1 ring-[#e2ebe7] backdrop-blur lg:top-[calc(var(--view-as-h,0px)+0.75rem)]">
+      <div className="sticky top-[calc(var(--view-as-h,0px)+3.75rem)] z-10 rounded-2xl bg-surface p-3 ring-1 ring-[#e5e9f0] backdrop-blur lg:top-[calc(var(--view-as-h,0px)+0.75rem)]">
         <div className="flex items-center justify-between text-sm font-semibold">
           <span>
             {answered}/{questions.length} answered
@@ -103,7 +103,7 @@ export function QuizPlayer({
       </div>
       <ol className="space-y-3">
         {questions.map((q, qi) => (
-          <li key={q.id} className="rounded-[20px] bg-surface p-4 ring-1 ring-[#e2ebe7] sm:p-5">
+          <li key={q.id} className="rounded-[20px] bg-surface p-4 ring-1 ring-[#e5e9f0] sm:p-5">
             <p className="font-semibold leading-snug">
               <span className="mr-2 text-muted-foreground">{qi + 1}.</span>
               {q.text}
@@ -118,7 +118,7 @@ export function QuizPlayer({
                     role="radio"
                     aria-checked={chosen}
                     onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? (v === oi ? null : oi) : v)))}
-                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm transition', chosen ? 'border-[#13231e] bg-[#13231e]/[0.04]' : 'border-border hover:border-[#13231e]/40')}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm transition', chosen ? 'border-[#1a1f2b] bg-[#1a1f2b]/[0.04]' : 'border-border hover:border-[#1a1f2b]/40')}
                   >
                     <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', chosen ? cn(accent, 'text-white') : 'bg-muted')}>{LETTERS[oi]}</span>
                     <span>{opt}</span>

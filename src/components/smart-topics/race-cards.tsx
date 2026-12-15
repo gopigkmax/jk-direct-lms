@@ -10,7 +10,7 @@ import { MedalBadge, StreakFire } from './badges'
 const PLACE = ['#ffc53d', '#c9d3e6', '#ffb893'] as const
 const INK = '#161320'
 /** The two dark panels: deep emerald for the standings, ember for the race. Same in both themes. */
-const PITCH = 'radial-gradient(120% 140% at 0% 0%, #0f6a4a 0%, #06402e 45%, #042a20 100%)'
+const PITCH = 'radial-gradient(120% 140% at 0% 0%, #3f588f 0%, #253457 45%, #182239 100%)'
 const EMBER = 'radial-gradient(120% 140% at 100% 0%, #6b2a0c 0%, #2a1710 50%, #17110f 100%)'
 
 const initialOf = (name: string) => (name.trim()[0] ?? '?').toUpperCase()
@@ -106,7 +106,7 @@ export function PodiumCard({ rows, mine, total, move, rival, className }: { rows
 function Lane({ place, row, best }: { place: number; row: FastRow; best: number }) {
   // The fastest reaches the end; nobody is drawn further back than a third of the way.
   const reach = Math.max(33, Math.round((best / Math.max(1, row.seconds)) * 100))
-  const colour = place <= 3 ? PLACE[place - 1] : '#ff8a3d'
+  const colour = place <= 3 ? PLACE[place - 1] : '#f2b705'
   return (
     <li className="flex items-center gap-2">
       <span className="flex w-4 shrink-0 justify-center text-[11px] font-extrabold tabular-nums" style={{ color: colour }}>
@@ -131,11 +131,11 @@ export function SpeedRunCard({ dayNumber, top, mineSeconds, start, className }: 
   const best = top[0]?.seconds ?? 0
 
   return (
-    <Panel title="Speed run" icon={Zap} accent="#ff8a3d" background={EMBER} aside={`Day ${dayNumber}`} className={className}>
+    <Panel title="Speed run" icon={Zap} accent="#f2b705" background={EMBER} aside={`Day ${dayNumber}`} className={className}>
       {lanes.length === 0 ? (
         <div className="relative flex min-h-12 items-center gap-3">
           {/* Speed streaks rushing past, waiting for a runner. */}
-          <span className="race-wind absolute inset-x-0 top-1 h-0.5 opacity-40" style={{ background: 'repeating-linear-gradient(90deg, #ff8a3d 0 24px, transparent 24px 60px)' }} aria-hidden />
+          <span className="race-wind absolute inset-x-0 top-1 h-0.5 opacity-40" style={{ background: 'repeating-linear-gradient(90deg, #f2b705 0 24px, transparent 24px 60px)' }} aria-hidden />
           <span className="race-wind absolute inset-x-0 bottom-1 h-0.5 opacity-25" style={{ background: 'repeating-linear-gradient(90deg, #ffc53d 0 14px, transparent 14px 46px)' }} aria-hidden />
           <Zap className="race-ready relative size-9 shrink-0 fill-[#ffc53d] text-[#ffc53d]" aria-hidden />
           <p className="relative min-w-0 flex-1">
@@ -143,7 +143,7 @@ export function SpeedRunCard({ dayNumber, top, mineSeconds, start, className }: 
             <span className="block text-xs font-semibold text-white/75">First finish wins +{SPEED_BONUS_BY_RANK[0]} points</span>
           </p>
           {start && mineSeconds === null && (
-            <Link href={start} className="relative inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#ff8a3d] px-4 text-[13px] font-extrabold" style={{ color: INK }}>
+            <Link href={start} className="relative inline-flex min-h-9 shrink-0 items-center gap-1.5 rounded-full bg-[#f2b705] px-4 text-[13px] font-extrabold" style={{ color: INK }}>
               Run <ArrowRight className="messy-nudge size-3.5" aria-hidden />
             </Link>
           )}

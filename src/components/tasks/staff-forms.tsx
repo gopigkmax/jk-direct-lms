@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Check, Loader2, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const field = 'h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-[#13231e] focus:ring-2 focus:ring-[#13231e]/10'
+const field = 'h-10 w-full rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-[#1a1f2b] focus:ring-2 focus:ring-[#1a1f2b]/10'
 const label = 'block text-xs font-semibold text-muted-foreground'
 const ghostBtn = 'inline-flex h-10 items-center justify-center gap-1.5 rounded-full border border-border bg-surface px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60'
 
@@ -162,7 +162,7 @@ export function QuestionForm({ taskId, endpoint }: { taskId?: string; endpoint?:
         <legend className={label}>Choices · tick the right one</legend>
         {q.options.map((o, i) => (
           <div key={i} className="flex items-center gap-2">
-            <input type="radio" name="correct" checked={q.correctIndex === i} onChange={() => setQ({ ...q, correctIndex: i })} className="size-5 accent-[#13231e]" aria-label={`Choice ${i + 1} is correct`} />
+            <input type="radio" name="correct" checked={q.correctIndex === i} onChange={() => setQ({ ...q, correctIndex: i })} className="size-5 accent-[#1a1f2b]" aria-label={`Choice ${i + 1} is correct`} />
             <input value={o} onChange={(e) => setQ({ ...q, options: q.options.map((x, j) => (j === i ? e.target.value : x)) })} placeholder={`Choice ${String.fromCharCode(65 + i)}`} className={field} />
           </div>
         ))}

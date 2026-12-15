@@ -11,9 +11,9 @@ import type { SheetColumn, SheetRow } from './sheet-rows'
 
 const BANDS: PerformanceBand[] = ['excellent', 'on-track', 'needs-attention', 'falling-behind']
 const RANGE: Record<PerformanceBand, string> = { excellent: '85+', 'on-track': '70–84', 'needs-attention': '50–69', 'falling-behind': 'below 50' }
-const MARK = { done: 'bg-[#0e9f6e]', missed: 'bg-[#dc2f2f]', today: 'ring-[1.5px] ring-[#ff8a3d] ring-inset' } as const
+const MARK = { done: 'bg-[#1e3a8a]', missed: 'bg-[#dc2f2f]', today: 'ring-[1.5px] ring-[#f2b705] ring-inset' } as const
 
-const colourOf = (band: PerformanceBand | null) => (band ? BAND_LOOK[band].colour : '#82928c')
+const colourOf = (band: PerformanceBand | null) => (band ? BAND_LOOK[band].colour : '#888e9b')
 
 /**
  * The class as a sheet: a row a student, a column a figure. The four colour boxes filter it, the

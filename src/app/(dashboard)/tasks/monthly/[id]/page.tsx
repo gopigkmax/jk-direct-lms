@@ -61,7 +61,7 @@ export default async function MonthlyExamPage({ params }: { params: Promise<{ id
               <EmptyState
                 className="bg-surface"
                 art={
-                  <span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#94a39d' : hex }}>
+                  <span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#999fab' : hex }}>
                     {exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}
                   </span>
                 }
@@ -78,9 +78,9 @@ export default async function MonthlyExamPage({ params }: { params: Promise<{ id
                   {materials.map((m) => (
                     <li key={m.id}>
                       <a href={`/api/current-affairs/materials/${m.id}`} target="_blank" rel="noopener" className="flex min-h-11 items-center gap-3 rounded-xl bg-[#f4f8f6] px-3 py-2.5 text-sm font-semibold">
-                        <FileText className="size-5 shrink-0 text-[#0b7a55]" aria-hidden />
+                        <FileText className="size-5 shrink-0 text-[#1b3380]" aria-hidden />
                         <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{m.title}</span>
-                        <span className="text-xs font-bold text-[#0b7a55]">Open</span>
+                        <span className="text-xs font-bold text-[#1b3380]">Open</span>
                       </a>
                     </li>
                   ))}

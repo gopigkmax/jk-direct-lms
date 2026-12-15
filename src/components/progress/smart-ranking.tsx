@@ -15,7 +15,7 @@ export function SmartRanking({ students }: { students: StudentAnalysis[] }) {
         <h2 className="text-[15px] font-extrabold">
           {students.length} {students.length === 1 ? 'student' : 'students'}
         </h2>
-        <Link href="/progress/leaderboard" className="text-[13px] font-bold text-[#0b7a55] hover:underline">
+        <Link href="/progress/leaderboard" className="text-[13px] font-bold text-[#1b3380] hover:underline">
           All points
         </Link>
       </div>

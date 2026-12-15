@@ -3,8 +3,8 @@ import { cn } from '@/lib/utils'
 import { hasStreakFire, type Medal } from '@/modules/mentorship/domain/gamification'
 
 const MEDAL_STYLE: Record<Medal, { ring: string; label: string }> = {
-  gold: { ring: 'bg-linear-to-br from-[#ffb27a] via-[#ff8a3d] to-[#e8741f] text-[#13231e]', label: 'Gold: quickest to save this day' },
-  silver: { ring: 'bg-linear-to-br from-[#f1f6f4] via-[#c9d6d0] to-[#94a39d] text-[#13231e]', label: 'Silver: second quickest' },
+  gold: { ring: 'bg-linear-to-br from-[#ffb27a] via-[#f2b705] to-[#c99700] text-[#1a1f2b]', label: 'Gold: quickest to save this day' },
+  silver: { ring: 'bg-linear-to-br from-[#f1f6f4] via-[#cdd3dd] to-[#999fab] text-[#1a1f2b]', label: 'Silver: second quickest' },
   bronze: { ring: 'bg-linear-to-br from-[#f1c39c] via-[#c98b5a] to-[#9a5f33] text-white', label: 'Bronze: third quickest' },
 }
 
@@ -25,7 +25,7 @@ export function StreakFire({ streak, showCount = true, className }: { streak: nu
   if (!hasStreakFire(streak)) return null
   return (
     <span title={`${streak} days in a row`} aria-label={`${streak}-day streak`} className={cn('inline-flex shrink-0 items-center gap-0.5 text-[11px] font-semibold text-[#f0507b] tabular-nums', className)}>
-      <Flame className="size-3.5 fill-[#ff8a3d] text-[#f0507b]" aria-hidden />
+      <Flame className="size-3.5 fill-[#f2b705] text-[#f0507b]" aria-hidden />
       {showCount && streak}
     </span>
   )

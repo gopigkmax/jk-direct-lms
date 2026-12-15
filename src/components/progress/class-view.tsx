@@ -14,7 +14,7 @@ import { SmartBoard } from './smart-board'
 import { StudentSheet } from './student-sheet'
 
 const BANDS: PerformanceBand[] = ['excellent', 'on-track', 'needs-attention', 'falling-behind']
-const GREEN = '#0e9f6e'
+const GREEN = 'var(--pc-em)'
 
 export const CLASS_TABS = [
   { key: 'average', label: 'Average', icon: Gauge },
@@ -66,7 +66,7 @@ export function ClassView({ data, today, tab }: { data: ClassProgress; today: st
               key={t.key}
               href={`/progress?tab=${t.key}${picked}`}
               aria-current={on ? 'page' : undefined}
-              className={cn('flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-1.5 text-center text-[11px] leading-tight font-bold transition sm:flex-row sm:gap-2 sm:text-sm', on ? 'bg-night text-on-night' : 'text-[#5a6b65] hover:bg-[#f4f8f6]')}
+              className={cn('flex min-w-0 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 py-1.5 text-center text-[11px] leading-tight font-bold transition sm:flex-row sm:gap-2 sm:text-sm', on ? 'bg-night text-on-night' : 'text-[#606774] hover:bg-[#f4f8f6]')}
             >
               <t.icon className="size-5 shrink-0" weight={on ? 'fill' : 'duotone'} aria-hidden />
               {t.label}
@@ -82,7 +82,7 @@ export function ClassView({ data, today, tab }: { data: ClassProgress; today: st
               key={p.id}
               href={`/progress?tab=${tab}&p=${encodeURIComponent(p.id)}`}
               aria-current={p.id === programme?.id ? 'true' : undefined}
-              className={cn('inline-flex h-9 items-center rounded-full px-4 text-[13px] font-bold', p.id === programme?.id ? 'bg-[var(--pc-deep)] text-white' : 'bg-surface text-[#5a6b65] shadow-soft')}
+              className={cn('inline-flex h-9 items-center rounded-full px-4 text-[13px] font-bold', p.id === programme?.id ? 'bg-[var(--pc-deep)] text-white' : 'bg-surface text-[#606774] shadow-soft')}
             >
               {p.title}
             </Link>
@@ -128,14 +128,14 @@ function Average({ data, picked }: { data: ClassProgress; picked: string }) {
         <Panel i={1}>
           <div className="grid grid-cols-2 gap-x-3 gap-y-5 sm:grid-cols-4">
             <Ring pct={parts.attendance} colour={GREEN} figure={pctText(parts.attendance)} label="Attendance" />
-            <Ring pct={parts.quickCheck} colour="#ff8a3d" figure={pctText(parts.quickCheck)} label="Quick checks" />
-            <Ring pct={parts.exams} colour="#2f9be6" figure={pctText(parts.exams)} label="Exams" />
+            <Ring pct={parts.quickCheck} colour="#f2b705" figure={pctText(parts.quickCheck)} label="Quick checks" />
+            <Ring pct={parts.exams} colour="#0f766e" figure={pctText(parts.exams)} label="Exams" />
             <Ring pct={parts.notes} colour="#f0507b" figure={pctText(parts.notes)} label="Notes saved" />
           </div>
         </Panel>
 
         <Panel i={2}>
-          <div className="flex h-4 gap-[3px] overflow-hidden rounded-full bg-[#e9f0ed]" role="img" aria-label={BANDS.map((b) => `${BAND_LOOK[b].label} ${cls.bands[b]}`).join(', ')}>
+          <div className="flex h-4 gap-[3px] overflow-hidden rounded-full bg-[#ebeef4]" role="img" aria-label={BANDS.map((b) => `${BAND_LOOK[b].label} ${cls.bands[b]}`).join(', ')}>
             {BANDS.filter((b) => cls.bands[b] > 0).map((b) => (
               <span key={b} style={{ flex: cls.bands[b], background: BAND_LOOK[b].colour }} />
             ))}
@@ -159,7 +159,7 @@ function Average({ data, picked }: { data: ClassProgress; picked: string }) {
 
 /* ── class activity ──────────────────────────────────────────────────────── */
 
-const MARK = { done: 'bg-[#0e9f6e]', missed: 'bg-[#f0507b]', today: 'bg-surface ring-2 ring-[#ff8a3d] ring-inset' } as const
+const MARK = { done: 'bg-[#1e3a8a]', missed: 'bg-[#f0507b]', today: 'bg-surface ring-2 ring-[#f2b705] ring-inset' } as const
 
 function Activity({ data, today, picked }: { data: ClassProgress; today: string; picked: string }) {
   const { summary: cls, students } = data
@@ -171,7 +171,7 @@ function Activity({ data, today, picked }: { data: ClassProgress; today: string;
         <Panel i={0}>
           <div className="grid grid-cols-3 gap-3 lg:grid-cols-1">
             <Ring pct={share(cls.doneToday, cls.started)} colour={GREEN} figure={`${cls.doneToday}/${cls.started}`} label="Done today" />
-            <Ring pct={share(cls.regular, cls.started)} colour="#2f9be6" figure={cls.regular} label="Regular" />
+            <Ring pct={share(cls.regular, cls.started)} colour="#0f766e" figure={cls.regular} label="Regular" />
             <Ring pct={share(cls.needsAttention, cls.started)} colour="#dc2f2f" figure={cls.needsAttention} label="Need attention" />
           </div>
         </Panel>
@@ -187,7 +187,7 @@ function Activity({ data, today, picked }: { data: ClassProgress; today: string;
                 const last = i === cls.activity.length - 1
                 const heat = c ? 18 + Math.round((c / peak) * 82) : 0
                 return (
-                  <li key={i} aria-label={`${weekdayBefore(today, cls.activity.length - 1 - i)}: ${c}`} className={cn('flex h-12 w-full flex-col items-center justify-center rounded-xl', heat > 55 && 'text-white', last && 'ring-[3px] ring-[#ff8a3d]')} style={{ background: heat ? `color-mix(in srgb, ${GREEN} ${heat}%, var(--jk-card))` : 'var(--jk-track)' }}>
+                  <li key={i} aria-label={`${weekdayBefore(today, cls.activity.length - 1 - i)}: ${c}`} className={cn('flex h-12 w-full flex-col items-center justify-center rounded-xl', heat > 55 && 'text-white', last && 'ring-[3px] ring-[#f2b705]')} style={{ background: heat ? `color-mix(in srgb, ${GREEN} ${heat}%, var(--jk-card))` : 'var(--jk-track)' }}>
                     <span className="text-[11px] font-semibold opacity-75">{weekdayBefore(today, cls.activity.length - 1 - i)}</span>
                     <b className="text-base leading-none tabular-nums">{c}</b>
                   </li>
@@ -210,7 +210,7 @@ function Activity({ data, today, picked }: { data: ClassProgress; today: string;
                     <span className="truncate text-[13px] font-bold">{s.name}</span>
                     <span className="grid grid-cols-14 gap-[3px] sm:gap-1" aria-label={`${recent.filter((r) => r.mark === 'done').length} of the last ${recent.length} days done`}>
                       {Array.from({ length: 14 - recent.length }, (_, i) => (
-                        <span key={`pad${i}`} className="h-5 rounded-[5px] bg-[#eef4f1] sm:h-6" />
+                        <span key={`pad${i}`} className="h-5 rounded-[5px] bg-[#f0f2f8] sm:h-6" />
                       ))}
                       {recent.map((r) => (
                         <span key={r.dayNumber} title={`Day ${r.dayNumber} · ${r.mark}`} className={cn('h-5 rounded-[5px] sm:h-6', MARK[r.mark])} />
@@ -300,7 +300,7 @@ function Tasks({ data }: { data: ClassProgress }) {
                   {s.handedIn}/{s.students}
                 </span>
               </Donut>
-              <span className={cn('rounded-full px-2.5 py-1 text-[12px] font-bold', !exam && s.toCheck > 0 ? 'bg-[#fff0e2] text-[#a8560c]' : 'bg-[#eaf4f0] text-[#0b7a55]')}>
+              <span className={cn('rounded-full px-2.5 py-1 text-[12px] font-bold', !exam && s.toCheck > 0 ? 'bg-[#fff2cc] text-[#7a5d00]' : 'bg-[#e9eefa] text-[#1b3380]')}>
                 {exam ? `Average ${pctText(s.averagePercent)}` : s.toCheck > 0 ? `${s.toCheck} to check` : 'All checked'}
               </span>
             </Link>
@@ -328,7 +328,7 @@ function Tasks({ data }: { data: ClassProgress }) {
                     </span>
                     <b className="text-sm tabular-nums">{k.pct}%</b>
                   </span>
-                  <span className="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-[#e9f0ed]">
+                  <span className="mt-1.5 block h-2.5 overflow-hidden rounded-full bg-[#ebeef4]">
                     <span className="block h-full rounded-full" style={{ width: `${k.pct}%`, background: GREEN }} />
                   </span>
                 </span>

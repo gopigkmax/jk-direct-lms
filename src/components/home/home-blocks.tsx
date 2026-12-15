@@ -192,7 +192,7 @@ export function RingFigures({ items, className }: { items: RingFigure[]; classNa
 const TASK_LOOK: Record<TaskKind, { top: string; bar: string }> = {
   current_affairs: { top: 'bg-peri', bar: 'bg-[#2757b8]' },
   maths: { top: 'bg-butter', bar: 'bg-[#e9a514]' },
-  vocabulary: { top: 'bg-sage', bar: 'bg-[#16825d]' },
+  vocabulary: { top: 'bg-sage', bar: 'bg-[#4f6cae]' },
   exam: { top: 'bg-lilac', bar: 'bg-[#6a46c8]' },
 }
 export const SHORT_NAME: Record<TaskKind, string> = { current_affairs: 'Current affairs', maths: 'Maths', vocabulary: 'Vocabulary', exam: 'Exam' }
@@ -214,12 +214,12 @@ export function TaskCard({ href, kind, title, status, statusTone = 'plain', prog
   mark?: TaskMark
 }) {
   const look = TASK_LOOK[kind]
-  const tone = { plain: 'text-muted-foreground', good: 'text-[#16825d]', bad: 'text-[#c2412d]', warn: 'text-[#a86a00]' }[statusTone]
+  const tone = { plain: 'text-muted-foreground', good: 'text-[#4f6cae]', bad: 'text-[#c2412d]', warn: 'text-[#a86a00]' }[statusTone]
   return (
     <Link href={href} className={cn(card, 'group flex w-[17rem] shrink-0 snap-start items-center gap-3 p-2.5 transition hover:-translate-y-0.5 md:w-auto md:shrink')}>
       <span className={cn('relative flex size-16 shrink-0 items-center justify-center rounded-2xl', look.top)}>
         <TaskArt kind={kind} className="size-11 drop-shadow-[0_4px_6px_rgba(20,21,59,0.18)]" />
-        {mark === 'done' && <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-[#16825d] text-[11px] font-semibold text-white">✓</span>}
+        {mark === 'done' && <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-[#4f6cae] text-[11px] font-semibold text-white">✓</span>}
         {mark === 'missed' && <span className="absolute -top-1 -right-1 flex size-5 items-center justify-center rounded-full bg-[#e0533d] text-[11px] font-semibold text-white">✕</span>}
       </span>
       <span className="min-w-0 flex-1">

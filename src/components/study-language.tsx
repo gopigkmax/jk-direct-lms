@@ -55,7 +55,7 @@ const SHORT_NAME: Record<NoteLanguage, { short: string; long: string }> = { en: 
  */
 export function LanguageToggle({ value, onChange, dark, compact, label = 'Language', available }: { value: NoteLanguage; onChange: (l: NoteLanguage) => void; dark?: boolean; compact?: boolean; label?: string; available?: readonly NoteLanguage[] }) {
   return (
-    <span role="group" aria-label={label} className={cn('flex h-10 shrink-0 items-center rounded-full p-0.5 shadow-sm', dark ? 'bg-white/10' : 'bg-white/95 ring-1 ring-[#e2ebe7] backdrop-blur')}>
+    <span role="group" aria-label={label} className={cn('flex h-10 shrink-0 items-center rounded-full p-0.5 shadow-sm', dark ? 'bg-white/10' : 'bg-white/95 ring-1 ring-[#e5e9f0] backdrop-blur')}>
       {(['en', 'ml'] as const).map((l) => {
         const off = available ? !available.includes(l) : false
         return (
@@ -67,7 +67,7 @@ export function LanguageToggle({ value, onChange, dark, compact, label = 'Langua
           disabled={off}
           title={off ? `${NOTE_LANGUAGE_NAME[l]} is not available here yet` : undefined}
           onClick={() => onChange(l)}
-          className={cn('flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-colors', value === l ? 'bg-[#0e9f6e] text-white' : dark ? 'text-white/80' : 'text-[#13231e] hover:bg-[#eaf4f0]', off && 'cursor-not-allowed opacity-40 hover:bg-transparent')}
+          className={cn('flex h-9 min-w-9 items-center justify-center rounded-full px-2.5 text-xs font-bold transition-colors', value === l ? 'bg-[#1e3a8a] text-white' : dark ? 'text-white/80' : 'text-[#1a1f2b] hover:bg-[#e9eefa]', off && 'cursor-not-allowed opacity-40 hover:bg-transparent')}
         >
           {compact ? (
             SHORT_NAME[l].short

@@ -95,7 +95,7 @@ export default async function UploadMonthPage({ params }: { params: Promise<{ id
               <>
                 <QuestionPaperImport endpoint={`${base}/question-paper`} />
                 <details className="rounded-xl border border-dashed border-border">
-                  <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#0b7a55] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
+                  <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#1b3380] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
                   <div className="p-3 pt-0">
                     <QuestionForm endpoint={`${base}/questions`} />
                   </div>

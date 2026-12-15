@@ -46,11 +46,11 @@ function DayCell({ student, day }: { student: StudentAnalysis; day: number }) {
       </span>
     )
   }
-  if (day === a.elapsed && a.recent.at(-1)?.mark === 'today') return <span className={cn(base, 'ring-2 ring-[#ff8a3d] ring-inset')} aria-label={`Day ${day}: today, not saved yet`} />
+  if (day === a.elapsed && a.recent.at(-1)?.mark === 'today') return <span className={cn(base, 'ring-2 ring-[#f2b705] ring-inset')} aria-label={`Day ${day}: today, not saved yet`} />
   const log = student.log?.find((d) => d.dayNumber === day)
   const pct = log?.total ? ((log.score ?? 0) / log.total) * 100 : null
   return (
-    <span className={cn(base, 'text-white')} style={{ background: pct === null ? '#0e9f6e' : scoreColour(pct) }} aria-label={`Day ${day}: ${pct === null ? 'saved' : `quiz ${log?.score} of ${log?.total}`}`}>
+    <span className={cn(base, 'text-white')} style={{ background: pct === null ? 'var(--pc-em)' : scoreColour(pct) }} aria-label={`Day ${day}: ${pct === null ? 'saved' : `quiz ${log?.score} of ${log?.total}`}`}>
       {pct === null ? '✓' : log?.score}
     </span>
   )
@@ -87,9 +87,9 @@ export function SmartBoard({ students, dayTitles }: { students: StudentAnalysis[
   return (
     <div className="space-y-2.5">
       <ul className="grid grid-cols-2 gap-2.5 lg:grid-cols-4">
-        <Kpi icon={CalendarCheck} label="Saved today" value={`${cls.doneToday} of ${cls.started}`} colour="#0e9f6e" />
-        <Kpi icon={CheckSquareOffset} label="Quiz average" value={parts.quickCheck === null ? '–' : `${parts.quickCheck}%`} colour="#ff8a3d" />
-        <Kpi icon={Exam} label="Exam average" value={parts.exams === null ? '–' : `${parts.exams}%`} colour="#2f9be6" />
+        <Kpi icon={CalendarCheck} label="Saved today" value={`${cls.doneToday} of ${cls.started}`} colour="#1e3a8a" />
+        <Kpi icon={CheckSquareOffset} label="Quiz average" value={parts.quickCheck === null ? '–' : `${parts.quickCheck}%`} colour="#f2b705" />
+        <Kpi icon={Exam} label="Exam average" value={parts.exams === null ? '–' : `${parts.exams}%`} colour="#0f766e" />
         <Kpi icon={Timer} label="Time a day" value={times.length ? formatStudyTime(Math.round(times.reduce((a, b) => a + b, 0) / times.length)) : '–'} colour="#f0507b" />
       </ul>
 
@@ -156,7 +156,7 @@ export function SmartBoard({ students, dayTitles }: { students: StudentAnalysis[
                 .reverse()
                 .slice(0, 6)
                 .map((e) => {
-                  const colour = e.average === null ? '#82928c' : scoreColour(e.average)
+                  const colour = e.average === null ? '#888e9b' : scoreColour(e.average)
                   return (
                     <li key={e.dayNumber} className="flex items-center gap-3 rounded-2xl p-2.5" style={{ background: tint(colour, 10) }}>
                       <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl text-base font-extrabold text-white tabular-nums" style={{ background: colour }}>

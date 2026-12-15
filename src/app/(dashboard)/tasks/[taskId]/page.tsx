@@ -38,10 +38,11 @@ import { getMonthlyCard } from '@/modules/tasks/application/monthly-exam'
 import { TASK_KIND_INFO, TaskNotFoundError, dateInIst, defaultTaskBrief, daysBetween, isHandedIn, shortDate, weekLabel } from '@/modules/tasks/domain/task'
 import { bucketOf, classCounts, dateProgress, matchesFilter, nextToCheck, parseClassFilter, scoreBands, type ClassFilter } from '@/modules/tasks/domain/class-view'
 
-const GREEN = '#0e9f6e'
-const GOLD = '#ff8a3d'
+/* A literal mid blue: it gets an alpha suffix below, and reads on both themes. */
+const GREEN = '#3b6fd4'
+const GOLD = '#f2b705'
 const RED = '#f0507b'
-const GREY = '#c6d3ce'
+const GREY = '#cad0da'
 
 export default async function TaskPage({ params, searchParams }: { params: Promise<{ taskId: string }>; searchParams: Promise<{ student?: string; show?: string }> }) {
   const session = await getAccessSession()
@@ -68,7 +69,7 @@ export default async function TaskPage({ params, searchParams }: { params: Promi
 function Gone() {
   return (
     <div className={cn(card, 'mx-auto max-w-md p-6 text-center')}>
-      <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#e9f0ed] text-[#5a6b65]">
+      <span className="mx-auto flex size-12 items-center justify-center rounded-2xl bg-[#ebeef4] text-[#606774]">
         <Lock className="size-6" aria-hidden />
       </span>
       <p className="mt-3 font-semibold">This task is not available</p>
@@ -133,7 +134,7 @@ function TaskDates({ task, today }: { task: TaskWithWeek; today: string }) {
   const label = before ? 'Not open yet' : daysLeft > 1 ? `${daysLeft} days left` : daysLeft === 1 ? '1 day left' : daysLeft === 0 ? 'Due today' : 'Closed'
   return (
     <DateTrack
-      hex={daysLeft < 0 ? '#94a39d' : ACCENT[task.kind].ring}
+      hex={daysLeft < 0 ? '#999fab' : ACCENT[task.kind].ring}
       fraction={fraction}
       todayLabel={label}
       start={{ label: 'Opens', date: shortDate(task.opensOn) }}
@@ -172,7 +173,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
               {(exam.state === 'upcoming' || exam.state === 'missed' || exam.state === 'not_ready') && (
                 <EmptyState
                   className="bg-surface"
-                  art={<span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#94a39d' : hex }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
+                  art={<span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#999fab' : hex }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
                   title={exam.state === 'upcoming' ? `Opens on ${shortDate(task.opensOn)}` : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}
                   sub={exam.state === 'upcoming' ? `${task.durationMinutes ?? 30} minutes, one attempt` : undefined}
                 />
@@ -219,7 +220,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
       )}
       <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)_20rem]">
         <Window title="What to write" hex={hex} right={task.note ? 'From your teacher' : undefined}>
-          <p className="text-[15px] leading-relaxed font-semibold whitespace-pre-line text-[#13231e]">{task.note || defaultTaskBrief(task)}</p>
+          <p className="text-[15px] leading-relaxed font-semibold whitespace-pre-line text-[#1a1f2b]">{task.note || defaultTaskBrief(task)}</p>
           <ol className="mt-4 grid gap-2">
             {[
               { icon: PenLine, text: 'Write it by hand on paper' },
@@ -231,7 +232,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
                   <s.icon className="size-4" aria-hidden />
                 </span>
                 <span className="min-w-0">
-                  <span className="st-num mr-1 text-[#83938d]">{i + 1}.</span>
+                  <span className="st-num mr-1 text-[#898f9c]">{i + 1}.</span>
                   {s.text}
                 </span>
               </li>
@@ -350,7 +351,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
                 <ul className="mt-3 space-y-1.5">
                   {ranked.map((r, i) => (
                     <li key={r.person.id} className="flex items-center gap-2.5 text-sm">
-                      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', i === 0 ? 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]' : i === 1 ? 'bg-[#d5e0db] text-[#13231e]' : 'bg-[#e8c39e] text-[#5a3410]')}>{i + 1}</span>
+                      <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold', i === 0 ? 'bg-[#f2b705] text-[color:var(--pc-on-color)]' : i === 1 ? 'bg-[#d9dde6] text-[#1a1f2b]' : 'bg-[#e8c39e] text-[#5a3410]')}>{i + 1}</span>
                       <span className="min-w-0 flex-1 truncate font-semibold">{r.person.name ?? r.person.email}</span>
                       <ScorePill pct={pctOf(r.progress)} />
                     </li>
@@ -359,7 +360,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
               )}
             </>
           ) : (
-            <p className="text-sm text-[#5a6b65]">No one has sat it yet.</p>
+            <p className="text-sm text-[#606774]">No one has sat it yet.</p>
           )}
         </SideBlock>
       ) : (
@@ -419,13 +420,13 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
             </div>
           ) : (
             <>
-              <div className="border-b border-[#e9f0ed] px-4 pt-3 pb-2 sm:px-5">
+              <div className="border-b border-[#ebeef4] px-4 pt-3 pb-2 sm:px-5">
                 <FilterTabs hex={hex} items={tabs} />
               </div>
               {shown.length === 0 ? (
-                <p className="p-6 text-center text-sm font-semibold text-[#5a6b65]">No one here.</p>
+                <p className="p-6 text-center text-sm font-semibold text-[#606774]">No one here.</p>
               ) : (
-                <ul className="divide-y divide-[#e9f0ed] xl:max-h-[max(16rem,calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-27rem))] xl:overflow-y-auto">
+                <ul className="divide-y divide-[#ebeef4] xl:max-h-[max(16rem,calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-27rem))] xl:overflow-y-auto">
                   {shown.map(({ person, progress }) => {
                     const name = person.name ?? person.email
                     const detail = progress.fileCount ? `${progress.fileCount} ${progress.fileCount === 1 ? 'file' : 'files'}` : progress.score ? `${progress.score.score}/${progress.score.total} marks` : person.name ? person.email : ''
@@ -468,7 +469,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
           {exam && <div className="min-w-0">
           <Window title="Questions" hex={hex} right={questions.length} bodyClassName="xl:max-h-[max(16rem,calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-27rem))] xl:overflow-y-auto">
             {questions.length > 0 && (
-              <ol className="mb-4 divide-y divide-[#e9f0ed] overflow-hidden rounded-xl ring-1 ring-[#e9f0ed]">
+              <ol className="mb-4 divide-y divide-[#ebeef4] overflow-hidden rounded-xl ring-1 ring-[#ebeef4]">
                 {questions.map((q, i) => (
                   <li key={q.id} className="flex items-start gap-3 p-3">
                     <span className={cn('flex size-6 shrink-0 items-center justify-center rounded-md text-xs font-bold text-white', a.solid)}>{i + 1}</span>
@@ -487,7 +488,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
               <div className="space-y-3">
                 <QuestionPaperImport endpoint={`/api/tasks/${task.id}/question-paper`} />
                 <details className="rounded-xl border border-dashed border-border">
-                  <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#0b7a55] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
+                  <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#1b3380] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
                   <div className="p-3 pt-0">
                     <QuestionForm taskId={task.id} />
                   </div>
@@ -509,15 +510,15 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
             </span>
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold">Dates & note</span>
-              <span className="block truncate text-xs font-semibold text-[#5a6b65]">
+              <span className="block truncate text-xs font-semibold text-[#606774]">
                 {shortDate(task.opensOn)} → {shortDate(task.dueOn)}
                 {task.note ? ` · ${task.note}` : ' · no note'}
               </span>
             </span>
-            <span className="hidden rounded-full bg-[#eaf4f0] px-3 py-1 text-xs font-bold text-[#5a6b65] sm:inline group-open:hidden">Edit</span>
+            <span className="hidden rounded-full bg-[#e9eefa] px-3 py-1 text-xs font-bold text-[#606774] sm:inline group-open:hidden">Edit</span>
             <ChevronRight className="size-4 text-muted-foreground transition-transform group-open:rotate-90" aria-hidden />
           </summary>
-          <div className="border-t border-[#e9f0ed] p-4 sm:p-5">
+          <div className="border-t border-[#ebeef4] p-4 sm:p-5">
             <TaskSettingsForm taskId={task.id} isExam={exam} initial={task} />
           </div>
         </details>
@@ -562,7 +563,7 @@ async function StaffReview({ taskId, studentId, today }: { taskId: string; stude
       <TaskHero task={task} back={{ href: base, label: 'All students' }} today={today} />
       <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem]">
         <Window title="Pages" hex={hex} right={pageCount} className="min-w-0">
-          {files.length > 0 ? <FilePages files={files} large /> : <EmptyState art={<FileText className="size-8 text-[#94a39d]" aria-hidden />} title="Nothing handed in yet" />}
+          {files.length > 0 ? <FilePages files={files} large /> : <EmptyState art={<FileText className="size-8 text-[#999fab]" aria-hidden />} title="Nothing handed in yet" />}
         </Window>
 
         {/* On a phone the two cards sit around the pages: who it is above, the verdict pinned below. */}
@@ -582,11 +583,11 @@ async function StaffReview({ taskId, studentId, today }: { taskId: string; stude
             <StatusChip status={progress.status} />
             <div className="grid grid-cols-2 gap-2">
               {prev ? (
-                <Link href={`${base}?student=${prev.person.id}`} className={cn(navBtn, 'bg-[#eaf4f0] text-[#13231e] hover:bg-[#dcebe5]')}>
+                <Link href={`${base}?student=${prev.person.id}`} className={cn(navBtn, 'bg-[#e9eefa] text-[#1a1f2b] hover:bg-[#e1e7f3]')}>
                   <ArrowLeft className="size-4" aria-hidden /> Previous
                 </Link>
               ) : (
-                <span className={cn(navBtn, 'bg-[#f1f6f4] text-[#b3c0bb]')}>
+                <span className={cn(navBtn, 'bg-[#f1f6f4] text-[#b7bdc7]')}>
                   <ArrowLeft className="size-4" aria-hidden /> Previous
                 </span>
               )}

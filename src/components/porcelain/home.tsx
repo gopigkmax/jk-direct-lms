@@ -42,7 +42,7 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
             {...bannerProps}
             flag={
               data.examSoon && (
-                <Link href={data.examSoon.href} className="mb-2 inline-flex min-h-9 items-center gap-2 self-start rounded-full bg-[#ff8a3d] px-3.5 text-xs font-extrabold text-[color:var(--pc-on-color)] motion-safe:animate-[blink_1.4s_ease-in-out_infinite]">
+                <Link href={data.examSoon.href} className="mb-2 inline-flex min-h-9 items-center gap-2 self-start rounded-full bg-[#f2b705] px-3.5 text-xs font-extrabold text-[color:var(--pc-on-color)] motion-safe:animate-[blink_1.4s_ease-in-out_infinite]">
                   <span className="size-2 rounded-full bg-current" aria-hidden />
                   {data.examSoon.label}
                 </Link>
@@ -79,7 +79,7 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
           {/* The next exam: the days left lead. */}
           <section className={cn(card, 'relative isolate col-span-2 flex min-h-64 flex-col overflow-hidden p-4 text-center max-sm:col-span-1 max-sm:min-h-0 max-sm:p-3 sm:col-span-1 sm:min-h-56 xl:min-h-0')}>
             <p className="flex flex-1 flex-col items-center justify-center pt-1 xl:min-h-0 xl:[container-type:size]">
-              <span className={cn('font-extrabold tracking-[-0.05em] tabular-nums', exam.days === 0 ? 'text-6xl max-sm:text-3xl' : 'text-[6.5rem] max-sm:text-5xl xl:text-[length:clamp(2.5rem,calc(100cqh_-_5rem),6.5rem)]', 'leading-[0.9]')} style={{ color: PC.tan }}>
+              <span className={cn('font-extrabold tracking-[-0.05em] tabular-nums', exam.days === 0 ? 'text-6xl max-sm:text-3xl' : 'text-[6.5rem] max-sm:text-5xl xl:text-[length:clamp(2.5rem,calc(100cqh_-_5rem),6.5rem)]', 'leading-[0.9]')} style={{ color: '#b8860b' }}>
                 {exam.days === null ? '–' : exam.days === 0 ? 'Today' : exam.days}
               </span>
               {exam.days !== null && <span className="mt-1 shrink-0 text-xl font-extrabold max-sm:text-sm">{exam.days === 0 ? 'exam day' : exam.days === 1 ? 'day left' : 'days left'}</span>}
@@ -164,7 +164,7 @@ export function PorcelainHome({ data, children }: { data: HomeData; /** The page
           </section>
           {/* An empty board is left off a phone: the banner already says what to do. */}
           <section className={cn(card, 'flex min-h-44 flex-col gap-2 p-4 max-sm:min-h-36 max-sm:p-3 xl:min-h-0 xl:pr-16', podium.people.length === 0 && !podium.you && 'max-sm:hidden')}>
-            <CardTitle icon={<Sym name="trophy" />} color={PC.tan} title={podium.title} right={<TextLink href={podium.href} color={PC.tan}>All</TextLink>} />
+            <CardTitle icon={<Sym name="trophy" />} color={PC.tan} title={podium.title} right={<TextLink href={podium.href} color={PC.tanInk}>All</TextLink>} />
             {podium.people.length === 0 ? <p className="flex flex-1 items-center justify-center text-center text-sm font-semibold text-fg-2">{podium.empty}</p> : <Podium people={podium.people} />}
             {podium.you && (
               <p className="flex shrink-0 items-center gap-2 rounded-xl px-3 py-1.5 text-[13px] font-semibold" style={{ background: tint(PC.tan, 14) }}>

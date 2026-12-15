@@ -62,7 +62,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
             <Figure value={mine.smart} label="Smart Topics" tone="slate" />
             <Figure value={mine.tasks} label="Tasks" tone="violet" />
           </div>
-          <p className="mt-2.5 rounded-xl bg-[#f4f8f6] px-3 py-2 text-sm font-semibold text-[#33443e]">
+          <p className="mt-2.5 rounded-xl bg-[#f4f8f6] px-3 py-2 text-sm font-semibold text-[#39404d]">
             {above ? (
               <>
                 <b className="tabular-nums">{above.total - mine.total + 1}</b> points to pass {above.name}
@@ -80,10 +80,10 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         <ul className="mt-2 grid grid-cols-2 gap-1.5">
           {earn.map((e) => (
             <li key={e.label} className="flex items-start gap-2 rounded-xl bg-[#f4f8f6] px-2.5 py-1.5">
-              <e.icon weight="duotone" className="mt-0.5 size-4 shrink-0 text-[#0b7a55]" aria-hidden />
+              <e.icon weight="duotone" className="mt-0.5 size-4 shrink-0 text-[#1b3380]" aria-hidden />
               <span className="min-w-0">
-                <span className="block text-[12px] leading-snug font-semibold text-[#33443e]">{e.label}</span>
-                <span className="block text-xs font-semibold text-[#0b7a55] tabular-nums">{e.pts}</span>
+                <span className="block text-[12px] leading-snug font-semibold text-[#39404d]">{e.label}</span>
+                <span className="block text-xs font-semibold text-[#1b3380] tabular-nums">{e.pts}</span>
               </span>
             </li>
           ))}
@@ -101,7 +101,7 @@ export default async function LeaderboardPage({ searchParams }: { searchParams: 
         {!anyPoints ? (
           <section className="rounded-3xl bg-surface p-6 text-center shadow-soft">
             <p className="text-lg font-semibold">No points yet</p>
-            <p className="mt-1 text-sm text-[#5a6b65]">The board fills up as students finish Smart Topics days and hand in tasks.</p>
+            <p className="mt-1 text-sm text-[#606774]">The board fills up as students finish Smart Topics days and hand in tasks.</p>
           </section>
         ) : (
           <TopList rows={rows} meId={meId} />
