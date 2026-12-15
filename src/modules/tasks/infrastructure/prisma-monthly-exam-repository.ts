@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db'
+import { deactivatedPersonIds } from '@/lib/deactivated-people'
 import type { MonthlyExamRepository, MonthlyExamSummary } from '../application/ports'
 import { TaskConflictError } from '../domain/task'
 
@@ -82,7 +83,7 @@ export const monthlyExamRepository: MonthlyExamRepository = {
   },
 
   async listResults(examId) {
-    const rows = await prisma.monthlyExamAttempt.findMany({ where: { examId }, orderBy: [{ score: 'desc' }, { createdAt: 'asc' }] })
+    const rows = await prisma.monthlyExamAttempt.findMany({ where: { examId, appUserId: { notIn: await deactivatedPersonIds() } }, orderBy: [{ score: 'desc' }, { createdAt: 'asc' }] })
     const people = await prisma.appUser.findMany({ where: { id: { in: rows.map((r) => r.appUserId) } }, select: { id: true, name: true, email: true } })
     const names = new Map(people.map((p) => [p.id, p.name ?? p.email]))
     return rows.map((r) => ({ appUserId: r.appUserId, name: names.get(r.appUserId) ?? 'Removed student', score: r.score, total: r.total }))

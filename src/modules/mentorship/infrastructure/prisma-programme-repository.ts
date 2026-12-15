@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db'
+import { deactivatedPersonIds } from '@/lib/deactivated-people'
 import type { ProgrammeRepository, SplitWrite, NewChoiceQuestion, QuestionPatch } from '../application/ports'
 import { Prisma } from '@/generated/prisma/client'
 import { readSavedAnswers, type AttemptRow, type SavedAnswer } from '../domain/programme'
@@ -195,8 +196,9 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   }
 
   async listPassesForProgramme(programmeId: string) {
+    const gone = await deactivatedPersonIds()
     const rows = await prisma.dayCheck.findMany({
-      where: { passed: true, enrolment: { programmeId, status: 'active' } },
+      where: { passed: true, enrolment: { programmeId, status: 'active', appUserId: { notIn: gone } } },
       select: { dayNumber: true, score: true, total: true, passedOn: true, studySeconds: true, enrolment: { select: { appUserId: true } } },
     })
     const ids = [...new Set(rows.map((r) => r.enrolment.appUserId))]
@@ -240,8 +242,9 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   }
 
   async listUploadsForProgramme(programmeId: string) {
+    const gone = await deactivatedPersonIds()
     const rows = await prisma.programmeFile.findMany({
-      where: { appUserId: { not: null }, day: { programmeId } },
+      where: { appUserId: { not: null, notIn: gone }, day: { programmeId } },
       orderBy: { createdAt: 'asc' },
       select: { appUserId: true, createdAt: true, day: { select: { dayNumber: true } } },
     })
@@ -254,8 +257,9 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   }
 
   async listFastest(programmeId: string, dayNumber: number, limit: number) {
+    const gone = await deactivatedPersonIds()
     const rows = await prisma.dayCheck.findMany({
-      where: { dayNumber, passed: true, studySeconds: { not: null }, enrolment: { programmeId, status: 'active' } },
+      where: { dayNumber, passed: true, studySeconds: { not: null }, enrolment: { programmeId, status: 'active', appUserId: { notIn: gone } } },
       orderBy: { studySeconds: 'asc' },
       select: { studySeconds: true, score: true, total: true, enrolment: { select: { appUserId: true } } },
     }).then((all) => all.filter(racesForSpeed).slice(0, limit))
@@ -378,8 +382,9 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   }
 
   async listEnrolments(programmeId: string) {
+    const gone = await deactivatedPersonIds()
     const rows = await prisma.enrolment.findMany({
-      where: { programmeId, status: 'active' },
+      where: { programmeId, status: 'active', appUserId: { notIn: gone } },
       orderBy: { createdAt: 'desc' },
       include: { _count: { select: { reads: true, attempts: true } } },
     })
