@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { istDate, slotAt, staffReminders, studentReminder, type StaffFacts, type StudentFacts } from './reminders'
+import { istDate, programmeGaps, slotAt, staffReminders, studentReminder, type ProgrammeSnapshot, type StaffFacts, type StudentFacts } from './reminders'
 
 /** A moment given in IST, as a Date (IST is UTC+05:30). */
 const ist = (iso: string) => new Date(`${iso}+05:30`)
@@ -12,6 +12,9 @@ describe('slotAt', () => {
     expect(slotAt(ist('2026-12-16T09:00:00'))).toBe('tasks')
     expect(slotAt(ist('2026-12-16T17:00:00'))).toBe('review')
     expect(slotAt(ist('2026-12-16T18:29:00'))).toBe('exam')
+    expect(slotAt(ist('2026-12-16T10:00:00'))).toBe('setup1')
+    expect(slotAt(ist('2026-12-16T14:15:00'))).toBe('setup2')
+    expect(slotAt(ist('2026-12-16T19:00:00'))).toBe('setup3')
   })
 
   it('is quiet between slots', () => {
@@ -68,12 +71,12 @@ describe('studentReminder', () => {
   })
 })
 
-const quiet: StaffFacts = { topicsWithoutNotes: 0, studentsNeedingAttention: 0, questionsWaiting: 0 }
+const quiet: StaffFacts = { emptyProgrammes: 0, topicsWithoutNotes: 0, examsToAdd: 0, studentsNeedingAttention: 0, questionsWaiting: 0 }
 
 describe('staffReminders', () => {
   it('sends the morning lines for what needs them', () => {
-    const r = staffReminders('staff', { topicsWithoutNotes: 3, studentsNeedingAttention: 5, questionsWaiting: 12 }, 'd')
-    expect(r.map((x) => x.title)).toEqual(['Morning! 3 topics are still waiting for notes', '5 students are missing you. A little nudge?'])
+    const r = staffReminders('staff', { ...quiet, topicsWithoutNotes: 3, studentsNeedingAttention: 5, questionsWaiting: 12 }, 'd')
+    expect(r.map((x) => x.title)).toEqual(['Morning! 3 topics coming up are still waiting for notes', '5 students are missing you. A little nudge?'])
   })
 
   it('sends the question review in the afternoon', () => {
@@ -85,6 +88,60 @@ describe('staffReminders', () => {
     expect(staffReminders('staff', { ...quiet, studentsNeedingAttention: 1 }, 'd').map((x) => x.title)).toEqual(['1 student is missing you. A little nudge?'])
     expect(staffReminders('staff', quiet, 'd')).toEqual([])
     expect(staffReminders('review', quiet, 'd')).toEqual([])
-    expect(staffReminders('topic', { topicsWithoutNotes: 3, studentsNeedingAttention: 5, questionsWaiting: 9 }, 'd')).toEqual([])
+    expect(staffReminders('topic', { ...quiet, topicsWithoutNotes: 3, studentsNeedingAttention: 5, questionsWaiting: 9 }, 'd')).toEqual([])
+  })
+})
+
+describe('setup nudges for a new programme', () => {
+  it('goes out three times a day while a programme is empty, as one line', () => {
+    for (const slot of ['setup1', 'setup2', 'setup3'] as const) {
+      const r = staffReminders(slot, { ...quiet, emptyProgrammes: 1 }, '2026-12-16')
+      expect(r.map((x) => x.title)).toEqual(['Psst! Your programme is waiting for students and topics'])
+      expect(r[0].tag).toBe('setup:2026-12-16')
+    }
+    expect(staffReminders('setup2', { ...quiet, emptyProgrammes: 2 }, 'd')[0].title).toContain('programmes are')
+  })
+
+  it('stays quiet once nothing is empty, and in the other slots', () => {
+    expect(staffReminders('setup1', quiet, 'd')).toEqual([])
+    expect(staffReminders('staff', { ...quiet, emptyProgrammes: 1 }, 'd')).toEqual([])
+  })
+})
+
+describe('programmeGaps', () => {
+  const base: ProgrammeSnapshot = { students: 0, currentDay: 0, daysWithNotes: [], exams: [] }
+
+  it('a programme with no students and no topics is empty', () => {
+    expect(programmeGaps(base).empty).toBe(true)
+  })
+
+  it('one student or one topic is enough to stop the setup nudge', () => {
+    expect(programmeGaps({ ...base, students: 1, currentDay: 1 }).empty).toBe(false)
+    expect(programmeGaps({ ...base, daysWithNotes: [1] }).empty).toBe(false)
+  })
+
+  it('without students there are no topic or exam nudges', () => {
+    expect(programmeGaps({ ...base, daysWithNotes: [1], exams: [{ dayNumber: 5, windowDays: 3, questionCount: 0 }] })).toEqual({ empty: false, topicsMissing: 0, examsMissing: 0 })
+  })
+
+  it('counts topics from today to three days ahead that have no notes', () => {
+    const g = programmeGaps({ ...base, students: 2, currentDay: 10, daysWithNotes: [10, 11] })
+    expect(g.topicsMissing).toBe(2) // days 12 and 13
+  })
+
+  it('is quiet when the next days are covered, even if far-off days are empty', () => {
+    expect(programmeGaps({ ...base, students: 1, currentDay: 10, daysWithNotes: [10, 11, 12, 13] }).topicsMissing).toBe(0)
+  })
+
+  it('asks for an exam only when it is close and still has no questions', () => {
+    const exams = [
+      { dayNumber: 5, windowDays: 3, questionCount: 0 },
+      { dayNumber: 10, windowDays: 3, questionCount: 20 },
+      { dayNumber: 15, windowDays: 3, questionCount: 0 },
+      { dayNumber: 90, windowDays: 7, questionCount: 0 },
+    ]
+    expect(programmeGaps({ ...base, students: 1, currentDay: 3, daysWithNotes: [3, 4, 5, 6], exams }).examsMissing).toBe(1) // day 5
+    expect(programmeGaps({ ...base, students: 1, currentDay: 12, daysWithNotes: [12, 13, 14, 15], exams }).examsMissing).toBe(1) // day 15 only
+    expect(programmeGaps({ ...base, students: 1, currentDay: 20, daysWithNotes: [20, 21, 22, 23], exams }).examsMissing).toBe(0) // all earlier windows are over
   })
 })
