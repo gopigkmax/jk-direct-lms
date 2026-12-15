@@ -67,6 +67,15 @@ export class PrismaExamPaperRepository implements ExamPaperRepository {
     return rows.flatMap((r) => (r.pscCode ? [r.pscCode] : []))
   }
 
+  async rejectedCodes(codes: string[]) {
+    const rows = await prisma.examPaperImportSkip.findMany({ where: { pscCode: { in: codes } }, select: { pscCode: true } })
+    return rows.map((r) => r.pscCode)
+  }
+
+  async recordRejected(pscCode: string, reason: string) {
+    await prisma.examPaperImportSkip.upsert({ where: { pscCode }, create: { pscCode, reason }, update: { reason, failedAt: new Date() } })
+  }
+
   async deletePaper(id: string) {
     await prisma.examPaper.delete({ where: { id } })
   }

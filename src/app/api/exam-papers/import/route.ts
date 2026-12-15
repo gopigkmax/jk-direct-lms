@@ -13,7 +13,7 @@ export const maxDuration = 300
 export async function POST() {
   try {
     const session = await requirePermission('exam-paper:manage')
-    const out = await importPscPapers(pscImportDeps, 1, session.user?.id ?? null)
+    const out = await importPscPapers(pscImportDeps, 1, session.user?.id ?? null, { retryRejected: true })
     for (const p of out.imported) {
       await recordActivity(activityRepository, { ...actorIds(session), action: 'exam_paper.imported', subjectKind: 'exam_paper', subjectId: p.id, summary: `Imported draft “${p.title}” from Kerala PSC (${p.questions} questions)` })
     }

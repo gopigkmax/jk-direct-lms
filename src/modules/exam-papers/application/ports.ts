@@ -53,6 +53,9 @@ export interface ExamPaperRepository {
   setKeyFile(id: string, file: { keyStorageKey: string; keyFilename: string }): Promise<void>
   /** Of these PSC codes, the ones already on a paper. */
   importedCodes(codes: string[]): Promise<string[]>
+  /** Of these PSC codes, the ones an earlier import could not read. */
+  rejectedCodes(codes: string[]): Promise<string[]>
+  recordRejected(pscCode: string, reason: string): Promise<void>
   setPaperFile(id: string, file: { storageKey: string; filename: string; contentType: string; bytes: number }): Promise<void>
   /** Removes the paper with its questions (attempts keep their scores). */
   deletePaper(id: string): Promise<void>

@@ -954,6 +954,15 @@ model ExamPaperStart {
   @@map("exam_paper_start")
 }
 
+// A PSC paper the timed import could not read: not tried again by itself (the staff button retries it).
+model ExamPaperImportSkip {
+  pscCode  String   @id
+  reason   String
+  failedAt DateTime @default(now())
+
+  @@map("exam_paper_import_skip")
+}
+
 // One go at a quiz: one paper, or a mix from all of the exam's papers (paperId null).
 model ExamPaperAttempt {
   id          String   @id @default(cuid())

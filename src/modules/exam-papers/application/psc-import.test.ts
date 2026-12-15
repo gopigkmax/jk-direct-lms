@@ -13,9 +13,11 @@ const read: ReadPaper = {
 }
 const keyText = `FINAL ANSWER KEY ${Array.from({ length: 60 }, (_, i) => `${i + 1} B B B B`).join(' ')}`
 
-function setUp(over: Partial<PscImportDeps> = {}, imported: string[] = []) {
+function setUp(over: Partial<PscImportDeps> = {}, imported: string[] = [], rejected: string[] = []) {
   const repo = {
     importedCodes: vi.fn(async () => imported),
+    rejectedCodes: vi.fn(async () => rejected),
+    recordRejected: vi.fn(),
     findExamByKey: vi.fn(async () => null),
     upsertExam: vi.fn(async (key: string, name: string) => ({ id: 'e1', key, name })),
     addPaper: vi.fn(async () => ({ id: 'p1' })),
@@ -54,11 +56,19 @@ describe('importing from Kerala PSC', () => {
     expect(repo.addPaper).not.toHaveBeenCalled()
   })
 
+  it('does not try a paper it could not read again, unless staff ask', async () => {
+    const { deps, repo } = setUp({}, [], ['85/26'])
+    expect(await importPscPapers(deps, 1, null)).toEqual({ imported: [], failed: [], waiting: 0 })
+    expect((await importPscPapers(deps, 1, null, { retryRejected: true })).imported).toHaveLength(1)
+    expect(repo.addPaper).toHaveBeenCalledTimes(1)
+  })
+
   it('keeps nothing when the reading falls short or saving fails', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const short = setUp({ reader: { read: async () => ({ ...read, questions: read.questions.slice(0, 20) }) } })
     expect((await importPscPapers(short.deps, 1, null)).failed[0].reason).toMatch(/only 20 questions/)
     expect(short.repo.addPaper).not.toHaveBeenCalled()
+    expect(short.repo.recordRejected).toHaveBeenCalledWith('85/26', expect.stringMatching(/only 20/))
     const broken = setUp({
       storePdf: async () => {
         throw new Error('no storage')
@@ -66,5 +76,6 @@ describe('importing from Kerala PSC', () => {
     })
     expect((await importPscPapers(broken.deps, 1, null)).failed).toHaveLength(1)
     expect(broken.repo.deletePaper).toHaveBeenCalledWith('p1')
+    expect(broken.repo.recordRejected).not.toHaveBeenCalled()
   })
 })

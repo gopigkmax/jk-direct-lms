@@ -66,6 +66,10 @@ function fakeRepo() {
     async importedCodes(codes) {
       return codes.filter((c) => papers.some((p) => p.pscCode === c))
     },
+    async rejectedCodes() {
+      return []
+    },
+    async recordRejected() {},
     async deletePaper(pid) {
       papers.splice(papers.findIndex((p) => p.id === pid), 1)
     },

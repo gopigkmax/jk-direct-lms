@@ -4,7 +4,7 @@
  * Nothing is published: staff check the draft and publish it. Depends on ports only.
  */
 import { parseAnswerKey } from '../domain/answer-key'
-import { examKeyOf } from '../domain/exam-papers'
+import { ExamPaperValidationError, examKeyOf } from '../domain/exam-papers'
 import { normalizeReadQuestions } from '../domain/paper-reading'
 import { PSC_SOURCE, pairPapers, type PscPaper, type PscRow } from '../domain/psc-list'
 import type { ExamPaperRepository, PaperReader } from './ports'
@@ -37,14 +37,21 @@ export interface PscImportResult {
 /** A paper is only kept when most of it could be read; fewer means the reading went wrong. */
 export const MIN_IMPORT_QUESTIONS = 50
 
+/** The paper itself can't be used (a bad key, too few questions): trying again would only cost another AI reading. */
+class PscPaperRejectedError extends Error {}
+
 const FINAL_PAGES = 2
 const PAPER_PAGES = 6
 
-async function candidates(deps: PscImportDeps): Promise<PscPaper[]> {
+async function candidates(deps: PscImportDeps, retryRejected: boolean): Promise<PscPaper[]> {
   const rows = async (kind: 'final' | 'papers', pages: number) => (await Promise.all(Array.from({ length: pages }, (_, p) => deps.site.listRows(kind, p)))).flat()
   const found = pairPapers(await rows('final', FINAL_PAGES), await rows('papers', PAPER_PAGES))
-  const have = new Set(await deps.repo.importedCodes(found.map((p) => p.pscCode)))
-  return found.filter((p) => !have.has(p.pscCode))
+  const codes = found.map((p) => p.pscCode)
+  const have = new Set(await deps.repo.importedCodes(codes))
+  const rejected = new Set(await deps.repo.rejectedCodes(codes))
+  const fresh = found.filter((p) => !have.has(p.pscCode))
+  // Rejected ones go last, and only when asked for.
+  return [...fresh.filter((p) => !rejected.has(p.pscCode)), ...(retryRejected ? fresh.filter((p) => rejected.has(p.pscCode)) : [])]
 }
 
 async function importOne(deps: PscImportDeps, found: PscPaper, actorId: string | null) {
@@ -52,12 +59,12 @@ async function importOne(deps: PscImportDeps, found: PscPaper, actorId: string |
   if (!paperPdf || !keyPdf) throw new Error('the PDF could not be downloaded')
   const keyText = await deps.pdfText(keyPdf)
   // A key with no readable table (a scan) is turned away before paying for an AI reading.
-  if (parseAnswerKey(keyText).answers.size === 0) throw new Error('no answers could be read from the final key')
+  if (parseAnswerKey(keyText).answers.size === 0) throw new PscPaperRejectedError('no answers could be read from the final key')
   const filename = `${found.pscCode.replace('/', '-')}.pdf`
   // Read and match first: a paper that can't be read leaves nothing behind.
   const raw = await deps.reader.read({ examName: found.examName, year: found.year, file: { bytes: paperPdf, contentType: 'application/pdf', fileName: filename } }, actorId)
   const { questions, skipped } = normalizeReadQuestions(raw, { key: keyFor(keyText, raw, { filename: decodeURIComponent(found.questionUrl.split('/').pop() ?? ''), pscCode: found.pscCode }) })
-  if (questions.length < MIN_IMPORT_QUESTIONS) throw new Error(`only ${questions.length} questions could be read`)
+  if (questions.length < MIN_IMPORT_QUESTIONS) throw new PscPaperRejectedError(`only ${questions.length} questions could be read`)
 
   const examKey = examKeyOf(found.examName)
   const exam = (await deps.repo.findExamByKey(examKey)) ?? (await deps.repo.upsertExam(examKey, found.examName))
@@ -87,10 +94,11 @@ async function importOne(deps: PscImportDeps, found: PscPaper, actorId: string |
 
 /**
  * Import up to `max` new papers, newest key first. A paper that fails is reported and the next one
- * tried, at most three tries per wanted paper (each try costs an AI reading).
+ * tried, at most three tries per wanted paper (each try costs an AI reading). One that can't be read is
+ * remembered and left alone unless `retryRejected` (the staff button); a download or storage fault retries.
  */
-export async function importPscPapers(deps: PscImportDeps, max: number, actorId: string | null): Promise<PscImportResult> {
-  const found = await candidates(deps)
+export async function importPscPapers(deps: PscImportDeps, max: number, actorId: string | null, { retryRejected = false } = {}): Promise<PscImportResult> {
+  const found = await candidates(deps, retryRejected)
   const out: PscImportResult = { imported: [], failed: [], waiting: 0 }
   let tried = 0
   for (const paper of found) {
@@ -100,7 +108,9 @@ export async function importPscPapers(deps: PscImportDeps, max: number, actorId:
       out.imported.push(await importOne(deps, paper, actorId))
     } catch (e) {
       console.error('[exam-papers] PSC import failed for', paper.pscCode, e)
-      out.failed.push({ title: paper.title, reason: e instanceof Error ? e.message : 'failed' })
+      const reason = e instanceof Error ? e.message : 'failed'
+      out.failed.push({ title: paper.title, reason })
+      if (e instanceof PscPaperRejectedError || e instanceof ExamPaperValidationError) await deps.repo.recordRejected(paper.pscCode, reason)
     }
   }
   out.waiting = found.length - out.imported.length
