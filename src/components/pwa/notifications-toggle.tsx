@@ -24,7 +24,7 @@ export const COPY = {
   installFirst: 'Add to home screen to get notifications',
   failed: 'Couldn’t turn notifications on',
   nudgeTitle: 'Want a friendly nudge?',
-  nudgeBody: 'Messy will tell you when your topic, tasks or exam are ready.',
+  nudgeBody: 'We’ll tell you when your topic, tasks or exam are ready.',
   nudgeAction: 'Yes, nudge me',
 } as const
 
