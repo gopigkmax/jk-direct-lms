@@ -59,7 +59,7 @@ import {
   type ExamState,
 } from '../domain/schedule'
 import { hasQuestions, shownPages } from '../domain/notes-cut'
-import { DAILY, MAX_BANK_PER_TOPIC, examDayOf, examPlans, gapFill, planSplit, summarizeBank, type ExamPlan, type Shortfall, type TopicBankSummary } from '../domain/question-split'
+import { DAILY, MAX_BANK_PER_TOPIC, dropRepeats, examDayOf, examPlans, gapFill, planSplit, summarizeBank, type ExamPlan, type Shortfall, type TopicBankSummary } from '../domain/question-split'
 import type { DayContentReader, NewChoiceQuestion, ProgrammeRepository, SplitWrite, StoredFile } from './ports'
 
 // ── director: programme, days, questions, enrolment ─────────────────────────
@@ -240,7 +240,8 @@ export async function importNotesQuestions(
     const room = MAX_BANK_PER_TOPIC - bank.filter((q) => q.dayNumber === dayNumber).length
     if (room <= 0) return { added }
     const { questions } = await read(file, { label: `Day ${dayNumber}: ${day.title}`, existingTexts: knownTexts(bank), room })
-    added += await repo.addBankQuestions(programmeId, dayNumber, questions)
+    // The AI is only asked to skip known questions; this is the guarantee.
+    added += await repo.addBankQuestions(programmeId, dayNumber, dropRepeats(questions, bank).fresh)
   }
   // A file that could not be opened (no cut yet) is left to be tried again.
   await repo.setQuestionsBanked(files.filter((f) => f.notesEnd != null).map((f) => f.id))
@@ -1433,8 +1434,9 @@ export async function importBankQuestions(
   const day = await repo.findDay(programmeId, dayNumber)
   const label = day && !/^Day \d+$/.test(day.title) ? `Day ${dayNumber}: ${day.title}` : `Day ${dayNumber} question bank`
   const { questions, skipped } = await read({ label, existingTexts: knownTexts(bank), room })
-  const added = await repo.addBankQuestions(programmeId, dayNumber, questions)
-  return { added, skipped, total: mine + added }
+  const { fresh, repeats } = dropRepeats(questions, bank)
+  const added = await repo.addBankQuestions(programmeId, dayNumber, fresh)
+  return { added, skipped: skipped + repeats, total: mine + added }
 }
 
 /** Every wording the bank already holds, in either language, so a re-upload adds nothing twice. */
@@ -1457,7 +1459,8 @@ export async function importMixedQuestions(
   if (!storageKey.startsWith(mixedBankFolder(programmeId) + '/')) throw new MentorshipValidationError('that upload does not belong here')
   const bank = await repo.listBank(programmeId)
   const { questions, skipped } = await read({ label: 'Mixed question bank', existingTexts: knownTexts(bank), room: MAX_BANK_PER_TOPIC })
-  return { added: await repo.addBankQuestions(programmeId, null, questions), skipped }
+  const { fresh, repeats } = dropRepeats(questions, bank)
+  return { added: await repo.addBankQuestions(programmeId, null, fresh), skipped: skipped + repeats }
 }
 
 /** Clear a topic's spare questions (a wrong upload). Questions already in a quick check or an exam stay. */
