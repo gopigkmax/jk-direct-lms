@@ -54,7 +54,7 @@ export function Donut({ pct, color, children, className }: { pct: number; color:
         <circle cx="60" cy="60" r={r} fill="none" stroke={tint(color, 16)} strokeWidth="12" />
         {p > 0 && <circle cx="60" cy="60" r={r} fill="none" stroke={color} strokeWidth="12" strokeLinecap="round" strokeDasharray={`${(c * p) / 100} ${c}`} />}
       </svg>
-      <span className="text-center leading-tight">{children}</span>
+      <span className="max-w-[66%] text-center leading-tight text-balance">{children}</span>
     </span>
   )
 }
