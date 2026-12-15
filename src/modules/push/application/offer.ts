@@ -5,9 +5,9 @@ import { pushConfigured } from '@/modules/push/infrastructure/push-delivery'
 /**
  * Should this person be ASKED to turn notifications on?
  *
- * Out of the box every notification the app sends is the MetaBuilder chat's news about a
- * change request someone filed, so only people who can see that chat have
- * anything to receive. MetaBuilder answers who they are with the same check the
+ * Everyone who gets the daily study reminders (see ./daily-reminders.ts) is asked. Beyond them, the
+ * MetaBuilder chat's news about a change request someone filed has its own audience, so people who
+ * can see that chat are asked too. MetaBuilder answers who they are with the same check the
  * chat uses to decide whether to show itself. The quiet switch in the menu stays
  * available to everyone; this only decides who gets the prompt.
  *
@@ -17,9 +17,12 @@ import { pushConfigured } from '@/modules/push/infrastructure/push-delivery'
 const TTL_MS = 10 * 60 * 1000
 const cache = new Map<string, { offer: boolean; at: number }>()
 
-export async function shouldOfferPush(email: string | null): Promise<boolean> {
+export async function shouldOfferPush(email: string | null, hasReminders = false): Promise<boolean> {
+  if (!email || !pushConfigured()) return false
+  // Anyone who gets the daily study reminders (students, staff, super admins) is asked, whatever MetaBuilder says.
+  if (hasReminders) return true
   const builderId = env.NEXT_PUBLIC_METABUILDER_BUILDER_ID
-  if (!email || !builderId || !pushConfigured()) return false
+  if (!builderId) return false
   const key = email.toLowerCase()
   const hit = cache.get(key)
   if (hit && Date.now() - hit.at < TTL_MS) return hit.offer

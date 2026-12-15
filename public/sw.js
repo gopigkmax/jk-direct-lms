@@ -28,7 +28,7 @@
  *
  * Keep one line of history per bump, e.g. "v2 — new brand colour".
  */
-const VERSION = 'app-shell-v3'
+const VERSION = 'app-shell-v4'
 const SHELL = ['/offline', '/icon-192.png', '/icon-512.png', '/manifest.webmanifest']
 
 self.addEventListener('install', (event) => {
@@ -97,11 +97,12 @@ self.addEventListener('push', (event) => {
   event.waitUntil(
     self.registration.showNotification(data.title || 'Notification', {
       body: data.body || '',
-      icon: '/icon-192.png',
+      // Reminders bring Messy's picture; anything else keeps the app icon. Same-origin paths only.
+      icon: typeof data.icon === 'string' && data.icon.startsWith('/') ? data.icon : '/icon-192.png',
       badge: '/icon-192.png',
       // Same tag replaces the older notification about the same request.
       tag: data.tag || undefined,
-      renotify: Boolean(data.tag),
+      renotify: data.renotify === false ? false : Boolean(data.tag),
       data: { url: data.url || '/', workRequestId: data.workRequestId || null },
     }),
   )

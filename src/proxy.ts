@@ -12,6 +12,7 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
  *   /offline         the service worker's no-signal fallback page
  *   /api/integrations/metabuilder/notify   server-to-server, HMAC-authenticated
  *   /api/integrations/news-gather          the news timer, Bearer NEWS_GATHER_SECRET
+ *   /api/integrations/reminders            the reminder timer, Bearer REMINDER_SECRET
  * `/manifest.webmanifest`, `/sw.js` and icons are static files, skipped by the
  * matcher below. Note `auth.protect()` answers an unlisted machine route with
  * a 404, not a 401 — if a webhook "doesn't exist", check this list first.
@@ -25,6 +26,7 @@ const isPublicRoute = createRouteMatcher([
   '/offline',
   '/api/integrations/metabuilder/notify',
   '/api/integrations/news-gather',
+  '/api/integrations/reminders',
   // Purchases: the public shop window for outside customers (Smart Topics
   // only), its enquiry/order endpoints, and Razorpay's signed payment callback.
   '/buy(.*)',
