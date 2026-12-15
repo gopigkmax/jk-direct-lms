@@ -58,6 +58,7 @@
 .dark .bg-\[\#eee8fb\]{background-color:#332c42}
 .dark .bg-\[\#EEF0F5\]{background-color:#13142e}
 .dark .bg-\[\#EEF0F8\]{background-color:#262b57}
+.dark .bg-\[\#eef2fb\]{background-color:#273045}
 .dark .bg-\[\#f0507b\]{background-color:#f0507b}
 .dark .bg-\[\#f0f2f8\]{background-color:#13142e}
 .dark .bg-\[\#f1f6f4\]{background-color:#151922}
@@ -159,6 +160,7 @@
 .dark .border-white\/30{border-color:rgb(255 255 255 / 0.3)}
 .dark .divide-\[\#e6e7ef\] > :not(:last-child){border-color:#2b2e5a}
 .dark .divide-\[\#ebeef4\] > :not(:last-child){border-color:#2e3646}
+.dark .divide-\[\#eef0f5\] > :not(:last-child){border-color:#2b2e5a}
 .dark .divide-\[\#EEF0F5\] > :not(:last-child){border-color:#2b2e5a}
 .dark .divide-\[\#F0F1F6\] > :not(:last-child){border-color:#2b2e5a}
 .dark .fill-\[\#f2b705\]{fill:#f2b705}
@@ -221,6 +223,7 @@
 .dark .ring-\[\#1e3a8a\]{--tw-ring-color:#1e3a8a}
 .dark .ring-\[\#1e3a8a\]\/40{--tw-ring-color:rgb(30 58 138 / 0.4)}
 .dark .ring-\[\#1e3a8a\]\/50{--tw-ring-color:rgb(30 58 138 / 0.5)}
+.dark .ring-\[\#2757b8\]\/40{--tw-ring-color:rgb(39 87 184 / 0.4)}
 .dark .ring-\[\#5B6BC0\]{--tw-ring-color:#5b6bc0}
 .dark .ring-\[\#c5d0ee\]{--tw-ring-color:#293354}
 .dark .ring-\[\#C9D0EE\]{--tw-ring-color:#2d3254}
@@ -386,9 +389,11 @@
 .dark .hover\:bg-\[\#E3E6F2\]:hover{background-color:#2a2f45}
 .dark .hover\:bg-\[\#e9eefa\]:hover{background-color:#232a39}
 .dark .hover\:bg-\[\#EEF0F8\]:hover{background-color:#262b57}
+.dark .hover\:bg-\[\#eef2fb\]:hover{background-color:#273045}
 .dark .hover\:bg-\[\#f2b705\]\/35:hover{background-color:rgb(242 183 5 / 0.35)}
 .dark .hover\:bg-\[\#f2b705\]\/90:hover{background-color:rgb(242 183 5 / 0.9)}
 .dark .hover\:bg-\[\#F4F5FA\]:hover{background-color:#13142e}
+.dark .hover\:bg-\[\#f4f6fb\]:hover{background-color:#13142e}
 .dark .hover\:bg-\[\#f4f8f6\]:hover{background-color:#151922}
 .dark .hover\:bg-\[\#F7F8FB\]:hover{background-color:#13142e}
 .dark .hover\:bg-\[\#F7F8FC\]:hover{background-color:#13142e}
@@ -418,16 +423,14 @@
 .dark .hover\:text-red-700:hover{color:#f98578}
 .dark .focus-visible\:border-\[\#14153b\]:focus-visible{border-color:#676e9b}
 .dark .focus-visible\:ring-\[\#2757b8\]\/30:focus-visible{--tw-ring-color:rgb(39 87 184 / 0.3)}
+.dark .focus-within\:border-\[\#14153b\]:focus-within{border-color:#676e9b}
 .dark .focus-within\:border-\[\#1e3a8a\]:focus-within{border-color:#1e3a8a}
+.dark .focus-within\:ring-\[\#2757b8\]\/30:focus-within{--tw-ring-color:rgb(39 87 184 / 0.3)}
 .dark .focus\:bg-\[\#fff2cc\]:focus{background-color:#3c2f02}
 .dark .focus\:bg-\[\#FFF6DC\]:focus{background-color:#383016}
-.dark .focus\:border-\[\#14153b\]:focus{border-color:#676e9b}
-.dark .focus\:border-\[\#1a1f2b\]:focus{border-color:#6b7180}
 .dark .focus\:border-\[\#1e3a8a\]:focus{border-color:#1e3a8a}
 .dark .focus\:border-\[\#f2b705\]:focus{border-color:#43330a}
-.dark .focus\:ring-\[\#14153b\]\/10:focus{--tw-ring-color:rgb(255 255 255 / 0.1)}
 .dark .focus\:ring-\[\#14153b\]\/25:focus{--tw-ring-color:rgb(255 255 255 / 0.25)}
-.dark .focus\:ring-\[\#1a1f2b\]\/10:focus{--tw-ring-color:rgb(255 255 255 / 0.1)}
 .dark .active\:bg-\[\#EEF0F8\]:active{background-color:#262b57}
 .dark .active\:bg-\[\#FDECEE\]:active{background-color:#42282c}
 /* navy ink kept on colours that stay light */

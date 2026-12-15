@@ -44,7 +44,7 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
   const attempts = quizzes.reduce((n, q) => n + q.tries, 0)
   const side = (
     <>
-      <SideBlock title={staff ? 'This subject' : 'My subject record'}>
+      {(notes.length > 0 || quizzes.length > 0) && <SideBlock title={staff ? 'This subject' : 'My subject record'}>
         <div className="grid grid-cols-3 gap-1.5">
           <Figure value={notes.length} label="Notes" tone="green" />
           <Figure value={staff ? quizzes.filter((q) => q.published).length : `${tried.length}/${quizzes.length}`} label={staff ? 'Live quizzes' : 'Quizzes tried'} tone="blue" />
@@ -61,7 +61,7 @@ export default async function SubjectPage({ params, searchParams }: { params: Pr
             </span>
           </div>
         )}
-      </SideBlock>
+      </SideBlock>}
       {upNext && (
         <Link href={`/subjects/${key}/quizzes/${upNext.id}`} className="group flex items-center gap-3 rounded-2xl p-3 text-white transition hover:brightness-110" style={{ background: look.hex }}>
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15">

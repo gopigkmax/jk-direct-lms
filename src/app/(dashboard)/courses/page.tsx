@@ -28,17 +28,17 @@ export default async function CoursesPage() {
   const firstName = session.user?.name?.split(' ')[0]
 
   return (
-    <div className="space-y-8">
-      <section className="relative overflow-hidden rounded-3xl bg-lilac p-6 text-fg sm:p-10">
-        <div className="pointer-events-none absolute -right-10 -top-10 size-48 rounded-full bg-surface/60 blur-2xl" />
-        <div className="relative max-w-xl">
+    <div className="space-y-5">
+      {canManage ? (
+        <h1 className="text-2xl font-bold sm:text-3xl">Courses</h1>
+      ) : (
+        <section className="relative overflow-hidden rounded-3xl bg-lilac p-5 text-fg sm:p-8">
           <p className="text-[13px] font-medium text-sub">JK Direct · Smart Class</p>
-          <h1 className="mt-2 text-3xl font-bold leading-tight sm:text-4xl">
+          <h1 className="mt-1 text-2xl font-bold leading-tight sm:text-3xl">
             {firstName ? `Hi ${firstName}, ` : ''}your direct route to a rank.
           </h1>
-          <p className="mt-2 text-sm text-fg-2">Watch classes, study the materials and practise with mock tests.</p>
-        </div>
-      </section>
+        </section>
+      )}
 
       {canManage && <CreateCourseForm />}
 

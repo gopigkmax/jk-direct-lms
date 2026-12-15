@@ -349,9 +349,9 @@ export function EmptyState({ art, title, sub, className }: { art: React.ReactNod
 }
 
 /** A side-panel block: a small heading and its content. */
-export function SideBlock({ title, right, children }: { title: React.ReactNode; right?: React.ReactNode; children: React.ReactNode }) {
+export function SideBlock({ title, right, children, className }: { title: React.ReactNode; right?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
-    <div>
+    <div className={className}>
       <div className="mb-2.5 flex items-center justify-between gap-2">
         <p className="text-base font-semibold">{title}</p>
         {right && <span className="text-xs font-semibold text-[#606774]">{right}</span>}

@@ -124,9 +124,7 @@ export function InstallGuide() {
       <div className="space-y-2">
         <h1 className="text-2xl font-semibold">Add {APP_CONFIG.shortName} to your home screen</h1>
         <p className="text-sm leading-relaxed text-muted-foreground">
-          It opens in one tap with no address to type, fills the whole screen with no browser bar,
-          and keeps you signed in. It is the same app either way — this only changes how you get to
-          it.
+          Opens in one tap, full screen, and keeps you signed in.
         </p>
       </div>
 
@@ -145,10 +143,9 @@ export function InstallGuide() {
       <div className="rounded-xl border border-dashed p-4">
         <p className="text-sm font-semibold">Opened this from a WhatsApp message?</p>
         <p className="mt-1 text-sm leading-relaxed text-muted-foreground">
-          WhatsApp shows web pages in its own small browser, which cannot add anything to a home
-          screen — and it looks exactly like Safari, so the app cannot warn you on its own. Tap the
-          three dots at the top right and choose <span className="font-medium">Open in Safari</span>{' '}
-          (or Open in Chrome on Android) first, then follow the steps below.
+          WhatsApp’s built-in browser can’t add apps to a home screen. Tap the three dots at the top
+          right and choose <span className="font-medium">Open in Safari</span> (or Open in Chrome on
+          Android), then follow the steps below.
         </p>
       </div>
 

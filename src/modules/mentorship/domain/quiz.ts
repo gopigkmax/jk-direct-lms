@@ -1,8 +1,8 @@
 /**
- * The daily quiz: when a student reaches the quick check, TEN random questions from the day's bank appear. Pure.
+ * The daily quiz: when a student reaches the quick check, TWENTY random questions from the day's bank appear. Pure.
  */
 
-export const QUIZ_SIZE = 10
+export const QUIZ_SIZE = 20
 
 /** Fisher–Yates, with the random source injectable so it can be tested. */
 export function shuffle<T>(items: readonly T[], random: () => number = Math.random): T[] {

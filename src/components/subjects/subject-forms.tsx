@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Loader2, PenLine, Plus, Trash2, Upload } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#14153b] focus:ring-2 focus:ring-[#14153b]/10'
+const field = 'h-11 w-full min-w-0 rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
 
 async function send(method: string, url: string, body?: unknown): Promise<{ ok: boolean; data: Record<string, unknown> }> {
   const res = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
@@ -109,7 +109,7 @@ export function NewQuizForm({ subjectKey }: { subjectKey: string }) {
       }}
     >
       <div className="flex gap-2">
-        <input required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Quiz name, e.g. Fundamental rights" className={field} />
+        <input required maxLength={160} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Quiz name" className={field} />
         <button type="submit" disabled={busy} className="inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-night px-4 text-sm font-semibold text-on-night disabled:opacity-60">
           <Plus className="size-4" aria-hidden /> New quiz
         </button>

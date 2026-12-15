@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { Plus } from 'lucide-react'
+import { CalendarClock, Plus } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
@@ -65,11 +65,20 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
           // Setting the session up (configure, notes) lives in Settings; this is the same board students see.
           <HomeBoard journey={journey} studentAnalyses={studentAnalyses} setup={setup} />
         ) : (
-          <div className="sticker mx-auto max-w-md p-8 text-center">
-            
-            <h2 className="mt-3 text-xl font-bold tracking-tight">Start your first session</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Use New programme above, then upload the handwritten notes inside it.</p>
-          </div>
+          <section className="mx-auto max-w-lg rounded-3xl bg-surface p-5 shadow-soft sm:p-7">
+            <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Set up your first programme</h1>
+            <ol className="mt-4 space-y-2.5">
+              {['Name the programme', 'Add notes, questions and exams', 'Add your students'].map((t, i) => (
+                <li key={t} className="flex items-center gap-3 text-sm font-semibold">
+                  <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-lilac text-xs font-bold">{i + 1}</span>
+                  {t}
+                </li>
+              ))}
+            </ol>
+            <div className="mt-5 border-t border-border pt-5">
+              <CreateProgrammeForm bare />
+            </div>
+          </section>
         )}
       </div>
     )
@@ -95,12 +104,11 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
   return (
     <div>
       {notes}
-      <h1 className="st-display mb-6 text-3xl leading-tight sm:text-4xl">Smart Topics</h1>
-      <div className="sticker mx-auto max-w-md p-8 text-center">
-        
-        <h2 className="mt-3 text-xl font-bold tracking-tight">Your 90 days start soon</h2>
-        <p className="mt-1 text-sm text-muted-foreground">Your coordinator will add you to a programme.</p>
-      </div>
+      <section className="mx-auto max-w-md rounded-3xl bg-surface p-7 text-center shadow-soft">
+        <CalendarClock className="mx-auto size-9 text-[#14153b]" aria-hidden />
+        <h1 className="mt-3 text-xl font-bold tracking-tight">Your 90 days haven’t started yet</h1>
+        <p className="mt-1 text-sm text-fg-2">Your coordinator will add you to a programme.</p>
+      </section>
     </div>
   )
 }

@@ -30,8 +30,12 @@ export function readableName(filename: string): string {
 
 /** Seconds a page must be on screen before its dot shows it as read. Only a guide: nothing is locked behind it. */
 export const PAGE_READ_SECONDS = 3
-const MIN_ZOOM = 1
+const MIN_ZOOM = 0.25
 const MAX_ZOOM = 3
+/** The zoom levels the buttons step through; below 100% shrinks a page so more of it fits on a laptop. */
+const ZOOM_STEPS = [0.25, 0.5, 0.75, 1, 1.5, 2, 2.5, 3]
+const stepZoom = (zoom: number, dir: 1 | -1) =>
+  dir > 0 ? (ZOOM_STEPS.find((z) => z > zoom + 0.01) ?? MAX_ZOOM) : ([...ZOOM_STEPS].reverse().find((z) => z < zoom - 0.01) ?? MIN_ZOOM)
 
 const pageSrc = (fileId: string, p: number) => `/api/smart-topics/files/${fileId}/pages/${p}`
 
@@ -210,11 +214,11 @@ function ZoomButtons({ zoom, setZoom, dark }: { zoom: number; setZoom: (z: numbe
   const btn = cn('flex size-9 items-center justify-center rounded-full disabled:opacity-30', dark ? 'text-white hover:bg-white/10' : 'text-[#1a1f2b] hover:bg-[#e9eefa]')
   return (
     <div className={cn('flex items-center rounded-full p-0.5 shadow-sm', dark ? 'bg-white/10' : 'bg-white/95 ring-1 ring-[#e5e9f0] backdrop-blur')}>
-      <button type="button" className={btn} onClick={() => setZoom(Math.max(MIN_ZOOM, Math.round((zoom - 0.5) * 2) / 2))} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out">
+      <button type="button" className={btn} onClick={() => setZoom(stepZoom(zoom, -1))} disabled={zoom <= MIN_ZOOM} aria-label="Zoom out">
         <Minus className="size-4" aria-hidden />
       </button>
-      <span className={cn('st-num w-10 text-center text-xs font-semibold', dark ? 'text-white' : 'text-[#1a1f2b]')}>{Math.round(zoom * 100)}%</span>
-      <button type="button" className={btn} onClick={() => setZoom(Math.min(MAX_ZOOM, Math.round((zoom + 0.5) * 2) / 2))} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in">
+      <span className={cn('st-num w-11 text-center text-xs font-semibold', dark ? 'text-white' : 'text-[#1a1f2b]')}>{Math.round(zoom * 100)}%</span>
+      <button type="button" className={btn} onClick={() => setZoom(stepZoom(zoom, 1))} disabled={zoom >= MAX_ZOOM} aria-label="Zoom in">
         <Plus className="size-4" aria-hidden />
       </button>
     </div>
@@ -348,6 +352,13 @@ export function NotesViewer({
   // Switching language keeps your page where the other set has it too.
   const index = Math.max(0, Math.min(at, total - 1))
   const [zoom, setZoom] = useState(1)
+  // On a laptop or desktop a page at 100% fills the screen: start at 75% there (the buttons go down to 25%).
+  useEffect(() => {
+    const id = requestAnimationFrame(() => {
+      if (window.matchMedia('(min-width: 1024px)').matches) setZoom(0.75)
+    })
+    return () => cancelAnimationFrame(id)
+  }, [])
   const [full, setFull] = useState(false)
   // Remembered by file and page, so each language keeps its own marks.
   const [seenPages, setSeen] = useState<Set<string>>(() => new Set())

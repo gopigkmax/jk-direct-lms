@@ -17,7 +17,7 @@ export default async function ExamsPage() {
   const exams = await listExams(examPaperRepository, { canManage: false, appUserId: session.user?.id ?? null })
   return (
     <div>
-      <ModuleHeader href="/exams" eyebrow="Previous papers · PSC" title="Previous year papers" right={<DateCard date={new Date()} tone="coral" sub={`${exams.reduce((n, e) => n + e.papers, 0)} papers · ${exams.length} exams`} />} />
+      <ModuleHeader href="/exams" eyebrow="Previous papers · PSC" title="Previous year papers" right={exams.length > 0 ? <DateCard date={new Date()} tone="coral" sub={`${exams.reduce((n, e) => n + e.papers, 0)} papers · ${exams.length} exams`} /> : undefined} />
       <AgentNotes place="exams" label="Previous year papers" permission="exam-paper:view" />
 
       {exams.length === 0 ? (

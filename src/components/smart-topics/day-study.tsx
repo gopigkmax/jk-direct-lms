@@ -188,7 +188,7 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
           const on = s.key === step
           const ok = done[s.key]
           return (
-            <li key={s.key} className={cn('flex min-w-0 items-center gap-0.5 sm:flex-1 sm:gap-1', on ? 'flex-[2.4]' : 'flex-1')}>
+            <li key={s.key} className={cn('flex min-w-0 items-center gap-0.5 sm:flex-1 sm:gap-1', on ? 'flex-[1.3]' : 'flex-1')}>
               <button
                 type="button"
                 disabled={!canGo(s.key)}
@@ -209,7 +209,7 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
                 >
                   {ok && !on ? <Check className="size-3" strokeWidth={3} aria-hidden /> : i + 1}
                 </span>
-                <span className={cn('truncate', !on && 'max-sm:sr-only')}>
+                <span className="truncate">
                   <span className="sm:hidden">{s.short}</span>
                   <span className="hidden sm:inline">{s.label}</span>
                 </span>

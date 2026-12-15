@@ -1,5 +1,5 @@
 /**
- * What the AI drafts from ALL of a day's handwritten notes: the topic, exactly 5 key facts and 10 multiple-choice
+ * What the AI drafts from ALL of a day's handwritten notes: the topic, exactly 5 key facts and 20 multiple-choice
  * questions (4 options, one right). Two passes: a careful first draft, then a strict check of that draft against
  * the notes that fixes or replaces anything the notes do not say. The prompts, the answer shape and the cleanup
  * live here. Pure.
@@ -9,7 +9,7 @@ import { OPTIONS_PER_QUESTION, normalizeChoiceQuestion, shuffleOptions, type Cho
 
 /** How many key facts and quick-check questions a day gets. */
 export const KEY_FACTS_PER_DAY = 5
-export const QUESTIONS_PER_DAY = 10
+export const QUESTIONS_PER_DAY = 20
 
 /** OpenAI strict mode: every field required, `.nullable()` for "not there". */
 export const DayContentSchema = z.object({
