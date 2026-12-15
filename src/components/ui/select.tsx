@@ -74,7 +74,7 @@ export function Select({
         <ChevronDown className={cn('size-4 shrink-0 text-muted-foreground transition-transform', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (
-        <ul ref={popup} role="listbox" aria-label={ariaLabel} className="scroll-mb-28 absolute inset-x-0 top-full z-30 mt-1.5 max-h-64 min-w-40 overflow-y-auto rounded-2xl border border-border bg-surface p-1.5 shadow-[0_18px_40px_-16px_rgba(20,21,59,0.35)]">
+        <ul ref={popup} role="listbox" aria-label={ariaLabel} className="scroll-mb-28 absolute inset-x-0 top-full z-30 mt-1.5 max-h-64 min-w-40 text-foreground overflow-y-auto rounded-2xl border border-border bg-surface p-1.5 shadow-[0_18px_40px_-16px_rgba(20,21,59,0.35)]">
           {options.map((o, i) => (
             <li key={o.value} role="option" aria-selected={o.value === value}>
               {o.group && o.group !== options[i - 1]?.group && <span className="block px-3 pt-2 pb-1 text-[11px] font-bold tracking-wide text-muted-foreground uppercase">{o.group}</span>}

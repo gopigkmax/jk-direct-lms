@@ -143,6 +143,8 @@ export function MonthPicker({ value, onChange, ariaLabel, className }: { value: 
   const thisYear = new Date().getFullYear()
   const [y, m] = value ? value.split('-') : [String(thisYear), '']
   const years = Array.from({ length: 5 }, (_, i) => String(thisYear - 1 + i))
+  if (y && !years.includes(y)) years.push(y)
+  years.sort()
   const emit = (year: string, month: string) => month && onChange(`${year}-${month}`)
   return (
     <div className={cn('grid grid-cols-[minmax(0,1fr)_6rem] gap-2', className)}>
