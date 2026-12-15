@@ -37,7 +37,8 @@ async function studentFacts(appUserId: string, slot: ReminderSlot): Promise<Stud
     if (journey) {
       const day = journey.today
       if (slot === 'topic' && day && day.hasNotes && !journey.doneToday) facts.topic = { dayNumber: day.dayNumber, url: `${journey.links.dayBase}/${day.dayNumber}` }
-      const open = journey.exams.find((e) => e.state === 'open')
+      // Open and not sat yet: a student who has taken it is not nudged again.
+      const open = journey.exams.find((e) => e.state === 'open' && !e.attempt)
       if (slot === 'exam' && open) facts.exam = { examId: open.examId, kind: open.slot.kind, url: `${journey.links.examBase}/${open.examId}` }
     }
   }

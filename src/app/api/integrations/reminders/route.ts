@@ -34,7 +34,7 @@ export async function POST(req: Request) {
     const url = new URL(req.url)
     const dry = url.searchParams.get('dry') === '1'
     const asked = url.searchParams.get('slot')
-    const forceSlot = dry && asked && asked in SLOT_MINUTES ? (asked as ReminderSlot) : undefined
+    const forceSlot = dry && asked && Object.hasOwn(SLOT_MINUTES, asked) ? (asked as ReminderSlot) : undefined
     const run = await sendDailyReminders(reminderDeps, new Date(), { dry, forceSlot })
     if (!dry) return NextResponse.json(run)
     const [devices, people] = await Promise.all([prisma.pushSubscription.count(), prisma.appUser.count({ where: { status: 'active', pushSubscriptions: { some: {} } } })])
