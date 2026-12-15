@@ -22,7 +22,7 @@ export function MonthlyExamCard({ card }: { card: MonthlyCard }) {
   const canSit = (status === 'open' && exam.questions > 0) || status === 'in_progress'
   return (
     <section className="flex items-center gap-3 rounded-[1.75rem] bg-surface p-4 shadow-soft max-sm:rounded-[1.25rem] max-sm:gap-2.5 max-sm:p-3">
-      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#e3f4ee] text-[#0b7a55] max-sm:size-9 max-sm:rounded-xl">
+      <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-[#e6ebf8] text-[#1b3380] max-sm:size-9 max-sm:rounded-xl">
         <Newspaper className="size-5" aria-hidden />
       </span>
       <div className="min-w-0 flex-1">
@@ -35,7 +35,7 @@ export function MonthlyExamCard({ card }: { card: MonthlyCard }) {
         href={`/tasks/monthly/${exam.id}`}
         className={cn(
           'inline-flex h-10 shrink-0 items-center gap-1.5 rounded-full px-4 text-[13px] font-bold max-sm:h-9 max-sm:px-3 max-sm:text-xs',
-          canSit ? 'bg-[#ff8a3d] text-[color:var(--pc-on-color)] hover:brightness-105' : 'bg-[#eaf4f0] text-[#13231e] hover:bg-[#dcebe5]',
+          canSit ? 'bg-[#f2b705] text-[color:var(--pc-on-color)] hover:brightness-105' : 'bg-[#e9eefa] text-[#1a1f2b] hover:bg-[#e1e7f3]',
         )}
       >
         {canSit || status === 'done' ? ACTION[status] : 'Read notes'} <ArrowRight className="size-4 max-sm:hidden" aria-hidden />

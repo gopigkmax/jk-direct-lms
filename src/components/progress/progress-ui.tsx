@@ -5,11 +5,11 @@ import { card } from '@/components/app-shell/module-ui'
 import type { ConsistencyMark } from '@/modules/mentorship/domain/analysis'
 
 /*
- * The Progress page's pieces. One colour does the work: the app's blue (#0e9f6e), light for the past and
+ * The Progress page's pieces. One colour does the work: the app's blue (#1e3a8a), light for the past and
  * dark for the latest. Rose means missed, gold means today; each always comes with its words.
  */
 
-const BLUE = '#0e9f6e'
+const BLUE = 'var(--pc-em)'
 const TRACK = 'var(--jk-track)'
 
 /** A card that fades up into place; `i` staggers it. */
@@ -27,7 +27,7 @@ export function PanelHead({ title, sub, right }: { title: string; sub?: string; 
     <div className="mb-4 flex items-start justify-between gap-3">
       <div className="min-w-0">
         <h2 className="text-[17px] font-semibold tracking-[-0.01em]">{title}</h2>
-        {sub && <p className="mt-0.5 text-[12.5px] text-[#5a6b65]">{sub}</p>}
+        {sub && <p className="mt-0.5 text-[12.5px] text-[#606774]">{sub}</p>}
       </div>
       {right && <div className="shrink-0">{right}</div>}
     </div>
@@ -37,7 +37,7 @@ export function PanelHead({ title, sub, right }: { title: string; sub?: string; 
 /** A small "more" link at the foot of a panel. */
 export function MoreLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="group mt-4 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#0b7a55] hover:text-[#08402f]">
+    <Link href={href} className="group mt-4 inline-flex items-center gap-1.5 text-[13px] font-bold text-[#1b3380] hover:text-[#0a1a3f]">
       {children}
       <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-0.5" weight="bold" aria-hidden />
     </Link>
@@ -50,7 +50,7 @@ export function TrendChip({ value }: { value: number | null }) {
   const up = value > 0
   const Icon = up ? TrendUp : TrendDown
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold tabular-nums', up ? 'bg-[#dcf2e7] text-[#0b7a55]' : 'bg-[#fde8ee] text-[#c72f5a]')}>
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[12px] font-bold tabular-nums', up ? 'bg-[#dfe5f5] text-[#1b3380]' : 'bg-[#fde8ee] text-[#c72f5a]')}>
       <Icon className="size-3.5" weight="bold" aria-hidden />
       {up ? '+' : '−'}
       {Math.abs(Math.round(value))} pts
@@ -85,7 +85,7 @@ export function ScoreRing({ value, colour }: { value: number | null; colour: str
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-[32px] leading-none max-sm:text-2xl font-semibold tracking-[-0.01em] tabular-nums">{value === null ? '–' : Math.round(v)}</span>
-        <span className="mt-1 text-[11px] font-bold text-[#83938d]">of 100</span>
+        <span className="mt-1 text-[11px] font-bold text-[#898f9c]">of 100</span>
       </div>
     </div>
   )
@@ -94,17 +94,17 @@ export function ScoreRing({ value, colour }: { value: number | null; colour: str
 /** One headline figure: icon tile, number, label and (for a share) a thin bar. */
 export function StatTile({ icon: Icon, value, label, pct, tint }: { icon: React.ElementType; value: React.ReactNode; label: string; pct?: number | null; tint: string }) {
   return (
-    <div className="rounded-2xl bg-[#f4f8f6] p-3.5 ring-1 ring-[#e9f0ed] max-sm:rounded-xl max-sm:p-2">
+    <div className="rounded-2xl bg-[#f4f8f6] p-3.5 ring-1 ring-[#ebeef4] max-sm:rounded-xl max-sm:p-2">
       <div className="flex items-center gap-2">
         <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-lg', tint)}>
           <Icon className="size-[18px]" weight="duotone" aria-hidden />
         </span>
-        <span className="truncate text-[12px] font-bold text-[#5a6b65]">{label}</span>
+        <span className="truncate text-[12px] font-bold text-[#606774]">{label}</span>
       </div>
       <p className="mt-2.5 text-[24px] leading-none max-sm:mt-1 max-sm:text-lg font-semibold tracking-[-0.01em] tabular-nums">{value}</p>
       {pct !== undefined && (
-        <span className="mt-2.5 block h-1.5 overflow-hidden max-sm:mt-1.5 rounded-full bg-[#e2ebe7]">
-          <span className="block h-full rounded-full bg-[#0e9f6e] transition-[width] duration-700" style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%` }} />
+        <span className="mt-2.5 block h-1.5 overflow-hidden max-sm:mt-1.5 rounded-full bg-[#e5e9f0]">
+          <span className="block h-full rounded-full bg-[#1e3a8a] transition-[width] duration-700" style={{ width: `${Math.max(0, Math.min(100, pct ?? 0))}%` }} />
         </span>
       )}
     </div>
@@ -112,9 +112,9 @@ export function StatTile({ icon: Icon, value, label, pct, tint }: { icon: React.
 }
 
 const MARK = {
-  done: { cls: 'bg-[#0e9f6e]', label: 'Done' },
+  done: { cls: 'bg-[#1e3a8a]', label: 'Done' },
   missed: { cls: 'bg-[#f0507b]', label: 'Missed' },
-  today: { cls: 'bg-surface ring-2 ring-[#ff8a3d] ring-inset', label: 'Today' },
+  today: { cls: 'bg-surface ring-2 ring-[#f2b705] ring-inset', label: 'Today' },
 } as const
 
 /** The last fortnight, one capsule a day, with a legend so colour is never the only clue. */
@@ -122,8 +122,8 @@ export function DayStrip({ recent }: { recent: { dayNumber: number; mark: Consis
   return (
     <div>
       <div className="flex items-center justify-between gap-3">
-        <p className="text-[12px] font-bold text-[#83938d]">Last {recent.length} days</p>
-        <div className="flex items-center gap-3 text-[11.5px] font-semibold text-[#5a6b65]">
+        <p className="text-[12px] font-bold text-[#898f9c]">Last {recent.length} days</p>
+        <div className="flex items-center gap-3 text-[11.5px] font-semibold text-[#606774]">
           {(['done', 'missed', 'today'] as const).map((m) => (
             <span key={m} className="inline-flex items-center gap-1.5">
               <span className={cn('size-2.5 rounded-full', MARK[m].cls)} aria-hidden />
@@ -178,7 +178,7 @@ export function TrendLine({ points, label }: { points: { label: string; pct: num
           const last = i === points.length - 1
           return (
             <span key={i} className="absolute -translate-x-1/2 translate-y-1/2" style={{ left: `${x(i)}%`, bottom: `${100 - y(p.pct)}%` }}>
-              <span className={cn('block size-3.5 rounded-full border-[3px] border-surface', last ? 'bg-[#ff8a3d]' : 'bg-[#0e9f6e]')} />
+              <span className={cn('block size-3.5 rounded-full border-[3px] border-surface', last ? 'bg-[#f2b705]' : 'bg-[#1e3a8a]')} />
               <b className="absolute bottom-full left-1/2 mb-1 -translate-x-1/2 text-[11px] whitespace-nowrap tabular-nums">{p.pct}%</b>
             </span>
           )
@@ -186,7 +186,7 @@ export function TrendLine({ points, label }: { points: { label: string; pct: num
       </div>
       <div className="flex" aria-hidden>
         {points.map((p, i) => (
-          <span key={i} className="flex-1 text-center text-[10px] font-semibold text-[#83938d]">
+          <span key={i} className="flex-1 text-center text-[10px] font-semibold text-[#898f9c]">
             {p.label}
           </span>
         ))}
@@ -202,7 +202,7 @@ export function ChartPlaceholder({ icon: Icon, title, sub }: { icon: React.Eleme
     <div className="relative">
       <div className="flex h-36 items-end gap-3 px-2 opacity-60 max-sm:hidden" aria-hidden>
         {ghost.map((h, i) => (
-          <span key={i} className="flex-1 rounded-t-[6px] bg-[repeating-linear-gradient(135deg,#e9f0ed_0_6px,#F6F7FA_6px_12px)]" style={{ height: `${h}%` }} />
+          <span key={i} className="flex-1 rounded-t-[6px] bg-[repeating-linear-gradient(135deg,#ebeef4_0_6px,#F6F7FA_6px_12px)]" style={{ height: `${h}%` }} />
         ))}
       </div>
       <div className="absolute inset-0 flex items-center justify-center max-sm:static">
@@ -216,11 +216,11 @@ export function ChartPlaceholder({ icon: Icon, title, sub }: { icon: React.Eleme
 export function EmptyNote({ icon: Icon, title, sub, action }: { icon: React.ElementType; title: string; sub: string; action?: React.ReactNode }) {
   return (
     <div className="flex max-w-xs flex-col items-center rounded-2xl bg-surface px-5 py-4 text-center backdrop-blur-[2px] max-sm:px-2 max-sm:py-1">
-      <span className="flex size-11 items-center justify-center rounded-full bg-[#eaf4f0] text-[#0b7a55] max-sm:hidden">
+      <span className="flex size-11 items-center justify-center rounded-full bg-[#e9eefa] text-[#1b3380] max-sm:hidden">
         <Icon className="size-[22px]" weight="duotone" aria-hidden />
       </span>
       <p className="mt-2.5 text-[14.5px] font-semibold max-sm:mt-0">{title}</p>
-      <p className="mt-0.5 text-[12.5px] leading-snug text-[#5a6b65]">{sub}</p>
+      <p className="mt-0.5 text-[12.5px] leading-snug text-[#606774]">{sub}</p>
       {action}
     </div>
   )
@@ -241,12 +241,12 @@ export function SplitRing({ done, missed }: { done: number; missed: number }) {
     <div className="relative size-[120px] shrink-0">
       <svg viewBox="0 0 112 112" className="size-full -rotate-90" role="img" aria-label={total ? `${done} done, ${missed} missed` : 'No tasks yet'}>
         <circle cx="56" cy="56" r={r} fill="none" stroke={TRACK} strokeWidth="11" />
-        {arc(doneLen, 0, '#0e9f6e')}
+        {arc(doneLen, 0, 'var(--pc-em)')}
         {arc(c - doneLen, doneLen, '#f0507b')}
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <span className="text-[26px] leading-none font-semibold tabular-nums">{total ? `${Math.round((done / total) * 100)}%` : '–'}</span>
-        <span className="mt-1 text-[11px] font-bold text-[#83938d]">done</span>
+        <span className="mt-1 text-[11px] font-bold text-[#898f9c]">done</span>
       </div>
     </div>
   )
@@ -259,10 +259,10 @@ export function BarRow({ href, dot, name, meta, pct }: { href?: string; dot: str
       <span className="flex items-center gap-2.5">
         <span className={cn('size-2.5 shrink-0 rounded-full', dot)} aria-hidden />
         <span className="min-w-0 flex-1 truncate text-[14px] font-bold">{name}</span>
-        {meta && <span className="text-[12px] font-semibold text-[#83938d] tabular-nums">{meta}</span>}
+        {meta && <span className="text-[12px] font-semibold text-[#898f9c] tabular-nums">{meta}</span>}
         <span className="w-11 text-right text-[14px] font-semibold tabular-nums">{pct}%</span>
       </span>
-      <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[#e9f0ed]">
+      <span className="mt-2 block h-2 overflow-hidden rounded-full bg-[#ebeef4]">
         <span className={cn('block h-full rounded-full', dot)} style={{ width: `${Math.max(2, pct)}%` }} />
       </span>
     </>

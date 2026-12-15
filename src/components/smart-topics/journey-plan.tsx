@@ -16,7 +16,7 @@ const FIVE = 5
 const pad = (n: number) => String(n).padStart(2, '0')
 
 /** Smart Topics colours: periwinkle for done, rose for missed, gold for today, ink for text. */
-export const ST = { done: '#0e9f6e', missed: '#f0507b', today: '#ff8a3d', ink: '#13231e' } as const
+export const ST = { done: 'var(--pc-em)', missed: '#f0507b', today: '#f2b705', ink: '#1a1f2b' } as const
 
 interface Links {
   /** The calendar day, to tell "Today" from "Up next" (a catch-up day). */
@@ -57,25 +57,25 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
 
   const badge =
     day.state === 'read' ? (
-      <span className="flex size-6 items-center justify-center rounded-full bg-[#dcf2e7] text-[#08402f]">
+      <span className="flex size-6 items-center justify-center rounded-full bg-[#dfe5f5] text-[#0a1a3f]">
         <Check className="size-3" strokeWidth={3} aria-label="Done" />
       </span>
     ) : isToday ? (
-      <span className="rounded-full bg-[#ff8a3d] px-2 py-0.5 text-[11px] font-semibold text-[color:var(--pc-on-color)]">{day.dayNumber === links.currentDay ? 'Today' : 'Next'}</span>
+      <span className="rounded-full bg-[#f2b705] px-2 py-0.5 text-[11px] font-semibold text-[color:var(--pc-on-color)]">{day.dayNumber === links.currentDay ? 'Today' : 'Next'}</span>
     ) : behind && !links.director ? (
       <span className="rounded-full bg-[#FDECEE] px-2 py-0.5 text-[11px] font-semibold text-[#8f2232]">Missed</span>
     ) : locked ? (
-      <Lock className="size-3.5 text-[#c3d2cc]" aria-label="Not open yet" />
+      <Lock className="size-3.5 text-[#c8ceda]" aria-label="Not open yet" />
     ) : null
 
   let foot: React.ReactNode = null
   if (links.director && !locked) {
-    foot = <span className={day.hasNotes ? 'text-[#82928c]' : 'font-bold text-[#0e7a56]'}>{day.hasNotes ? 'Notes ready' : 'No notes yet'}</span>
+    foot = <span className={day.hasNotes ? 'text-[#888e9b]' : 'font-bold text-[#1a2d66]'}>{day.hasNotes ? 'Notes ready' : 'No notes yet'}</span>
   } else if (day.state === 'read' && record) {
     foot = (
-      <span className="flex items-center gap-2 text-[#82928c]">
+      <span className="flex items-center gap-2 text-[#888e9b]">
         {record.score !== null && record.total !== null && (
-          <span className="st-num font-bold text-[#13231e]">
+          <span className="st-num font-bold text-[#1a1f2b]">
             {record.score}/{record.total}
           </span>
         )}
@@ -85,15 +85,15 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
             <span className="st-num">{formatStudyTime(record.studySeconds)}</span>
           </span>
         )}
-        {record.notesSaved && <NotebookPen className="size-3 text-[#0e9f6e]" aria-label="Your notes are saved" />}
+        {record.notesSaved && <NotebookPen className="size-3 text-[#1e3a8a]" aria-label="Your notes are saved" />}
       </span>
     )
   } else if (isToday) {
-    foot = <span className="font-semibold text-[#ff8a3d]">Open ›</span>
+    foot = <span className="font-semibold text-[#f2b705]">Open ›</span>
   } else if (behind) {
     foot = <span className="font-semibold text-[#b3263a]">Catch up ›</span>
   } else if (locked) {
-    foot = <span className="text-[#82928c]">{waitingForSave ? `After day ${day.dayNumber - 1}` : formatDate(dateOfDay(startsOn, day.dayNumber))}</span>
+    foot = <span className="text-[#888e9b]">{waitingForSave ? `After day ${day.dayNumber - 1}` : formatDate(dateOfDay(startsOn, day.dayNumber))}</span>
   }
 
   const title = locked ? 'Not open yet' : (day.title ?? (links.director ? 'No topic yet' : 'Topic coming soon'))
@@ -103,12 +103,12 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
     day.state === 'read' && 'bg-sage hover:opacity-85',
     isToday && 'bg-night text-on-night shadow-[0_10px_20px_-12px_rgba(20,21,59,.6)]',
     behind && 'bg-surface ring-[1.5px] ring-[#f0507b]',
-    locked && 'border border-dashed border-[#d3e0da] text-[#82928c]',
+    locked && 'border border-dashed border-[#d7dde7] text-[#888e9b]',
   )
   const body = (
     <>
       <span className="flex items-center justify-between gap-1">
-        <span className={cn('st-num text-[18px] leading-none font-semibold sm:text-[21px]', isToday && 'text-[#ff8a3d]', locked && 'text-[#c3d2cc]')}>{pad(day.dayNumber)}</span>
+        <span className={cn('st-num text-[18px] leading-none font-semibold sm:text-[21px]', isToday && 'text-[#f2b705]', locked && 'text-[#c8ceda]')}>{pad(day.dayNumber)}</span>
         {badge}
       </span>
       <span className={cn('mt-1 line-clamp-1 text-[12.5px] leading-snug [overflow-wrap:anywhere] sm:text-[13.5px]', locked ? 'font-medium' : 'font-bold')} title={title}>
@@ -127,8 +127,8 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
 
 const EXAM_LOOK = {
   window: { name: 'Exam', tile: 'bg-peri text-fg', chip: 'bg-surface text-fg' },
-  mega: { name: 'Mega exam', tile: 'bg-[linear-gradient(150deg,#ff9d4d,#e8641a_55%,#c2480c)] text-white', chip: 'bg-night text-on-night' },
-  final: { name: 'Final exam', tile: 'bg-[linear-gradient(150deg,#0e9f6e,#063a2b)] text-white', chip: 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]' },
+  mega: { name: 'Mega exam', tile: 'bg-[linear-gradient(150deg,#b8860b,#96700a_55%,#7a5d00)] text-white', chip: 'bg-night text-on-night' },
+  final: { name: 'Final exam', tile: 'bg-[linear-gradient(150deg,#1e3a8a,#0a1a3f)] text-white', chip: 'bg-[#f2b705] text-[color:var(--pc-on-color)]' },
 } as const
 
 /**
@@ -154,8 +154,8 @@ function ExamTicket({ exam, startsOn, links }: { exam: JourneyExam; startsOn: st
   const body = (
     <>
       {/* the perforation */}
-      <span aria-hidden className="absolute top-1/2 -left-[7px] size-3.5 -translate-y-1/2 rounded-full bg-[#f4f7f5]" />
-      <span aria-hidden className="absolute top-1/2 -right-[7px] size-3.5 -translate-y-1/2 rounded-full bg-[#f4f7f5]" />
+      <span aria-hidden className="absolute top-1/2 -left-[7px] size-3.5 -translate-y-1/2 rounded-full bg-[#f3f4f8]" />
+      <span aria-hidden className="absolute top-1/2 -right-[7px] size-3.5 -translate-y-1/2 rounded-full bg-[#f3f4f8]" />
       <span className="flex flex-wrap items-center justify-between gap-1.5">
         <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold tracking-wide uppercase sm:px-2.5 sm:py-1 sm:text-[11px]', look.chip)}>
           <Trophy className="hidden size-3 sm:block" aria-hidden /> {look.name}
@@ -165,7 +165,7 @@ function ExamTicket({ exam, startsOn, links }: { exam: JourneyExam; startsOn: st
       <span className="mt-2 text-[13px] leading-snug font-bold sm:text-[14px]">
         Days {exam.slot.coversFrom}–{exam.slot.coversTo}
       </span>
-      <span className={cn('mt-auto pt-2 text-[11.5px] leading-snug font-bold sm:text-[12px]', open ? 'text-[#ff8a3d]' : 'opacity-75')}>{state}</span>
+      <span className={cn('mt-auto pt-2 text-[11.5px] leading-snug font-bold sm:text-[12px]', !open && 'opacity-75')}>{state}</span>
     </>
   )
   const cls = cn(
@@ -173,7 +173,7 @@ function ExamTicket({ exam, startsOn, links }: { exam: JourneyExam; startsOn: st
     look.tile,
     exam.state === 'locked' && !links.director && 'opacity-60',
     exam.state === 'missed' && !links.director && 'opacity-60 grayscale',
-    open && 'ring-2 ring-[#ff8a3d] ring-offset-2 ring-offset-[#f4f7f5]',
+    open && 'ring-2 ring-[#f2b705] ring-offset-2 ring-offset-[#f3f4f8]',
   )
   return href ? (
     <Link href={href} className={cn(cls, 'transition hover:-translate-y-0.5')}>
@@ -201,17 +201,17 @@ function DayTile({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
   else if (locked) word = day.dayNumber <= links.currentDay ? <Lock className="size-3" aria-label="Not open yet" /> : formatDate(dateOfDay(startsOn, day.dayNumber)).replace(/^\w+,?\s*/, '')
   const cls = cn(
     'flex h-14 min-w-0 flex-col items-center justify-center gap-1 rounded-xl transition',
-    done && !links.director && 'bg-[#0e9f6e] text-white',
+    done && !links.director && 'bg-[#1e3a8a] text-white',
     (links.director ? !isToday && !locked : false) && 'bg-surface shadow-soft',
-    isToday && 'bg-night text-on-night ring-2 ring-[#ff8a3d]',
+    isToday && 'bg-night text-on-night ring-2 ring-[#f2b705]',
     behind && 'bg-surface ring-[1.5px] ring-[#f0507b]',
-    locked && 'border border-dashed border-[#d3e0da] text-[#82928c]',
-    links.director && !isToday && !locked && !day.hasNotes && 'text-[#82928c]',
+    locked && 'border border-dashed border-[#d7dde7] text-[#888e9b]',
+    links.director && !isToday && !locked && !day.hasNotes && 'text-[#888e9b]',
   )
   const body = (
     <>
-      <span className={cn('st-num text-[17px] leading-none font-semibold', isToday && 'text-[#ff8a3d]', locked && 'text-[#c3d2cc]')}>{day.dayNumber}</span>
-      <span className={cn('st-num flex h-3 items-center text-[11px] leading-none font-bold', behind && 'text-[#b3263a]', links.director && day.hasNotes && !isToday && 'text-[#0e9f6e]')}>{word}</span>
+      <span className={cn('st-num text-[17px] leading-none font-semibold', isToday && 'text-[#f2b705]', locked && 'text-[#c8ceda]')}>{day.dayNumber}</span>
+      <span className={cn('st-num flex h-3 items-center text-[11px] leading-none font-bold', behind && 'text-[#b3263a]', links.director && day.hasNotes && !isToday && 'text-[#1e3a8a]')}>{word}</span>
     </>
   )
   const label = `Day ${day.dayNumber}${day.title && !locked ? ` · ${day.title}` : ''}`
@@ -233,7 +233,7 @@ function ExamBar({ exam, startsOn, links }: { exam: JourneyExam; startsOn: strin
     look.tile,
     exam.state === 'locked' && !links.director && 'opacity-60',
     exam.state === 'missed' && !links.director && 'opacity-60 grayscale',
-    open && 'ring-2 ring-[#ff8a3d]',
+    open && 'ring-2 ring-[#f2b705]',
   )
   const body = (
     <>
@@ -241,7 +241,7 @@ function ExamBar({ exam, startsOn, links }: { exam: JourneyExam; startsOn: strin
       <span className="st-num shrink-0">
         Days {exam.slot.coversFrom}–{exam.slot.coversTo}
       </span>
-      <span className={cn('ml-auto truncate text-right', open ? 'text-[#ff8a3d]' : 'opacity-80')}>{pct !== null ? `${pct}% · ${state}` : state}</span>
+      <span className={cn('ml-auto truncate text-right', !open && 'opacity-80')}>{pct !== null ? `${pct}% · ${state}` : state}</span>
     </>
   )
   return href ? (

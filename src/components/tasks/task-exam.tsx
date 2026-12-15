@@ -111,7 +111,7 @@ export function ExamResult({ result }: { result: TaskExamResult }) {
 
       <div className="flex items-center justify-between">
         <h2 className="font-bold">{all ? 'All questions' : `Mistakes (${rows.length - rows.filter((r) => r.right).length})`}</h2>
-        <button type="button" onClick={() => setAll((v) => !v)} className="text-sm font-semibold text-[#0b7a55]">
+        <button type="button" onClick={() => setAll((v) => !v)} className="text-sm font-semibold text-[#1b3380]">
           {all ? 'Show mistakes' : 'Show all'}
         </button>
       </div>
@@ -122,7 +122,7 @@ export function ExamResult({ result }: { result: TaskExamResult }) {
         {shown.map((q) => (
           <li key={q.n} className="rounded-2xl border border-border bg-surface p-4">
             <p className="font-semibold leading-snug">
-              <span className="mr-2 text-[#0b7a55]">{q.n}.</span>
+              <span className="mr-2 text-[#1b3380]">{q.n}.</span>
               {q.text}
             </p>
             <ul className="mt-3 space-y-1.5">

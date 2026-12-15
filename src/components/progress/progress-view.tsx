@@ -7,7 +7,7 @@ import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
 import type { ProgressData } from '@/modules/progress/application/student-progress'
 import { BarRow, ChartPlaceholder, DayStrip, EmptyNote, MoreLink, Panel, PanelHead, TrendLine, ScoreRing, SplitRing, StatTile, TrendChip } from './progress-ui'
 
-const BLUE_HEX = '#0e9f6e'
+const BLUE_HEX = 'var(--pc-em)'
 
 const pctText = (v: number | null | undefined) => (v == null ? '–' : `${Math.round(v)}%`)
 
@@ -32,7 +32,7 @@ export function ProgressView({ enrolled, readCount, analysis, standing, log, exa
           <div className="flex items-center gap-5 max-sm:gap-3 lg:w-[22rem] lg:shrink-0">
             <ScoreRing value={analysis?.score ?? null} colour={BLUE_HEX} />
             <div className="min-w-0">
-              <p className="text-[11px] font-bold text-[#0b7a55]">Overall</p>
+              <p className="text-[11px] font-bold text-[#1b3380]">Overall</p>
               {band ? (
                 <span className="mt-1.5 inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[13px] font-semibold" style={{ background: `${band.colour}1a`, color: band.colour }}>
                   <span className="size-2 rounded-full" style={{ background: band.colour }} aria-hidden />
@@ -41,18 +41,18 @@ export function ProgressView({ enrolled, readCount, analysis, standing, log, exa
               ) : (
                 <p className="mt-1 text-[15px] font-semibold">Not started yet</p>
               )}
-              <p className="mt-2 text-[13px] leading-snug text-[#5a6b65]">{band ? band.note : enrolled ? 'Your reading appears from day 1 of Smart Topics.' : 'Join a Smart Topics programme to see your reading here.'}</p>
+              <p className="mt-2 text-[13px] leading-snug text-[#606774]">{band ? band.note : enrolled ? 'Your reading appears from day 1 of Smart Topics.' : 'Join a Smart Topics programme to see your reading here.'}</p>
             </div>
           </div>
           <div className="grid flex-1 grid-cols-2 gap-2.5 max-sm:gap-2 sm:grid-cols-4">
-            <StatTile icon={CalendarCheck} label="Days done" value={days === null ? '–' : `${days}/${PROGRAMME_DAYS}`} pct={days === null ? null : (days / PROGRAMME_DAYS) * 100} tint="bg-[#eaf4f0] text-[#0b7a55]" />
+            <StatTile icon={CalendarCheck} label="Days done" value={days === null ? '–' : `${days}/${PROGRAMME_DAYS}`} pct={days === null ? null : (days / PROGRAMME_DAYS) * 100} tint="bg-[#e9eefa] text-[#1b3380]" />
             <StatTile icon={Target} label="Attendance" value={pctText(analysis?.attendancePct)} pct={analysis?.attendancePct ?? null} tint="bg-night text-on-night" />
-            <StatTile icon={CheckSquareOffset} label="Quick checks" value={pctText(analysis?.quickCheckPct)} pct={analysis?.quickCheckPct ?? null} tint="bg-[#dcf2e7] text-[#0b7a55]" />
-            <StatTile icon={Timer} label="Time a day" value={analysis?.avgStudySeconds != null ? formatStudyTime(analysis.avgStudySeconds) : '–'} tint="bg-[#fff0e2] text-[#a8560c]" />
+            <StatTile icon={CheckSquareOffset} label="Quick checks" value={pctText(analysis?.quickCheckPct)} pct={analysis?.quickCheckPct ?? null} tint="bg-[#dfe5f5] text-[#1b3380]" />
+            <StatTile icon={Timer} label="Time a day" value={analysis?.avgStudySeconds != null ? formatStudyTime(analysis.avgStudySeconds) : '–'} tint="bg-[#fff2cc] text-[#7a5d00]" />
           </div>
         </div>
         {analysis && analysis.recent.length > 0 && (
-          <div className="border-t border-[#e9f0ed] bg-[#f8fbfa] px-5 py-4 sm:px-6">
+          <div className="border-t border-[#ebeef4] bg-[#f8fbfa] px-5 py-4 sm:px-6">
             <DayStrip recent={analysis.recent} />
           </div>
         )}
@@ -71,9 +71,9 @@ export function ProgressView({ enrolled, readCount, analysis, standing, log, exa
           <div className="flex items-center gap-5">
             <SplitRing done={tasksDone} missed={tasksMissed} />
             <ul className="flex-1 space-y-2">
-              <li className="flex items-center justify-between rounded-xl bg-[#eaf4f0] px-3 py-2.5">
-                <span className="flex items-center gap-2 text-[13px] font-bold text-[#0b7a55]">
-                  <span className="size-2.5 rounded-full bg-[#0e9f6e]" aria-hidden /> Done
+              <li className="flex items-center justify-between rounded-xl bg-[#e9eefa] px-3 py-2.5">
+                <span className="flex items-center gap-2 text-[13px] font-bold text-[#1b3380]">
+                  <span className="size-2.5 rounded-full bg-[#1e3a8a]" aria-hidden /> Done
                 </span>
                 <b className="text-lg leading-none tabular-nums">{tasksDone}</b>
               </li>
@@ -100,7 +100,7 @@ export function ProgressView({ enrolled, readCount, analysis, standing, log, exa
                 title="No quizzes taken yet"
                 sub="Take a quiz in Subjects to see your scores here."
                 action={
-                  <Link href="/subjects" className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0e9f6e] px-4 text-[13px] font-bold text-white transition hover:bg-[#0b7a55]">
+                  <Link href="/subjects" className="mt-3 inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#1e3a8a] px-4 text-[13px] font-bold text-white transition hover:bg-[#1b3380]">
                     Open Subjects <ArrowRight className="size-3.5" weight="bold" aria-hidden />
                   </Link>
                 }

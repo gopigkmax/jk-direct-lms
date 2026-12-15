@@ -24,9 +24,9 @@ export const SHORT: Record<TaskKind, string> = {
 /** Each task has its own colour, used for its icon tile, top stripe and bars. */
 export const ACCENT: Record<TaskKind, { solid: string; soft: string; text: string; bar: string; wash: string; ring: string }> = {
   current_affairs: { solid: 'bg-[#c92f5a]', soft: 'bg-[#fde1e8]', text: 'text-[#c92f5a]', bar: 'bg-[#c92f5a]', wash: 'bg-blush', ring: '#c92f5a' },
-  maths: { solid: 'bg-[#b85a14]', soft: 'bg-[#ffecd4]', text: 'text-[#a04d0d]', bar: 'bg-[#ff8a3d]', wash: 'bg-butter', ring: '#ff8a3d' },
+  maths: { solid: 'bg-[#7a5d00]', soft: 'bg-[#fff2cc]', text: 'text-[#7a5d00]', bar: 'bg-[#f2b705]', wash: 'bg-butter', ring: '#f2b705' },
   vocabulary: { solid: 'bg-[#1a6fae]', soft: 'bg-[#dcedfa]', text: 'text-[#1a6fae]', bar: 'bg-[#1a6fae]', wash: 'bg-peri', ring: '#1a6fae' },
-  exam: { solid: 'bg-[#0b7a55]', soft: 'bg-[#dcf2e7]', text: 'text-[#0b7a55]', bar: 'bg-[#0b7a55]', wash: 'bg-sage', ring: '#0b7a55' },
+  exam: { solid: 'bg-[#1b3380]', soft: 'bg-[#dfe5f5]', text: 'text-[#1b3380]', bar: 'bg-[#1b3380]', wash: 'bg-sage', ring: '#1b3380' },
 }
 
 /**

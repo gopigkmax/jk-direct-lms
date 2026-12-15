@@ -159,7 +159,7 @@ function MiniTimer({ seconds, paused, stopped, waiting }: { seconds: number; pau
       title={waiting ? 'The clock starts when the page has loaded' : undefined}
       className={cn(
         'inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-sm font-semibold tabular-nums',
-        stopped ? 'bg-[#eaf4f0] text-[#0b7a55]' : paused ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' : waiting ? 'bg-[#eaf4f0] text-[#5a6b65]' : 'bg-night text-on-night',
+        stopped ? 'bg-[#e9eefa] text-[#1b3380]' : paused ? 'bg-amber-50 text-amber-700 ring-1 ring-amber-200' : waiting ? 'bg-[#e9eefa] text-[#606774]' : 'bg-night text-on-night',
       )}
     >
       {paused && !stopped ? (
@@ -167,7 +167,7 @@ function MiniTimer({ seconds, paused, stopped, waiting }: { seconds: number; pau
       ) : waiting && !stopped ? (
         <Loader2 className="size-3.5 animate-spin" aria-hidden />
       ) : (
-        <span className={cn('size-1.5 rounded-full', stopped ? 'bg-[#0e9f6e]' : 'animate-pulse bg-[#ff8a3d]')} aria-hidden />
+        <span className={cn('size-1.5 rounded-full', stopped ? 'bg-[#1e3a8a]' : 'animate-pulse bg-[#f2b705]')} aria-hidden />
       )}
       {clock(seconds)}
     </span>
@@ -182,7 +182,7 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
     { key: 'quiz', label: 'Quick check', short: 'Quiz' },
   ]
   return (
-    <div className="sticky top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.5rem)] z-10 flex items-center gap-1.5 rounded-2xl bg-surface p-1.5 shadow-[0_8px_24px_-16px_rgba(16,40,32,0.4)] ring-1 ring-[#e2ebe7] backdrop-blur sm:gap-2">
+    <div className="sticky top-[calc(var(--view-as-h,0px)+var(--bar-h)+0.5rem)] z-10 flex items-center gap-1.5 rounded-2xl bg-surface p-1.5 shadow-[0_8px_24px_-16px_rgba(27,34,51,0.4)] ring-1 ring-[#e5e9f0] backdrop-blur sm:gap-2">
       <ol className="flex min-w-0 flex-1 items-center gap-0.5 sm:gap-1">
         {steps.map((s, i) => {
           const on = s.key === step
@@ -197,14 +197,14 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
                 aria-label={s.label}
                 className={cn(
                   'flex h-10 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-xl px-1.5 text-[13px] font-semibold transition sm:px-2',
-                  on ? 'bg-night text-on-night' : ok ? 'text-[#0b7a55] hover:bg-[#eaf4f0]' : 'text-[#83938d] hover:bg-[#f4f8f6]',
+                  on ? 'bg-night text-on-night' : ok ? 'text-[#1b3380] hover:bg-[#e9eefa]' : 'text-[#898f9c] hover:bg-[#f4f8f6]',
                   'disabled:cursor-not-allowed disabled:hover:bg-transparent',
                 )}
               >
                 <span
                   className={cn(
                     'flex size-5 shrink-0 items-center justify-center rounded-full text-[11px]',
-                    on ? 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]' : ok ? 'bg-[#0e9f6e] text-white' : 'bg-[#e9f0ed] text-[#83938d]',
+                    on ? 'bg-[#f2b705] text-[color:var(--pc-on-color)]' : ok ? 'bg-[#1e3a8a] text-white' : 'bg-[#ebeef4] text-[#898f9c]',
                   )}
                 >
                   {ok && !on ? <Check className="size-3" strokeWidth={3} aria-hidden /> : i + 1}
@@ -214,7 +214,7 @@ function StepRail({ step, done, canGo, onGo, timer }: { step: Step; done: Record
                   <span className="hidden sm:inline">{s.label}</span>
                 </span>
               </button>
-              {i < steps.length - 1 && <span className="h-px w-2 shrink-0 bg-[#e2ebe7] sm:w-4" aria-hidden />}
+              {i < steps.length - 1 && <span className="h-px w-2 shrink-0 bg-[#e5e9f0] sm:w-4" aria-hidden />}
             </li>
           )
         })}
@@ -229,15 +229,15 @@ function Quickest({ people }: { people: FastPerson[] }) {
   if (people.length === 0) return null
   return (
     <div className="flex items-center gap-3 overflow-x-auto rounded-3xl bg-surface px-4 py-3 shadow-soft">
-      <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#5a6b65]">
-        <Trophy className="size-4 text-[#ff8a3d]" aria-hidden /> Quickest
+      <span className="flex shrink-0 items-center gap-1.5 text-xs font-semibold text-[#606774]">
+        <Trophy className="size-4 text-[#f2b705]" aria-hidden /> Quickest
       </span>
       {people.slice(0, 3).map((f, i) => (
-        <span key={i} className={cn('flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm', f.mine ? 'bg-[#fff0e2] font-semibold' : 'bg-[#f4f8f6] font-semibold')}>
+        <span key={i} className={cn('flex shrink-0 items-center gap-1.5 rounded-full py-1 pr-3 pl-1 text-sm', f.mine ? 'bg-[#fff2cc] font-semibold' : 'bg-[#f4f8f6] font-semibold')}>
           {f.medal ? <MedalBadge medal={f.medal} size="sm" /> : <span className="size-5" />}
           {f.mine ? 'You' : f.name}
           <StreakFire streak={f.streak} showCount={false} />
-          <span className="st-num text-xs font-bold text-[#5a6b65]">{formatStudyTime(f.seconds)}</span>
+          <span className="st-num text-xs font-bold text-[#606774]">{formatStudyTime(f.seconds)}</span>
         </span>
       ))}
     </div>
@@ -288,24 +288,24 @@ function FactsStep({
       {facts.length > 0 && (
         <section className="flex flex-col bg-surface max-lg:fixed max-lg:inset-0 max-lg:z-[60] lg:hidden">
           <header className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2">
-            <button type="button" onClick={onBackToNotes} aria-label="Back to the notes" className="flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e2ebe7]">
+            <button type="button" onClick={onBackToNotes} aria-label="Back to the notes" className="flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e5e9f0]">
               <ChevronLeft className="size-5" aria-hidden />
             </button>
-            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#0e9f6e]">
+            <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#1e3a8a]">
               <Lightbulb className="size-4" aria-hidden /> Key fact <span className="st-num">{at + 1}</span> / <span className="st-num">{facts.length}</span>
             </span>
             {timer && <span className="ml-auto">{timer}</span>}
           </header>
-          <span className="block h-1 shrink-0 bg-[#e9f0ed]" aria-hidden>
-            <span className="block h-full bg-[#ff8a3d] transition-[width] duration-300" style={{ width: `${(count / facts.length) * 100}%` }} />
+          <span className="block h-1 shrink-0 bg-[#ebeef4]" aria-hidden>
+            <span className="block h-full bg-[#f2b705] transition-[width] duration-300" style={{ width: `${(count / facts.length) * 100}%` }} />
           </span>
           {/* my-auto centres a short fact and still lets a very long one scroll from its top. */}
           <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-4">
-            <div key={at} className={cn('animate-in fade-in slide-in-from-right-4 my-auto rounded-3xl p-5 ring-1 duration-300', acked[at] ? 'bg-[#eaf4f0] ring-[#0e9f6e]/40' : 'bg-[#f4f8f6] ring-[#e2ebe7]')}>
-              <span className={cn('st-num flex size-10 items-center justify-center rounded-full text-sm font-semibold', acked[at] ? 'bg-[#0e9f6e] text-white' : 'bg-surface text-[#0b7a55] ring-1 ring-[#e2ebe7]')}>
+            <div key={at} className={cn('animate-in fade-in slide-in-from-right-4 my-auto rounded-3xl p-5 ring-1 duration-300', acked[at] ? 'bg-[#e9eefa] ring-[#1e3a8a]/40' : 'bg-[#f4f8f6] ring-[#e5e9f0]')}>
+              <span className={cn('st-num flex size-10 items-center justify-center rounded-full text-sm font-semibold', acked[at] ? 'bg-[#1e3a8a] text-white' : 'bg-surface text-[#1b3380] ring-1 ring-[#e5e9f0]')}>
                 {acked[at] ? <Check className="size-5" strokeWidth={3} aria-label="Ticked" /> : at + 1}
               </span>
-              <p className="ml mt-4 text-xl leading-relaxed font-semibold break-words text-[#13231e]">{facts[at]}</p>
+              <p className="ml mt-4 text-xl leading-relaxed font-semibold break-words text-[#1a1f2b]">{facts[at]}</p>
             </div>
           </div>
           {error && (
@@ -313,8 +313,8 @@ function FactsStep({
               {error}
             </p>
           )}
-          <footer className="flex shrink-0 items-center gap-2 border-t border-[#e9f0ed] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
-            <button type="button" onClick={() => setAt(Math.max(0, at - 1))} disabled={at === 0 || busy} aria-label="Previous fact" className="flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e2ebe7] disabled:opacity-30">
+          <footer className="flex shrink-0 items-center gap-2 border-t border-[#ebeef4] p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+            <button type="button" onClick={() => setAt(Math.max(0, at - 1))} disabled={at === 0 || busy} aria-label="Previous fact" className="flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e5e9f0] disabled:opacity-30">
               <ChevronLeft className="size-5" aria-hidden />
             </button>
             <button type="button" onClick={gotIt} disabled={busy} className="st-start !h-12 flex-1 !rounded-full disabled:!shadow-none disabled:[animation:none]">
@@ -329,7 +329,7 @@ function FactsStep({
       {/* No overflow-hidden here: it would trap the sticky button bar inside the card. */}
       <section className={cn('rounded-3xl bg-surface shadow-soft', facts.length > 0 && 'max-lg:hidden')}>
         <header className="flex items-center gap-3 rounded-t-2xl bg-lilac px-4 py-3.5 text-fg sm:px-5">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#ff8a3d] text-[color:var(--pc-on-color)]">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-[#f2b705] text-[color:var(--pc-on-color)]">
             <Lightbulb className="size-5" aria-hidden />
           </span>
           <h2 className="min-w-0 flex-1 text-lg leading-tight font-semibold">Must remember</h2>
@@ -337,8 +337,8 @@ function FactsStep({
             {count}/{facts.length}
           </span>
         </header>
-        <span className="block h-1 bg-[#e9f0ed]">
-          <span className="block h-full bg-[#ff8a3d] transition-all duration-300" style={{ width: `${(count / Math.max(1, facts.length)) * 100}%` }} />
+        <span className="block h-1 bg-[#ebeef4]">
+          <span className="block h-full bg-[#f2b705] transition-all duration-300" style={{ width: `${(count / Math.max(1, facts.length)) * 100}%` }} />
         </span>
         <ol className="space-y-2.5 p-4">
           {facts.map((f, i) => (
@@ -347,18 +347,18 @@ function FactsStep({
                 type="button"
                 onClick={() => onAck(i)}
                 aria-pressed={acked[i]}
-                className={cn('flex w-full items-start gap-3 rounded-xl p-4 text-left ring-1 transition', acked[i] ? 'bg-[#eaf4f0] ring-[#0e9f6e]/40' : 'bg-surface ring-[#e2ebe7] hover:ring-[#0e9f6e]/60')}
+                className={cn('flex w-full items-start gap-3 rounded-xl p-4 text-left ring-1 transition', acked[i] ? 'bg-[#e9eefa] ring-[#1e3a8a]/40' : 'bg-surface ring-[#e5e9f0] hover:ring-[#1e3a8a]/60')}
               >
-                <span className={cn('st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold', acked[i] ? 'bg-[#0e9f6e] text-white' : 'bg-[#f4f8f6] text-[#0b7a55] ring-1 ring-[#e2ebe7]')}>
+                <span className={cn('st-num flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold', acked[i] ? 'bg-[#1e3a8a] text-white' : 'bg-[#f4f8f6] text-[#1b3380] ring-1 ring-[#e5e9f0]')}>
                   {acked[i] ? <Check className="size-4 animate-[st-pop_0.3s_ease-out]" strokeWidth={3} aria-hidden /> : i + 1}
                 </span>
-                <span className="ml min-w-0 flex-1 text-[15px] leading-snug font-semibold text-[#13231e]">{f}</span>
-                <span className={cn('mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold', acked[i] ? 'bg-surface text-[#0b7a55]' : 'bg-night text-on-night')}>{acked[i] ? 'Got it' : 'Tick'}</span>
+                <span className="ml min-w-0 flex-1 text-[15px] leading-snug font-semibold text-[#1a1f2b]">{f}</span>
+                <span className={cn('mt-0.5 shrink-0 rounded-full px-2.5 py-1 text-[11px] font-semibold', acked[i] ? 'bg-surface text-[#1b3380]' : 'bg-night text-on-night')}>{acked[i] ? 'Got it' : 'Tick'}</span>
               </button>
             </li>
           ))}
         </ol>
-        <div className="sticky bottom-0 z-20 rounded-b-2xl border-t border-[#e9f0ed] bg-surface p-4 backdrop-blur">
+        <div className="sticky bottom-0 z-20 rounded-b-2xl border-t border-[#ebeef4] bg-surface p-4 backdrop-blur">
           <button type="button" onClick={onContinue} disabled={!all || busy} className="st-start !h-12 w-full !rounded-full disabled:opacity-40 disabled:!shadow-none disabled:[animation:none]">
             {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
             {all ? finalLabel : `Tick ${facts.length - count} more to continue`}
@@ -411,7 +411,7 @@ function BlankSentence({
         maxLength={120}
         placeholder="type here"
         style={{ width: `${Math.max(7, Math.min(22, value.length + 2))}ch` }}
-        className="mx-1 inline-block h-10 max-w-full rounded-lg border-b-[3px] border-[#0e9f6e] bg-[#eaf4f0] px-2 align-middle text-base font-semibold text-[#13231e] placeholder:font-semibold placeholder:text-[#83938d] focus:border-[#ff8a3d] focus:bg-[#fff0e2] focus:outline-none sm:text-lg"
+        className="mx-1 inline-block h-10 max-w-full rounded-lg border-b-[3px] border-[#1e3a8a] bg-[#e9eefa] px-2 align-middle text-base font-semibold text-[#1a1f2b] placeholder:font-semibold placeholder:text-[#898f9c] focus:border-[#f2b705] focus:bg-[#fff2cc] focus:outline-none sm:text-lg"
       />
       {after}
     </p>
@@ -423,7 +423,7 @@ function PreviewRow({ q, i }: { q: BankQuestion; i: number }) {
   const { before, after } = splitAtBlank(q.text)
   return (
     <li className="rounded-xl bg-emerald-50/60 p-3.5 text-sm leading-relaxed ring-1 ring-emerald-200">
-      <span className="st-num mr-1.5 font-semibold text-[#83938d]">{i + 1}.</span>
+      <span className="st-num mr-1.5 font-semibold text-[#898f9c]">{i + 1}.</span>
       {q.answer ? (
         <>
           {before}
@@ -435,7 +435,7 @@ function PreviewRow({ q, i }: { q: BankQuestion; i: number }) {
           {q.text} <b className="rounded bg-emerald-100 px-1 text-emerald-900">{q.options[q.correctIndex]}</b>
         </>
       )}
-      {q.explanation && <p className="mt-1.5 text-xs text-[#5a6b65]">{q.explanation}</p>}
+      {q.explanation && <p className="mt-1.5 text-xs text-[#606774]">{q.explanation}</p>}
     </li>
   )
 }
@@ -487,10 +487,10 @@ export interface DayAfter {
 /** The close of a saved day: well done, what comes next, and the way back. */
 function DayComplete({ dayNumber, streak, after }: { dayNumber: number; streak: number; after: DayAfter }) {
   return (
-    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#0e9f6e] to-[#0b7a55] p-5 text-white sm:p-6">
+    <section className="relative overflow-hidden rounded-2xl bg-gradient-to-br from-[#1e3a8a] to-[#1b3380] p-5 text-white sm:p-6">
       <span className="pointer-events-none absolute -top-10 -right-8 size-36 rounded-full bg-white/10" aria-hidden />
-      <span className="pointer-events-none absolute -bottom-12 left-1/3 size-28 rounded-full bg-[#ff8a3d]/20" aria-hidden />
-      <p className="relative text-[11px] font-semibold text-[#ff8a3d]">Day {dayNumber} complete</p>
+      <span className="pointer-events-none absolute -bottom-12 left-1/3 size-28 rounded-full bg-[#f2b705]/20" aria-hidden />
+      <p className="relative text-[11px] font-semibold text-[#f2b705]">Day {dayNumber} complete</p>
       <p className="relative mt-1 text-2xl leading-tight font-semibold">{after.nextHref ? 'Nice work. Keep going!' : 'That’s today done. See you tomorrow!'}</p>
       <p className="relative mt-1.5 text-sm text-white/80">
         {after.nextHref
@@ -631,7 +631,7 @@ function QuizStep({
     )
   if (!questions)
     return (
-      <p className="flex items-center justify-center gap-3 rounded-3xl bg-surface py-14 text-sm text-[#5a6b65] shadow-soft">
+      <p className="flex items-center justify-center gap-3 rounded-3xl bg-surface py-14 text-sm text-[#606774] shadow-soft">
         <Loader2 className="size-5 animate-spin" aria-hidden /> Getting your questions…
       </p>
     )
@@ -659,10 +659,10 @@ function QuizStep({
                 </span>
               )}
               <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-surface px-3 text-xs font-semibold">
-                <Flame className={cn('size-3.5', result.streak >= 5 && 'fill-[#ff8a3d] text-[#f0507b]')} aria-hidden /> {result.streak} {result.streak === 1 ? 'day' : 'days'} in a row
+                <Flame className={cn('size-3.5', result.streak >= 5 && 'fill-[#f2b705] text-[#f0507b]')} aria-hidden /> {result.streak} {result.streak === 1 ? 'day' : 'days'} in a row
               </span>
               {result.medal && (
-                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#ff8a3d] px-3 text-xs font-semibold text-[color:var(--pc-on-color)]">
+                <span className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f2b705] px-3 text-xs font-semibold text-[color:var(--pc-on-color)]">
                   {MEDAL_NAME[result.medal]} · #{result.fastestRank} quickest so far
                 </span>
               )}
@@ -701,10 +701,10 @@ function QuizStep({
     // dock). From lg it is the card on the page.
     <section className="relative overflow-hidden bg-surface max-lg:fixed max-lg:inset-0 max-lg:z-[60] max-lg:flex max-lg:flex-col lg:rounded-3xl lg:shadow-soft">
       <header className="flex shrink-0 items-center gap-2 px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2 sm:px-5 lg:py-3">
-        <button type="button" onClick={onBackToNotes} aria-label="Back to the notes" className="flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e2ebe7] hover:bg-[#f4f8f6] lg:hidden">
+        <button type="button" onClick={onBackToNotes} aria-label="Back to the notes" className="flex size-10 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e5e9f0] hover:bg-[#f4f8f6] lg:hidden">
           <ChevronLeft className="size-5" aria-hidden />
         </button>
-        <span className="text-[13px] font-semibold text-[#0e9f6e]">
+        <span className="text-[13px] font-semibold text-[#1e3a8a]">
           <span className="st-num">{at + 1}</span> / <span className="st-num">{total}</span>
         </span>
         <span className="ml-auto flex items-center gap-2">
@@ -712,12 +712,12 @@ function QuizStep({
           {timer && <span className="lg:hidden">{timer}</span>}
         </span>
       </header>
-      <span className="block h-1 shrink-0 bg-[#e9f0ed]" aria-hidden>
-        <span className="block h-full bg-[#ff8a3d] transition-[width] duration-300" style={{ width: `${progress}%` }} />
+      <span className="block h-1 shrink-0 bg-[#ebeef4]" aria-hidden>
+        <span className="block h-full bg-[#f2b705] transition-[width] duration-300" style={{ width: `${progress}%` }} />
       </span>
 
       {at === 0 && q.kind === 'blank' && (
-        <p className="flex shrink-0 items-center gap-2 bg-[#fff0e2] px-4 py-2 text-xs font-semibold text-[#8a4708] sm:px-5">
+        <p className="flex shrink-0 items-center gap-2 bg-[#fff2cc] px-4 py-2 text-xs font-semibold text-[#7a5d00] sm:px-5">
           <PencilLine className="size-3.5 shrink-0" aria-hidden /> Type the missing word in the gap. Small spelling slips are OK.
         </p>
       )}
@@ -733,7 +733,7 @@ function QuizStep({
           />
         ) : (
           <div lang={language === 'ml' && q.ml ? 'ml' : 'en'} className={cn(language === 'ml' && q.ml && 'ml')}>
-            <p className="text-lg leading-snug font-semibold text-[#13231e] sm:text-xl">{q.text}</p>
+            <p className="text-lg leading-snug font-semibold text-[#1a1f2b] sm:text-xl">{q.text}</p>
             <div className="mt-4 grid gap-2.5" role="radiogroup" aria-label={`Question ${at + 1}`}>
               {q.options.map((o, oi) => {
                 const on = answers[q.id] === oi
@@ -747,13 +747,13 @@ function QuizStep({
                     onClick={() => setAnswers((a) => ({ ...a, [q.id]: oi }))}
                     className={cn(
                       'flex min-h-[3.25rem] w-full items-center gap-3 rounded-[14px] border-2 px-3 py-2.5 text-left text-[15px] leading-snug font-bold transition-colors',
-                      on ? 'border-[#0e9f6e] bg-[#eaf4f0] text-[#13231e]' : 'border-[#e2ebe7] bg-surface text-[#13231e] hover:border-[#0e9f6e]/50',
+                      on ? 'border-[#1e3a8a] bg-[#e9eefa] text-[#1a1f2b]' : 'border-[#e5e9f0] bg-surface text-[#1a1f2b] hover:border-[#1e3a8a]/50',
                     )}
                   >
                     <span
                       className={cn(
                         'flex size-[30px] shrink-0 items-center justify-center rounded-full text-[12.5px] font-semibold ring-1',
-                        on ? 'bg-[#0e9f6e] text-white ring-[#0e9f6e]' : 'bg-[#f4f8f6] text-[#0b7a55] ring-[#e2ebe7]',
+                        on ? 'bg-[#1e3a8a] text-white ring-[#1e3a8a]' : 'bg-[#f4f8f6] text-[#1b3380] ring-[#e5e9f0]',
                       )}
                     >
                       {LETTERS[oi]}
@@ -767,14 +767,14 @@ function QuizStep({
         )}
       </div>
 
-      <footer className="flex shrink-0 items-center gap-2 border-t border-[#e9f0ed] p-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
+      <footer className="flex shrink-0 items-center gap-2 border-t border-[#ebeef4] p-3 max-lg:pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:p-4">
         <button
           type="button"
           onMouseDown={keepFocus}
           onClick={() => setAt(Math.max(0, at - 1))}
           disabled={at === 0 || busy}
           aria-label="Previous question"
-          className="flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e2ebe7] hover:bg-[#f4f8f6] disabled:opacity-30"
+          className="flex size-12 shrink-0 items-center justify-center rounded-full ring-1 ring-[#e5e9f0] hover:bg-[#f4f8f6] disabled:opacity-30"
         >
           <ChevronLeft className="size-5" aria-hidden />
         </button>
@@ -817,8 +817,8 @@ function QuizStep({
       )}
       {busy && (
         <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-surface backdrop-blur-[2px]" role="status">
-          <Loader2 className="size-8 animate-spin text-[#0e9f6e]" aria-hidden />
-          <p className="text-sm font-bold text-[#13231e]">Saving your day…</p>
+          <Loader2 className="size-8 animate-spin text-[#1e3a8a]" aria-hidden />
+          <p className="text-sm font-bold text-[#1a1f2b]">Saving your day…</p>
         </div>
       )}
     </section>
@@ -830,18 +830,18 @@ function BankPreview({ bank, editHref }: { bank: BankQuestion[]; editHref?: stri
   const [drawn, setDrawn] = useState(() => pickQuiz(bank))
   return (
     <section className="overflow-hidden rounded-3xl bg-surface shadow-soft">
-      <header className="flex items-center gap-3 border-b border-[#e9f0ed] px-4 py-3">
-        <span className="text-[11px] font-semibold text-[#0e9f6e]">Preview · nothing is saved</span>
+      <header className="flex items-center gap-3 border-b border-[#ebeef4] px-4 py-3">
+        <span className="text-[11px] font-semibold text-[#1e3a8a]">Preview · nothing is saved</span>
         <button
           type="button"
           onClick={() => setDrawn(pickQuiz(bank))}
-          className="ml-auto inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-bold ring-1 ring-[#e2ebe7] hover:bg-[#f4f8f6]"
+          className="ml-auto inline-flex h-8 items-center gap-1 rounded-full px-3 text-xs font-bold ring-1 ring-[#e5e9f0] hover:bg-[#f4f8f6]"
         >
           <RotateCcw className="size-3.5" aria-hidden /> New draw
         </button>
       </header>
       {drawn.length === 0 ? (
-        <p className="p-5 text-sm text-[#5a6b65]">No questions yet. Read the notes with the AI on Configure.</p>
+        <p className="p-5 text-sm text-[#606774]">No questions yet. Read the notes with the AI on Configure.</p>
       ) : (
         <ol className="space-y-2 p-3 sm:p-4">
           {drawn.map((q, i) => (
@@ -850,7 +850,7 @@ function BankPreview({ bank, editHref }: { bank: BankQuestion[]; editHref?: stri
         </ol>
       )}
       {editHref && (
-        <div className="border-t border-[#e9f0ed] p-3">
+        <div className="border-t border-[#ebeef4] p-3">
           <Link href={editHref} className="pill-btn pill-btn-yellow w-full justify-center">
             <PencilLine className="size-4" aria-hidden /> Edit on Configure
           </Link>
@@ -1006,11 +1006,11 @@ export function DayStudy(props: {
   return (
     <div data-study className="space-y-4 pb-10 max-sm:space-y-2.5 max-sm:pb-0 sm:space-y-5">
       {saved && props.saved && (
-        <div className="flex items-center gap-3 rounded-2xl bg-[#eaf4f0] px-4 py-3 ring-1 ring-[#bfe3d3]">
-          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#0e9f6e] text-white">
+        <div className="flex items-center gap-3 rounded-2xl bg-[#e9eefa] px-4 py-3 ring-1 ring-[#c5d0ee]">
+          <span className="flex size-9 shrink-0 items-center justify-center rounded-full bg-[#1e3a8a] text-white">
             <Check className="size-5" strokeWidth={3} aria-hidden />
           </span>
-          <p className="min-w-0 flex-1 text-sm font-bold text-[#0b7a55]">
+          <p className="min-w-0 flex-1 text-sm font-bold text-[#1b3380]">
             Saved · {props.saved.score} / {props.saved.total} right
             {props.saved.points !== null ? ` · ${props.saved.points} points` : ''}
           </p>
@@ -1033,9 +1033,9 @@ export function DayStudy(props: {
           />
         ) : (
           <>
-            <p className="rounded-3xl bg-surface p-6 text-sm text-[#5a6b65] shadow-soft">The handwritten notes for this day are not uploaded yet.</p>
+            <p className="rounded-3xl bg-surface p-6 text-sm text-[#606774] shadow-soft">The handwritten notes for this day are not uploaded yet.</p>
             <div className="sticky bottom-[calc(0.75rem+env(safe-area-inset-bottom))] z-20 lg:bottom-3">
-              <button type="button" onClick={leaveNotes} disabled={busy} className="st-start !h-12 w-full !rounded-full shadow-[0_14px_34px_-14px_rgba(16,40,32,0.5)]">
+              <button type="button" onClick={leaveNotes} disabled={busy} className="st-start !h-12 w-full !rounded-full shadow-[0_14px_34px_-14px_rgba(27,34,51,0.5)]">
                 {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
                 {nextLabel} <ArrowRight className="size-4" aria-hidden />
               </button>
@@ -1080,7 +1080,7 @@ export function DayStudy(props: {
                 <div className="rounded-3xl bg-surface p-5 text-center shadow-soft">
                   <p className="text-lg font-semibold">This day is saved</p>
                   {props.saved && (
-                    <p className="st-num mt-1 text-sm text-[#5a6b65]">
+                    <p className="st-num mt-1 text-sm text-[#606774]">
                       You scored {props.saved.score} / {props.saved.total}
                     </p>
                   )}

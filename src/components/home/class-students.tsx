@@ -42,7 +42,7 @@ const keep: Record<Filter, (r: StudentRow) => boolean> = {
 function TopicMark({ topic }: { topic: StudentRow['topic'] }) {
   if (topic === 'none') return <span className="text-xs font-semibold text-muted-foreground">—</span>
   return (
-    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap', topic === 'done' ? 'bg-[#e2f4ec] text-[#0f5a40]' : 'bg-[#f3efe4] text-muted-foreground')}>
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-bold whitespace-nowrap', topic === 'done' ? 'bg-[#e8effe] text-[#364a79]' : 'bg-[#f3efe4] text-muted-foreground')}>
       {topic === 'done' ? '✓ Done' : 'Not yet'}
     </span>
   )
@@ -56,7 +56,7 @@ function TaskDots({ done, total }: { done: number; total: number }) {
           <i key={k} className={cn('size-2 rounded-full', k < done ? 'bg-[#6a46c8]' : 'bg-[#e6e7ef]')} />
         ))}
       </span>
-      <span className={cn('text-xs font-semibold', done === total && total > 0 ? 'text-[#16825d]' : '')}>
+      <span className={cn('text-xs font-semibold', done === total && total > 0 ? 'text-[#4f6cae]' : '')}>
         {done}/{total}
       </span>
     </span>

@@ -59,7 +59,7 @@ export function SubjectTabs({ subjectKey, tab, counts }: { subjectKey: string; t
           role="tab"
           aria-selected={t === tab}
           scroll={false}
-          className={cn('inline-flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-bold transition', t === tab ? 'bg-[#0b7a55] text-white' : 'text-muted-foreground hover:text-foreground')}
+          className={cn('inline-flex h-10 items-center justify-center gap-2 rounded-xl text-sm font-bold transition', t === tab ? 'bg-[#1b3380] text-white' : 'text-muted-foreground hover:text-foreground')}
         >
           {t === 'notes' ? 'Important notes' : 'Quizzes'}
           <span className={cn('rounded-full px-1.5 text-[11px]', t === tab ? 'bg-white/15' : 'bg-muted')}>{counts[t]}</span>

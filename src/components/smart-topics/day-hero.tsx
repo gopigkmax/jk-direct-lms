@@ -23,7 +23,7 @@ export function DayHero({
   action?: React.ReactNode
 }) {
   return (
-    <header className="relative isolate overflow-hidden rounded-[1.75rem] p-4 text-white max-sm:rounded-[1.25rem] max-sm:p-3 sm:p-6 lg:pb-36" style={{ background: 'linear-gradient(150deg,#063a2b,#0e9f6e)' }}>
+    <header className="relative isolate overflow-hidden rounded-[1.75rem] p-4 text-white max-sm:rounded-[1.25rem] max-sm:p-3 sm:p-6 lg:pb-36" style={{ background: 'linear-gradient(150deg,#0a1a3f,#1e3a8a)' }}>
       <span className="pointer-events-none absolute -top-20 -right-16 -z-10 size-56 rounded-full bg-white/[0.07]" aria-hidden />
       <Books className="pointer-events-none absolute -right-3 -bottom-2 -z-10 w-28 opacity-30 max-sm:hidden sm:w-36 lg:opacity-70" />
       <div className="flex items-center justify-between gap-3">
@@ -39,12 +39,12 @@ export function DayHero({
         </span>
         <div className="min-w-0 flex-1 lg:flex-none">
           <div className="flex flex-wrap items-center gap-2">
-            {sub && <p className="text-[13px] font-semibold text-[#a9eed3]">{sub}</p>}
+            {sub && <p className="text-[13px] font-semibold text-[#ceddfc]">{sub}</p>}
             {chip && (
               <span
                 className={cn(
                   'rounded-full px-2 py-0.5 text-[11px] font-bold',
-                  chip.tone === 'gold' && 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]',
+                  chip.tone === 'gold' && 'bg-[#f2b705] text-[color:var(--pc-on-color)]',
                   chip.tone === 'blue' && 'bg-white/20 text-white',
                   chip.tone === 'rose' && 'bg-[#d23c66] text-white',
                   chip.tone === 'plain' && 'bg-surface text-fg',

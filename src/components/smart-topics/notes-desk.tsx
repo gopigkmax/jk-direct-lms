@@ -61,7 +61,7 @@ async function postJson(url: string, body: unknown, method = 'POST'): Promise<{ 
 /** A window panel: a header bar with a numbered step, then its body. */
 function Panel({ step, title, right, children, tone = 'plain' }: { step: number; title: string; right?: React.ReactNode; children: React.ReactNode; tone?: 'plain' | 'live' }) {
   return (
-    <section className={cn('overflow-hidden rounded-2xl bg-surface ring-1', tone === 'live' ? 'ring-[#5B6BC0]/50' : 'ring-[#E6E8F0]')}>
+    <section className={cn('overflow-hidden rounded-2xl bg-surface ring-1', tone === 'live' ? 'ring-[#1e3a8a]/50' : 'ring-[#E6E8F0]')}>
       <header className="flex items-center gap-2.5 border-b border-[#EEF0F5] bg-[#F7F8FB] px-4 py-2.5">
         <span className="st-num flex size-6 shrink-0 items-center justify-center rounded-full bg-night text-[11px] font-semibold text-on-night">{step}</span>
         <h3 className="min-w-0 flex-1 truncate text-sm font-semibold">{title}</h3>
@@ -359,7 +359,7 @@ export function NotesDesk(props: {
         <span
           className={cn(
             'hidden shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold sm:inline',
-            status === 'ready' ? 'bg-[#5B6BC0] text-white' : status === 'draft' || status === 'notes' ? 'bg-[#f2b705] text-[#14153b]' : 'bg-surface text-fg-2',
+            status === 'ready' ? 'bg-[#1e3a8a] text-white' : status === 'draft' || status === 'notes' ? 'bg-[#f2b705] text-[#14153b]' : 'bg-surface text-fg-2',
           )}
         >
           {status === 'ready' ? (unlocked ? 'Editing' : 'Saved') : status === 'draft' ? 'Not saved' : status === 'notes' ? 'Not read yet' : 'Empty'}
@@ -396,7 +396,7 @@ export function NotesDesk(props: {
             {files.map((f, i) => (
               <li key={f.id} className="flex items-center gap-1.5 rounded-xl bg-[#F7F8FB] px-2.5 py-2.5 sm:gap-3 sm:px-3">
                 <span className="st-num hidden w-4 shrink-0 text-center text-xs font-semibold text-[#8a8a9c] sm:block">{i + 1}</span>
-                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-[#5B6BC0] shadow-soft">
+                <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-surface text-[#1e3a8a] shadow-soft">
                   {f.contentType.startsWith('image/') ? <ImageIcon className="size-4" aria-hidden /> : <FileText className="size-4" aria-hidden />}
                 </span>
                 <span className="min-w-0 flex-1">
@@ -458,7 +458,7 @@ export function NotesDesk(props: {
           <ul className="mt-3 space-y-1.5">
             {uploads.map((u) => (
               <li key={u.key} className="flex items-center gap-2 text-sm">
-                {u.state === 'done' ? <Check className="size-4 text-emerald-600" aria-hidden /> : u.state === 'failed' ? <X className="size-4 text-red-600" aria-hidden /> : <Loader2 className={cn('size-4', u.state === 'uploading' ? 'animate-spin text-[#5B6BC0]' : 'text-[#C9CDDC]')} aria-hidden />}
+                {u.state === 'done' ? <Check className="size-4 text-emerald-600" aria-hidden /> : u.state === 'failed' ? <X className="size-4 text-red-600" aria-hidden /> : <Loader2 className={cn('size-4', u.state === 'uploading' ? 'animate-spin text-[#1e3a8a]' : 'text-[#C9CDDC]')} aria-hidden />}
                 <span className="min-w-0 flex-1 truncate">{u.name}</span>
                 <span className={cn('shrink-0 text-xs', u.state === 'failed' ? 'text-red-600' : 'text-[#5f6178]')}>{u.state === 'failed' ? u.note : u.state === 'uploading' ? 'Uploading…' : u.state === 'waiting' ? 'Waiting' : 'Uploaded'}</span>
               </li>
@@ -478,7 +478,7 @@ export function NotesDesk(props: {
           <div className="flex items-center gap-4">
             <span className="relative flex size-14 shrink-0 items-center justify-center rounded-2xl bg-night text-on-night">
               <Sparkles className="size-6 animate-pulse" aria-hidden />
-              <span className="absolute inset-0 animate-ping rounded-2xl ring-2 ring-[#5B6BC0]/40" aria-hidden />
+              <span className="absolute inset-0 animate-ping rounded-2xl ring-2 ring-[#1e3a8a]/40" aria-hidden />
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">
@@ -486,7 +486,7 @@ export function NotesDesk(props: {
               </p>
               <p className="st-num mt-0.5 text-xs text-[#5f6178]">{mmss(elapsed)} · usually 2–5 minutes · keep this page open</p>
               <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#EEF0F5]">
-                <span className="block h-full w-1/3 animate-[st-slide_1.6s_ease-in-out_infinite] rounded-full bg-[#5B6BC0]" />
+                <span className="block h-full w-1/3 animate-[st-slide_1.6s_ease-in-out_infinite] rounded-full bg-[#1e3a8a]" />
               </span>
             </div>
           </div>
@@ -514,7 +514,7 @@ export function NotesDesk(props: {
       <Panel step={3} title="Topic, key facts and quick check" right={dirty ? <span className="rounded-full bg-[#f2b705] px-2 py-0.5 text-[11px] font-bold text-[#14153b]">Unsaved</span> : null}>
         <label className="block">
           <span className="text-xs font-bold text-[#5f6178]">Topic</span>
-          <input readOnly={locked} value={title} onChange={(e) => { setTitle(e.target.value); touch() }} placeholder={`Day ${dayNumber}`} className="mt-1 h-10 w-full rounded-xl border border-[#E6E8F0] bg-surface px-3 text-sm font-semibold focus:border-[#5B6BC0] focus:outline-none" />
+          <input readOnly={locked} value={title} onChange={(e) => { setTitle(e.target.value); touch() }} placeholder={`Day ${dayNumber}`} className="mt-1 h-10 w-full rounded-xl border border-[#E6E8F0] bg-surface px-3 text-sm font-semibold focus:border-[#1e3a8a] focus:outline-none" />
         </label>
 
         <p className="mt-5 mb-2 text-xs font-bold text-[#5f6178]">Key facts · students tick each one before the quick check</p>
@@ -607,7 +607,7 @@ function FactRow({ n, value, locked, onChange }: { n: number; value: string; loc
           autoFocus={!!value}
           onChange={(e) => onChange(e.target.value)}
           placeholder="Type a must-remember fact"
-          className="ml min-h-10 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-surface px-3 py-2 text-sm leading-snug focus:border-[#5B6BC0] focus:outline-none"
+          className="ml min-h-10 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-surface px-3 py-2 text-sm leading-snug focus:border-[#1e3a8a] focus:outline-none"
         />
       ) : (
         <p className="ml min-w-0 flex-1 py-1 text-sm leading-snug">{value || <span className="text-[#8a8a9c]">No fact</span>}</p>
@@ -650,7 +650,7 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
   return (
     <li className={cn('rounded-xl p-3 ring-1', editing ? 'bg-surface ring-[#C9D0EE]' : 'bg-[#F7F8FB] ring-[#EEF0F5]')}>
       <div className="flex items-start gap-2">
-        <span className="st-num mt-1.5 shrink-0 text-xs font-semibold text-[#5B6BC0]">Q{n}</span>
+        <span className="st-num mt-1.5 shrink-0 text-xs font-semibold text-[#1e3a8a]">Q{n}</span>
         {editing ? (
           <textarea
             value={q.text}
@@ -660,7 +660,7 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
             onChange={(e) => onChange({ text: e.target.value })}
             placeholder="e.g. Who founded the SNDP Yogam?"
             aria-label={`Question ${n}`}
-            className="min-h-10 min-w-0 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-surface px-2.5 py-2 text-sm leading-snug font-semibold focus:border-[#5B6BC0] focus:outline-none"
+            className="min-h-10 min-w-0 flex-1 resize-y rounded-lg border border-[#E6E8F0] bg-surface px-2.5 py-2 text-sm leading-snug font-semibold focus:border-[#1e3a8a] focus:outline-none"
           />
         ) : (
           <p className="min-w-0 flex-1 py-1 text-sm leading-relaxed font-semibold">{q.text || <span className="font-normal text-[#8a8a9c]">Empty: write a question</span>}</p>
@@ -693,7 +693,7 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
             {q.options.map((o, i) => {
               const right = q.correctIndex === i
               return (
-                <div key={i} className={cn('flex items-center gap-2 rounded-lg border bg-surface pr-1 pl-2', right ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-[#E6E8F0] focus-within:border-[#5B6BC0]')}>
+                <div key={i} className={cn('flex items-center gap-2 rounded-lg border bg-surface pr-1 pl-2', right ? 'border-emerald-500 ring-1 ring-emerald-500' : 'border-[#E6E8F0] focus-within:border-[#1e3a8a]')}>
                   <span className="st-num w-3 shrink-0 text-xs font-semibold text-[#8a8a9c]">{LETTERS[i]}</span>
                   <input
                     value={o}
@@ -721,7 +721,7 @@ function QuestionRow({ n, q, locked, onChange }: { n: number; q: DeskQuestion; l
           </div>
           <label className="block">
             <span className="text-[11px] font-bold text-[#5f6178]">Why (shown once the day is saved)</span>
-            <input value={q.explanation ?? ''} onChange={(e) => onChange({ explanation: e.target.value })} className="mt-0.5 h-9 w-full rounded-lg border border-[#E6E8F0] bg-surface px-2.5 text-sm focus:border-[#5B6BC0] focus:outline-none" />
+            <input value={q.explanation ?? ''} onChange={(e) => onChange({ explanation: e.target.value })} className="mt-0.5 h-9 w-full rounded-lg border border-[#E6E8F0] bg-surface px-2.5 text-sm focus:border-[#1e3a8a] focus:outline-none" />
           </label>
           <div lang="ml" className="space-y-2 border-t border-border pt-2">
             <p className="text-[11px] font-bold text-fg-2">Malayalam · same options, same order</p>
@@ -787,7 +787,7 @@ function SaveBar(props: {
     return (
       <div className="mt-5 flex flex-col gap-3 rounded-2xl bg-[#EEF0F8] p-3 ring-1 ring-[#C9D0EE] sm:flex-row sm:items-center">
         <div className="flex min-w-0 flex-1 items-center gap-3">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#5B6BC0] text-white">
+          <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#1e3a8a] text-white">
             <Check className="size-5" aria-hidden />
           </span>
           <div className="min-w-0">

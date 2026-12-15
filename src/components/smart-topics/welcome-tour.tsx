@@ -231,7 +231,7 @@ export function WelcomeTour({ personId, startHref, startLabel }: { personId: str
   if (!mounted || !open) return null
 
   return createPortal(
-    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#0b1d17]/70 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Welcome to Smart Topics">
+    <div className="fixed inset-0 z-[80] flex items-end justify-center bg-[#131926]/70 backdrop-blur-sm sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label="Welcome to Smart Topics">
       <div
         className="relative flex h-[100svh] w-full flex-col gap-2.5 bg-[var(--jk-paper)] px-4 pt-[max(0.9rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] text-fg sm:h-[min(844px,92svh)] sm:max-w-[400px] sm:rounded-[2rem] sm:shadow-2xl"
         style={{ backgroundImage: 'linear-gradient(170deg, color-mix(in srgb, var(--pc-em) 12%, transparent), transparent 45%, color-mix(in srgb, var(--pc-tan) 14%, transparent))' }}

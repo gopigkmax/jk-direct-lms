@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, FileUp, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#13231e] focus:ring-2 focus:ring-[#13231e]/10'
+const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#1a1f2b] focus:ring-2 focus:ring-[#1a1f2b]/10'
 const label = 'block text-xs font-semibold text-muted-foreground'
 const navyBtn = 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-night px-4 text-sm font-semibold text-on-night disabled:opacity-60'
 const ghostBtn = 'inline-flex h-10 items-center justify-center gap-2 rounded-full border border-border bg-surface px-4 text-sm font-semibold hover:bg-muted disabled:opacity-60'
@@ -92,7 +92,7 @@ export function PaperControls({ paperId, published, backHref }: { paperId: strin
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <button type="button" disabled={busy} onClick={() => run('PATCH', { published: !published })} className={cn('inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60', published ? 'border border-border bg-surface' : 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]')}>
+        <button type="button" disabled={busy} onClick={() => run('PATCH', { published: !published })} className={cn('inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60', published ? 'border border-border bg-surface' : 'bg-[#f2b705] text-[color:var(--pc-on-color)]')}>
           {published ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
           {published ? 'Move to draft' : 'Publish to students'}
         </button>
@@ -167,7 +167,7 @@ export function PaperFileTools({ paperId, hasFile }: { paperId: string; hasFile:
         </button>
         {hasFile && (
           <button type="button" disabled={!!progress} onClick={read} className={navyBtn}>
-            <Sparkles className="size-4 text-[#ff8a3d]" aria-hidden /> Read questions with AI
+            <Sparkles className="size-4 text-[#f2b705]" aria-hidden /> Read questions with AI
           </button>
         )}
       </div>

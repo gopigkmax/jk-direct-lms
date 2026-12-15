@@ -5,7 +5,7 @@ import { useRouter } from 'next/navigation'
 import { FileUp, Loader2, Save, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
-const field = 'h-10 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-[#13231e] focus:ring-2 focus:ring-[#13231e]/10'
+const field = 'h-10 w-full min-w-0 rounded-lg border border-border bg-surface px-3 text-sm outline-none focus:border-[#1a1f2b] focus:ring-2 focus:ring-[#1a1f2b]/10'
 const label = 'block text-xs font-semibold text-muted-foreground'
 const primary = 'inline-flex h-10 items-center justify-center gap-2 rounded-full bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90 disabled:opacity-60'
 

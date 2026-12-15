@@ -34,7 +34,7 @@ export function ExamHead({
       title={title}
       right={right}
       chips={chips}
-      backdrop={<Exam weight="duotone" className="pointer-events-none absolute -right-4 -bottom-10 -z-10 size-44 rotate-12 text-[#13231e] opacity-[0.06]" aria-hidden />}
+      backdrop={<Exam weight="duotone" className="pointer-events-none absolute -right-4 -bottom-10 -z-10 size-44 rotate-12 text-[#1a1f2b] opacity-[0.06]" aria-hidden />}
     >
       {children}
     </DetailHero>

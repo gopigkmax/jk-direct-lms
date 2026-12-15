@@ -94,8 +94,8 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
       <Board side={page.papers.length ? side : undefined}>
         {page.mixedAvailable > 0 && (
           <Link href={`${href}/mixed`} className="group relative flex items-center gap-3.5 overflow-hidden rounded-2xl bg-lilac p-4 text-fg  transition hover:-translate-y-0.5 sm:p-5">
-            <span className="pointer-events-none absolute -top-10 -right-6 size-36 rounded-full border-[14px] border-[#ff8a3d]/15" aria-hidden />
-            <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#ff8a3d] text-[color:var(--pc-on-color)] transition group-hover:rotate-12">
+            <span className="pointer-events-none absolute -top-10 -right-6 size-36 rounded-full border-[14px] border-[#f2b705]/15" aria-hidden />
+            <span className="relative flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#f2b705] text-[color:var(--pc-on-color)] transition group-hover:rotate-12">
               <Shuffle className="size-6" aria-hidden />
             </span>
             <span className="relative min-w-0 flex-1">
@@ -116,11 +116,11 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
               {page.papers.map((p) => {
                 const paperHref = `${href}/papers/${p.id}`
                 return (
-                  <li key={p.id} className="flex items-center gap-3 rounded-2xl p-3 ring-1 ring-[#e9f0ed] max-sm:gap-2 max-sm:p-2 transition hover:ring-[#d23c66]/30">
+                  <li key={p.id} className="flex items-center gap-3 rounded-2xl p-3 ring-1 ring-[#ebeef4] max-sm:gap-2 max-sm:p-2 transition hover:ring-[#d23c66]/30">
                     <div className="flex min-w-0 flex-1 items-center gap-3.5 max-sm:gap-2.5">
-                      <span className="relative flex h-14 w-16 shrink-0 max-sm:h-11 max-sm:w-12 max-sm:rounded-xl max-sm:[&>span:first-child]:hidden flex-col items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-[#fff0e2] to-[#fde1e8] ring-1 ring-[#ff8a3d]/40">
+                      <span className="relative flex h-14 w-16 shrink-0 max-sm:h-11 max-sm:w-12 max-sm:rounded-xl max-sm:[&>span:first-child]:hidden flex-col items-center justify-center overflow-hidden rounded-2xl bg-linear-to-br from-[#fff2cc] to-[#fde1e8] ring-1 ring-[#f2b705]/40">
                         <span className="text-[11px] font-semibold tracking-widest text-[#d23c66] uppercase">Year</span>
-                        <span className="serif text-[20px] leading-none font-bold text-[#13231e]">{p.year}</span>
+                        <span className="serif text-[20px] leading-none font-bold text-[#1a1f2b]">{p.year}</span>
                       </span>
                       <div className="min-w-0 flex-1">
                         <p className="truncate font-bold">{p.title}</p>
@@ -130,8 +130,8 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
                         </p>
                         {p.best !== null ? (
                           <div className="mt-1.5 flex items-center gap-2">
-                            <span className="h-1.5 max-w-40 flex-1 overflow-hidden rounded-full bg-[#e9f0ed]">
-                              <span className={cn('block h-full rounded-full', p.best >= 60 ? 'bg-emerald-500' : p.best >= 35 ? 'bg-[#ff8a3d]' : 'bg-red-500')} style={{ width: `${p.best}%` }} />
+                            <span className="h-1.5 max-w-40 flex-1 overflow-hidden rounded-full bg-[#ebeef4]">
+                              <span className={cn('block h-full rounded-full', p.best >= 60 ? 'bg-emerald-500' : p.best >= 35 ? 'bg-[#f2b705]' : 'bg-red-500')} style={{ width: `${p.best}%` }} />
                             </span>
                             <span className="text-[11px] font-bold text-muted-foreground">
                               Best {p.best}% · {p.tries} {p.tries === 1 ? 'try' : 'tries'}
@@ -144,7 +144,7 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
                     </div>
                     <div className="flex shrink-0 gap-2 max-sm:w-[4.75rem] max-sm:flex-col max-sm:gap-1 max-sm:[&>*]:h-9 max-sm:[&>*]:px-2 max-sm:[&>*]:text-xs">
                       {p.hasFile ? (
-                        <a href={`/api/exam-papers/${p.id}/file`} target="_blank" rel="noopener" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#eaf4f0] px-4 text-sm font-semibold hover:bg-[#dcebe5]">
+                        <a href={`/api/exam-papers/${p.id}/file`} target="_blank" rel="noopener" className="inline-flex h-10 items-center justify-center gap-1.5 rounded-full bg-[#e9eefa] px-4 text-sm font-semibold hover:bg-[#e1e7f3]">
                           <FileText className="size-4" aria-hidden /> Paper
                         </a>
                       ) : (
@@ -164,8 +164,8 @@ export default async function ExamPapersPage({ params }: { params: Promise<{ key
         </Panel>
 
         {page.attempts.length > 0 && (
-          <Panel title="Your scores" icon={ChartLineUp} tone="green" right={best !== null ? <span className="inline-flex items-center gap-1"><Trophy className="size-3.5 text-[#ff8a3d]" aria-hidden /> {best}%</span> : undefined}>
-            <ul className="divide-y divide-[#e9f0ed]">
+          <Panel title="Your scores" icon={ChartLineUp} tone="green" right={best !== null ? <span className="inline-flex items-center gap-1"><Trophy className="size-3.5 text-[#f2b705]" aria-hidden /> {best}%</span> : undefined}>
+            <ul className="divide-y divide-[#ebeef4]">
               {page.attempts.map((a) => (
                 <li key={a.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
                   <ScorePill pct={a.pct} />

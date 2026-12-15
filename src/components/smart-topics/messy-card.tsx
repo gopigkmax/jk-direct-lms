@@ -23,10 +23,10 @@ const TURN_MS = 6000
 /** Where each confetti piece flies to, and its colour. */
 const CONFETTI = [
   ['-70px', '-38px', '#ffd97a'],
-  ['64px', '-42px', '#7ee8c3'],
+  ['64px', '-42px', '#bbd0fd'],
   ['-86px', '8px', '#f0507b'],
-  ['84px', '2px', '#ff8a3d'],
-  ['-44px', '36px', '#2f9be6'],
+  ['84px', '2px', '#f2b705'],
+  ['-44px', '36px', '#0f766e'],
   ['48px', '34px', '#ffd97a'],
 ] as const
 

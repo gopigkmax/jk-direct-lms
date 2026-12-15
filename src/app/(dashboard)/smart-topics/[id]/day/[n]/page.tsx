@@ -44,7 +44,7 @@ export default async function DirectorDayPage({ params }: { params: Promise<{ id
         sub="Preview"
         back={{ href: home, label: 'Smart Topics' }}
         action={
-          <Link href={editHref} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#ff8a3d] px-3 text-[13px] font-bold text-[color:var(--pc-on-color)] hover:brightness-105">
+          <Link href={editHref} className="inline-flex h-8 items-center gap-1.5 rounded-full bg-[#f2b705] px-3 text-[13px] font-bold text-[color:var(--pc-on-color)] hover:brightness-105">
             <PencilLine className="size-3.5" aria-hidden /> Edit
           </Link>
         }
@@ -89,7 +89,7 @@ export default async function DirectorDayPage({ params }: { params: Promise<{ id
       ) : (
         <div className="rounded-3xl bg-surface p-6 text-sm shadow-soft">
           <p className="font-bold">Nothing here yet.</p>
-          <p className="mt-1 text-[#5a6b65]">Add the handwritten notes for this day and the AI writes its key facts and quick check.</p>
+          <p className="mt-1 text-[#606774]">Add the handwritten notes for this day and the AI writes its key facts and quick check.</p>
           <Link href={editHref} className="pill-btn pill-btn-yellow mt-4 inline-flex">
             Add notes
           </Link>

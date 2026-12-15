@@ -140,7 +140,7 @@ export function QuizControls({ quizId, published, backHref }: { quizId: string; 
           type="button"
           disabled={busy}
           onClick={() => run('PATCH', { published: !published })}
-          className={cn('inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60', published ? 'border border-border bg-surface' : 'bg-[#ff8a3d] text-[color:var(--pc-on-color)]')}
+          className={cn('inline-flex h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold disabled:opacity-60', published ? 'border border-border bg-surface' : 'bg-[#f2b705] text-[color:var(--pc-on-color)]')}
         >
           {published ? <EyeOff className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
           {published ? 'Move to draft' : 'Publish to students'}

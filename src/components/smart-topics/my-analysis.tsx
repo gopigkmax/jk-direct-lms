@@ -56,9 +56,9 @@ function DayMap({ a }: { a: Analysis }) {
               aria-label={`Day ${n}, ${state}`}
               className={cn(
                 'flex h-6 items-center justify-center rounded-md text-[9px] font-bold tabular-nums sm:h-8 sm:rounded-lg sm:text-[11px]',
-                state === 'done' && 'bg-[#0e9f6e] text-white',
+                state === 'done' && 'bg-[#1e3a8a] text-white',
                 state === 'missed' && 'bg-[#dc2f2f] text-white',
-                state === 'today' && 'ring-2 ring-[#ff8a3d] ring-inset',
+                state === 'today' && 'ring-2 ring-[#f2b705] ring-inset',
                 state === 'to come' && 'bg-[var(--jk-track)] text-fg-2',
               )}
             >
@@ -161,7 +161,7 @@ export function MyAnalysis({
   log?: SavedDay[]
 }) {
   const band = a.band ? BAND[a.band] : null
-  const color = band?.colour ?? '#56675f'
+  const color = band?.colour ?? '#5c6271'
   const medals = standing?.medals
   return (
     <section id="analysis" aria-label={title} className={cn(card, '@container min-w-0 scroll-mt-28 space-y-4 p-3 sm:p-5')}>

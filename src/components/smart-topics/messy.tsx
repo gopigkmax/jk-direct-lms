@@ -6,9 +6,9 @@ const SKIN = '#FFDCC0'
 const SHADE = '#F2C1A0'
 const HAIR = '#3A2418'
 const SHIRT = '#D62F2F'
-const LINE = '#13231e'
-const PACK = '#0e9f6e'
-const STRAP = '#08402f'
+const LINE = '#1a1f2b'
+const PACK = 'var(--pc-em)'
+const STRAP = '#0a1a3f'
 
 /** Where each arm goes: the path from the shoulder, and where its hand ends. */
 type Arm = [path: string, x: number, y: number]
