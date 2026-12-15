@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addQuestion, getBanner, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
+import { addQuestion, getBanner, importPapers, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
 import type { CrashAttemptRow, CrashCourseRepository, CrashCourseRow, CrashQuestionRow, CrashTopicRow } from './ports'
 import { CrashCourseConflictError } from '../domain/crash-course'
 
@@ -10,13 +10,17 @@ function fake(course: Partial<CrashCourseRow> = {}) {
     starts: new Map<string, Date>(),
     attempts: [] as (CrashAttemptRow & { appUserId: string })[],
   }
+  const extra: CrashTopicRow[] = []
   const topic = (): CrashTopicRow => ({ id: 't1', title: 'Law', durationMinutes: 20, position: 0, questions: state.questions.length, starts: state.starts.size, attempts: state.attempts.length })
   const repo: CrashCourseRepository = {
     getCourse: async () => state.course,
     saveSettings: async () => {},
-    listTopics: async () => [topic()],
+    listTopics: async () => [topic(), ...extra],
     findTopic: async (id) => (id === 't1' ? topic() : null),
-    createTopic: async () => topic(),
+    createTopic: async (d) => {
+      extra.push({ id: `n${extra.length}`, title: d.title, durationMinutes: d.durationMinutes, position: 1, questions: 0, starts: 0, attempts: 0 })
+      return extra[extra.length - 1]
+    },
     updateTopic: async () => {},
     deleteTopic: async () => {},
     listQuestions: async () => state.questions,
@@ -65,6 +69,27 @@ describe('banner', () => {
     expect(await getBanner(repo, '2026-12-20')).toBeNull()
     expect(state.questions).toHaveLength(0)
     expect(state.course.clearedAt).not.toBeNull()
+  })
+})
+
+describe('importPapers', () => {
+  const rq = (text: string) => ({ text, options: ['a', 'b'], correctIndex: 0, explanation: null })
+  it('makes a topic for each name in the file and adds to one that exists', async () => {
+    const { repo, state } = fake()
+    const out = await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Banking', questions: [rq('one'), rq('two')] }, { title: 'Law', questions: [rq('three')] }], skipped: 0 }))
+    expect(out.topics).toEqual([{ title: 'Banking', added: 2, created: true }, { title: 'Law', added: 1, created: false }])
+    expect(state.questions.map((x) => x.text)).toEqual(['one', 'two', 'three'])
+  })
+  it('skips repeats and topics students have started', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', Q)
+    const out = await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Law', questions: [{ ...rq(Q.text) }, rq('new')] }], skipped: 0 }))
+    expect(out.topics[0]).toMatchObject({ added: 1 })
+    expect(out.skipped).toBe(1)
+    await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    const locked = await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Law', questions: [rq('later')] }], skipped: 0 }))
+    expect(locked.topics).toEqual([])
+    expect(state.questions.map((x) => x.text)).not.toContain('later')
   })
 })
 

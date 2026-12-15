@@ -14,10 +14,11 @@ import {
   normalizeTopic,
   type CrashSettings,
 } from '../domain/crash-course'
+import { minutesFor, titleFromFile, topicKey, type ReadTopic } from '../domain/reading'
 import type { CrashAttemptRow, CrashCourseRepository, CrashQuestionRow, CrashTopicRow } from './ports'
 
-/** Where an uploaded question paper is kept just long enough to be read. */
-export const crashPaperFolder = (topicId: string) => `crash-course/${topicId}/question-paper`
+/** Where an uploaded file is kept just long enough to be read (then deleted). */
+export const CRASH_UPLOAD_FOLDER = 'crash-course/uploads'
 
 // ── the banner on Home ───────────────────────────────────────────────────────
 
@@ -185,19 +186,42 @@ export async function deleteQuestion(repo: CrashCourseRepository, id: string, qu
   if (!(await repo.deleteQuestion(id, questionId))) throw new CrashCourseNotFoundError('question')
 }
 
-/** A question paper was uploaded: `read` turns it into MCQs (the AI, behind a port) and they are added. */
-export async function importQuestions(
-  repo: CrashCourseRepository,
-  id: string,
-  storageKey: string,
-  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number }>,
-): Promise<{ added: number; skipped: number }> {
-  await unlocked(repo, id)
-  if (!storageKey.startsWith(crashPaperFolder(id) + '/')) throw new CrashCourseValidationError('that upload does not belong to this topic')
-  const existing = await repo.listQuestions(id)
-  const { questions, skipped } = await read({ label: 'CBA mains crash course topic', existingTexts: existing.map((q) => q.text), room: MAX_TOPIC_QUESTIONS - existing.length })
-  // Reading takes a while: a student may have started in the meantime.
-  await unlocked(repo, id)
-  for (const q of questions) await repo.addQuestion(id, q)
-  return { added: questions.length, skipped }
+export interface ImportResult {
+  /** Topics made or added to, with how many questions each got. */
+  topics: { title: string; added: number; created: boolean }[]
+  skipped: number
+}
+
+/**
+ * A PDF (or photos, Word, Excel) was uploaded: `read` turns it into topics with their questions (the AI, behind
+ * a port). A topic that already has that name gets the questions added; otherwise a new topic is made.
+ * Topics students have started are left alone (their questions are locked).
+ */
+export async function importPapers(repo: CrashCourseRepository, filename: string, read: () => Promise<{ topics: ReadTopic[]; skipped: number }>): Promise<ImportResult> {
+  const { topics: found, skipped } = await read()
+  const result: ImportResult = { topics: [], skipped }
+  for (const t of found) {
+    const existing = (await repo.listTopics()).find((x) => topicKey(x.title) === topicKey(t.title))
+    if (existing && existing.starts > 0) {
+      result.skipped += t.questions.length
+      continue
+    }
+    const topic = existing ?? (await repo.createTopic({ title: t.title || titleFromFile(filename), durationMinutes: minutesFor(t.questions.length) }))
+    const have = await repo.listQuestions(topic.id)
+    const seen = new Set(have.map((q) => topicKey(q.text)))
+    let added = 0
+    for (const q of t.questions) {
+      if (have.length + added >= MAX_TOPIC_QUESTIONS || seen.has(topicKey(q.text))) {
+        result.skipped += 1
+        continue
+      }
+      await repo.addQuestion(topic.id, q)
+      seen.add(topicKey(q.text))
+      added += 1
+    }
+    // A topic new from this file is timed by what it now holds; an older one keeps the director's time.
+    if (!existing) await repo.updateTopic(topic.id, { title: topic.title, durationMinutes: minutesFor(added) })
+    result.topics.push({ title: topic.title, added, created: !existing })
+  }
+  return result
 }

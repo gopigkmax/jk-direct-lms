@@ -5,7 +5,7 @@ import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { DetailHero, EmptyState, HeroChip } from '@/components/app-shell/detail-ui'
 import { card } from '@/components/app-shell/module-ui'
-import { AddTopic, BannerForm, CourseSwitch, TopicEditor } from '@/components/crash-course/manager'
+import { BannerForm, CourseSwitch, TopicEditor, UploadFiles } from '@/components/crash-course/manager'
 import { crashCourseRepository } from '@/modules/crash-course/infrastructure/prisma-crash-course-repository'
 import { getBanner, getBoard, type TopicCard } from '@/modules/crash-course/application/crash-course'
 import { dateInIst, shortDate } from '@/modules/tasks/domain/task'
@@ -47,7 +47,7 @@ export default async function CrashCoursePage() {
             <HeroChip icon={ListChecks}>
               {board.topics.length} {board.topics.length === 1 ? 'topic' : 'topics'}
             </HeroChip>
-            {manager && <HeroChip tone={board.live ? 'live' : 'draft'}>{board.live ? 'Showing on Home' : 'Hidden from students'}</HeroChip>}
+            {manager && <HeroChip tone={board.live ? 'live' : 'plain'}>{board.live ? 'Showing on Home' : 'Hidden from students'}</HeroChip>}
           </>
         }
       />
@@ -62,7 +62,7 @@ export default async function CrashCoursePage() {
                 {course.examOn ? `Hides itself after the night of ${shortDate(course.examOn)}, then the questions are cleared. Scores stay.` : 'No exam date set: it stays until you switch it off.'}
               </p>
             </div>
-            <AddTopic />
+            <UploadFiles />
           </div>
           <details className="group border-t border-border pt-3">
             <summary className="cursor-pointer text-[13px] font-bold">Banner words and exam date</summary>
@@ -92,7 +92,7 @@ export default async function CrashCoursePage() {
               <ListChecks className="size-6" aria-hidden />
             </span>
           }
-          title={manager ? 'Add the first topic to begin' : 'Topics are coming soon'}
+          title={manager ? 'Upload a PDF and its topics appear here' : 'Topics are coming soon'}
         />
       ) : (
         <ul className="grid gap-3 sm:grid-cols-2">
