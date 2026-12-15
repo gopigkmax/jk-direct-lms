@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import Link from 'next/link'
 
 /**
  * The sign-in and sign-up pages: the "game style" night screen (dotted navy, a gold-edged card).
@@ -28,7 +29,19 @@ export function AuthScreen({ eyebrow, children }: { eyebrow: string; children: R
             ))}
           </span>
         </div>
-        <div className="flex w-full max-w-[400px] justify-center">{children}</div>
+        <div className="flex w-full max-w-[400px] flex-col items-center gap-4">
+          <div className="flex w-full justify-center">{children}</div>
+          <p className="text-center text-xs text-white/60">
+            By continuing you agree to our{' '}
+            <Link href="/terms" className="text-[#f2b705] underline underline-offset-2">
+              Terms
+            </Link>{' '}
+            and{' '}
+            <Link href="/privacy" className="text-[#f2b705] underline underline-offset-2">
+              Privacy
+            </Link>
+          </p>
+        </div>
       </div>
     </main>
   )
