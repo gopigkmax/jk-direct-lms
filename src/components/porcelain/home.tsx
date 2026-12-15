@@ -86,8 +86,8 @@ export function PorcelainHome({ data, children, promo }: { data: HomeData; /** T
               {exam.days !== null && <span className="mt-1 shrink-0 text-xl font-extrabold max-sm:text-sm">{exam.days === 0 ? 'exam day' : exam.days === 1 ? 'day left' : 'days left'}</span>}
               <span className="mt-1 line-clamp-2 shrink-0 text-[13px] leading-snug font-bold max-sm:text-[11px]" title={exam.title}>
                 {exam.title}
-                {exam.date && ` · ${exam.date}`}
               </span>
+              {exam.date && <span className="mt-0.5 shrink-0 text-xs font-semibold opacity-70 max-sm:text-[11px]">{exam.date}</span>}
             </p>
             <Link href={exam.action.href} className={cn(btnDark, 'mt-2 w-full shrink-0 px-3 text-[13px] max-sm:min-h-9 max-sm:px-2 max-sm:text-xs max-sm:[&>.sym]:hidden')}>
               {exam.action.label} <Sym name="arrow_forward" className="text-[18px]" />
