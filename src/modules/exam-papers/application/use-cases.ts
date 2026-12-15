@@ -10,6 +10,9 @@ import {
   MIXED_QUIZ_SIZE,
   cleanAnswers,
   examKeyOf,
+  inTime,
+  normalizeDuration,
+  secondsLeft,
   normalizeExamName,
   normalizePaperDetails,
   normalizePaperQuestion,
@@ -20,8 +23,9 @@ import {
   sortPapers,
   type PaperQuestion,
 } from '../domain/exam-papers'
-import { normalizeReadQuestions } from '../domain/paper-reading'
-import type { ExamPaperRepository, PaperFileLoader, PaperReader, StoredPaper } from './ports'
+import { normalizePaperCode, parseAnswerKey } from '../domain/answer-key'
+import { bookletOf, normalizeReadQuestions, type ReadOptions, type ReadPaper } from '../domain/paper-reading'
+import type { ExamPaperRepository, KeyTextLoader, PaperFileLoader, PaperReader, PaperStart, StoredPaper } from './ports'
 
 export interface Viewer {
   canManage: boolean
@@ -36,6 +40,8 @@ export interface PaperQuizResult {
   wrong: number
   unanswered: number
   review: { text: string; options: string[]; correctIndex: number; chosen: number | null; explanation: string | null }[]
+  /** The time ran out before these answers arrived: the ones saved in time were marked instead. */
+  late?: boolean
 }
 
 function resultOf(questions: PaperQuestion[], answers: (number | null)[]): PaperQuizResult {
@@ -46,6 +52,8 @@ function resultOf(questions: PaperQuestion[], answers: (number | null)[]): Paper
 }
 
 const forStudent = (q: PaperQuestion) => ({ id: q.id, text: q.text, options: q.options })
+/** The questions a paper asks: all but the ones PSC deleted. */
+const asked = (questions: PaperQuestion[]) => questions.filter((q) => !q.deleted)
 
 /** The exams that have papers, for the list page. Students see only exams with published papers. */
 export async function listExams(repo: ExamPaperRepository, who: Viewer) {
@@ -111,7 +119,8 @@ export async function getPaperQuiz(repo: ExamPaperRepository, key: string, paper
   return {
     exam,
     paper,
-    questions: questions.map(forStudent),
+    questions: asked(questions).map(forStudent),
+    deleted: questions.length - asked(questions).length,
     tries: mine.length,
     best: mine.length ? Math.max(...mine.map((a) => pct(a.score, a.total))) : null,
   }
@@ -131,42 +140,108 @@ export async function getMixedQuiz(repo: ExamPaperRepository, key: string, appUs
   }
 }
 
-/**
- * Hand in a quiz. `paperId` names one paper; without it, `questionIds` are the mixed quiz's
- * questions, checked against the exam's published papers. Marked at once and saved.
- */
-export async function submitPaperQuiz(
-  repo: ExamPaperRepository,
-  key: string,
-  appUserId: string,
-  body: { paperId?: unknown; questionIds?: unknown; answers?: unknown },
-): Promise<PaperQuizResult> {
-  const exam = await repo.findExamByKey(key)
-  if (!exam) throw new ExamPaperNotFoundError('exam')
-  let paperId: string | null = null
-  let questions: PaperQuestion[]
-  if (typeof body.paperId === 'string' && body.paperId) {
-    const { paper } = await paperOf(repo, key, body.paperId, { canManage: false, appUserId })
-    paperId = paper.id
-    questions = await repo.listQuestions(paper.id)
-  } else {
-    questions = resolveMixedQuestions(body.questionIds, await repo.listPublishedQuestions(exam.id))
-  }
-  if (questions.length === 0) throw new ExamPaperValidationError('this paper has no questions yet')
-  const answers = cleanAnswers(body.answers, questions.length)
+/** Marks the answers and saves the attempt. With a start, ends it too (false = someone already had). */
+async function mark(repo: ExamPaperRepository, on: { examId: string; paperId: string | null; appUserId: string }, questions: PaperQuestion[], answers: (number | null)[], startId?: string) {
   const marked = scoreAttempt(questions, answers)
-  await repo.saveAttempt({
-    examId: exam.id,
-    paperId,
-    appUserId,
+  const attempt = {
+    ...on,
     questionIds: questions.map((q) => q.id),
     score: marked.score,
     total: marked.total,
     correct: marked.correct,
     wrong: marked.wrong,
     answers,
-  })
+  }
+  if (!startId) await repo.saveAttempt(attempt)
+  else if (!(await repo.closeStart(startId, attempt))) throw new ExamPaperValidationError('these answers were already handed in')
   return resultOf(questions, answers)
+}
+
+/** The questions a running start asked, in its order (a question staff removed since is left out). */
+function startedQuestions(start: PaperStart, questions: PaperQuestion[], answers: (number | null)[]) {
+  const byId = new Map(questions.map((q) => [q.id, q]))
+  const kept = start.questionIds.map((id, i) => ({ q: byId.get(id), a: answers[i] ?? null })).filter((x): x is { q: PaperQuestion; a: number | null } => !!x.q)
+  return { questions: kept.map((x) => x.q), answers: kept.map((x) => x.a) }
+}
+
+async function timedPaper(repo: ExamPaperRepository, key: string, paperId: string, appUserId: string) {
+  const { exam, paper } = await paperOf(repo, key, paperId, { canManage: false, appUserId })
+  if (!paper.durationMinutes) throw new ExamPaperValidationError('this paper has no time limit')
+  return { exam, paper, minutes: paper.durationMinutes }
+}
+
+/**
+ * Start (or go on with) a timed paper. The server's clock starts here. A start whose time ran out
+ * without being handed in is marked with what was saved, and a fresh one begins.
+ */
+export async function startPaper(repo: ExamPaperRepository, key: string, paperId: string, appUserId: string, now = new Date()) {
+  const { exam, paper, minutes } = await timedPaper(repo, key, paperId, appUserId)
+  const all = await repo.listQuestions(paper.id)
+  const questions = asked(all)
+  if (questions.length === 0) throw new ExamPaperValidationError('this paper has no questions yet')
+  let start = await repo.findStart(paper.id, appUserId)
+  // Out of time, or the paper's questions changed under it: that go is over.
+  const stale = start && (secondsLeft(start.startedAt, start.durationMinutes, now) <= 0 || start.questionIds.join() !== questions.map((q) => q.id).join())
+  if (start && stale) {
+    if (start.answers.some((a) => a !== null)) {
+      const old = startedQuestions(start, all, start.answers)
+      await mark(repo, { examId: exam.id, paperId: paper.id, appUserId }, old.questions, old.answers, start.id)
+    } else {
+      // Nothing was answered: no attempt worth keeping.
+      await repo.deleteStart(start.id)
+    }
+    start = null
+  }
+  start ??= await repo.createStart({ paperId: paper.id, appUserId, durationMinutes: minutes, questionIds: questions.map((q) => q.id), startedAt: now })
+  return {
+    startId: start.id,
+    secondsLeft: Math.max(0, secondsLeft(start.startedAt, start.durationMinutes, now)),
+    answers: cleanAnswers(start.answers, questions.length),
+  }
+}
+
+/** Keep the answers chosen so far, while the clock is running: what counts if the hand-in is late. */
+export async function savePaperProgress(repo: ExamPaperRepository, key: string, paperId: string, appUserId: string, answers: unknown, now = new Date()) {
+  const { paper } = await timedPaper(repo, key, paperId, appUserId)
+  const start = await repo.findStart(paper.id, appUserId)
+  if (!start || !inTime(start.startedAt, start.durationMinutes, now)) throw new ExamPaperValidationError('the time for this paper is over')
+  await repo.saveStartAnswers(start.id, cleanAnswers(answers, start.questionIds.length))
+}
+
+/**
+ * Hand in a quiz. `paperId` names one paper; without it, `questionIds` are the mixed quiz's
+ * questions, checked against the exam's published papers. Marked at once and saved. A timed paper
+ * must have been started; answers arriving after the time are not taken.
+ */
+export async function submitPaperQuiz(
+  repo: ExamPaperRepository,
+  key: string,
+  appUserId: string,
+  body: { paperId?: unknown; questionIds?: unknown; answers?: unknown },
+  now = new Date(),
+): Promise<PaperQuizResult> {
+  const exam = await repo.findExamByKey(key)
+  if (!exam) throw new ExamPaperNotFoundError('exam')
+  const on = { examId: exam.id, paperId: null as string | null, appUserId }
+  let questions: PaperQuestion[]
+  if (typeof body.paperId === 'string' && body.paperId) {
+    const { paper } = await paperOf(repo, key, body.paperId, { canManage: false, appUserId })
+    on.paperId = paper.id
+    const all = await repo.listQuestions(paper.id)
+    // A start keeps its limit even if staff change the paper's while someone is writing.
+    const start = await repo.findStart(paper.id, appUserId)
+    if (start) {
+      const late = !inTime(start.startedAt, start.durationMinutes, now)
+      const taken = startedQuestions(start, all, late ? start.answers : cleanAnswers(body.answers, start.questionIds.length))
+      return { ...(await mark(repo, on, taken.questions, taken.answers, start.id)), late }
+    }
+    if (paper.durationMinutes) throw new ExamPaperValidationError('this paper is timed: start it before handing in')
+    questions = asked(all)
+  } else {
+    questions = resolveMixedQuestions(body.questionIds, await repo.listPublishedQuestions(exam.id))
+  }
+  if (questions.length === 0) throw new ExamPaperValidationError('this paper has no questions yet')
+  return mark(repo, on, questions, cleanAnswers(body.answers, questions.length))
 }
 
 // ── Staff ────────────────────────────────────────────────────────────────────
@@ -187,16 +262,17 @@ async function staffPaper(repo: ExamPaperRepository, paperId: string): Promise<S
 }
 
 /** Edit a paper's details or publish it. A paper goes live only with questions or a file. */
-export async function updatePaper(repo: ExamPaperRepository, paperId: string, input: { year?: unknown; title?: unknown; source?: unknown; published?: unknown }, thisYear: number) {
+export async function updatePaper(repo: ExamPaperRepository, paperId: string, input: { year?: unknown; title?: unknown; source?: unknown; published?: unknown; durationMinutes?: unknown }, thisYear: number) {
   const paper = await staffPaper(repo, paperId)
   const data: Parameters<ExamPaperRepository['updatePaper']>[1] = {}
   if (input.year !== undefined || input.title !== undefined || input.source !== undefined) {
     Object.assign(data, normalizePaperDetails({ year: input.year ?? paper.year, title: input.title ?? paper.title, source: input.source ?? paper.source }, '', thisYear))
   }
+  if (input.durationMinutes !== undefined) data.durationMinutes = normalizeDuration(input.durationMinutes)
   if (input.published !== undefined) {
     if (typeof input.published !== 'boolean') throw new ExamPaperValidationError('published must be true or false')
     if (input.published) {
-      const count = (await repo.listQuestions(paper.id)).length
+      const count = asked(await repo.listQuestions(paper.id)).length
       if (count === 0 && !paper.storageKey) throw new ExamPaperValidationError('add the paper’s file or its questions before publishing')
     }
     data.published = input.published
@@ -231,16 +307,45 @@ export async function deletePaperQuestion(repo: ExamPaperRepository, paperId: st
   if (!(await repo.deleteQuestion(paperId, questionId))) throw new ExamPaperNotFoundError('question')
 }
 
-/** Staff: the AI copies the paper's questions out of its file and adds them to the paper. */
-export async function readQuestionsFromFile(repo: ExamPaperRepository, reader: PaperReader, loadFile: PaperFileLoader, paperId: string, actorId: string | null) {
+/** The uploaded answer key has arrived; remember it on the paper. */
+export async function attachKeyFile(repo: ExamPaperRepository, paperId: string, file: { keyStorageKey: string; keyFilename: string }) {
+  const paper = await staffPaper(repo, paperId)
+  await repo.setKeyFile(paper.id, file)
+  return paper
+}
+
+/** PSC's key for this paper, checked: the final one, for the same code, with the paper's booklet known. */
+export function keyFor(text: string, read: ReadPaper, paper: { filename: string | null; pscCode: string | null }): NonNullable<ReadOptions['key']> {
+  const key = parseAnswerKey(text)
+  if (key.answers.size === 0) throw new ExamPaperValidationError('no answers could be read from the answer key file: upload PSC’s Final Answer Key PDF')
+  if (!key.final) throw new ExamPaperValidationError('that is not the Final Answer Key: a provisional key can still change')
+  const paperCode = normalizePaperCode(paper.pscCode) ?? normalizePaperCode(read.paper_code)
+  if (key.code && paperCode && key.code !== paperCode) throw new ExamPaperValidationError(`the answer key is for paper ${key.code}, but this is paper ${paperCode}`)
+  const booklet = bookletOf(read.booklet_code, paper.filename)
+  if (!booklet) throw new ExamPaperValidationError('the paper’s booklet letter (A, B, C or D) could not be read, so the key cannot be matched')
+  return { answers: key.answers, booklet }
+}
+
+/** Staff: the AI copies the paper's questions out of its file; the answers come from PSC's key when one is uploaded. */
+export async function readQuestionsFromFile(repo: ExamPaperRepository, reader: PaperReader, loadFile: PaperFileLoader, loadKey: KeyTextLoader, paperId: string, actorId: string | null) {
   const paper = await staffPaper(repo, paperId)
   const exam = await repo.findExamById(paper.examId)
   const file = await loadFile(paper)
   if (!file) throw new ExamPaperValidationError('upload the paper as a PDF or photo first (up to 25 MB)')
+  const keyText = paper.keyStorageKey ? await loadKey(paper.keyStorageKey) : null
+  if (paper.keyStorageKey && !keyText) throw new ExamPaperValidationError('the answer key file could not be opened: upload it again')
   const existing = await repo.listQuestions(paper.id)
   const raw = await reader.read({ examName: exam?.name ?? paper.title, year: paper.year, file }, actorId)
-  const { questions, skipped } = normalizeReadQuestions(raw, existing.map((q) => q.text), MAX_PAPER_QUESTIONS - existing.length)
+  const { questions, skipped } = normalizeReadQuestions(raw, {
+    existing: existing.map((q) => q.text),
+    existingNumbers: existing.flatMap((q) => (q.number === null ? [] : [q.number])),
+    room: MAX_PAPER_QUESTIONS - existing.length,
+    key: keyText ? keyFor(keyText, raw, paper) : undefined,
+  })
   const added = questions.length ? await repo.addQuestions(paper.id, questions) : 0
+  // The time on the cover, unless staff already set one.
+  const minutes = raw.duration_minutes
+  if (added && paper.durationMinutes === null && minutes !== null && minutes >= 1 && minutes <= 300) await repo.updatePaper(paper.id, { durationMinutes: minutes })
   return { paper, added, skipped }
 }
 

@@ -34,7 +34,8 @@ export async function readQuestionPaper(
   if ('text' in source && !source.text.trim()) throw new QuestionPaperValidationError('no text could be found in that file')
   if (target.room <= 0) throw new QuestionPaperValidationError('this exam already has as many questions as it can hold')
   const raw = await reader.read('text' in source ? { label: target.label, text: source.text } : { label: target.label, file: source }, actorId)
-  const out = normalizeReadQuestions(raw, target.existingTexts, target.room)
+  const read = normalizeReadQuestions(raw, { existing: target.existingTexts, room: target.room })
+  const out = { skipped: read.skipped, questions: read.questions.map(({ text, options, correctIndex, explanation }) => ({ text, options, correctIndex, explanation })) }
   if (out.questions.length === 0) {
     throw new QuestionPaperValidationError(
       out.skipped > 0

@@ -10,6 +10,8 @@ export interface LlmFile {
   bytes: Uint8Array
   contentType: string
   fileName: string
+  /** 'original' keeps an image at full size, for small print (Malayalam). Default: scaled down. */
+  detail?: 'original'
 }
 
 export class AiFileValidationError extends Error {

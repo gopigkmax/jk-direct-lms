@@ -80,6 +80,7 @@ export function ExamPlayer({
   confirmText,
   pauseWhenHidden = false,
   onActiveSeconds,
+  onAnswers,
 }: {
   title: string
   questions: PlayerQuestion[]
@@ -99,6 +100,8 @@ export function ExamPlayer({
   pauseWhenHidden?: boolean
   /** Seconds the clock ran since the last report (about every 15 s, and when the page is hidden). */
   onActiveSeconds?: (seconds: number) => void
+  /** Each time the chosen answers change (to keep them on the server). Keep it stable (useCallback). */
+  onAnswers?: (answers: (number | null)[]) => void
 }) {
   const n = questions.length
   /** Questions are shown in blocks on desktop: tens for a short paper, twenty-fives for a long one. */
@@ -143,6 +146,10 @@ export function ExamPlayer({
   useEffect(() => {
     if (storageKey && restored.current) localStorage.setItem(storageKey, JSON.stringify({ answers, review, seen } satisfies Saved))
   }, [storageKey, answers, review, seen])
+
+  useEffect(() => {
+    if (answers.some((a) => a !== null)) onAnswers?.(answers)
+  }, [answers, onAnswers])
 
   // Keep the number on screen in the middle of the phone strip.
   useEffect(() => {

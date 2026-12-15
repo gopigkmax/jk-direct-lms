@@ -1,12 +1,12 @@
 import Link from 'next/link'
 import { ModuleHeader } from '@/components/app-shell/module-ui'
-import { Exam, FilePlus, PencilSimple } from '@phosphor-icons/react/dist/ssr'
+import { DownloadSimple, Exam, FilePlus, PencilSimple } from '@phosphor-icons/react/dist/ssr'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { StickerIcon } from '@/components/sticker-icon'
 import { Chip, Panel } from '@/components/exam-papers/look'
-import { AddPaperForm } from '@/components/exam-papers/staff-forms'
+import { AddPaperForm, PscImportButton } from '@/components/exam-papers/staff-forms'
 import { examPaperRepository } from '@/modules/exam-papers/infrastructure/prisma-exam-paper-repository'
 import { getExamPage, listExams } from '@/modules/exam-papers/application/use-cases'
 
@@ -25,6 +25,13 @@ export default async function ConfigurePapersPage() {
     <div className="mx-auto max-w-3xl space-y-4">
       <ModuleHeader href="/settings" eyebrow="Settings · Previous papers" title="Previous year papers" back={{ href: '/settings', label: 'Settings' }} />
       <AgentNotes place="configure-papers" label="Previous year papers (configure)" permission="exam-paper:manage" />
+
+      <Panel title="From Kerala PSC" icon={DownloadSimple}>
+        <div className="space-y-2">
+          <p className="text-sm text-muted-foreground">Brings in the newest paper with a final answer key, as a draft. Check it, then publish.</p>
+          <PscImportButton />
+        </div>
+      </Panel>
 
       <Panel title="Add a paper" icon={FilePlus}>
         <AddPaperForm />

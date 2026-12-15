@@ -6,12 +6,12 @@ import { activityRepository } from '@/modules/activity/infrastructure/prisma-act
 import { examPaperRepository } from '@/modules/exam-papers/infrastructure/prisma-exam-paper-repository'
 import { deletePaper, updatePaper } from '@/modules/exam-papers/application/use-cases'
 
-/** Staff: edit a paper's details, or publish / unpublish it. */
+/** Staff: edit a paper's details or time limit, or publish / unpublish it. */
 export async function PATCH(req: Request, ctx: { params: Promise<{ id: string }> }) {
   try {
     const session = await requirePermission('exam-paper:manage')
     const { id } = await ctx.params
-    const body = (await req.json()) as { year?: unknown; title?: unknown; source?: unknown; published?: unknown }
+    const body = (await req.json()) as { year?: unknown; title?: unknown; source?: unknown; published?: unknown; durationMinutes?: unknown }
     const paper = await updatePaper(examPaperRepository, id, body, new Date().getFullYear())
     if (typeof body.published === 'boolean') {
       await recordActivity(activityRepository, {

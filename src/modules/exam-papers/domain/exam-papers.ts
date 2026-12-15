@@ -24,6 +24,8 @@ export interface ExamPaperEntity {
   filename: string | null
   contentType: string | null
   source: string | null
+  /** Time allowed in minutes; null = untimed. */
+  durationMinutes: number | null
   createdAt: Date
 }
 
@@ -35,6 +37,10 @@ export interface PaperQuestion {
   options: string[]
   correctIndex: number
   explanation: string | null
+  /** The number printed on the PSC paper; null for a typed question. */
+  number: number | null
+  /** Deleted in PSC's final key: kept for staff, never asked or scored. */
+  deleted: boolean
 }
 
 export class ExamPaperValidationError extends Error {
@@ -79,6 +85,31 @@ export function normalizeExamName(name: unknown): { name: string; key: string } 
   const key = examKeyOf(clean)
   if (!key) throw new ExamPaperValidationError('the exam’s name needs letters or numbers')
   return { name: clean, key }
+}
+
+/** Longest time limit a paper may carry, in minutes. */
+export const MAX_DURATION_MINUTES = 300
+/** How late a paper may still arrive: time for the request to travel after the clock reaches zero. */
+export const SUBMIT_GRACE_SECONDS = 30
+
+/** A time limit as typed by staff (or read from the paper): whole minutes, or null for untimed. */
+export function normalizeDuration(input: unknown): number | null {
+  if (input === null || input === undefined || input === '') return null
+  const minutes = Number(input)
+  if (!Number.isInteger(minutes) || minutes < 1 || minutes > MAX_DURATION_MINUTES) {
+    throw new ExamPaperValidationError(`the time limit must be 1–${MAX_DURATION_MINUTES} minutes, or empty for none`)
+  }
+  return minutes
+}
+
+/** Seconds left on a started paper, by the server's clock (negative once the time is over). */
+export function secondsLeft(startedAt: Date, durationMinutes: number, now: Date): number {
+  return Math.round(durationMinutes * 60 - (now.getTime() - startedAt.getTime()) / 1000)
+}
+
+/** Whether answers arriving now still count. */
+export function inTime(startedAt: Date, durationMinutes: number, now: Date): boolean {
+  return secondsLeft(startedAt, durationMinutes, now) >= -SUBMIT_GRACE_SECONDS
 }
 
 /** A new paper's details. The title falls back to "<exam> <year>". */
