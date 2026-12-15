@@ -10,6 +10,7 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
  * A route is public here only if it must answer before sign-in:
  *   /api/version     the update banner's poll (the build it reports is not a secret)
  *   /offline         the service worker's no-signal fallback page
+ *   /privacy         the privacy and terms pages linked from sign-in
  *   /api/integrations/metabuilder/notify   server-to-server, HMAC-authenticated
  *   /api/integrations/news-gather          the news timer, Bearer NEWS_GATHER_SECRET
  *   /api/integrations/reminders            the reminder timer, Bearer REMINDER_SECRET
@@ -24,6 +25,8 @@ const isPublicRoute = createRouteMatcher([
   '/api/health',
   '/api/version',
   '/offline',
+  '/privacy',
+  '/terms',
   '/api/integrations/metabuilder/notify',
   '/api/integrations/news-gather',
   '/api/integrations/reminders',
