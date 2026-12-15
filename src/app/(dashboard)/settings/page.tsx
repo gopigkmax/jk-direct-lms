@@ -8,6 +8,8 @@ import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { AppearancePicker } from '@/components/theme/appearance-picker'
 import { ModuleHeader, SectionTitle, TONE, card } from '@/components/app-shell/module-ui'
 import type { ModuleTone } from '@/components/app-shell/modules'
+import { CourseSwitch } from '@/components/crash-course/manager'
+import { crashCourseRepository } from '@/modules/crash-course/infrastructure/prisma-crash-course-repository'
 import { cn } from '@/lib/utils'
 
 interface Item {
@@ -37,6 +39,8 @@ export default async function SettingsPage() {
   ]
   // Smart Topics sessions are set up here, not on the Smart Topics board.
   const programmes = sessionCan(session, 'smart-topic:manage') ? await listProgrammes(programmeRepository, { canManage: true }) : []
+
+  const crash = sessionCan(session, 'task:manage') ? await crashCourseRepository.getCourse() : null
 
   return (
     <div>
@@ -75,6 +79,22 @@ export default async function SettingsPage() {
                 </li>
               ))}
             </ul>
+          </section>
+        )}
+
+        {crash && (
+          <section>
+            <SectionTitle title="Crash course" />
+            <div className={cn(card, 'flex flex-wrap items-center justify-between gap-3 p-4')}>
+              <div className="min-w-0">
+                <span className="block text-[15px] font-semibold">{crash.heading}</span>
+                <span className="mb-2 block text-xs text-muted-foreground">The banner at the top of everyone’s Home.</span>
+                <CourseSwitch enabled={crash.enabled} />
+              </div>
+              <Link href="/crash-course" className="inline-flex h-10 items-center gap-2 rounded-xl bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90">
+                Topics and questions <ArrowRight className="size-4" aria-hidden />
+              </Link>
+            </div>
           </section>
         )}
 
