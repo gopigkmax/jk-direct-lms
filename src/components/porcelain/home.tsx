@@ -29,13 +29,14 @@ export interface HomeData {
  * Home. From `lg` it is exactly one screen tall (three bands that share the height), so nothing needs
  * scrolling on a laptop; below that the same boxes stack, compact.
  */
-export function PorcelainHome({ data, children }: { data: HomeData; /** The page's notes strip. */ children?: React.ReactNode }) {
+export function PorcelainHome({ data, children, promo }: { data: HomeData; /** The page's notes strip. */ children?: React.ReactNode; /** A slim advert above the first band (the crash course); Home gives it its height. */ promo?: React.ReactNode }) {
   const { banner, ring, exam, tiles, chart, news, podium } = data
   const { primary, secondary, ...bannerProps } = banner
   return (
     <div>
       {children}
-      <div className="grid gap-3 xl:-mb-4 xl:h-[calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-2rem)] xl:max-h-[60rem] xl:min-h-[37rem] xl:grid-rows-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.05fr)] xl:gap-4">
+      {promo}
+      <div style={promo ? ({ '--promo-h': '7rem' } as React.CSSProperties) : undefined} className="grid gap-3 xl:-mb-4 xl:h-[calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-var(--promo-h,0px)-2rem)] xl:max-h-[60rem] xl:min-h-[37rem] xl:grid-rows-[minmax(0,1.5fr)_minmax(0,1fr)_minmax(0,1.05fr)] xl:gap-4">
         {/* Today, and the next exam */}
         <div className="grid min-h-0 grid-cols-2 gap-3 lg:grid-cols-[minmax(0,1fr)_14rem_16rem] xl:grid-cols-[minmax(0,1fr)_15rem_18rem] xl:gap-4">
           <Banner

@@ -1080,3 +1080,82 @@ model MonthlyExamAttempt {
   @@unique([examId, appUserId])
   @@map("monthly_exam_attempt")
 }
+
+// ─── JK Direct LMS: the crash course (CBA mains) ─────────────────────────────
+// One short-lived section for every student, switched on and off by the director. Module: src/modules/crash-course.
+// A single settings row (id 'main'). The banner hides itself after the night of `examOn`; the questions are cleared then,
+// the scores stay.
+model CrashCourse {
+  id        String   @id
+  enabled   Boolean  @default(false)
+  heading   String
+  subtitle  String?
+  examOn    String? // 'YYYY-MM-DD' (IST): the banner shows through the end of this day
+  clearedAt DateTime? // when the questions were cleared after the exam
+  updatedAt DateTime @updatedAt
+
+  topics CrashTopic[]
+
+  @@map("crash_course")
+}
+
+model CrashTopic {
+  id              String   @id @default(cuid())
+  courseId        String
+  title           String
+  durationMinutes Int      @default(20)
+  position        Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  course    CrashCourse     @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  questions CrashQuestion[]
+  starts    CrashStart[]
+  attempts  CrashAttempt[]
+
+  @@index([courseId, position])
+  @@map("crash_topic")
+}
+
+model CrashQuestion {
+  id           String   @id @default(cuid())
+  topicId      String
+  position     Int      @default(0)
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  createdAt    DateTime @default(now())
+
+  topic CrashTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId, position])
+  @@map("crash_question")
+}
+
+model CrashStart {
+  topicId   String
+  appUserId String
+  startedAt DateTime @default(now())
+
+  topic CrashTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([topicId, appUserId])
+  @@map("crash_start")
+}
+
+model CrashAttempt {
+  id        String   @id @default(cuid())
+  topicId   String
+  appUserId String
+  score     Float
+  total     Int
+  correct   Int
+  wrong     Int
+  answers   Json // (chosen index | null)[] in question order
+  createdAt DateTime @default(now())
+
+  topic CrashTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, appUserId])
+  @@map("crash_attempt")
+}
