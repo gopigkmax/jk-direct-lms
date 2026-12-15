@@ -3,13 +3,13 @@ import { prisma } from '@/lib/db'
 import { resolvePermissions, type AccessRole } from '@/modules/access/domain/access-role'
 import { accessRoleRepository } from '@/modules/access/infrastructure/prisma-access-role-repository'
 import { classSummary } from '@/modules/mentorship/domain/class-summary'
-import { todayInAppZone } from '@/modules/mentorship/domain/schedule'
-import { getDirectorJourney, getJourney, listProgrammes, listStudentAnalyses } from '@/modules/mentorship/application/use-cases'
+import { dayNumberOn, slotForDay, todayInAppZone } from '@/modules/mentorship/domain/schedule'
+import { getJourney, listProgrammes, listStudentAnalyses } from '@/modules/mentorship/application/use-cases'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { getStudentBoard, joinedOn } from '@/modules/tasks/application/use-cases'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import type { ReminderDeps } from '../application/daily-reminders'
-import type { DailyReminder, ReminderSlot, StaffFacts, StudentFacts } from '../domain/reminders'
+import { programmeGaps, type DailyReminder, type ReminderSlot, type StaffFacts, type StudentFacts } from '../domain/reminders'
 import { deliverToUser } from './push-delivery'
 
 /** Where Messy's pictures live (public/messy/<pose>.png, made by `npm run gen:messy-icons`). */
@@ -51,16 +51,27 @@ async function studentFacts(appUserId: string, slot: ReminderSlot): Promise<Stud
 
 async function staffFacts(): Promise<StaffFacts> {
   const today = todayInAppZone()
-  const facts: StaffFacts = { topicsWithoutNotes: 0, studentsNeedingAttention: 0, questionsWaiting: 0 }
+  const facts: StaffFacts = { emptyProgrammes: 0, topicsWithoutNotes: 0, examsToAdd: 0, studentsNeedingAttention: 0, questionsWaiting: 0 }
   const programmes = await listProgrammes(programmeRepository, { canManage: true })
   await Promise.all(
     programmes.map(async (p) => {
-      const [journey, students, bank] = await Promise.all([
-        getDirectorJourney(programmeRepository, p.id, 'director', today),
+      const [days, exams, enrolments, students, bank] = await Promise.all([
+        programmeRepository.listDays(p.id),
+        programmeRepository.listExams(p.id),
+        programmeRepository.listEnrolments(p.id),
         listStudentAnalyses(programmeRepository, p.id, today),
         programmeRepository.listBank(p.id),
       ])
-      if (journey) facts.topicsWithoutNotes += journey.days.filter((d) => d.dayNumber > journey.currentDay && d.dayNumber <= journey.currentDay + 7 && !d.hasNotes).length
+      const active = enrolments.filter((e) => e.status === 'active')
+      const gaps = programmeGaps({
+        students: active.length,
+        currentDay: Math.max(0, ...active.map((e) => dayNumberOn(e.startsOn, today))),
+        daysWithNotes: days.map((d) => d.dayNumber),
+        exams: exams.map((e) => ({ dayNumber: e.dayNumber, windowDays: slotForDay(e.dayNumber)?.windowDays ?? 3, questionCount: e.questionCount })),
+      })
+      if (gaps.empty) facts.emptyProgrammes += 1
+      facts.topicsWithoutNotes += gaps.topicsMissing
+      facts.examsToAdd += gaps.examsMissing
       facts.studentsNeedingAttention += classSummary(students).needsAttention
       facts.questionsWaiting += bank.filter((q) => q.pendingReview).length
     }),

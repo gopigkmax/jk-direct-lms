@@ -12,7 +12,7 @@ function deps(over: Partial<ReminderDeps> & { people?: Recipient[]; facts?: Part
   const d: ReminderDeps = {
     recipients: async () => over.people ?? [student, director, stranger],
     studentFacts: async () => ({ topic: { dayNumber: 14, url: '/day/14' }, tasksWaiting: 2, exam: null, ...over.facts }),
-    staffFacts: async () => ({ topicsWithoutNotes: 3, studentsNeedingAttention: 5, questionsWaiting: 12, ...over.staff }),
+    staffFacts: async () => ({ emptyProgrammes: 0, topicsWithoutNotes: 3, examsToAdd: 0, studentsNeedingAttention: 5, questionsWaiting: 12, ...over.staff }),
     send,
     ...over,
   }
@@ -48,8 +48,22 @@ describe('sendDailyReminders', () => {
   })
 
   it('sends nothing to staff when all is well', async () => {
-    const { d, send } = deps({ staff: { topicsWithoutNotes: 0, studentsNeedingAttention: 0, questionsWaiting: 0 } })
+    const { d, send } = deps({ staff: { emptyProgrammes: 0, topicsWithoutNotes: 0, examsToAdd: 0, studentsNeedingAttention: 0, questionsWaiting: 0 } })
     expect(await sendDailyReminders(d, ist('2026-12-16T08:00:00'))).toMatchObject({ staff: 0, notifications: 0 })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('nudges a director to set up an empty programme, and only a director', async () => {
+    const { d, send } = deps({ staff: { emptyProgrammes: 1, topicsWithoutNotes: 0, studentsNeedingAttention: 0, questionsWaiting: 0 } })
+    const run = await sendDailyReminders(d, ist('2026-12-16T14:00:00'))
+    expect(run).toMatchObject({ slot: 'setup2', students: 0, staff: 1, notifications: 1 })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledWith('d1', expect.objectContaining({ title: expect.stringContaining('waiting for students and topics') }))
+  })
+
+  it('says nothing at setup time once the programme has a student or a topic', async () => {
+    const { d, send } = deps({ staff: { emptyProgrammes: 0, topicsWithoutNotes: 0, studentsNeedingAttention: 0, questionsWaiting: 0 } })
+    expect(await sendDailyReminders(d, ist('2026-12-16T19:00:00'))).toMatchObject({ staff: 0, notifications: 0 })
     expect(send).not.toHaveBeenCalled()
   })
 

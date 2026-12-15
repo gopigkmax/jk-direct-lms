@@ -5,7 +5,7 @@
  * notification's title; the body stays empty. Times are India time (IST, +05:30, no daylight saving).
  */
 
-export type ReminderSlot = 'topic' | 'tasks' | 'exam' | 'staff' | 'review'
+export type ReminderSlot = 'topic' | 'tasks' | 'exam' | 'staff' | 'review' | 'setup1' | 'setup2' | 'setup3'
 
 /** Which of Messy's pictures goes with the line (see public/messy/<pose>.png). */
 export type ReminderPose = 'wave' | 'point' | 'cheer' | 'think'
@@ -29,6 +29,10 @@ export const SLOT_MINUTES: Record<ReminderSlot, number> = {
   tasks: 9 * 60,
   review: 17 * 60,
   exam: 18 * 60,
+  // A new programme with no students and no topics yet: three gentle nudges a day.
+  setup1: 10 * 60,
+  setup2: 14 * 60,
+  setup3: 19 * 60,
 }
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000
@@ -89,20 +93,66 @@ export function studentReminder(slot: ReminderSlot, facts: StudentFacts, date: s
 // ── staff and super admins ──────────────────────────────────────────────────
 
 export interface StaffFacts {
-  /** Topics in the next 7 days with no notes yet, across every programme. */
+  /** Programmes with no students and no topics at all yet (nudged three times a day until one is added). */
+  emptyProgrammes: number
+  /** Topics due in the next few days (or today) that have no notes yet, in programmes that have students. */
   topicsWithoutNotes: number
+  /** Exams about to open (or open now) that have no questions yet. */
+  examsToAdd: number
   /** Students who missed 3 or more of the last 7 days. */
   studentsNeedingAttention: number
   /** Questions uploaded and waiting for a director's approval. */
   questionsWaiting: number
 }
 
+/** How many days ahead of the furthest student a missing topic or exam is worth a nudge. */
+export const LOOKAHEAD_DAYS = 3
+
+/** What one programme looks like, as plain numbers (read by the infrastructure layer). */
+export interface ProgrammeSnapshot {
+  /** Active students. */
+  students: number
+  /** The furthest day any active student is on today (0 when there are none). */
+  currentDay: number
+  /** Day numbers that already have a topic with notes. */
+  daysWithNotes: readonly number[]
+  /** Every exam row: its day, how long its window stays open, and how many questions it has. */
+  exams: readonly { dayNumber: number; windowDays: number; questionCount: number }[]
+}
+
+export interface ProgrammeGaps {
+  /** No students and no topics: the programme has only just been created. */
+  empty: boolean
+  topicsMissing: number
+  examsMissing: number
+}
+
+/** What still needs a director's hand in one programme. Pure counting, no I/O. */
+export function programmeGaps(p: ProgrammeSnapshot): ProgrammeGaps {
+  const empty = p.students === 0 && p.daysWithNotes.length === 0
+  if (p.students === 0) return { empty, topicsMissing: 0, examsMissing: 0 }
+  const have = new Set(p.daysWithNotes)
+  const to = Math.min(90, p.currentDay + LOOKAHEAD_DAYS)
+  let topicsMissing = 0
+  for (let d = Math.max(1, p.currentDay); d <= to; d += 1) if (!have.has(d)) topicsMissing += 1
+  // An exam needs its questions from LOOKAHEAD_DAYS before it opens until its window closes.
+  const examsMissing = p.exams.filter((e) => e.questionCount === 0 && e.dayNumber <= p.currentDay + LOOKAHEAD_DAYS && p.currentDay < e.dayNumber + e.windowDays).length
+  return { empty, topicsMissing, examsMissing }
+}
+
 /** What a director gets for this slot: possibly several lines, one per thing that needs them. */
 export function staffReminders(slot: ReminderSlot, facts: StaffFacts, date: string): DailyReminder[] {
   const out: DailyReminder[] = []
+  if (slot === 'setup1' || slot === 'setup2' || slot === 'setup3') {
+    const n = facts.emptyProgrammes
+    // One tag for the whole day: a later nudge replaces the earlier one instead of stacking.
+    if (n > 0) out.push({ slot, title: `Psst! ${n === 1 ? 'Your programme is' : 'Your programmes are'} waiting for students and topics`, url: '/smart-topics', pose: 'wave', tag: `setup:${date}` })
+  }
   if (slot === 'staff') {
     const t = facts.topicsWithoutNotes
-    if (t > 0) out.push({ slot, title: `Morning! ${t} ${plural(t, 'topic is', 'topics are')} still waiting for notes`, url: '/smart-topics', pose: 'wave', tag: `notes:${date}` })
+    if (t > 0) out.push({ slot, title: `Morning! ${t} ${plural(t, 'topic coming up is', 'topics coming up are')} still waiting for notes`, url: '/smart-topics', pose: 'wave', tag: `notes:${date}` })
+    const x = facts.examsToAdd
+    if (x > 0) out.push({ slot, title: `Heads up! ${x} ${plural(x, 'exam needs', 'exams need')} questions soon`, url: '/smart-topics', pose: 'point', tag: `exams:${date}` })
     const s = facts.studentsNeedingAttention
     if (s > 0) out.push({ slot, title: `${s} ${plural(s, 'student is', 'students are')} missing you. A little nudge?`, url: '/smart-topics', pose: 'think', tag: `students:${date}` })
   }
