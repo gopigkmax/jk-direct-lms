@@ -265,7 +265,9 @@ function AddPersonForm({
 }) {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
-  const [role, setRole] = useState('member')
+  // New people are almost always students; fall back to `member` where no Student role exists.
+  const defaultRole = roles.some((r) => r.key === 'student') ? 'student' : 'member'
+  const [role, setRole] = useState(defaultRole)
   const [submitting, setSubmitting] = useState(false)
 
   async function submit(e: React.FormEvent) {
@@ -286,7 +288,7 @@ function AddPersonForm({
       if (added.warning) onError(added.warning)
       setName('')
       setEmail('')
-      setRole('member')
+      setRole(defaultRole)
       onDone()
     } catch (err) {
       onError((err as Error).message)
