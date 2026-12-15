@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { sendDailyReminders, type ReminderDeps, type Recipient } from './daily-reminders'
-import type { DailyReminder, StaffFacts, StudentFacts } from '../domain/reminders'
+import type { StaffFacts, StudentFacts } from '../domain/reminders'
 
 const ist = (iso: string) => new Date(`${iso}+05:30`)
 const student: Recipient = { id: 's1', permissions: new Set(['smart-topic:view', 'task:view']) }
@@ -8,7 +8,7 @@ const director: Recipient = { id: 'd1', permissions: new Set(['smart-topic:view'
 const stranger: Recipient = { id: 'x1', permissions: new Set() }
 
 function deps(over: Partial<ReminderDeps> & { people?: Recipient[]; facts?: Partial<StudentFacts>; staff?: Partial<StaffFacts> } = {}) {
-  const send = vi.fn(async (_id: string, _r: DailyReminder) => ({ delivered: 1 }))
+  const send = vi.fn<ReminderDeps['send']>(async () => ({ delivered: 1 }))
   const d: ReminderDeps = {
     recipients: async () => over.people ?? [student, director, stranger],
     studentFacts: async () => ({ topic: { dayNumber: 14, url: '/day/14' }, tasksWaiting: 2, exam: null, ...over.facts }),
@@ -62,7 +62,7 @@ describe('sendDailyReminders', () => {
 
   it('one failing person does not stop the rest', async () => {
     const second: Recipient = { id: 's2', permissions: new Set(['smart-topic:view']) }
-    const send = vi.fn(async (id: string, _r: DailyReminder) => {
+    const send = vi.fn<ReminderDeps['send']>(async (id) => {
       if (id === 's1') throw new Error('push service down')
       return { delivered: 1 }
     })
