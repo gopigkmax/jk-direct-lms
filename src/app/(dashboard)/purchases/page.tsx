@@ -32,10 +32,12 @@ export default async function PurchasesPage() {
           </div>
         </div>
       )}
-      <div>
-        <p className="mb-2 text-base font-semibold">Have a question?</p>
-        <EnquiryForm mode="student" products={products.map((p) => ({ id: p.id, title: p.title }))} />
-      </div>
+      {!session.isSuperAdmin && (
+        <div>
+          <p className="mb-2 text-base font-semibold">Have a question?</p>
+          <EnquiryForm mode="student" products={products.map((p) => ({ id: p.id, title: p.title }))} />
+        </div>
+      )}
     </>
   )
 
@@ -58,9 +60,9 @@ export default async function PurchasesPage() {
       />
       <AgentNotes place="purchases" label="Purchases" />
 
-      <Board side={side}>
+      <Board side={session.isSuperAdmin && mine.length === 0 ? undefined : side}>
         <section>
-          <SectionTitle title="Study materials, test series and programmes" right={`${products.length} items`} />
+          <SectionTitle title="On sale" right={`${products.length} ${products.length === 1 ? 'item' : 'items'}`} />
           {products.length === 0 ? (
             <p className={cn(card, 'py-10 text-center text-sm text-muted-foreground')}>Nothing is on sale yet. New items will appear here.</p>
           ) : (

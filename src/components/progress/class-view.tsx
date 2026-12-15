@@ -110,7 +110,7 @@ function Average({ data, picked }: { data: ClassProgress; picked: string }) {
     <div className="grid gap-3 sm:gap-4 lg:grid-cols-[18rem_minmax(0,1fr)]">
       <Panel i={0} className="flex flex-col items-center justify-center gap-2 text-center sm:gap-3">
         <h2 className="text-[17px] font-semibold">Class average</h2>
-        <Donut pct={cls.avgScore ?? 0} color={band?.colour ?? GREEN} className="w-28 sm:w-40">
+        <Donut pct={cls.avgScore ?? 0} color={band?.colour ?? GREEN} className="w-28 lg:w-40">
           <span className="block text-4xl font-extrabold tabular-nums">{cls.avgScore ?? '–'}</span>
           <span className="block text-[11px] font-semibold text-fg-2">of 100</span>
         </Donut>
