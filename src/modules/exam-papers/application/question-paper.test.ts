@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest'
+import type { ReadPaper } from '../domain/paper-reading'
 import { readQuestionPaper, type QuestionPaperReader } from './question-paper'
 
 const file = { filename: 'p.pdf', mediaType: 'application/pdf', data: new Uint8Array([1]) } as never
-const reader = (questions: { text: string; options: string[]; correct_index: number | null; explanation: string | null }[]): QuestionPaperReader => ({ read: async () => ({ questions }) })
-const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, explanation: null })
+const reader = (questions: ReadPaper['questions']): QuestionPaperReader => ({ read: async () => ({ questions, duration_minutes: null, paper_code: null, booklet_code: null }) })
+const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, explanation: null, number: null })
 
 describe('reading a question paper into MCQs', () => {
   it('keeps the questions with a sure answer and skips repeats and unsure ones', async () => {

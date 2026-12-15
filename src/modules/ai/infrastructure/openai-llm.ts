@@ -61,7 +61,7 @@ function fileContent(file: LlmFile) {
   const type = normalizeFileType(file.contentType, file.fileName)
   const b64 = Buffer.from(file.bytes).toString('base64')
   if (fileInputKind(file) === 'image') {
-    return { type: 'input_image' as const, image_url: `data:${type};base64,${b64}`, detail: 'high' as const }
+    return { type: 'input_image' as const, image_url: `data:${type};base64,${b64}`, detail: file.detail ?? ('high' as const) }
   }
   return {
     type: 'input_file' as const,

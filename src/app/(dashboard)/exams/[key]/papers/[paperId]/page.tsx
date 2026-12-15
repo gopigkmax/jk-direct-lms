@@ -29,7 +29,7 @@ export default async function PaperPage({ params }: { params: Promise<{ key: str
   // Editing a paper is in Configure (/settings/papers); here everyone sees the student's page.
 
   if (!session.user?.id) return <NotInYourRole what="previous year papers" />
-  const { exam, paper, questions, tries, best } = await orNotFound(getPaperQuiz(examPaperRepository, key, paperId, session.user.id))
+  const { exam, paper, questions, deleted, tries, best } = await orNotFound(getPaperQuiz(examPaperRepository, key, paperId, session.user.id))
   return (
     <div className="mx-auto max-w-5xl">
       <ExamHead
@@ -41,6 +41,7 @@ export default async function PaperPage({ params }: { params: Promise<{ key: str
         chips={
           <>
             <Chip>{questions.length} questions</Chip>
+            {paper.durationMinutes && <Chip>{paper.durationMinutes} minutes</Chip>}
             {paper.source && <Chip>Source: {paper.source}</Chip>}
             {paper.storageKey && (
               <a href={`/api/exam-papers/${paper.id}/file`} target="_blank" rel="noopener" className="inline-flex h-7 items-center gap-1.5 rounded-full bg-night px-3 text-xs font-bold text-on-night hover:opacity-90">
@@ -54,7 +55,7 @@ export default async function PaperPage({ params }: { params: Promise<{ key: str
       {questions.length === 0 ? (
         <EmptyState art={<FileText className="size-8 text-[#d23c66]" aria-hidden />} title="This paper has no quiz yet" sub="Read the paper above." className="bg-surface" />
       ) : (
-        <PaperExam endpoint={`/api/exams/${encodeURIComponent(key)}/attempts`} extraBody={{ paperId: paper.id }} title={`${exam.name} ${paper.year}`} storageKey={`paper-exam:${paper.id}`} questions={questions} best={best} tries={tries} />
+        <PaperExam endpoint={`/api/exams/${encodeURIComponent(key)}/attempts`} extraBody={{ paperId: paper.id }} title={`${exam.name} ${paper.year}`} storageKey={`paper-exam:${paper.id}`} questions={questions} best={best} tries={tries} deleted={deleted} durationMinutes={paper.durationMinutes} startEndpoint={`/api/exams/${encodeURIComponent(key)}/papers/${paper.id}/start`} />
       )}
     </div>
   )

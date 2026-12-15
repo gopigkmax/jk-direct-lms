@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { Eye, EyeOff, FileUp, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { Download, Eye, EyeOff, FileUp, KeyRound, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 
 const field = 'h-10 w-full rounded-xl border border-border bg-surface px-3 text-sm outline-none focus:border-[#1a1f2b] focus:ring-2 focus:ring-[#1a1f2b]/10'
@@ -117,14 +117,15 @@ export function PaperControls({ paperId, published, backHref }: { paperId: strin
 }
 
 /** Upload (or replace) the paper's PDF/photo, straight to the bucket; then let the AI read it. */
-export function PaperFileTools({ paperId, hasFile }: { paperId: string; hasFile: boolean }) {
+export function PaperFileTools({ paperId, hasFile, hasKey }: { paperId: string; hasFile: boolean; hasKey: boolean }) {
   const input = useRef<HTMLInputElement>(null)
+  const keyInput = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
   const router = useRouter()
 
-  async function upload(file: File) {
+  async function upload(file: File, kind?: 'key') {
     setError(null)
     setNote(null)
     try {
@@ -135,7 +136,7 @@ export function PaperFileTools({ paperId, hasFile }: { paperId: string; hasFile:
       const signed = pre.data as { url: string; key: string; requiredHeaders: Record<string, string> }
       const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
       if (!put.ok) throw new Error('The upload did not go through. Try again.')
-      const done = await send('POST', `/api/exam-papers/${paperId}/file`, { ...meta, key: signed.key })
+      const done = await send('POST', `/api/exam-papers/${paperId}/file`, { ...meta, key: signed.key, kind })
       if (!done.ok) throw new Error(String(done.data.error ?? 'Upload failed'))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed')
@@ -148,13 +149,13 @@ export function PaperFileTools({ paperId, hasFile }: { paperId: string; hasFile:
   async function read() {
     setError(null)
     setNote(null)
-    setProgress('Reading the paper… this can take a minute or two')
+    setProgress('Reading the paper… a full paper takes a few minutes')
     const r = await send('POST', `/api/exam-papers/${paperId}/read-questions`)
     setProgress(null)
     if (!r.ok) return setError(String(r.data.error ?? 'Could not read the paper'))
     const added = Number(r.data.added ?? 0)
     const skipped = Number(r.data.skipped ?? 0)
-    setNote(added ? `Added ${added} questions${skipped ? ` · ${skipped} left out (no sure answer, a repeat, or not 4 choices)` : ''}. Check them below.` : 'No new questions found in the file.')
+    setNote(added ? `Added ${added} questions${skipped ? ` · ${skipped} left out (no answer for them, a repeat, or not 4 choices)` : ''}. Check them below.` : 'No new questions found in the file.')
     router.refresh()
   }
 
@@ -164,6 +165,10 @@ export function PaperFileTools({ paperId, hasFile }: { paperId: string; hasFile:
         <input ref={input} type="file" accept="application/pdf,image/*" className="sr-only" aria-label="Upload the paper" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
         <button type="button" disabled={!!progress} onClick={() => input.current?.click()} className={hasFile ? ghostBtn : navyBtn}>
           <FileUp className="size-4" aria-hidden /> {hasFile ? 'Replace file' : 'Upload PDF or photo'}
+        </button>
+        <input ref={keyInput} type="file" accept="application/pdf" className="sr-only" aria-label="Upload the answer key" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f, 'key') }} />
+        <button type="button" disabled={!!progress} onClick={() => keyInput.current?.click()} className={ghostBtn}>
+          <KeyRound className="size-4" aria-hidden /> {hasKey ? 'Replace answer key' : 'Upload final answer key'}
         </button>
         {hasFile && (
           <button type="button" disabled={!!progress} onClick={read} className={navyBtn}>
@@ -176,6 +181,71 @@ export function PaperFileTools({ paperId, hasFile }: { paperId: string; hasFile:
           <Loader2 className="size-4 animate-spin" aria-hidden /> {progress}
         </p>
       )}
+      {note && <p className="text-sm font-medium text-emerald-700">{note}</p>}
+      <Err e={error} />
+    </div>
+  )
+}
+
+/** The paper's time limit in minutes; empty = untimed. */
+export function TimeLimitForm({ paperId, minutes }: { paperId: string; minutes: number | null }) {
+  const [v, setV] = useState(minutes === null ? '' : String(minutes))
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+  const saved = minutes === null ? '' : String(minutes)
+  return (
+    <form
+      className="space-y-1.5"
+      onSubmit={async (e) => {
+        e.preventDefault()
+        setBusy(true)
+        setError(null)
+        const r = await send('PATCH', `/api/exam-papers/${paperId}`, { durationMinutes: v === '' ? null : Number(v) })
+        setBusy(false)
+        if (!r.ok) return setError(String(r.data.error ?? 'Could not save'))
+        router.refresh()
+      }}
+    >
+      <label className="block space-y-1">
+        <span className={label}>Time limit in minutes (empty = no limit)</span>
+        <span className="flex gap-2">
+          <input type="number" inputMode="numeric" min={1} max={300} value={v} onChange={(e) => setV(e.target.value)} className={field} />
+          <button type="submit" disabled={busy || v === saved} className={ghostBtn}>
+            Save
+          </button>
+        </span>
+      </label>
+      <Err e={error} />
+    </form>
+  )
+}
+
+/** Staff: fetch the next new paper from Kerala PSC as a draft. */
+export function PscImportButton() {
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+  async function run() {
+    setBusy(true)
+    setNote(null)
+    setError(null)
+    const r = await send('POST', '/api/exam-papers/import')
+    setBusy(false)
+    if (!r.ok) return setError(String(r.data.error ?? 'Could not reach Kerala PSC'))
+    const imported = (r.data.imported ?? []) as { title: string; questions: number }[]
+    const failed = (r.data.failed ?? []) as { title: string; reason: string }[]
+    setNote(imported.length ? imported.map((p) => `Added draft “${p.title}” with ${p.questions} questions.`).join(' ') : failed.length ? null : 'No new papers at Kerala PSC.')
+    if (failed.length) setError(failed.map((p) => `${p.title}: ${p.reason}`).join(' · '))
+    router.refresh()
+  }
+  return (
+    <div className="space-y-2">
+      <button type="button" disabled={busy} onClick={run} className={navyBtn}>
+        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Download className="size-4" aria-hidden />}
+        {busy ? 'Fetching and reading… a few minutes' : 'Get the next paper from Kerala PSC'}
+      </button>
       {note && <p className="text-sm font-medium text-emerald-700">{note}</p>}
       <Err e={error} />
     </div>

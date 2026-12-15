@@ -8,7 +8,7 @@ import { Board, Figure } from '@/components/app-shell/module-ui'
 import { SideBlock, Steps } from '@/components/app-shell/detail-ui'
 import { DeleteQuestionButton, QuestionForm } from '@/components/tasks/staff-forms'
 import { Chip, EXAM_HEX, ExamHead, Panel } from '@/components/exam-papers/look'
-import { PaperControls, PaperFileTools } from '@/components/exam-papers/staff-forms'
+import { PaperControls, PaperFileTools, TimeLimitForm } from '@/components/exam-papers/staff-forms'
 import { examPaperRepository } from '@/modules/exam-papers/infrastructure/prisma-exam-paper-repository'
 import { getPaperToEdit } from '@/modules/exam-papers/application/use-cases'
 import { ExamPaperNotFoundError } from '@/modules/exam-papers/domain/exam-papers'
@@ -53,6 +53,9 @@ export default async function ConfigurePaperPage({ params }: { params: Promise<{
           <Figure value={explained} label="Explained" tone="green" />
           <Figure value={paper.year} label="Year" tone="slate" />
         </div>
+        <div className="mt-3">
+          <TimeLimitForm paperId={paper.id} minutes={paper.durationMinutes} />
+        </div>
       </SideBlock>
     </>
   )
@@ -91,7 +94,8 @@ export default async function ConfigurePaperPage({ params }: { params: Promise<{
             ) : (
               <p className="text-sm text-muted-foreground">Upload the question paper so students can read it, and so the AI can copy its questions.</p>
             )}
-            <PaperFileTools paperId={paper.id} hasFile={!!paper.storageKey} />
+            <PaperFileTools paperId={paper.id} hasFile={!!paper.storageKey} hasKey={!!paper.keyStorageKey} />
+            <p className="text-xs text-muted-foreground">{paper.keyStorageKey ? `Answers are read from ${paper.keyFilename ?? 'the uploaded key'}.` : 'Upload PSC’s Final Answer Key before reading: the AI never guesses answers.'}</p>
           </div>
         </Panel>
 
@@ -111,12 +115,13 @@ export default async function ConfigurePaperPage({ params }: { params: Promise<{
             <ol className="mb-4 divide-y divide-[#EEF0F5] overflow-hidden rounded-xl ring-1 ring-[#EEF0F5]">
               {questions.map((q, i) => (
                 <li key={q.id} className="flex items-start gap-3 p-3">
-                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-night text-xs font-bold text-on-night">{i + 1}</span>
+                  <span className="flex size-6 shrink-0 items-center justify-center rounded-md bg-night text-xs font-bold text-on-night">{q.number ?? i + 1}</span>
                   <div className="min-w-0 flex-1 text-sm">
                     <p className="font-medium">{q.text}</p>
+                    {q.deleted && <p className="mt-1 text-xs font-bold text-red-700">Deleted in PSC’s final key: not asked or marked</p>}
                     <ul className="mt-1.5 grid gap-1 text-xs sm:grid-cols-2">
                       {q.options.map((o, oi) => (
-                        <li key={oi} className={oi === q.correctIndex ? 'rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-800' : 'rounded-md bg-[#FAFBFE] px-2 py-1 text-muted-foreground'}>
+                        <li key={oi} className={!q.deleted && oi === q.correctIndex ? 'rounded-md bg-emerald-50 px-2 py-1 font-semibold text-emerald-800' : 'rounded-md bg-[#FAFBFE] px-2 py-1 text-muted-foreground'}>
                           {LETTERS[oi]}. {o}
                         </li>
                       ))}

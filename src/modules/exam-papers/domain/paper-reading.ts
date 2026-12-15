@@ -3,6 +3,7 @@
  * multiple-choice questions out as they are written; staff check the draft before publishing.
  */
 import { z } from 'zod'
+import { BOOKLETS, type AnswerKey, type Booklet } from './answer-key'
 import { MAX_PAPER_QUESTIONS, normalizePaperQuestion } from './exam-papers'
 
 /** OpenAI strict mode: every field required; nullable rather than optional. */
@@ -13,20 +14,49 @@ export const ReadPaperSchema = z.object({
       options: z.array(z.string()),
       correct_index: z.number().int().nullable(),
       explanation: z.string().nullable(),
+      /** The number printed beside the question; the answer key is matched on it. */
+      number: z.number().int().nullable(),
     }),
   ),
+  /** From the paper's cover: the time allowed, the question paper code and the booklet letter. */
+  duration_minutes: z.number().int().nullable(),
+  paper_code: z.string().nullable(),
+  booklet_code: z.string().nullable(),
 })
 
 export type ReadPaper = z.infer<typeof ReadPaperSchema>
 
 export function readPaperSystemPrompt(examName: string, year: number): string {
   return `You are copying a Kerala PSC question paper ("${examName}", ${year}) into a quiz.
-The paper is attached (a PDF or photos; English and/or Malayalam).
-Copy EVERY multiple-choice question in the order printed, exactly as written: keep the original language and wording, fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D).
+The paper is attached (a PDF, photos, or its pages as images; English and/or Malayalam).
+Copy EVERY multiple-choice question in the order printed, letter for letter: keep the original language, wording and spelling (write Malayalam in normal Unicode Malayalam, exactly as it looks on the page — never paraphrase or fill in from memory), fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D) from the texts.
+"number": the question number printed beside the question.
 Each question has its 4 options in printed order.
-"correct_index" (0 to 3): the answer given in the paper's answer key if the attachment has one. If it has no key, give the answer you are certain of as an expert on Kerala PSC exams; if you are not certain, return null.
-"explanation": one short sentence on why the answer is right, or null.
+"correct_index" (0 to 3): ONLY the answer marked on the paper or given in an answer key inside the attachment. A PSC question paper has no key: then return null. NEVER work the answer out yourself.
+"explanation": null unless the attachment itself gives one.
+"duration_minutes": the time allowed, as printed on the cover (for example "Time: 90 minutes" or "സമയം: 90 മിനിറ്റ്"); null if not printed or these pages do not include the cover.
+"paper_code": the question paper code as printed (for example "85/26-M"); null if not seen.
+"booklet_code": the question booklet alpha code of this paper (A, B, C or D); null if not seen.
 Skip anything that is not a 4-option multiple-choice question. If the attachment is unreadable or not a question paper, return an empty array. Never invent questions.`
+}
+
+/**
+ * The page groups of one paper put back together. A question cut by a group's edge can come twice:
+ * the copy with all four choices is kept.
+ */
+export function joinReadParts(parts: ReadPaper[]): ReadPaper {
+  const questions: ReadPaper['questions'] = []
+  const at = new Map<number, number>()
+  const filled = (q: ReadPaper['questions'][number]) => q.options.filter((o) => o.trim()).length * 10_000 + q.text.length
+  for (const q of parts.flatMap((p) => p.questions)) {
+    const i = q.number === null ? undefined : at.get(q.number)
+    if (i === undefined) {
+      if (q.number !== null) at.set(q.number, questions.length)
+      questions.push(q)
+    } else if (filled(q) > filled(questions[i])) questions[i] = q
+  }
+  const first = <K extends 'duration_minutes' | 'paper_code' | 'booklet_code'>(key: K): ReadPaper[K] => parts.find((p) => p[key] !== null && p[key] !== '')?.[key] ?? null
+  return { questions, duration_minutes: first('duration_minutes'), paper_code: first('paper_code'), booklet_code: first('booklet_code') }
 }
 
 export interface ReadQuestion {
@@ -36,39 +66,66 @@ export interface ReadQuestion {
   explanation: string | null
 }
 
-const key = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
+export interface ReadPaperQuestion extends ReadQuestion {
+  number: number | null
+  deleted: boolean
+}
+
+const textKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+
+/** Which booklet's column of the key this paper is: what its cover says, else its file name ("85-26-M (A).pdf"). */
+export function bookletOf(read: string | null, filename: string | null): Booklet | null {
+  const printed = (read ?? '').trim().toUpperCase()
+  if ((BOOKLETS as readonly string[]).includes(printed)) return printed as Booklet
+  const named = /(?:\(\s*(?:set[\s-]*)?|[-_ ])([A-D])\s*\)?(?:_\d+)?\.pdf$/i.exec(filename ?? '')
+  return named ? (named[1].toUpperCase() as Booklet) : null
+}
+
+export interface ReadOptions {
+  /** Texts already on the paper: repeats of these are dropped. */
+  existing?: string[]
+  /** Printed numbers already on the paper. */
+  existingNumbers?: number[]
+  room?: number
+  /** PSC's final answer key: the answers then come from it alone, matched by printed number. */
+  key?: { answers: AnswerKey['answers']; booklet: Booklet }
+}
 
 /**
  * The model's copy → questions safe to save. Dropped (never repaired by guessing): anything
- * malformed, without a sure answer, or already on the paper (`existing` texts).
+ * malformed, without an answer from the paper or its key, or already on the paper.
  */
-export function normalizeReadQuestions(raw: ReadPaper, existing: string[] = [], room = MAX_PAPER_QUESTIONS): { questions: ReadQuestion[]; skipped: number } {
-  const seen = new Set(existing.map(key))
-  const out: ReadQuestion[] = []
+export function normalizeReadQuestions(raw: ReadPaper, options: ReadOptions = {}): { questions: ReadPaperQuestion[]; skipped: number } {
+  const { key, room = MAX_PAPER_QUESTIONS } = options
+  const seenTexts = new Set((options.existing ?? []).map(textKey))
+  const seenNumbers = new Set(options.existingNumbers ?? [])
+  const out: ReadPaperQuestion[] = []
   let skipped = 0
   for (const q of raw.questions) {
-    if (out.length >= room) {
+    const number = q.number !== null && q.number > 0 ? q.number : null
+    const answer = key ? (number === null ? undefined : key.answers.get(number)?.[key.booklet]) : (q.correct_index ?? undefined)
+    if (out.length >= room || answer === undefined) {
       skipped += 1
       continue
     }
-    if (q.correct_index === null) {
-      skipped += 1
-      continue
-    }
+    const deleted = answer === 'deleted'
     let clean: ReadQuestion
     try {
-      clean = normalizePaperQuestion({ text: q.text, options: q.options, correctIndex: q.correct_index, explanation: q.explanation })
+      clean = normalizePaperQuestion({ text: q.text, options: q.options, correctIndex: answer === 'deleted' ? 0 : answer, explanation: q.explanation })
     } catch {
       skipped += 1
       continue
     }
-    const k = key(clean.text)
-    if (!k || seen.has(k)) {
+    const t = textKey(clean.text)
+    // With a key the printed number tells questions apart (PSC repeats stems like "Find the odd one").
+    const repeat = !t || (key ? seenNumbers.has(number!) : seenTexts.has(t))
+    if (repeat) {
       skipped += 1
       continue
     }
-    seen.add(k)
-    out.push(clean)
+    seenTexts.add(t)
+    if (number !== null) seenNumbers.add(number)
+    out.push({ ...clean, number, deleted })
   }
   return { questions: out, skipped }
 }
@@ -84,5 +141,6 @@ Copy EVERY multiple-choice question in the order printed, exactly as written: ke
 Each question has its 4 options in printed order.
 "correct_index" (0 to 3): the answer marked on the paper or given in its answer key, if there is one. If not, give the answer you are certain of as an expert on Kerala PSC exams; if you are not certain, return null.
 "explanation": one short sentence on why the answer is right, or null.
+"number": the question number printed beside the question, or null. "duration_minutes", "paper_code" and "booklet_code": null.
 Skip anything that is not a 4-option multiple-choice question. If the attachment is unreadable or not a question paper, return an empty array. Never invent questions.`
 }

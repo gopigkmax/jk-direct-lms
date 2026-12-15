@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { PaperQuestion, PscExamEntity } from '../domain/exam-papers'
-import type { ExamPaperRepository, PaperAttemptRow, StoredPaper } from './ports'
+import type { ExamPaperRepository, PaperAttemptRow, PaperStart, StoredPaper } from './ports'
 import {
   addPaper,
   addPaperQuestion,
@@ -10,15 +10,19 @@ import {
   getPaperQuiz,
   paperFileKey,
   readQuestionsFromFile,
+  savePaperProgress,
+  startPaper,
   submitPaperQuiz,
   updatePaper,
 } from './use-cases'
+import type { ReadPaper } from '../domain/paper-reading'
 
 function fakeRepo() {
   const exams: PscExamEntity[] = []
   const papers: StoredPaper[] = []
   const questions: PaperQuestion[] = []
   const attempts: PaperAttemptRow[] = []
+  const starts: PaperStart[] = []
   let n = 0
   const id = (p: string) => `${p}${++n}`
   const repo: ExamPaperRepository = {
@@ -40,13 +44,13 @@ function fakeRepo() {
       return e
     },
     async listPapers(examId, includeDrafts) {
-      return papers.filter((p) => p.examId === examId && (includeDrafts || p.published)).map((p) => ({ ...p, questionCount: questions.filter((q) => q.paperId === p.id).length }))
+      return papers.filter((p) => p.examId === examId && (includeDrafts || p.published)).map((p) => ({ ...p, questionCount: questions.filter((q) => q.paperId === p.id && !q.deleted).length }))
     },
     async findPaper(pid) {
       return papers.find((p) => p.id === pid) ?? null
     },
     async addPaper(data) {
-      const p: StoredPaper = { id: id('p'), examId: data.examId, year: data.year, title: data.title, source: data.source, published: false, filename: null, contentType: null, storageKey: null, bytes: null, createdAt: new Date(n) }
+      const p: StoredPaper = { id: id('p'), examId: data.examId, year: data.year, title: data.title, source: data.source, published: false, filename: null, contentType: null, storageKey: null, bytes: null, durationMinutes: data.durationMinutes ?? null, pscCode: data.pscCode ?? null, keyStorageKey: null, keyFilename: null, createdAt: new Date(n) }
       papers.push(p)
       return p
     },
@@ -56,6 +60,16 @@ function fakeRepo() {
     async setPaperFile(pid, file) {
       Object.assign(papers.find((p) => p.id === pid)!, file)
     },
+    async setKeyFile(pid, file) {
+      Object.assign(papers.find((p) => p.id === pid)!, file)
+    },
+    async importedCodes(codes) {
+      return codes.filter((c) => papers.some((p) => p.pscCode === c))
+    },
+    async rejectedCodes() {
+      return []
+    },
+    async recordRejected() {},
     async deletePaper(pid) {
       papers.splice(papers.findIndex((p) => p.id === pid), 1)
     },
@@ -63,10 +77,10 @@ function fakeRepo() {
       return questions.filter((q) => q.paperId === paperId)
     },
     async listPublishedQuestions(examId) {
-      return questions.filter((q) => papers.some((p) => p.id === q.paperId && p.examId === examId && p.published))
+      return questions.filter((q) => !q.deleted && papers.some((p) => p.id === q.paperId && p.examId === examId && p.published))
     },
     async addQuestions(paperId, qs) {
-      qs.forEach((q) => questions.push({ ...q, id: id('q'), paperId, position: questions.length }))
+      qs.forEach((q) => questions.push({ ...q, number: q.number ?? null, deleted: q.deleted ?? false, id: id('q'), paperId, position: questions.length }))
       return qs.length
     },
     async deleteQuestion(paperId, qid) {
@@ -83,8 +97,30 @@ function fakeRepo() {
       attempts.push(a)
       return a
     },
+    async findStart(paperId, appUserId) {
+      return starts.find((s) => s.paperId === paperId && s.appUserId === appUserId) ?? null
+    },
+    async createStart(data) {
+      const s = { ...data, id: id('s'), answers: [] }
+      starts.push(s)
+      return s
+    },
+    async saveStartAnswers(startId, answers) {
+      starts.find((s) => s.id === startId)!.answers = answers
+    },
+    async deleteStart(startId) {
+      const i = starts.findIndex((s) => s.id === startId)
+      if (i >= 0) starts.splice(i, 1)
+    },
+    async closeStart(startId, data) {
+      const i = starts.findIndex((s) => s.id === startId)
+      if (i < 0) return false
+      starts.splice(i, 1)
+      attempts.push({ ...data, id: id('a'), createdAt: new Date() })
+      return true
+    },
   }
-  return { repo, attempts, papers }
+  return { repo, attempts, papers, starts }
 }
 
 const q = (text: string, correctIndex = 0) => ({ text, options: ['a', 'b', 'c', 'd'], correctIndex })
@@ -158,17 +194,105 @@ describe('exam papers', () => {
     await expect(submitPaperQuiz(repo, 'ldc', 'u1', { questionIds: [hidden], answers: [0] })).rejects.toThrow(/start it again/)
   })
 
+  const read = (questions: [text: string, correct: number | null, number?: number][], cover: Partial<ReadPaper> = {}): ReadPaper => ({
+    questions: questions.map(([text, correct_index, number]) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index, explanation: null, number: number ?? null })),
+    duration_minutes: null,
+    paper_code: null,
+    booklet_code: null,
+    ...cover,
+  })
+  const reader = (r: ReadPaper) => ({ read: async () => r })
+  const file = async () => ({ fileName: 'p.pdf', contentType: 'application/pdf', bytes: new Uint8Array() })
+  const noKey = async () => null
+
   it('adds the AI’s copy of the paper without repeating questions already there', async () => {
     const { repo, paper } = await setUp()
-    await repo.setPaperFile(paper.id, { storageKey: 'k', filename: 'p.pdf', contentType: 'application/pdf', bytes: 10 })
-    const reader = { read: async () => ({ questions: [{ ...q('One?'), correct_index: 0, explanation: null }, { text: 'Three?', options: ['w', 'x', 'y', 'z'], correct_index: 3, explanation: 'Because.' }, { text: 'Unsure?', options: ['w', 'x', 'y', 'z'], correct_index: null, explanation: null }] }) }
-    const out = await readQuestionsFromFile(repo, reader, async () => ({ filename: 'p.pdf', contentType: 'application/pdf', data: new Uint8Array() }) as never, paper.id, 'staff1')
+    const out = await readQuestionsFromFile(repo, reader(read([['One?', 0], ['Three?', 3], ['Unsure?', null]])), file, noKey, paper.id, 'staff1')
     expect(out).toMatchObject({ added: 1, skipped: 2 })
     expect((await repo.listQuestions(paper.id)).map((x) => x.text)).toEqual(['One?', 'Two?', 'Three?'])
   })
 
   it('asks for a file before reading one', async () => {
     const { repo, paper } = await setUp()
-    await expect(readQuestionsFromFile(repo, { read: async () => ({ questions: [] }) }, async () => null, paper.id, null)).rejects.toThrow(/upload the paper/)
+    await expect(readQuestionsFromFile(repo, reader(read([])), async () => null, noKey, paper.id, null)).rejects.toThrow(/upload the paper/)
+  })
+
+  const keyText = 'FINAL ANSWER KEY Question Paper Code:85-26 M\nA B C D\n1 C A A A\n2 X A A A'
+
+  async function keyed() {
+    const f = fakeRepo()
+    const { paper } = await addPaper(f.repo, { examName: 'VFA', year: 2026 }, null, 2026)
+    await f.repo.setKeyFile(paper.id, { keyStorageKey: 'k', keyFilename: 'key.pdf' })
+    return { ...f, paper }
+  }
+
+  it('reads the answers from the uploaded key, and the time limit from the cover', async () => {
+    const { repo, paper, papers } = await keyed()
+    const cover = { duration_minutes: 90, paper_code: '85/26-M', booklet_code: 'A' }
+    await readQuestionsFromFile(repo, reader(read([['Q1', null, 1], ['Q2', null, 2]], cover)), file, async () => keyText, paper.id, null)
+    expect(await repo.listQuestions(paper.id)).toEqual([expect.objectContaining({ correctIndex: 2, deleted: false }), expect.objectContaining({ deleted: true })])
+    expect(papers[0].durationMinutes).toBe(90)
+  })
+
+  it('refuses a key for another paper, a provisional one, or an unknown booklet', async () => {
+    const { repo, paper } = await keyed()
+    const run = (cover: Partial<ReadPaper>, text = keyText) => readQuestionsFromFile(repo, reader(read([['Q1', null, 1]], cover)), file, async () => text, paper.id, null)
+    await expect(run({ paper_code: '90/26', booklet_code: 'A' })).rejects.toThrow(/but this is paper 90\/26/)
+    await expect(run({ booklet_code: 'A' }, keyText.replace('FINAL', 'PROVISIONAL'))).rejects.toThrow(/not the Final/)
+    await expect(run({})).rejects.toThrow(/booklet letter/)
+  })
+
+  async function timed() {
+    const f = await setUp()
+    await updatePaper(f.repo, f.paper.id, { published: true, durationMinutes: 90 }, 2026)
+    return f
+  }
+  const t0 = new Date('2026-12-15T10:00:00Z')
+  const after = (s: number) => new Date(t0.getTime() + s * 1000)
+
+  it('keeps the clock on the server: going on does not reset it', async () => {
+    const { repo, paper } = await timed()
+    const first = await startPaper(repo, 'ldc', paper.id, 'u1', t0)
+    expect(first.secondsLeft).toBe(5400)
+    await savePaperProgress(repo, 'ldc', paper.id, 'u1', [0, null], after(100))
+    expect(await startPaper(repo, 'ldc', paper.id, 'u1', after(600))).toEqual({ startId: first.startId, secondsLeft: 4800, answers: [0, null] })
+  })
+
+  it('marks what arrives in time, once', async () => {
+    const { repo, paper, attempts } = await timed()
+    await expect(submitPaperQuiz(repo, 'ldc', 'u1', { paperId: paper.id, answers: [0, 1] }, t0)).rejects.toThrow(/start it/)
+    await startPaper(repo, 'ldc', paper.id, 'u1', t0)
+    expect(await submitPaperQuiz(repo, 'ldc', 'u1', { paperId: paper.id, answers: [0, 1] }, after(5400))).toMatchObject({ correct: 2, late: false })
+    await expect(submitPaperQuiz(repo, 'ldc', 'u1', { paperId: paper.id, answers: [0, 1] }, after(5401))).rejects.toThrow(/start it/)
+    expect(attempts).toHaveLength(1)
+  })
+
+  it('marks only the saved answers when the hand-in is late, and takes no more saves', async () => {
+    const { repo, paper } = await timed()
+    await startPaper(repo, 'ldc', paper.id, 'u1', t0)
+    await savePaperProgress(repo, 'ldc', paper.id, 'u1', [0, null], after(100))
+    await expect(savePaperProgress(repo, 'ldc', paper.id, 'u1', [0, 1], after(6000))).rejects.toThrow(/time for this paper is over/)
+    expect(await submitPaperQuiz(repo, 'ldc', 'u1', { paperId: paper.id, answers: [0, 1] }, after(6000))).toMatchObject({ correct: 1, unanswered: 1, late: true })
+  })
+
+  it('marks an abandoned paper with its saved answers when it is started again', async () => {
+    const { repo, paper, attempts } = await timed()
+    const first = await startPaper(repo, 'ldc', paper.id, 'u1', t0)
+    await savePaperProgress(repo, 'ldc', paper.id, 'u1', [0, null], after(100))
+    const next = await startPaper(repo, 'ldc', paper.id, 'u1', after(9000))
+    expect(next).toMatchObject({ secondsLeft: 5400, answers: [null, null] })
+    expect(next.startId).not.toBe(first.startId)
+    expect(attempts).toEqual([expect.objectContaining({ correct: 1 })])
+  })
+
+  it('leaves deleted questions out of the paper, its marks and the mixed quiz', async () => {
+    const { repo, paper } = await setUp()
+    await repo.addQuestions(paper.id, [{ ...q('Gone?'), explanation: null, number: 3, deleted: true }])
+    await updatePaper(repo, paper.id, { published: true }, 2026)
+    const quiz = await getPaperQuiz(repo, 'ldc', paper.id, 'u1')
+    expect(quiz).toMatchObject({ deleted: 1 })
+    expect(quiz.questions).toHaveLength(2)
+    expect(await submitPaperQuiz(repo, 'ldc', 'u1', { paperId: paper.id, answers: [0, 1] })).toMatchObject({ total: 2, score: 2 })
+    expect((await getMixedQuiz(repo, 'ldc', 'u1')).questions).toHaveLength(2)
   })
 })
