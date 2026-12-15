@@ -245,7 +245,7 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
       title: 'Finished today',
       value: cls.doneToday,
       total: cls.started,
-      caption: `of ${cls.started} students`,
+      caption: `of ${cls.started}`,
       action: { href: classHref, label: 'Class analysis' },
     },
     tiles,
