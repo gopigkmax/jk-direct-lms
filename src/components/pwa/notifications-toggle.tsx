@@ -23,9 +23,9 @@ export const COPY = {
   blocked: 'Notifications are blocked — allow them in your browser or phone settings',
   installFirst: 'Add to home screen to get notifications',
   failed: 'Couldn’t turn notifications on',
-  nudgeTitle: 'Get notified about your requests',
-  nudgeBody: 'Hear when a change you asked for in the MetaBuilder chat is ready or live.',
-  nudgeAction: 'Turn on notifications',
+  nudgeTitle: 'Want a friendly nudge?',
+  nudgeBody: 'Messy will tell you when your topic, tasks or exam are ready.',
+  nudgeAction: 'Yes, nudge me',
 } as const
 
 /** What the switch shows. `null` from the device = not read yet. */

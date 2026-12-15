@@ -23,6 +23,10 @@ export interface PushPayload {
   tag?: string | null
   /** Lets an already-open tab open the chat on the request without reloading. */
   workRequestId?: number | null
+  /** Same-origin picture shown beside the text (falls back to the app icon). */
+  icon?: string | null
+  /** False = a repeat under the same tag replaces the first silently. */
+  renotify?: boolean
 }
 
 export interface BrowserSubscription {
@@ -95,12 +99,32 @@ export async function deliverToEmail(email: string, payload: PushPayload): Promi
     where: { email: email.trim().toLowerCase(), status: 'active' },
     select: { id: true, pushSubscriptions: true },
   })
+  return sendToDevices(user, payload, TTL_SECONDS)
+}
+
+/** Daily reminders go to a person by id, and expire fast: "wake up" at noon is noise. */
+export async function deliverToUser(appUserId: string, payload: PushPayload, ttlSeconds = REMINDER_TTL_SECONDS): Promise<DeliveryResult> {
+  const user = await prisma.appUser.findFirst({
+    where: { id: appUserId, status: 'active' },
+    select: { id: true, pushSubscriptions: true },
+  })
+  return sendToDevices(user, payload, ttlSeconds)
+}
+
+/** Three hours: a phone that was off overnight skips the morning nudge. */
+const REMINDER_TTL_SECONDS = 3 * 60 * 60
+
+async function sendToDevices(
+  user: { id: string; pushSubscriptions: { id: string; endpoint: string; p256dh: string; auth: string }[] } | null,
+  payload: PushPayload,
+  ttlSeconds: number,
+): Promise<DeliveryResult> {
   const result: DeliveryResult = { found: Boolean(user), delivered: 0, expired: 0, failed: 0 }
   if (!user || user.pushSubscriptions.length === 0 || !pushConfigured()) return result
 
   const data = JSON.stringify(payload)
   const options = {
-    TTL: TTL_SECONDS,
+    TTL: ttlSeconds,
     vapidDetails: {
       subject: env.VAPID_SUBJECT,
       publicKey: env.VAPID_PUBLIC_KEY!,
@@ -129,4 +153,19 @@ export async function deliverToEmail(email: string, payload: PushPayload): Promi
     }),
   )
   return result
+}
+
+/** Are the VAPID keys present and well-formed? Does not contact any push service. */
+export function vapidCheck(): { configured: boolean; valid: boolean } {
+  if (!pushConfigured()) return { configured: false, valid: false }
+  try {
+    webpush.generateRequestDetails(
+      { endpoint: 'https://push.example.invalid/x', keys: { p256dh: 'BNcRdreALRFXTkOOUHK1EtK2wtaz5Ry4YfYCA_0QTpQtUbVlUls0VJXg7A8u-Ts1XbjhazAkj7I99e8QcYP7DkM', auth: 'tBHItJI5svbpez7KI4CCXg' } },
+      '{}',
+      { vapidDetails: { subject: env.VAPID_SUBJECT, publicKey: env.VAPID_PUBLIC_KEY!, privateKey: env.VAPID_PRIVATE_KEY! } },
+    )
+    return { configured: true, valid: true }
+  } catch {
+    return { configured: true, valid: false }
+  }
 }

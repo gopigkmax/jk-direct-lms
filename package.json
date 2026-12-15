@@ -19,6 +19,7 @@
     "db:status": "prisma migrate status",
     "db:studio": "prisma studio",
     "gen:pwa-assets": "node --experimental-strip-types scripts/generate-pwa-assets.ts",
+    "gen:messy-icons": "node --experimental-strip-types scripts/gen-messy-icons.ts",
     "gen:dark-theme": "node --experimental-strip-types scripts/gen-dark-theme.ts"
   },
   "dependencies": {

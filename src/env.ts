@@ -96,6 +96,11 @@ export const env = createEnv({
     // news feeds calls /api/integrations/news-gather with this as a Bearer token.
     // Unset = that endpoint answers 503; staff can still "Check now" on /updates.
     NEWS_GATHER_SECRET: z.string().min(24).optional(),
+
+    // ── Daily push reminders (src/modules/push). The reminder timer calls
+    // /api/integrations/reminders every 30 minutes with this as a Bearer token.
+    // Unset = that endpoint answers 503.
+    REMINDER_SECRET: z.string().min(24).optional(),
   },
   client: {
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: z.string().min(1),
@@ -143,6 +148,7 @@ export const env = createEnv({
     PAYMENT_UPI_ID: process.env.PAYMENT_UPI_ID,
     PAYMENT_PAYEE_NAME: process.env.PAYMENT_PAYEE_NAME,
     NEWS_GATHER_SECRET: process.env.NEWS_GATHER_SECRET,
+    REMINDER_SECRET: process.env.REMINDER_SECRET,
     NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY: process.env.NEXT_PUBLIC_CLERK_PUBLISHABLE_KEY,
     NEXT_PUBLIC_METABUILDER_BUILDER_ID: process.env.NEXT_PUBLIC_METABUILDER_BUILDER_ID,
     NEXT_PUBLIC_METABUILDER_CHAT_SRC: process.env.NEXT_PUBLIC_METABUILDER_CHAT_SRC,

@@ -1,0 +1,74 @@
+import { describe, expect, it, vi } from 'vitest'
+import { sendDailyReminders, type ReminderDeps, type Recipient } from './daily-reminders'
+import type { DailyReminder, StaffFacts, StudentFacts } from '../domain/reminders'
+
+const ist = (iso: string) => new Date(`${iso}+05:30`)
+const student: Recipient = { id: 's1', permissions: new Set(['smart-topic:view', 'task:view']) }
+const director: Recipient = { id: 'd1', permissions: new Set(['smart-topic:view', 'smart-topic:manage']) }
+const stranger: Recipient = { id: 'x1', permissions: new Set() }
+
+function deps(over: Partial<ReminderDeps> & { people?: Recipient[]; facts?: Partial<StudentFacts>; staff?: Partial<StaffFacts> } = {}) {
+  const send = vi.fn(async (_id: string, _r: DailyReminder) => ({ delivered: 1 }))
+  const d: ReminderDeps = {
+    recipients: async () => over.people ?? [student, director, stranger],
+    studentFacts: async () => ({ topic: { dayNumber: 14, url: '/day/14' }, tasksWaiting: 2, exam: null, ...over.facts }),
+    staffFacts: async () => ({ topicsWithoutNotes: 3, studentsNeedingAttention: 5, questionsWaiting: 12, ...over.staff }),
+    send,
+    ...over,
+  }
+  return { d, send }
+}
+
+describe('sendDailyReminders', () => {
+  it('wakes students up at 6:30 and nobody else', async () => {
+    const { d, send } = deps()
+    const run = await sendDailyReminders(d, ist('2026-12-16T06:30:00'))
+    expect(run).toMatchObject({ slot: 'topic', students: 1, staff: 0, notifications: 1, devices: 1 })
+    expect(send).toHaveBeenCalledTimes(1)
+    expect(send).toHaveBeenCalledWith('s1', expect.objectContaining({ title: 'Wake up, champ! Today’s topic is ready' }))
+  })
+
+  it('sends directors their morning lines, by permission, never to students or strangers', async () => {
+    const { d, send } = deps()
+    const run = await sendDailyReminders(d, ist('2026-12-16T08:00:00'))
+    expect(run).toMatchObject({ slot: 'staff', staff: 1, students: 0, notifications: 2 })
+    expect(send.mock.calls.every(([id]) => id === 'd1')).toBe(true)
+  })
+
+  it('keeps quiet outside the half-hours', async () => {
+    const { d, send } = deps()
+    expect(await sendDailyReminders(d, ist('2026-12-16T07:00:00'))).toMatchObject({ slot: null, notifications: 0 })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing to a student with nothing to do', async () => {
+    const { d, send } = deps({ facts: { topic: null } })
+    expect(await sendDailyReminders(d, ist('2026-12-16T06:30:00'))).toMatchObject({ students: 0, notifications: 0 })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('sends nothing to staff when all is well', async () => {
+    const { d, send } = deps({ staff: { topicsWithoutNotes: 0, studentsNeedingAttention: 0, questionsWaiting: 0 } })
+    expect(await sendDailyReminders(d, ist('2026-12-16T08:00:00'))).toMatchObject({ staff: 0, notifications: 0 })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('a dry run counts without sending, and can look at any slot', async () => {
+    const { d, send } = deps()
+    const run = await sendDailyReminders(d, ist('2026-12-16T13:10:00'), { dry: true, forceSlot: 'tasks' })
+    expect(run).toMatchObject({ slot: 'tasks', students: 1, notifications: 1, devices: 0 })
+    expect(send).not.toHaveBeenCalled()
+  })
+
+  it('one failing person does not stop the rest', async () => {
+    const second: Recipient = { id: 's2', permissions: new Set(['smart-topic:view']) }
+    const send = vi.fn(async (id: string, _r: DailyReminder) => {
+      if (id === 's1') throw new Error('push service down')
+      return { delivered: 1 }
+    })
+    const { d } = deps({ people: [student, second], send })
+    const run = await sendDailyReminders(d, ist('2026-12-16T06:30:00'))
+    expect(send).toHaveBeenCalledTimes(2)
+    expect(run.devices).toBe(1)
+  })
+})
