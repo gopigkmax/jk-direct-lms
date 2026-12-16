@@ -278,6 +278,13 @@ export async function mergeRepeats(repo: CrashCourseRepository, finder: CrashRep
   return { removed: remove.length, paired: plan.pair.length }
 }
 
+/** The director lets one student sit a topic again: their marks on it are gone. */
+export async function resetAttempt(repo: CrashCourseRepository, topicId: string, appUserId: string): Promise<CrashTopicRow> {
+  const topic = await mustFindTopic(repo, topicId)
+  if (!(await repo.resetAttempt(topicId, appUserId))) throw new CrashCourseNotFoundError('attempt')
+  return topic
+}
+
 export interface ImportResult {
   /** Topics made or added to, with how many questions each got. */
   topics: { title: string; added: number; created: boolean }[]

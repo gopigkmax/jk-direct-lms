@@ -90,6 +90,8 @@ export interface CrashCourseRepository {
   listAttempts(appUserId: string): Promise<CrashAttemptRow[]>
   /** Throws CrashCourseConflictError if this person already handed this topic in. */
   saveAttempt(data: { topicId: string; appUserId: string; score: number; total: number; correct: number; wrong: number; answers: (number | null)[]; secondsTaken: number }): Promise<void>
+  /** Forgets this person's start and hand-in on a topic; false when there was neither. */
+  resetAttempt(topicId: string, appUserId: string): Promise<boolean>
   /** Every hand-in with the student's name, for the staff. */
   listResults(): Promise<ResultRow[]>
 }

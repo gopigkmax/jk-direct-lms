@@ -1,8 +1,9 @@
 'use client'
 
 import { useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { ChevronDown, Clock, Percent, Search, Target, Trophy, type LucideIcon } from 'lucide-react'
-import { box, field, plural } from '@/components/crash-course/shared'
+import { Err, box, call, field, plural } from '@/components/crash-course/shared'
 import { durationLabel, percentOf, type StudentResult } from '@/modules/crash-course/domain/crash-course'
 import { dateInIst, shortDate } from '@/modules/tasks/domain/task'
 import { cn } from '@/lib/utils'
@@ -60,6 +61,23 @@ function Figures({ score, total, percent, accuracy, seconds, title = 'Marks' }: 
 /** The exams one by one: a table on wide screens, stacked on a phone. */
 function Exams({ s }: { s: StudentResult }) {
   const cols = 'sm:grid sm:grid-cols-[minmax(0,1fr)_7rem_5.5rem_5.5rem_6rem] sm:items-center sm:gap-3'
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+
+  async function reset(topicId: string, topic: string) {
+    if (!window.confirm(`Let ${s.name} write “${topic}” again? Their marks and answers on it are deleted. This cannot be undone.`)) return
+    setBusy(topicId)
+    setError(null)
+    try {
+      await call(`/api/crash-course/topics/${topicId}/attempts/${s.appUserId}`, 'DELETE')
+      router.refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not reset it')
+    } finally {
+      setBusy(null)
+    }
+  }
   return (
     <div className="mt-3 overflow-hidden rounded-2xl border-2 border-[#e0e4f0]">
       <div className={cn('hidden bg-[#1e3a8a] px-4 py-2 text-xs font-extrabold text-white', cols)}>
@@ -86,6 +104,9 @@ function Exams({ s }: { s: StudentResult }) {
                 <span className="block text-xs font-semibold text-muted-foreground">
                   {t.correct} right · {t.wrong} wrong · {Math.max(0, t.total - t.correct - t.wrong)} blank · {shortDate(dateInIst(t.at))}
                 </span>
+                <button type="button" disabled={busy !== null} onClick={() => reset(t.topicId, t.topic)} className="mt-1.5 inline-flex h-9 items-center rounded-full border-2 border-red-200 px-3 text-xs font-extrabold text-red-700 disabled:opacity-50">
+                  {busy === t.topicId ? 'Resetting…' : 'Reset exam'}
+                </button>
               </span>
               <span className="mt-2 grid grid-cols-4 gap-2 sm:contents">
                 {cells.map((c) => (
@@ -107,6 +128,9 @@ function Exams({ s }: { s: StudentResult }) {
           </li>
         ))}
       </ul>
+      <div className="px-4 empty:hidden [&>p]:mb-3">
+        <Err error={error} />
+      </div>
     </div>
   )
 }

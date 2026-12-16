@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, mergeRepeats, reorderFiles, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
+import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, resetAttempt, mergeRepeats, reorderFiles, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
 import type { CrashAttemptRow, CrashCourseRepository, CrashCourseRow, CrashQuestionRow, CrashTopicRow } from './ports'
 import { CrashCourseConflictError, durationLabel, summarizeResults } from '../domain/crash-course'
 
@@ -26,6 +26,11 @@ function fake(course: Partial<CrashCourseRow> = {}) {
     updateTopic: async () => {},
     deleteTopic: async (id) => void state.removed.push(id),
     listResults: async () => [],
+    resetAttempt: async (_t, u) => {
+      const had = state.starts.delete(u)
+      state.attempts = state.attempts.filter((a) => a.appUserId !== u)
+      return had
+    },
     saveTranslation: async (sent, d) => {
       const q = state.questions.find((x) => x.id === sent.id && x.text === sent.text && x.options.join() === sent.options.join())
       if (q) Object.assign(q, d)
@@ -257,5 +262,27 @@ describe('repeats and order', () => {
     await addQuestion(repo, 't1', rq('Second wording'))
     await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Law', questions: [rq('Another')] }], skipped: 0 }), {}, { finder: finder([{ n: 2, same_as: 1, same_option_order: true }]), actorId: null })
     expect(state.questions.map((q) => q.text)).toEqual(['First wording', 'Second wording', 'Another'])
+  })
+})
+
+describe('what a student is sent', () => {
+  it('has no answer or explanation until they hand in', async () => {
+    const { repo } = fake()
+    await addQuestion(repo, 't1', { ...Q, explanation: 'It is the capital.' })
+    for (const step of ['ready', 'running']) {
+      const view = await getTopicExam(repo, 't1', 'u1', T0, TODAY)
+      expect(view.state).toBe(step)
+      expect(JSON.stringify(view)).not.toMatch(/correctIndex|It is the capital/)
+      if (step === 'ready') await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    }
+  })
+  it('lets the director give one attempt back', async () => {
+    const { repo } = fake()
+    await addQuestion(repo, 't1', Q)
+    await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    await submitTopicExam(repo, 't1', 'u1', [null], T0)
+    await resetAttempt(repo, 't1', 'u1')
+    expect((await getTopicExam(repo, 't1', 'u1', T0, TODAY)).state).toBe('ready')
+    await expect(resetAttempt(repo, 't1', 'u1')).rejects.toThrow(/not found/)
   })
 })

@@ -63,13 +63,24 @@ export default async function CrashTopicPage({ params }: { params: Promise<{ top
   const { topic } = exam
   const count = askedCount(topic)
   const api = `/api/crash-course/topics/${topicId}/exam`
+  const open = exam.state === 'ready' || exam.state === 'running'
+  // Viewing as a student: their one attempt is theirs to use.
+  const viewing = open && !!session.actor
   return (
     <div className={cn('mx-auto', exam.state === 'ready' ? 'max-w-3xl' : 'max-w-5xl')}>
       <CourseHeader back={{ href: '/crash-course', label: 'Back to topics' }} title={topic.title} />
 
-      {exam.state === 'running' && <ExamRunner compact endpoint={api} storageKey={`crash-course:${topicId}`} title={topic.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
+      {viewing && (
+        <div className="rounded-3xl bg-surface p-6 text-center shadow-soft">
+          <p className="text-lg font-extrabold">{exam.state === 'running' ? 'This student is writing this exam' : 'This student has not written this exam'}</p>
+          <p className="mt-1 text-sm font-semibold text-muted-foreground">
+            {count} questions · {topic.durationMinutes} minutes. You are viewing as them, so it cannot be started or handed in here.
+          </p>
+        </div>
+      )}
+      {!viewing && exam.state === 'running' && <ExamRunner compact endpoint={api} storageKey={`crash-course:${topicId}:${me}`} oldStorageKey={`crash-course:${topicId}`} title={topic.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
       {exam.state === 'done' && <ExamResult compact title={topic.title} result={exam.result} />}
-      {exam.state === 'ready' && (
+      {!viewing && exam.state === 'ready' && (
         <div className="rounded-3xl bg-surface p-5 shadow-soft sm:p-8">
           <StartExam endpoint={api} questionCount={count} minutes={topic.durationMinutes} />
         </div>

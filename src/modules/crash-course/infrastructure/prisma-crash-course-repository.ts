@@ -100,6 +100,11 @@ export const crashCourseRepository: CrashCourseRepository = {
     return (await prisma.crashAttempt.findMany({ where: { appUserId } })).map(attemptOf)
   },
 
+  async resetAttempt(topicId, appUserId) {
+    const [a, s] = await prisma.$transaction([prisma.crashAttempt.deleteMany({ where: { topicId, appUserId } }), prisma.crashStart.deleteMany({ where: { topicId, appUserId } })])
+    return a.count + s.count > 0
+  },
+
   async listResults() {
     const rows = await prisma.crashAttempt.findMany({ include: { topic: { select: { title: true } } } })
     const users = await prisma.appUser.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.appUserId))] } }, select: { id: true, name: true, email: true } })
