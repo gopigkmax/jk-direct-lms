@@ -2,7 +2,8 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, Clock, Percent, Search, Target, Trophy, type LucideIcon } from 'lucide-react'
+import { ChevronDown, Search } from 'lucide-react'
+import { SplitBar, tone } from '@/components/crash-course/score'
 import { Err, box, call, field, plural } from '@/components/crash-course/shared'
 import { durationLabel, percentOf, type StudentResult } from '@/modules/crash-course/domain/crash-course'
 import { dateInIst, shortDate } from '@/modules/tasks/domain/task'
@@ -11,49 +12,18 @@ import { cn } from '@/lib/utils'
 type Sort = 'marks' | 'accuracy' | 'name'
 type Who = 'all' | 'attended' | 'not'
 
-/** Green, gold or red for how well. */
-const tone = (pct: number) => (pct >= 70 ? '#047857' : pct >= 40 ? '#a16207' : '#b91c1c')
-
 const marksText = (n: number) => String(Math.round(n * 100) / 100)
 
-/** One labelled number, big. */
-function Figure({ label, icon: Icon, value, color, bar, small }: { label: string; icon: LucideIcon; value: string; color?: string; bar?: number; /** Words like "1h 5m" need a smaller size. */ small?: boolean }) {
+const card = 'rounded-2xl border border-[#e0e4f0] bg-surface'
+
+/** A small labelled number. */
+function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
   return (
-    <div className="flex min-w-0 flex-col justify-center rounded-2xl bg-[#f4f6fb] p-2.5 text-center sm:p-4">
-      <dt className="flex items-center justify-center gap-1.5 text-[11px] font-extrabold text-[#1e3a8a] sm:text-xs">
-        <Icon className="size-4 shrink-0 max-sm:hidden" aria-hidden /> {label}
-      </dt>
-      <dd className={cn('mt-1.5 leading-none font-extrabold tracking-tight tabular-nums', small ? 'text-lg sm:text-2xl' : 'text-2xl sm:text-4xl')} style={{ color }}>
+    <div className="min-w-0">
+      <dt className="text-[11px] font-bold text-muted-foreground">{label}</dt>
+      <dd className="text-base leading-tight font-extrabold whitespace-nowrap tabular-nums" style={{ color }}>
         {value}
       </dd>
-      {bar !== undefined && (
-        <dd className="mt-2 h-2 overflow-hidden rounded-full bg-[#e0e4f0]" aria-hidden>
-          <span className="block h-full rounded-full" style={{ width: `${bar}%`, background: color }} />
-        </dd>
-      )}
-    </div>
-  )
-}
-
-/** Marks first and biggest, then percentage, accuracy and time; dashes when there is nothing yet. */
-function Figures({ score, total, percent, accuracy, seconds, title = 'Marks' }: { score: number | null; total: number; percent: number; accuracy: number; seconds: number; title?: string }) {
-  const none = score === null
-  return (
-    <div className="grid gap-2 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,2fr)]">
-      <dl className="flex min-w-0 flex-col justify-center rounded-2xl bg-[#1e3a8a] px-4 py-4 text-white">
-        <dt className="flex items-center gap-1.5 text-xs font-extrabold tracking-wide uppercase">
-          <Trophy className="size-4 shrink-0 text-[#f2b705]" aria-hidden /> {title}
-        </dt>
-        <dd className="mt-1 text-6xl leading-none font-extrabold tracking-tight whitespace-nowrap tabular-nums">
-          {none ? '–' : marksText(score)}
-          {!none && <span className="text-2xl font-bold text-[#d6e2ff]"> / {marksText(total)}</span>}
-        </dd>
-      </dl>
-      <dl className="grid grid-cols-3 gap-2">
-        <Figure label="Percent" icon={Percent} value={none ? '–' : `${percent}%`} color={none ? undefined : tone(percent)} bar={none ? undefined : percent} />
-        <Figure label="Accuracy" icon={Target} value={none ? '–' : `${accuracy}%`} color={none ? undefined : tone(accuracy)} bar={none ? undefined : accuracy} />
-        <Figure label="Time" icon={Clock} value={none || !seconds ? '–' : durationLabel(seconds)} small />
-      </dl>
     </div>
   )
 }
@@ -140,48 +110,41 @@ function StudentCard({ s, rank }: { s: StudentResult; rank: number | null }) {
   const attended = s.topics.length
   const exams = attended + s.missed.length
   return (
-    <li className={cn(box, 'overflow-hidden')}>
-      <div className="flex items-center gap-3 sm:gap-4">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[#1e3a8a] text-2xl font-extrabold text-white uppercase max-sm:hidden" aria-hidden>
-          {s.name.slice(0, 1)}
+    <li className={cn(card, 'p-3.5 shadow-soft sm:p-4', open && 'lg:col-span-2')}>
+      <div className="flex items-start gap-3">
+        <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold tabular-nums', rank !== null && rank <= 3 ? 'bg-[#f2b705] text-[#0a1a3f]' : 'bg-[#EEF0F8] text-[#1e3a8a]')} aria-label={rank === null ? 'No rank' : `Rank ${rank}`}>
+          {rank ?? '–'}
         </span>
         <div className="min-w-0 flex-1">
-          <h3 className="text-2xl leading-tight font-extrabold text-[#0a1a3f] [overflow-wrap:anywhere] sm:text-3xl">{s.name}</h3>
-          <p className="mt-0.5 text-sm font-bold text-muted-foreground">
+          <h3 className="text-lg leading-tight font-extrabold text-[#0a1a3f] [overflow-wrap:anywhere]">{s.name}</h3>
+          <p className="text-xs font-semibold text-muted-foreground">
             {attended ? `${attended} of ${plural(exams, 'exam')} attended` : 'Has not attended any exam'}
             {attended > 0 && s.missed.length > 0 && <span className="whitespace-nowrap text-red-700"> · {s.missed.length} left</span>}
           </p>
         </div>
-        {rank !== null ? (
-          <span className={cn('shrink-0 rounded-2xl px-3 py-1.5 text-center', rank <= 3 ? 'bg-[#f2b705] text-[#0a1a3f]' : 'bg-[#EEF0F8] text-[#1e3a8a]')}>
-            <span className="block text-[10px] font-extrabold uppercase">Rank</span>
-            <b className="block text-xl leading-none tabular-nums">{rank}</b>
-          </span>
-        ) : (
-          <span className="shrink-0 rounded-full bg-red-50 px-3 py-1 text-xs font-extrabold text-red-700 max-sm:hidden">Not attended</span>
+        {attended > 0 && (
+          <p className="shrink-0 text-right">
+            <b className="block text-[26px] leading-none font-extrabold text-[#0a1a3f] tabular-nums">{marksText(s.score)}</b>
+            <span className="text-xs font-bold text-muted-foreground">of {marksText(s.total)}</span>
+          </p>
         )}
       </div>
 
       {attended > 0 && (
         <>
-          <div className="mt-4">
-            <Figures score={s.score} total={s.total} percent={s.percent} accuracy={s.accuracy} seconds={s.seconds} />
+          <div className="mt-3">
+            <SplitBar right={s.correct} wrong={s.wrong} blank={s.unanswered} />
           </div>
-          <dl className="mt-2 grid grid-cols-3 gap-2 text-center">
-            {[
-              { label: 'Right', value: s.correct, cls: 'bg-emerald-50 text-emerald-800' },
-              { label: 'Wrong', value: s.wrong, cls: 'bg-red-50 text-red-800' },
-              { label: 'Left blank', value: s.unanswered, cls: 'bg-[#EEF0F8] text-[#0a1a3f]' },
-            ].map((x) => (
-              <div key={x.label} className={cn('flex items-baseline justify-center gap-2 rounded-xl py-2 max-sm:flex-col max-sm:items-center max-sm:gap-0', x.cls)}>
-                <dd className="text-2xl leading-none font-extrabold tabular-nums">{x.value}</dd>
-                <dt className="text-xs font-bold">{x.label}</dt>
-              </div>
-            ))}
-          </dl>
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="mt-3 flex h-11 w-full items-center justify-center gap-2 rounded-full border-2 border-[#1e3a8a] text-sm font-extrabold text-[#1e3a8a]">
-            {open ? 'Hide exams' : 'See each exam'} <ChevronDown className={cn('size-4 transition', open && 'rotate-180')} aria-hidden />
-          </button>
+          <div className="mt-3 flex items-end justify-between gap-3 border-t border-[#e0e4f0] pt-3">
+            <dl className="flex gap-4 sm:gap-6">
+              <Stat label="Percent" value={`${s.percent}%`} color={tone(s.percent)} />
+              <Stat label="Accuracy" value={`${s.accuracy}%`} color={tone(s.accuracy)} />
+              <Stat label="Time" value={s.seconds ? durationLabel(s.seconds) : '–'} />
+            </dl>
+            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="-mb-1 inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#EEF0F8] px-3 text-xs font-extrabold text-[#1e3a8a]">
+              {open ? 'Hide' : 'Exams'} <ChevronDown className={cn('size-4 transition', open && 'rotate-180')} aria-hidden />
+            </button>
+          </div>
           {open && <Exams s={s} />}
         </>
       )}
@@ -205,26 +168,34 @@ export function StudentResults({ students }: { students: StudentResult[] }) {
     .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'accuracy' ? b.accuracy - a.accuracy : 0))
 
   const tabs: { key: Who; label: string; count: number }[] = [
-    { key: 'all', label: 'All students', count: students.length },
+    { key: 'all', label: 'All', count: students.length },
     { key: 'attended', label: 'Attended', count: sat.length },
     { key: 'not', label: 'Not attended', count: students.length - sat.length },
   ]
 
   return (
     <div className="space-y-3">
-      <div className="grid grid-cols-3 gap-2">
+      <dl className={cn(card, 'grid grid-cols-2 gap-px overflow-hidden bg-[#e0e4f0] shadow-soft sm:grid-cols-4')} aria-label="Class summary">
+        {[
+          { label: 'Average marks', value: sat.length ? marksText(average((s) => s.score)) : '–' },
+          { label: 'Highest marks', value: sat.length ? marksText(Math.max(...sat.map((s) => s.score))) : '–' },
+          { label: 'Average accuracy', value: sat.length ? `${Math.round(average((s) => s.accuracy))}%` : '–' },
+          { label: 'Average time', value: sat.length && average((s) => s.seconds) ? durationLabel(average((s) => s.seconds)) : '–' },
+        ].map((x) => (
+          <div key={x.label} className="bg-surface px-3.5 py-2.5">
+            <dt className="text-[11px] font-bold text-muted-foreground">{x.label}</dt>
+            <dd className="text-xl leading-tight font-extrabold text-[#0a1a3f] tabular-nums">{x.value}</dd>
+          </div>
+        ))}
+      </dl>
+
+      <div className="grid grid-cols-3 gap-1 rounded-full bg-surface p-1 shadow-soft">
         {tabs.map((t) => (
-          <button key={t.key} type="button" onClick={() => setWho(t.key)} aria-pressed={who === t.key} className={cn('rounded-2xl border-2 px-2 py-3 text-center shadow-soft', who === t.key ? 'border-[#1e3a8a] bg-[#1e3a8a] text-white' : 'border-transparent bg-surface text-[#1e3a8a]')}>
-            <b className="block text-3xl leading-none tabular-nums">{t.count}</b>
-            <span className="mt-1 block text-xs font-extrabold sm:text-sm">{t.label}</span>
+          <button key={t.key} type="button" onClick={() => setWho(t.key)} aria-pressed={who === t.key} className={cn('h-9 rounded-full px-1 text-xs font-extrabold whitespace-nowrap sm:text-sm', who === t.key ? 'bg-[#1e3a8a] text-white' : 'text-[#1e3a8a]')}>
+            {t.label} <span className="tabular-nums opacity-70">{t.count}</span>
           </button>
         ))}
       </div>
-
-      <section className={box}>
-        <h2 className="mb-2 text-base font-extrabold text-[#0a1a3f]">Class average</h2>
-        <Figures title="Average marks" score={sat.length ? average((s) => s.score) : null} total={average((s) => s.total)} percent={Math.round(average((s) => s.percent))} accuracy={Math.round(average((s) => s.accuracy))} seconds={average((s) => s.seconds)} />
-      </section>
 
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
         <label className="relative block flex-1">
@@ -244,7 +215,7 @@ export function StudentResults({ students }: { students: StudentResult[] }) {
       {list.length === 0 ? (
         <p className={cn(box, 'text-sm font-semibold text-muted-foreground')}>{students.length === 0 ? 'No students have been added yet.' : 'No student to show here.'}</p>
       ) : (
-        <ul className="space-y-3">
+        <ul className="grid items-start gap-2.5 lg:grid-cols-2">
           {list.map((s) => (
             <StudentCard key={s.appUserId} s={s} rank={rank.get(s.appUserId) ?? null} />
           ))}

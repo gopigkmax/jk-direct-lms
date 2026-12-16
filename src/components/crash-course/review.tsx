@@ -2,8 +2,9 @@
 
 import { useState } from 'react'
 import Link from 'next/link'
-import { Check, ChevronLeft, ChevronRight, Clock, RotateCcw, Target, Trophy, X } from 'lucide-react'
+import { Check, ChevronLeft, ChevronRight, RotateCcw, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { Ring } from '@/components/crash-course/score'
 import { inLanguage, QuestionLanguageToggle, useStudyLanguage } from '@/components/study-language'
 import type { MlText } from '@/modules/mentorship/domain/bilingual'
 import { durationLabel, percentOf } from '@/modules/crash-course/domain/crash-course'
@@ -39,10 +40,6 @@ export function ExamReview({ result, title, onRetry }: { result: Omit<TaskExamRe
     if (first) setAt(first.n - 1)
   }
 
-  const stats = [
-    { label: 'Accuracy', value: `${percentOf(result.correct, result.correct + result.wrong)}%`, sub: `${result.correct} of ${result.correct + result.wrong} answered`, icon: Target },
-    { label: 'Time taken', value: result.secondsTaken == null ? '–' : durationLabel(result.secondsTaken), sub: `${result.total} questions`, icon: Clock },
-  ]
   const tabs: { key: Status | 'all'; label: string; count: number }[] = [
     { key: 'all', label: 'All', count: rows.length },
     { key: 'right', label: 'Right', count: result.correct },
@@ -52,15 +49,15 @@ export function ExamReview({ result, title, onRetry }: { result: Omit<TaskExamRe
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-canvas text-fg">
-      <header className="flex shrink-0 items-center gap-3 bg-[#1e3a8a] px-3 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 text-white lg:px-5">
-        <Link href="/crash-course" aria-label="Back to topics" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20">
+      <header className="flex shrink-0 items-center gap-3 border-b border-border bg-surface px-3 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 lg:px-5">
+        <Link href="/crash-course" aria-label="Back to topics" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#EEF0F8] text-[#1e3a8a] transition hover:opacity-80">
           <ChevronLeft className="size-5" aria-hidden />
         </Link>
         <div className="min-w-0 flex-1">
           <p className="truncate text-base leading-tight font-bold">{title}</p>
-          <p className="text-xs font-semibold opacity-70">{onRetry ? 'Preview' : 'Your result'}</p>
+          <p className="text-xs font-semibold text-muted-foreground">{onRetry ? 'Preview' : 'Your result'}</p>
         </div>
-        <QuestionLanguageToggle hasMl={rows.some((r) => r.ml)} dark compact />
+        <QuestionLanguageToggle hasMl={rows.some((r) => r.ml)} compact />
         {onRetry && (
           <button type="button" onClick={onRetry} aria-label="Try again" className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#f2b705] px-3 text-sm font-bold text-[#0a1a3f] sm:px-4">
             <RotateCcw className="size-4" aria-hidden /> <span className="max-sm:hidden">Try again</span>
@@ -69,29 +66,26 @@ export function ExamReview({ result, title, onRetry }: { result: Omit<TaskExamRe
       </header>
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto p-2.5 pb-24 lg:gap-4 lg:overflow-hidden lg:px-5 lg:py-4">
-        <dl className="grid shrink-0 grid-cols-2 gap-2 lg:grid-cols-4 lg:gap-4">
-          <div className="col-span-2 flex items-center justify-between gap-3 rounded-3xl bg-[#1e3a8a] px-5 py-3 text-white shadow-soft lg:py-4">
+        <div className="flex shrink-0 items-center gap-3 rounded-2xl border border-border bg-surface px-3.5 py-2.5 shadow-soft sm:gap-5">
+          <Ring pct={percentOf(result.score, result.total)} />
+          <dl className="flex min-w-0 flex-1 items-center justify-between gap-2 sm:justify-start sm:gap-10">
             <div className="min-w-0">
-              <dt className="flex items-center gap-2 text-xs font-bold opacity-80">
-                <Trophy className="size-4 text-[#f2b705]" aria-hidden /> Your marks
-              </dt>
-              <dd className="mt-1 text-5xl leading-none font-extrabold tracking-tight tabular-nums">
+              <dt className="text-[11px] font-bold text-muted-foreground">Your marks</dt>
+              <dd className="text-2xl leading-tight font-extrabold whitespace-nowrap tabular-nums">
                 {result.score}
-                <span className="text-xl opacity-70"> / {result.total}</span>
+                <span className="text-sm font-bold text-muted-foreground"> / {result.total}</span>
               </dd>
             </div>
-            <dd className="shrink-0 rounded-full bg-[#f2b705] px-4 py-2 text-2xl font-extrabold text-[#0a1a3f] tabular-nums">{percentOf(result.score, result.total)}%</dd>
-          </div>
-          {stats.map((s) => (
-            <div key={s.label} className="min-w-0 rounded-3xl bg-surface p-3 text-center shadow-soft lg:p-4 lg:text-left">
-              <dt className="flex items-center justify-center gap-2 text-xs font-bold text-muted-foreground lg:justify-start">
-                <s.icon className="size-4 text-[#1b3380]" aria-hidden /> {s.label}
-              </dt>
-              <dd className="mt-1 text-2xl leading-tight font-extrabold tracking-tight tabular-nums lg:text-3xl">{s.value}</dd>
-              <dd className="text-xs font-semibold text-muted-foreground max-lg:hidden">{s.sub}</dd>
+            <div>
+              <dt className="text-[11px] font-bold text-muted-foreground">Accuracy</dt>
+              <dd className="text-base leading-tight font-extrabold tabular-nums">{percentOf(result.correct, result.correct + result.wrong)}%</dd>
             </div>
-          ))}
-        </dl>
+            <div>
+              <dt className="text-[11px] font-bold text-muted-foreground">Time</dt>
+              <dd className="text-base leading-tight font-extrabold whitespace-nowrap tabular-nums">{result.secondsTaken == null ? '–' : durationLabel(result.secondsTaken)}</dd>
+            </div>
+          </dl>
+        </div>
 
         {!q ? (
           <p className="rounded-3xl bg-surface p-6 text-sm text-muted-foreground shadow-soft">The questions were removed after the exam. Your score stays here.</p>
@@ -108,7 +102,7 @@ export function ExamReview({ result, title, onRetry }: { result: Omit<TaskExamRe
                     aria-pressed={filter === t.key}
                     className={cn('rounded-xl border-2 py-1.5 text-center transition disabled:opacity-40', filter === t.key ? 'border-[#1e3a8a] bg-[#1e3a8a] text-white' : 'border-border bg-surface')}
                   >
-                    <span className="block text-base leading-tight font-bold tabular-nums">{t.count}</span>
+                    <span className={cn('block text-base leading-tight font-bold tabular-nums', filter !== t.key && t.key === 'right' && 'text-emerald-700', filter !== t.key && t.key === 'wrong' && 'text-red-700')}>{t.count}</span>
                     <span className="block text-[11px] font-semibold">{t.label}</span>
                   </button>
                 ))}
