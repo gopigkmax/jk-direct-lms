@@ -2,17 +2,18 @@ import { notFound } from 'next/navigation'
 import { Hourglass, Lock } from 'lucide-react'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
-import { EmptyState, Window } from '@/components/app-shell/detail-ui'
+import { EmptyState } from '@/components/app-shell/detail-ui'
 import { ExamResult, ExamRunner, StartExam } from '@/components/tasks/task-exam'
 import { crashCourseRepository } from '@/modules/crash-course/infrastructure/prisma-crash-course-repository'
 import { getTopicExam, getTopicForStaff, mlOf } from '@/modules/crash-course/application/crash-course'
 import { PreviewExam } from '@/components/crash-course/preview-exam'
+import { TopicManager } from '@/components/crash-course/topic-manager'
 import { CourseHeader } from '@/components/crash-course/course-header'
-import { CrashCourseNotFoundError, askedCount, askedQuestions } from '@/modules/crash-course/domain/crash-course'
+import { CrashCourseNotFoundError, askedCount, askedQuestions, filesOf } from '@/modules/crash-course/domain/crash-course'
 import { dateInIst } from '@/modules/tasks/domain/task'
 import { cn } from '@/lib/utils'
 
-/** One topic's exam: the same exam screen as the weekly exam, one attempt, then a short review. */
+/** One topic. Students: the exam (one attempt, then the review). The director: its setup, and a try. */
 export default async function CrashTopicPage({ params }: { params: Promise<{ topicId: string }> }) {
   const session = await getAccessSession()
   if (!session) return <NotInYourRole what="the crash course" />
@@ -23,15 +24,31 @@ export default async function CrashTopicPage({ params }: { params: Promise<{ top
       if (e instanceof CrashCourseNotFoundError) notFound()
       throw e
     })
-    const asked = askedQuestions(staff.questions, staff.topic.questionLimit)
+    const t = staff.topic
+    const asked = askedQuestions(staff.questions, t.questionLimit)
     return (
-      <div className="mx-auto max-w-5xl">
-        <CourseHeader back={{ href: '/crash-course', label: 'Back to topics' }} title={staff.topic.title} right={<span className="rounded-full bg-white/15 px-2.5 py-1">Preview</span>} />
-        {asked.length === 0 ? <EmptyState className="bg-surface" art={
-              <span className="flex size-12 items-center justify-center rounded-2xl bg-[#1e3a8a] text-white">
-                <Hourglass className="size-6" aria-hidden />
-              </span>
-            } title="This topic has no questions yet" /> : <PreviewExam title={staff.topic.title} minutes={staff.topic.durationMinutes} questions={asked.map((x) => ({ id: x.id, text: x.text, options: x.options, correctIndex: x.correctIndex, explanation: x.explanation, ml: mlOf(x) }))} />}
+      <div className="mx-auto max-w-5xl space-y-3">
+        <CourseHeader back={{ href: '/crash-course', label: 'Back to topics' }} title={t.title} />
+        <dl className="grid grid-cols-3 gap-2 sm:gap-3">
+          {[
+            { label: 'Questions in exam', value: asked.length },
+            { label: 'Minutes', value: t.durationMinutes },
+            { label: 'Students done', value: t.attempts },
+          ].map((x) => (
+            <div key={x.label} className="rounded-3xl bg-surface p-3 text-center shadow-soft sm:p-4">
+              <dd className="text-3xl leading-none font-extrabold tabular-nums">{x.value}</dd>
+              <dt className="mt-1 text-xs font-bold text-muted-foreground">{x.label}</dt>
+            </div>
+          ))}
+        </dl>
+        {asked.length > 0 && <PreviewExam title={t.title} minutes={t.durationMinutes} questions={asked.map((x) => ({ id: x.id, text: x.text, options: x.options, correctIndex: x.correctIndex, explanation: x.explanation, ml: mlOf(x) }))} />}
+        <TopicManager
+          key={t.id}
+          topic={t}
+          files={filesOf(staff.questions)}
+          locked={t.starts > 0}
+          questions={staff.questions.map((x) => ({ id: x.id, text: x.text, options: x.options, correctIndex: x.correctIndex, explanation: x.explanation, checkAnswer: x.checkAnswer, mlNote: x.mlNote }))}
+        />
       </div>
     )
   }
@@ -53,9 +70,9 @@ export default async function CrashTopicPage({ params }: { params: Promise<{ top
       {exam.state === 'running' && <ExamRunner compact endpoint={api} storageKey={`crash-course:${topicId}`} title={topic.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
       {exam.state === 'done' && <ExamResult compact title={topic.title} result={exam.result} />}
       {exam.state === 'ready' && (
-        <Window title="Ready?" hex="#1e3a8a">
+        <div className="rounded-3xl bg-surface p-5 shadow-soft sm:p-8">
           <StartExam endpoint={api} questionCount={count} minutes={topic.durationMinutes} />
-        </Window>
+        </div>
       )}
       {(exam.state === 'closed' || exam.state === 'not_ready') && (
         <EmptyState

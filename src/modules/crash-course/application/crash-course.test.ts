@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
+import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, mergeRepeats, reorderFiles, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
 import type { CrashAttemptRow, CrashCourseRepository, CrashCourseRow, CrashQuestionRow, CrashTopicRow } from './ports'
 import { CrashCourseConflictError, durationLabel, summarizeResults } from '../domain/crash-course'
 
@@ -32,12 +32,17 @@ function fake(course: Partial<CrashCourseRow> = {}) {
     },
     updateQuestion: async () => true,
     listQuestions: async () => state.questions,
+    reorderTopics: async () => {},
+    reorderQuestions: async (_t, ids) => void (state.questions = ids.flatMap((id) => state.questions.filter((q) => q.id === id))),
     addQuestion: async (topicId, d) => {
       const row = { id: `q${state.questions.length}`, topicId, position: state.questions.length, ...d, sourceFile: d.sourceFile ?? null, checkAnswer: d.checkAnswer ?? false, textMl: null as string | null, optionsMl: [] as string[], explanationMl: null as string | null, mlNote: null as string | null }
       state.questions.push(row)
       return row
     },
-    deleteQuestion: async () => true,
+    deleteQuestion: async (_t, id) => {
+      state.questions = state.questions.filter((q) => q.id !== id)
+      return true
+    },
     clearQuestions: async () => {
       state.questions = []
       state.course = { ...state.course, clearedAt: new Date(), enabled: false }
@@ -203,5 +208,54 @@ describe('Malayalam', () => {
     await startTopicExam(repo, 't1', 'u1', T0, TODAY)
     const running = await getTopicExam(repo, 't1', 'u1', T0, TODAY)
     expect(running.state === 'running' && running.questions[0].ml).toEqual({ text: 'ചോദ്യം', options: ['ഉത്തരം 0', 'ഉത്തരം 1'], explanation: null })
+  })
+})
+
+describe('repeats and order', () => {
+  const rq = (text: string, options = ['a', 'b']) => ({ text, options, correctIndex: 0, explanation: null })
+  const finder = (repeats: { n: number; same_as: number; same_option_order: boolean }[]) => ({ find: async () => repeats })
+
+  it('keeps one question when a file is uploaded again in Malayalam, with both languages from the papers', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', rq('Capital of Kerala?', ['Kochi', 'Trivandrum']))
+    await addQuestion(repo, 't1', rq('കേരളത്തിന്റെ തലസ്ഥാനം?', ['കൊച്ചി', 'തിരുവനന്തപുരം']))
+    expect(await mergeRepeats(repo, finder([{ n: 2, same_as: 1, same_option_order: true }]), 't1', null)).toEqual({ removed: 1, paired: 1 })
+    expect(state.questions).toHaveLength(1)
+    expect(state.questions[0]).toMatchObject({ text: 'Capital of Kerala?', textMl: 'കേരളത്തിന്റെ തലസ്ഥാനം?' })
+  })
+  it('never merges questions whose numbers differ, whatever the model says', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', rq('Article 14?'))
+    await addQuestion(repo, 't1', rq('Article 19?'))
+    expect(await mergeRepeats(repo, finder([{ n: 2, same_as: 1, same_option_order: true }]), 't1', null)).toMatchObject({ removed: 0 })
+    expect(state.questions).toHaveLength(2)
+  })
+  it('does not count a repeated upload in what it added', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', rq('Who wrote it?'))
+    const out = await importPapers(repo, 'ml.pdf', async () => ({ topics: [{ title: 'Law', questions: [rq('ആരാണ് എഴുതിയത്?', ['എ', 'ബി'])] }], skipped: 0 }), {}, { finder: finder([{ n: 2, same_as: 1, same_option_order: true }]), actorId: null })
+    expect(out).toMatchObject({ repeated: 1, topics: [{ added: 0 }] })
+    expect(state.questions).toHaveLength(1)
+  })
+  it('moves a whole file first, until someone has started', async () => {
+    const { repo, state } = fake()
+    await importPapers(repo, 'a.pdf', async () => ({ topics: [{ title: 'Law', questions: [rq('one'), rq('two')] }], skipped: 0 }))
+    await importPapers(repo, 'b.pdf', async () => ({ topics: [{ title: 'Law', questions: [rq('three')] }], skipped: 0 }))
+    await reorderFiles(repo, 't1', ['b.pdf', 'a.pdf'])
+    expect(state.questions.map((q) => q.text)).toEqual(['three', 'one', 'two'])
+    await expect(reorderFiles(repo, 't1', ['a.pdf'])).rejects.toThrow(/reload/)
+    await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    await expect(reorderFiles(repo, 't1', ['a.pdf', 'b.pdf'])).rejects.toThrow(/locked/)
+  })
+  it('lists a student who sat nothing, with the exams they missed', () => {
+    const out = summarizeResults([], [{ appUserId: 'a', name: 'Asha' }], [{ id: 't1', title: 'Law' }])
+    expect(out).toMatchObject([{ name: 'Asha', score: 0, missed: ['Law'] }])
+  })
+  it('an upload never takes out questions that were already there', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', rq('First wording'))
+    await addQuestion(repo, 't1', rq('Second wording'))
+    await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Law', questions: [rq('Another')] }], skipped: 0 }), {}, { finder: finder([{ n: 2, same_as: 1, same_option_order: true }]), actorId: null })
+    expect(state.questions.map((q) => q.text)).toEqual(['First wording', 'Second wording', 'Another'])
   })
 })

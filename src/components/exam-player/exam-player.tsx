@@ -1,7 +1,7 @@
 'use client'
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, Loader2, TriangleAlert } from 'lucide-react'
+import { CheckCircle2, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, Loader2, TriangleAlert } from 'lucide-react'
 import { useRouter } from 'next/navigation'
 import { cn } from '@/lib/utils'
 import { inLanguage, QuestionLanguageToggle, useStudyLanguage } from '@/components/study-language'
@@ -39,8 +39,8 @@ const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 type Mark = 'current' | 'answered' | 'review' | 'skipped' | 'fresh'
 
 const MARK_STYLE: Record<Mark, string> = {
-  current: 'border-night bg-night text-on-night',
-  answered: 'border-[#5B6BC0] bg-[#5B6BC0] text-white',
+  current: 'border-[#1e3a8a] bg-[#1e3a8a] text-white',
+  answered: 'border-[#1e3a8a] bg-[#1e3a8a] text-white',
   review: 'border-butter bg-butter text-fg',
   skipped: 'border-blush bg-blush text-fg',
   fresh: 'border-canvas bg-canvas text-fg-2',
@@ -319,14 +319,15 @@ export function ExamPlayer({
             onClick={() => choose(oi)}
             className={cn(
               'flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-2 text-left font-medium text-fg transition',
-              big ? 'min-h-20 gap-3.5 rounded-3xl px-3.5 py-2.5 text-[17px]' : 'min-h-12 text-[15px] leading-snug',
-              chosen ? 'border-[#5B6BC0] bg-peri' : 'border-border bg-surface hover:border-[#5B6BC0]/50',
+              big ? 'min-h-20 gap-3.5 rounded-3xl px-4 py-3 text-lg' : 'min-h-16 text-base leading-snug',
+              chosen ? 'border-[#1e3a8a] bg-[#e8eefc] font-bold ring-2 ring-[#1e3a8a]' : 'border-border bg-surface shadow-soft hover:border-[#1e3a8a]/50',
             )}
           >
-            <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold', chosen ? 'bg-[#5B6BC0] text-white' : 'bg-canvas text-fg-2')} aria-hidden>
+            <span className={cn('flex size-9 shrink-0 items-center justify-center rounded-full text-sm font-semibold', chosen ? 'bg-[#1e3a8a] text-white' : 'bg-canvas text-fg-2')} aria-hidden>
               {LETTERS[oi]}
             </span>
-            <span className={cn(inMl && 'ml')}>{opt}</span>
+            <span className={cn('min-w-0 flex-1 [overflow-wrap:anywhere]', inMl && 'ml')}>{opt}</span>
+            {chosen && <CheckCircle2 className="size-6 shrink-0 text-[#1e3a8a]" aria-hidden />}
           </button>
         )
       })}
@@ -352,11 +353,11 @@ export function ExamPlayer({
 
   const nextButton = (className: string) =>
     last ? (
-      <button type="button" onClick={askFinish} disabled={busy || blocked} className={cn('rounded-full bg-night font-semibold text-on-night transition hover:brightness-110 disabled:opacity-40', className)}>
+      <button type="button" onClick={askFinish} disabled={busy || blocked} className={cn('rounded-full bg-[#1e3a8a] font-semibold text-white transition hover:brightness-110 disabled:opacity-40', className)}>
         {finishLabel}
       </button>
     ) : (
-      <button type="button" onClick={() => go(at + 1)} className={cn('inline-flex items-center justify-center gap-1.5 rounded-full bg-night font-semibold text-on-night transition hover:opacity-90', className)}>
+      <button type="button" onClick={() => go(at + 1)} className={cn('inline-flex items-center justify-center gap-1.5 rounded-full bg-[#1e3a8a] font-semibold text-white transition hover:opacity-90', className)}>
         Next
         <ChevronRight className="size-4" aria-hidden />
       </button>
@@ -388,18 +389,22 @@ export function ExamPlayer({
     <div className="text-fg">
       {/* ── Phones and tablets: the exam takes the whole screen (question, options, Previous / Flag / Next together) ── */}
       <div className="fixed inset-0 z-[60] flex flex-col bg-canvas lg:hidden">
-        <div className="flex shrink-0 items-center gap-2 bg-night px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 text-on-night">
+        <div className="flex shrink-0 items-center gap-2 bg-[#1e3a8a] px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 text-white">
           <button type="button" onClick={() => router.back()} aria-label="Leave the exam (your answers are kept)" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10">
             <ChevronLeft className="size-5" aria-hidden />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] leading-tight font-bold opacity-70">{title}</p>
+            <p className="truncate text-[11px] leading-tight font-bold opacity-70">{answered} answered · {title}</p>
             <p className="text-[15px] leading-tight font-semibold">
               Question {at + 1} <span className="font-semibold opacity-70">/ {n}</span>
             </p>
           </div>
           <QuestionLanguageToggle hasMl={bilingual} dark compact />
           {clockPill('sm')}
+        </div>
+
+        <div className="h-1.5 shrink-0 bg-border" aria-hidden>
+          <div className="h-full bg-[#f2b705] transition-all" style={{ width: `${Math.round((answered / n) * 100)}%` }} />
         </div>
 
         <section aria-label="Question palette" className="shrink-0 border-b border-[#E3E6F3] bg-surface py-2">
@@ -416,7 +421,7 @@ export function ExamPlayer({
             >
               <LayoutGrid className="size-4" aria-hidden />
             </button>
-            <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-10 shrink-0 rounded-xl bg-night px-3.5 text-sm font-semibold text-on-night disabled:opacity-40">
+            <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-10 shrink-0 rounded-xl bg-[#1e3a8a] px-3.5 text-sm font-semibold text-white disabled:opacity-40">
               {finishLabel}
             </button>
           </div>
@@ -424,7 +429,10 @@ export function ExamPlayer({
 
         <div className="relative min-h-0 flex-1">
           <div className="absolute inset-0 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
-            <h3 lang={inMl ? 'ml' : 'en'} className={cn('text-[18px] leading-snug font-bold', inMl && 'ml')}>{q.text}</h3>
+            <div className="rounded-3xl bg-surface p-4 shadow-soft">
+              <p className="mb-1 text-xs font-extrabold text-[#1e3a8a]">Question {at + 1}</p>
+              <h3 lang={inMl ? 'ml' : 'en'} className={cn('text-[19px] leading-snug font-bold whitespace-pre-line', inMl && 'ml')}>{q.text}</h3>
+            </div>
             {options('', false)}
             {alerts}
           </div>
@@ -459,7 +467,7 @@ export function ExamPlayer({
 
       {/* ── Desktop: the whole screen too: question in the middle, every number on the right ── */}
       <div className="fixed inset-0 z-[60] hidden flex-col bg-canvas lg:flex">
-        <header className="flex shrink-0 items-center gap-3 bg-night px-5 py-3 text-on-night">
+        <header className="flex shrink-0 items-center gap-3 bg-[#1e3a8a] px-5 py-3 text-white">
           <button type="button" onClick={() => router.back()} aria-label="Leave the exam (your answers are kept)" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20">
             <ChevronLeft className="size-5" aria-hidden />
           </button>
@@ -503,14 +511,23 @@ export function ExamPlayer({
           </main>
 
           <aside aria-label="Question palette" className="flex min-h-0 flex-col overflow-hidden rounded-3xl bg-surface shadow-soft">
-            <p className="shrink-0 border-b border-border px-5 py-3 text-sm leading-10 font-bold">All questions</p>
+            <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-border p-3 text-center">
+              <p className="rounded-2xl bg-[#1e3a8a] py-2 text-white">
+                <b className="block text-2xl leading-none tabular-nums">{answered}</b>
+                <span className="text-xs font-bold">Answered</span>
+              </p>
+              <p className="rounded-2xl bg-[#EEF0F8] py-2 text-[#1e3a8a]">
+                <b className="block text-2xl leading-none tabular-nums">{unanswered}</b>
+                <span className="text-xs font-bold">Left</span>
+              </p>
+            </div>
             <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
               <div className="grid grid-cols-5 gap-2">{questions.map((_, i) => cell(i, 'h-11 rounded-xl text-sm'))}</div>
             </div>
             <div className="shrink-0 space-y-3 border-t border-border px-5 py-3">
               {legend}
               {note && <p className="text-xs leading-relaxed text-muted-foreground">{note}</p>}
-              <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-12 w-full rounded-full bg-night text-[15px] font-semibold text-on-night transition hover:brightness-110 disabled:opacity-40">
+              <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-12 w-full rounded-full bg-[#1e3a8a] text-[15px] font-semibold text-white transition hover:brightness-110 disabled:opacity-40">
                 {finishLabel}
               </button>
             </div>
@@ -544,7 +561,7 @@ export function ExamPlayer({
               <button type="button" onClick={() => setConfirming(false)} disabled={busy} className="h-12 rounded-full border-[1.5px] border-[#D7DBEE] bg-surface text-[15px] font-semibold text-[#14153b]">
                 Keep going
               </button>
-              <button type="button" onClick={finish} disabled={busy} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-night text-[15px] font-semibold text-on-night disabled:opacity-60">
+              <button type="button" onClick={finish} disabled={busy} className="inline-flex h-12 items-center justify-center gap-2 rounded-full bg-[#1e3a8a] text-[15px] font-semibold text-white disabled:opacity-60">
                 {busy && <Loader2 className="size-4 animate-spin" aria-hidden />}
                 {busy ? 'Submitting…' : 'Yes, submit'}
               </button>

@@ -15,11 +15,13 @@ import {
   normalizeQuestionLimit,
   normalizeSettings,
   normalizeTopic,
+  orderByFiles,
   secondsTaken,
   type CrashSettings,
 } from '../domain/crash-course'
 import { minutesFor, titleFromFile, topicKey, type ReadTopic } from '../domain/reading'
-import type { CrashAttemptRow, CrashCourseRepository, CrashQuestionRow, CrashTopicRow, CrashTranslator } from './ports'
+import { planMerge } from '../domain/repeats'
+import type { CrashAttemptRow, CrashCourseRepository, CrashQuestionRow, CrashRepeatFinder, CrashTopicRow, CrashTranslator } from './ports'
 
 /** Where an uploaded file is kept just long enough to be read (then deleted). */
 export const CRASH_UPLOAD_FOLDER = 'crash-course/uploads'
@@ -241,10 +243,47 @@ export async function deleteQuestion(repo: CrashCourseRepository, id: string, qu
   if (!(await repo.deleteQuestion(id, questionId))) throw new CrashCourseNotFoundError('question')
 }
 
+/** Topics can be put in any order at any time: no answer depends on it. */
+export async function reorderTopics(repo: CrashCourseRepository, ids: unknown): Promise<void> {
+  const have = (await repo.listTopics()).map((t) => t.id)
+  if (!Array.isArray(ids) || ids.length !== have.length || new Set(ids).size !== ids.length || !have.every((id) => ids.includes(id))) throw new CrashCourseValidationError('the topics have changed: reload the page')
+  await repo.reorderTopics(ids as string[])
+}
+
+/** The order a topic asks its uploaded files in. Locked once started, like the questions themselves. */
+export async function reorderFiles(repo: CrashCourseRepository, id: string, files: unknown): Promise<void> {
+  await unlocked(repo, id)
+  if (!Array.isArray(files) || files.some((f) => typeof f !== 'string')) throw new CrashCourseValidationError('which order?')
+  await repo.reorderQuestions(id, orderByFiles(await repo.listQuestions(id), files as string[]))
+}
+
+/**
+ * Removes questions that repeat an earlier one in the topic. Where the two are the same question in the two
+ * languages, the kept one takes its Malayalam from the printed paper.
+ */
+export async function mergeRepeats(repo: CrashCourseRepository, finder: CrashRepeatFinder, id: string, actorId: string | null, /** An upload may only take out what it has just added. */ only?: ReadonlySet<string>): Promise<{ removed: number; paired: number }> {
+  await unlocked(repo, id)
+  const questions = await repo.listQuestions(id)
+  if (questions.length < 2) return { removed: 0, paired: 0 }
+  const repeats = await finder.find(questions.map(({ text, options }) => ({ text, options })), actorId)
+  // Looking takes a while: someone may have started meanwhile.
+  await unlocked(repo, id)
+  const plan = planMerge(questions, repeats)
+  for (const p of plan.pair) {
+    const kept = questions.find((q) => q.id === p.id)!
+    await repo.saveTranslation(kept, { ...p.sides, mlNote: null })
+  }
+  const remove = only ? plan.remove.filter((q) => only.has(q)) : plan.remove
+  for (const questionId of remove) await repo.deleteQuestion(id, questionId)
+  return { removed: remove.length, paired: plan.pair.length }
+}
+
 export interface ImportResult {
   /** Topics made or added to, with how many questions each got. */
   topics: { title: string; added: number; created: boolean }[]
   skipped: number
+  /** Questions that were already there, in either language. */
+  repeated: number
 }
 
 /**
@@ -258,11 +297,13 @@ export async function importPapers(
   read: () => Promise<{ topics: ReadTopic[]; skipped: number }>,
   /** What the director chose at upload, for the topics this file makes. Empty = all questions, about a minute each. */
   choice: { questionLimit?: unknown; durationMinutes?: unknown } = {},
+  /** Takes out what the file repeats (the other language, a second copy). */
+  repeats?: { finder: CrashRepeatFinder; actorId: string | null },
 ): Promise<ImportResult> {
   const limit = normalizeQuestionLimit(choice.questionLimit)
   const chosenMinutes = String(choice.durationMinutes ?? '').trim() === '' ? null : normalizeTopic({ title: 'x', durationMinutes: choice.durationMinutes }).durationMinutes
   const { topics: found, skipped } = await read()
-  const result: ImportResult = { topics: [], skipped }
+  const result: ImportResult = { topics: [], skipped, repeated: 0 }
   for (const t of found) {
     const existing = (await repo.listTopics()).find((x) => topicKey(x.title) === topicKey(t.title))
     if (existing && existing.starts > 0) {
@@ -271,6 +312,7 @@ export async function importPapers(
     }
     const topic = existing ?? (await repo.createTopic({ title: t.title || titleFromFile(filename), durationMinutes: minutesFor(t.questions.length) }))
     const have = await repo.listQuestions(topic.id)
+    const before = new Set(have.map((q) => q.id))
     const seen = new Set(have.flatMap((q) => [q.text, q.textMl ?? q.text].map(topicKey)))
     let added = 0
     for (const q of t.questions) {
@@ -281,6 +323,12 @@ export async function importPapers(
       await repo.addQuestion(topic.id, { ...q, sourceFile: filename })
       seen.add(topicKey(q.text))
       added += 1
+    }
+    if (repeats && added > 0) {
+      // If the check fails the questions stay; the director can run it again from the topic.
+      const merged = await mergeRepeats(repo, repeats.finder, topic.id, repeats.actorId, new Set((await repo.listQuestions(topic.id)).filter((q) => !before.has(q.id)).map((q) => q.id))).catch(() => ({ removed: 0 }))
+      added = Math.max(0, added - merged.removed)
+      result.repeated += merged.removed
     }
     // A topic new from this file is timed by what it now holds; an older one keeps the director's time.
     if (!existing) await repo.updateTopic(topic.id, { title: topic.title, durationMinutes: chosenMinutes ?? minutesFor(Math.min(added, limit ?? added)), questionLimit: limit })

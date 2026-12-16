@@ -125,33 +125,73 @@ export interface ResultRow {
 export interface StudentResult {
   appUserId: string
   name: string
+  /** Marks and the most they could have got, over the topics they sat. */
+  score: number
+  total: number
   /** Marks as a percentage of everything they have sat. */
   percent: number
   /** Right answers out of those they answered. */
   accuracy: number
+  correct: number
+  wrong: number
+  unanswered: number
   seconds: number
   topics: ResultRow[]
+  /** Names of the topics they have not handed in. */
+  missed: string[]
 }
 
 export const percentOf = (part: number, whole: number): number => (whole > 0 ? Math.max(0, Math.round((part / whole) * 100)) : 0)
 
-/** One line per student, the most topics first, then the best marks. */
-export function summarizeResults(rows: readonly ResultRow[]): StudentResult[] {
-  const by = new Map<string, ResultRow[]>()
-  for (const r of rows) by.set(r.appUserId, [...(by.get(r.appUserId) ?? []), r])
-  return [...by.values()]
-    .map((list) => {
+/**
+ * One line per student, the most marks first; students on the roster who have sat nothing come last.
+ * `topics` are the exams that are open to take.
+ */
+export function summarizeResults(rows: readonly ResultRow[], roster: readonly { appUserId: string; name: string }[] = [], topics: readonly { id: string; title: string }[] = []): StudentResult[] {
+  const by = new Map<string, { name: string; list: ResultRow[] }>(roster.map((s) => [s.appUserId, { name: s.name, list: [] }]))
+  for (const r of rows) {
+    const s = by.get(r.appUserId) ?? { name: r.name, list: [] }
+    s.list.push(r)
+    by.set(r.appUserId, s)
+  }
+  return [...by]
+    .map(([appUserId, { name, list }]) => {
       const sum = (f: (r: ResultRow) => number) => list.reduce((n, r) => n + f(r), 0)
+      const sat = new Set(list.map((r) => r.topicId))
+      const score = Math.round(sum((r) => r.score) * 100) / 100
+      const total = sum((r) => r.total)
+      const correct = sum((r) => r.correct)
+      const wrong = sum((r) => r.wrong)
       return {
-        appUserId: list[0].appUserId,
-        name: list[0].name,
-        percent: percentOf(sum((r) => r.score), sum((r) => r.total)),
-        accuracy: percentOf(sum((r) => r.correct), sum((r) => r.correct + r.wrong)),
+        appUserId,
+        name,
+        score,
+        total,
+        percent: percentOf(score, total),
+        accuracy: percentOf(correct, correct + wrong),
+        correct,
+        wrong,
+        unanswered: Math.max(0, total - correct - wrong),
         seconds: sum((r) => r.seconds ?? 0),
         topics: [...list].sort((a, b) => a.at.getTime() - b.at.getTime()),
+        missed: topics.filter((t) => !sat.has(t.id)).map((t) => t.title),
       }
     })
-    .sort((a, b) => b.topics.length - a.topics.length || b.percent - a.percent || a.name.localeCompare(b.name))
+    .sort((a, b) => Number(b.topics.length > 0) - Number(a.topics.length > 0) || b.score - a.score || b.percent - a.percent || a.name.localeCompare(b.name))
+}
+
+/** The files a topic's questions came from, in the order they are asked ('' = typed in). */
+export function filesOf(questions: readonly { sourceFile: string | null }[]): { name: string; questions: number }[] {
+  const by = new Map<string, number>()
+  for (const q of questions) by.set(q.sourceFile ?? '', (by.get(q.sourceFile ?? '') ?? 0) + 1)
+  return [...by].map(([name, n]) => ({ name, questions: n }))
+}
+
+/** The question ids with each file's questions kept together, in the order of `files`. */
+export function orderByFiles(questions: readonly { id: string; sourceFile: string | null }[], files: readonly string[]): string[] {
+  const have = new Set(questions.map((q) => q.sourceFile ?? ''))
+  if (files.length !== have.size || new Set(files).size !== files.length || files.some((f) => !have.has(f))) throw new CrashCourseValidationError('the files have changed: reload the page')
+  return files.flatMap((f) => questions.filter((q) => (q.sourceFile ?? '') === f).map((q) => q.id))
 }
 
 /** 95 → "1m 35s". */

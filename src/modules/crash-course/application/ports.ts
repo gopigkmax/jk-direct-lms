@@ -1,5 +1,6 @@
 import type { Translated } from '@/modules/mentorship/domain/translation'
 import type { CrashSettings, ResultRow } from '../domain/crash-course'
+import type { Repeat } from '../domain/repeats'
 
 export interface CrashCourseRow extends CrashSettings {
   clearedAt: Date | null
@@ -41,6 +42,11 @@ export interface CrashTranslator {
   translate(questions: { text: string; options: string[]; explanation: string | null }[], actorId: string | null): Promise<Translated[]>
 }
 
+/** Says which questions of a topic repeat an earlier one. */
+export interface CrashRepeatFinder {
+  find(questions: { text: string; options: string[] }[], actorId: string | null): Promise<Repeat[]>
+}
+
 export interface CrashAttemptRow {
   topicId: string
   score: number
@@ -63,6 +69,9 @@ export interface CrashCourseRepository {
   deleteTopic(id: string): Promise<void>
 
   listQuestions(topicId: string): Promise<CrashQuestionRow[]>
+  /** Topics / a topic's questions take the positions of these ids, first to last. */
+  reorderTopics(ids: string[]): Promise<void>
+  reorderQuestions(topicId: string, ids: string[]): Promise<void>
   addQuestion(topicId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null; sourceFile?: string; checkAnswer?: boolean }): Promise<CrashQuestionRow>
   /** False when the question is not in this topic. */
   updateQuestion(topicId: string, questionId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null; checkAnswer: boolean; textMl: null; optionsMl: string[]; explanationMl: null; mlNote: null }): Promise<boolean>
