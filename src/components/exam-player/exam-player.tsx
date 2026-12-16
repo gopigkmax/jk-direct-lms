@@ -74,6 +74,7 @@ export function ExamPlayer({
   onFinish,
   secondsLeft,
   storageKey,
+  oldStorageKey,
   requireAll = false,
   note,
   finishLabel = 'Finish',
@@ -90,6 +91,8 @@ export function ExamPlayer({
   secondsLeft?: number
   /** Keep answers in this browser under this key, so a reload loses nothing. */
   storageKey?: string
+  /** A name the answers were kept under before: taken over once, then removed. */
+  oldStorageKey?: string
   /** Every question must be answered before Finish works (the daily quick check). */
   requireAll?: boolean
   note?: React.ReactNode
@@ -125,7 +128,9 @@ export function ExamPlayer({
     if (!storageKey) return
     const t = setTimeout(() => {
       try {
-        const saved = JSON.parse(localStorage.getItem(storageKey) ?? 'null') as Saved | (number | null)[] | null
+        const old = oldStorageKey ? localStorage.getItem(oldStorageKey) : null
+        const saved = JSON.parse(localStorage.getItem(storageKey) ?? old ?? 'null') as Saved | (number | null)[] | null
+        if (oldStorageKey) localStorage.removeItem(oldStorageKey)
         const s: Saved | null = Array.isArray(saved) ? { answers: saved, review: questions.map(() => false), seen: saved.map((a) => a !== null) } : saved
         if (s && s.answers?.length === n) {
           setAnswers(s.answers)
@@ -138,7 +143,7 @@ export function ExamPlayer({
       restored.current = true
     }, 0)
     return () => clearTimeout(t)
-  }, [storageKey, n, questions])
+  }, [storageKey, oldStorageKey, n, questions])
 
   useEffect(() => {
     if (storageKey && restored.current) localStorage.setItem(storageKey, JSON.stringify({ answers, review, seen } satisfies Saved))
