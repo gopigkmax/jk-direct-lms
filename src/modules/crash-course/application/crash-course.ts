@@ -290,7 +290,7 @@ export async function importPapers(
 }
 
 /** Small enough that no one request runs for long. */
-export const TRANSLATE_BATCH = 12
+export const TRANSLATE_BATCH = 8
 
 /**
  * Puts the next few questions without Malayalam into both languages (a question typed or read in Malayalam
@@ -308,7 +308,7 @@ export async function translateQuestions(repo: CrashCourseRepository, ai: CrashT
   for (const [i, q] of batch.entries()) {
     const t = out[i]
     if (t?.ml) translated += 1
-    await repo.saveTranslation(q.id, t?.ml ? { text: t.text, options: t.options, explanation: t.explanation, textMl: t.ml.text, optionsMl: t.ml.options, explanationMl: t.ml.explanation, mlNote: t.note } : { mlNote: t?.note ?? 'not translated: try again' })
+    await repo.saveTranslation(q, t?.ml ? { text: t.text, options: t.options, explanation: t.explanation, textMl: t.ml.text, optionsMl: t.ml.options, explanationMl: t.ml.explanation, mlNote: t.note } : { mlNote: t?.note ?? 'not translated: try again' })
   }
   return { translated, remaining: waiting.length - translated }
 }

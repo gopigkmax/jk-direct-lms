@@ -66,7 +66,8 @@ export interface CrashCourseRepository {
   addQuestion(topicId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null; sourceFile?: string; checkAnswer?: boolean }): Promise<CrashQuestionRow>
   /** False when the question is not in this topic. */
   updateQuestion(topicId: string, questionId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null; checkAnswer: boolean; textMl: null; optionsMl: string[]; explanationMl: null; mlNote: null }): Promise<boolean>
-  saveTranslation(questionId: string, data: Partial<CrashTranslation>): Promise<void>
+  /** Saves only while the question still reads as it did when it was sent: an edit made meanwhile wins. */
+  saveTranslation(sent: Pick<CrashQuestionRow, 'id' | 'text' | 'options'>, data: Partial<CrashTranslation>): Promise<void>
   /** False when the question is not in this topic. */
   deleteQuestion(topicId: string, questionId: string): Promise<boolean>
   /** After the exam: removes every question and notes when. Scores stay. */

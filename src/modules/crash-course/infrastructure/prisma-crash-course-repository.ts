@@ -57,8 +57,8 @@ export const crashCourseRepository: CrashCourseRepository = {
     return count > 0
   },
 
-  async saveTranslation(questionId, data) {
-    await prisma.crashQuestion.updateMany({ where: { id: questionId }, data })
+  async saveTranslation({ id, text, options }, data) {
+    await prisma.crashQuestion.updateMany({ where: { id, text, options: { equals: options } }, data })
   },
 
   async deleteQuestion(topicId, questionId) {

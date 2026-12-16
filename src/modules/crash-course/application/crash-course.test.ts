@@ -26,7 +26,10 @@ function fake(course: Partial<CrashCourseRow> = {}) {
     updateTopic: async () => {},
     deleteTopic: async (id) => void state.removed.push(id),
     listResults: async () => [],
-    saveTranslation: async (id, d) => void Object.assign(state.questions.find((q) => q.id === id)!, d),
+    saveTranslation: async (sent, d) => {
+      const q = state.questions.find((x) => x.id === sent.id && x.text === sent.text && x.options.join() === sent.options.join())
+      if (q) Object.assign(q, d)
+    },
     updateQuestion: async () => true,
     listQuestions: async () => state.questions,
     addQuestion: async (topicId, d) => {
@@ -181,6 +184,18 @@ describe('results', () => {
 
 describe('Malayalam', () => {
   const ai = { translate: async (qs: { text: string; options: string[]; explanation: string | null }[]) => qs.map((q) => ({ ...q, ml: { text: 'ചോദ്യം', options: q.options.map((_, i) => `ഉത്തരം ${i}`), explanation: 'കാരണം' }, note: null })) }
+  it('keeps an edit made while the translation was on its way', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', Q)
+    const slow = {
+      translate: async (qs: Parameters<typeof ai.translate>[0]) => {
+        state.questions[0] = { ...state.questions[0], text: 'Corrected?' }
+        return ai.translate(qs)
+      },
+    }
+    await translateQuestions(repo, slow, null)
+    expect(state.questions[0]).toMatchObject({ text: 'Corrected?', textMl: null })
+  })
   it('translates what is missing and shows it, without the explanation while the exam runs', async () => {
     const { repo } = fake()
     await addQuestion(repo, 't1', { ...Q, explanation: 'why' })
