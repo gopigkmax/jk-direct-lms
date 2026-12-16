@@ -14,8 +14,8 @@ import type { MlText } from '@/modules/mentorship/domain/bilingual'
  * - Phones and tablets (below lg): a navy bar with the clock, then a strip of numbered squares that
  *   follows the question on screen ("All" opens every number as a grid), then the question, then
  *   Previous / Flag / Next along the bottom.
- * - Desktop (lg+): the question in the middle, the clock and the palette grid on the right, and from xl a
- *   navy column on the left with the paper's blocks of questions and how far each one has got.
+ * - Desktop (lg+): also the whole screen. A navy bar with the clock on top, the question in the middle with
+ *   Flag above it and Previous / Next under it, and every question number in a box of the same height.
  *
  * Palette colours: blue answered, gold flagged for review, rose seen but not answered, grey not seen yet,
  * navy with a gold edge = the one on screen.
@@ -104,13 +104,10 @@ export function ExamPlayer({
   onAnswers?: (answers: (number | null)[]) => void
 }) {
   const n = questions.length
-  /** Questions are shown in blocks on desktop: tens for a short paper, twenty-fives for a long one. */
-  const blockSize = n <= 40 ? 10 : 25
   const [answers, setAnswers] = useState<(number | null)[]>(() => questions.map(() => null))
   const [review, setReview] = useState<boolean[]>(() => questions.map(() => false))
   const [seen, setSeen] = useState<boolean[]>(() => questions.map((_, i) => i === 0))
   const [at, setAt] = useState(0)
-  const [block, setBlock] = useState(0)
   const [gridOpen, setGridOpen] = useState(false)
   const [clock, setClock] = useState(secondsLeft ?? 0)
   const [confirming, setConfirming] = useState(false)
@@ -162,10 +159,9 @@ export function ExamPlayer({
     (i: number) => {
       const to = Math.max(0, Math.min(n - 1, i))
       setAt(to)
-      setBlock(Math.floor(to / blockSize))
       setSeen((s) => (s[to] ? s : s.map((v, k) => v || k === to)))
     },
-    [n, blockSize],
+    [n],
   )
 
   const finish = useCallback(async () => {
@@ -257,18 +253,6 @@ export function ExamPlayer({
     return c
   }, [n, baseMark])
 
-  const blocks = useMemo(
-    () =>
-      Array.from({ length: Math.ceil(n / blockSize) }, (_, b) => {
-        const from = b * blockSize
-        const to = Math.min(n, from + blockSize)
-        let done = 0
-        for (let i = from; i < to; i++) if (answers[i] !== null) done++
-        return { b, from, to, done, total: to - from }
-      }),
-    [n, blockSize, answers],
-  )
-
   const answered = answers.filter((a) => a !== null).length
   const unanswered = n - answered
   const marked = review.filter(Boolean).length
@@ -289,7 +273,6 @@ export function ExamPlayer({
   const askFinish = () => {
     if (!blocked) setConfirming(true)
   }
-  const shown = blocks[block] ?? blocks[0]
 
   const clockPill = (size: 'sm' | 'lg') => (
     <span
@@ -402,7 +385,7 @@ export function ExamPlayer({
   )
 
   return (
-    <div className="overflow-hidden rounded-[1.9rem] bg-canvas text-fg shadow-soft">
+    <div className="text-fg">
       {/* ── Phones and tablets: the exam takes the whole screen (question, options, Previous / Flag / Next together) ── */}
       <div className="fixed inset-0 z-[60] flex flex-col bg-canvas lg:hidden">
         <div className="flex shrink-0 items-center gap-2 bg-night px-3 pt-[max(0.5rem,env(safe-area-inset-top))] pb-2.5 text-on-night">
@@ -474,114 +457,65 @@ export function ExamPlayer({
         </div>
       </div>
 
-      {/* ── Desktop: three columns ───────────────────────────────────────── */}
-      <div className="hidden lg:grid lg:min-h-[38rem] lg:grid-cols-[minmax(0,1fr)_17rem] xl:grid-cols-[13rem_minmax(0,1fr)_17rem]">
-        <nav aria-label="Question blocks" className="hidden flex-col gap-5 bg-lilac p-5 text-fg xl:flex">
-          <div>
-            <p className="text-[11px] font-bold text-fg">Exam</p>
-            <p className="mt-1 text-[15px] leading-snug font-semibold">{title}</p>
-          </div>
-          <div className="space-y-1.5">
-            {blocks.map((b) => (
-              <button
-                key={b.b}
-                type="button"
-                onClick={() => go(b.from)}
-                className={cn('flex w-full flex-col gap-2 rounded-xl p-3 text-left transition', at >= b.from && at < b.to ? 'bg-surface' : 'bg-surface/50 hover:opacity-80')}
-              >
-                <span className="flex justify-between text-[13px] font-bold">
-                  <span>
-                    {b.from + 1}–{b.to}
-                  </span>
-                  <span className="tabular-nums text-fg">
-                    {b.done}/{b.total}
-                  </span>
-                </span>
-                <span className="block h-1.5 rounded-full bg-surface/70">
-                  <span className="block h-full rounded-full bg-[#f2b705]" style={{ width: `${Math.round((b.done / b.total) * 100)}%` }} />
-                </span>
-              </button>
-            ))}
-          </div>
-          {note && <p className="mt-auto text-xs leading-relaxed text-fg">{note}</p>}
-        </nav>
-
-        <main className="flex min-w-0 flex-col gap-5 bg-surface p-7">
-          <div className="flex items-center gap-3">
-            <span className="text-4xl leading-none font-semibold tracking-tight">{at + 1}</span>
-            <span className="text-xs font-bold text-[#5d6180]">
-              of {n}
-              <span className="block text-[13px] font-semibold text-[#3c4a9e] xl:hidden">{title}</span>
-            </span>
-            <span className="ml-auto">
-              <QuestionLanguageToggle hasMl={bilingual} />
-            </span>
-          </div>
-          <h3 lang={inMl ? 'ml' : 'en'} className={cn('max-w-2xl text-2xl leading-snug font-bold', inMl && 'ml')}>{q.text}</h3>
-          {options('grid-cols-2', true)}
-          <div className="max-w-xl space-y-3">{alerts}</div>
-          <div className="mt-auto flex flex-wrap items-center gap-2.5 pt-2">
-            {flagButton('h-12 px-4')}
-            <button
-              type="button"
-              onClick={() => go(at - 1)}
-              disabled={at === 0}
-              className="ml-auto h-12 rounded-full border-[1.5px] border-border bg-surface px-6 text-sm font-semibold text-fg disabled:opacity-40"
-            >
-              Previous
-            </button>
-            {nextButton('h-12 px-7 text-[15px]')}
-          </div>
-        </main>
-
-        <aside aria-label="Question palette" className="flex flex-col gap-4 border-l border-[#E3E6F3] bg-surface p-5">
-          <div className="space-y-2.5 rounded-2xl bg-night p-4 text-on-night">
-            <p className="flex justify-between text-[11px] font-bold opacity-75">
-              <span>{countdown ? 'Time left' : 'Time taken'}</span>
-              <span className="tracking-normal normal-case">
-                {answered}/{n} answered
-              </span>
-            </p>
-            <p className={cn('text-4xl leading-none font-semibold tracking-tight tabular-nums', low && 'text-[#e0533d]')} aria-live={low ? 'polite' : 'off'}>
-              {clockText(clock)}
-            </p>
-            {countdown && secondsLeft > 0 && (
-              <div className="h-1.5 rounded-full bg-surface/30">
-                <div className={cn('h-full rounded-full', low ? 'bg-[#F4A3B1]' : 'bg-[#f2b705]')} style={{ width: `${Math.round((clock / secondsLeft) * 100)}%` }} />
-              </div>
-            )}
-          </div>
-
-          {blocks.length > 1 && (
-            <div className="flex flex-wrap gap-1.5 xl:hidden">
-              {blocks.map((b) => (
-                <button
-                  key={b.b}
-                  type="button"
-                  onClick={() => setBlock(b.b)}
-                  aria-pressed={b.b === shown.b}
-                  className={cn('h-8 rounded-full border px-2.5 text-xs font-bold', b.b === shown.b ? 'border-[#14153b] bg-night text-on-night' : 'border-[#D7DBEE] bg-surface text-[#5d6180]')}
-                >
-                  {b.from + 1}–{b.to}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-baseline justify-between">
-            <h4 className="text-sm font-semibold">
-              Questions {shown.from + 1}–{shown.to}
-            </h4>
-            <span className="text-xs font-bold text-[#5d6180]">
-              {shown.done}/{shown.total} done
-            </span>
-          </div>
-          <div className="grid grid-cols-5 gap-1.5">{Array.from({ length: shown.total }, (_, k) => cell(shown.from + k, 'h-9 rounded-[9px] text-xs'))}</div>
-          {legend}
-          <button type="button" onClick={askFinish} disabled={busy || blocked} className="mt-auto h-12 rounded-full bg-night text-[15px] font-semibold text-on-night transition hover:brightness-110 disabled:opacity-40">
-            {finishLabel}
+      {/* ── Desktop: the whole screen too: question in the middle, every number on the right ── */}
+      <div className="fixed inset-0 z-[60] hidden flex-col bg-canvas lg:flex">
+        <header className="flex shrink-0 items-center gap-3 bg-night px-5 py-3 text-on-night">
+          <button type="button" onClick={() => router.back()} aria-label="Leave the exam (your answers are kept)" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-white/10 transition hover:bg-white/20">
+            <ChevronLeft className="size-5" aria-hidden />
           </button>
-        </aside>
+          <div className="min-w-0 flex-1">
+            <p className="truncate text-base leading-tight font-bold">{title}</p>
+            <p className="text-xs font-semibold opacity-70">
+              {answered} of {n} answered
+            </p>
+          </div>
+          <QuestionLanguageToggle hasMl={bilingual} dark />
+          {clockPill('lg')}
+        </header>
+        <div className="h-1 shrink-0 bg-border" aria-hidden>
+          <div className="h-full bg-[#f2b705] transition-all" style={{ width: `${Math.round((answered / n) * 100)}%` }} />
+        </div>
+
+        {/* Two boxes of the same height, lined up with each other and with the bar above. */}
+        <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)_21rem] gap-4 px-5 py-4">
+          <main className="flex min-h-0 flex-col overflow-hidden rounded-3xl bg-surface shadow-soft">
+            <div className="flex shrink-0 items-center justify-between border-b border-border px-8 py-3">
+              <p className="text-sm font-bold text-[#3c4a9e]">
+                Question {at + 1} of {n}
+              </p>
+              {flagButton('h-10 px-4')}
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-8 py-6">
+              <div className="space-y-6">
+                <h3 lang={inMl ? 'ml' : 'en'} className={cn('text-[22px] leading-relaxed font-bold whitespace-pre-line', inMl && 'ml')}>{q.text}</h3>
+                <div className="space-y-3">
+                  {options(q.options.every((o) => o.length <= 48) ? 'auto-rows-fr grid-cols-2 gap-3' : 'gap-3', true)}
+                  {alerts}
+                </div>
+              </div>
+            </div>
+            <div className="flex shrink-0 items-center justify-between border-t border-border px-8 py-3">
+              <button type="button" onClick={() => go(at - 1)} disabled={at === 0} className="inline-flex h-12 w-40 items-center justify-center gap-1.5 rounded-full border-[1.5px] border-border bg-surface text-[15px] font-semibold text-fg disabled:opacity-40">
+                <ChevronLeft className="size-4" aria-hidden /> Previous
+              </button>
+              {nextButton('h-12 w-40 text-[15px]')}
+            </div>
+          </main>
+
+          <aside aria-label="Question palette" className="flex min-h-0 flex-col overflow-hidden rounded-3xl bg-surface shadow-soft">
+            <p className="shrink-0 border-b border-border px-5 py-3 text-sm leading-10 font-bold">All questions</p>
+            <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4">
+              <div className="grid grid-cols-5 gap-2">{questions.map((_, i) => cell(i, 'h-11 rounded-xl text-sm'))}</div>
+            </div>
+            <div className="shrink-0 space-y-3 border-t border-border px-5 py-3">
+              {legend}
+              {note && <p className="text-xs leading-relaxed text-muted-foreground">{note}</p>}
+              <button type="button" onClick={askFinish} disabled={busy || blocked} className="h-12 w-full rounded-full bg-night text-[15px] font-semibold text-on-night transition hover:brightness-110 disabled:opacity-40">
+                {finishLabel}
+              </button>
+            </div>
+          </aside>
+        </div>
       </div>
 
       {confirming && (

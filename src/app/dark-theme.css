@@ -70,7 +70,6 @@
 .dark .bg-\[\#f2b705\]\/35{background-color:rgb(242 183 5 / 0.35)}
 .dark .bg-\[\#f3efe4\]{background-color:#382f18}
 .dark .bg-\[\#f3f4f8\]{background-color:#13142e}
-.dark .bg-\[\#F4A3B1\]{background-color:#f4a3b1}
 .dark .bg-\[\#f4f4f8\]{background-color:#13142e}
 .dark .bg-\[\#f4f6fb\]{background-color:#13142e}
 .dark .bg-\[\#f4f8f6\]{background-color:#151922}
@@ -158,6 +157,7 @@
 .dark .border-green-200{border-color:#173e28}
 .dark .border-red-300{border-color:#502829}
 .dark .border-red-500{border-color:#fb2c36}
+.dark .border-red-600{border-color:#de2022}
 .dark .border-red-700{border-color:#b91a1b}
 .dark .border-white{border-color:#181a3a}
 .dark .border-white\/\[0\.07\]{border-color:rgb(255 255 255 / 0.07)}
@@ -304,7 +304,6 @@
 .dark .text-\[\#ceddfc\]{color:#ceddfc}
 .dark .text-\[\#d23c66\]{color:#f1708c}
 .dark .text-\[\#d6e2ff\]{color:#d6e2ff}
-.dark .text-\[\#e0533d\]{color:#e0533d}
 .dark .text-\[\#e7eefe\]{color:#e7eefe}
 .dark .text-\[\#f0507b\]{color:#f0507b}
 .dark .text-\[\#f2b705\]{color:#f2b705}
@@ -463,30 +462,6 @@
 .dark .bg-\[\#E88A9A\].text-red-950,.dark .bg-\[\#E88A9A\] .text-red-950{color:#460809}
 .dark .bg-\[\#E88A9A\].text-sky-800,.dark .bg-\[\#E88A9A\] .text-sky-800{color:#095984}
 .dark .bg-\[\#E88A9A\].text-slate-700,.dark .bg-\[\#E88A9A\] .text-slate-700{color:#314158}
-.dark .bg-\[\#F4A3B1\].text-\[\#0a1a3f\],.dark .bg-\[\#F4A3B1\] .text-\[\#0a1a3f\]{color:#0a1a3f}
-.dark .bg-\[\#F4A3B1\].text-\[\#14153b\],.dark .bg-\[\#F4A3B1\] .text-\[\#14153b\]{color:#14153b}
-.dark .bg-\[\#F4A3B1\].text-\[\#1a1f2b\],.dark .bg-\[\#F4A3B1\] .text-\[\#1a1f2b\]{color:#1a1f2b}
-.dark .bg-\[\#F4A3B1\].text-\[\#1a2d66\],.dark .bg-\[\#F4A3B1\] .text-\[\#1a2d66\]{color:#1a2d66}
-.dark .bg-\[\#F4A3B1\].text-\[\#1b3380\],.dark .bg-\[\#F4A3B1\] .text-\[\#1b3380\]{color:#1b3380}
-.dark .bg-\[\#F4A3B1\].text-\[\#1d3f87\],.dark .bg-\[\#F4A3B1\] .text-\[\#1d3f87\]{color:#1d3f87}
-.dark .bg-\[\#F4A3B1\].text-\[\#1e3a8a\],.dark .bg-\[\#F4A3B1\] .text-\[\#1e3a8a\]{color:#1e3a8a}
-.dark .bg-\[\#F4A3B1\].text-\[\#364a79\],.dark .bg-\[\#F4A3B1\] .text-\[\#364a79\]{color:#364a79}
-.dark .bg-\[\#F4A3B1\].text-\[\#39404d\],.dark .bg-\[\#F4A3B1\] .text-\[\#39404d\]{color:#39404d}
-.dark .bg-\[\#F4A3B1\].text-\[\#3b4057\],.dark .bg-\[\#F4A3B1\] .text-\[\#3b4057\]{color:#3b4057}
-.dark .bg-\[\#F4A3B1\].text-\[\#3c4a9e\],.dark .bg-\[\#F4A3B1\] .text-\[\#3c4a9e\]{color:#3c4a9e}
-.dark .bg-\[\#F4A3B1\].text-\[\#5a3410\],.dark .bg-\[\#F4A3B1\] .text-\[\#5a3410\]{color:#5a3410}
-.dark .bg-\[\#F4A3B1\].text-\[\#6b4d00\],.dark .bg-\[\#F4A3B1\] .text-\[\#6b4d00\]{color:#6b4d00}
-.dark .bg-\[\#F4A3B1\].text-\[\#6b4f00\],.dark .bg-\[\#F4A3B1\] .text-\[\#6b4f00\]{color:#6b4f00}
-.dark .bg-\[\#F4A3B1\].text-\[\#7d2337\],.dark .bg-\[\#F4A3B1\] .text-\[\#7d2337\]{color:#7d2337}
-.dark .bg-\[\#F4A3B1\].text-\[\#8f2232\],.dark .bg-\[\#F4A3B1\] .text-\[\#8f2232\]{color:#8f2232}
-.dark .bg-\[\#F4A3B1\].text-emerald-800,.dark .bg-\[\#F4A3B1\] .text-emerald-800{color:#095f46}
-.dark .bg-\[\#F4A3B1\].text-emerald-900,.dark .bg-\[\#F4A3B1\] .text-emerald-900{color:#0e4d3b}
-.dark .bg-\[\#F4A3B1\].text-emerald-950,.dark .bg-\[\#F4A3B1\] .text-emerald-950{color:#052c22}
-.dark .bg-\[\#F4A3B1\].text-red-800,.dark .bg-\[\#F4A3B1\] .text-red-800{color:#9f0712}
-.dark .bg-\[\#F4A3B1\].text-red-900,.dark .bg-\[\#F4A3B1\] .text-red-900{color:#82181a}
-.dark .bg-\[\#F4A3B1\].text-red-950,.dark .bg-\[\#F4A3B1\] .text-red-950{color:#460809}
-.dark .bg-\[\#F4A3B1\].text-sky-800,.dark .bg-\[\#F4A3B1\] .text-sky-800{color:#095984}
-.dark .bg-\[\#F4A3B1\].text-slate-700,.dark .bg-\[\#F4A3B1\] .text-slate-700{color:#314158}
 .dark .bg-\[\#e9a514\].text-\[\#0a1a3f\],.dark .bg-\[\#e9a514\] .text-\[\#0a1a3f\]{color:#0a1a3f}
 .dark .bg-\[\#e9a514\].text-\[\#14153b\],.dark .bg-\[\#e9a514\] .text-\[\#14153b\]{color:#14153b}
 .dark .bg-\[\#e9a514\].text-\[\#1a1f2b\],.dark .bg-\[\#e9a514\] .text-\[\#1a1f2b\]{color:#1a1f2b}

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { addQuestion, getBanner, importPapers, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
+import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
 import type { CrashAttemptRow, CrashCourseRepository, CrashCourseRow, CrashQuestionRow, CrashTopicRow } from './ports'
-import { CrashCourseConflictError } from '../domain/crash-course'
+import { CrashCourseConflictError, durationLabel, summarizeResults } from '../domain/crash-course'
 
 function fake(course: Partial<CrashCourseRow> = {}) {
   const state = {
@@ -9,23 +9,31 @@ function fake(course: Partial<CrashCourseRow> = {}) {
     questions: [] as CrashQuestionRow[],
     starts: new Map<string, Date>(),
     attempts: [] as (CrashAttemptRow & { appUserId: string })[],
+    limit: null as number | null,
+    removed: [] as string[],
   }
   const extra: CrashTopicRow[] = []
-  const topic = (): CrashTopicRow => ({ id: 't1', title: 'Law', durationMinutes: 20, position: 0, questions: state.questions.length, starts: state.starts.size, attempts: state.attempts.length })
+  const topic = (): CrashTopicRow => ({ id: 't1', title: 'Law', durationMinutes: 20, position: 0, questionLimit: state.limit, questions: state.questions.length, starts: state.starts.size, attempts: state.attempts.length })
   const repo: CrashCourseRepository = {
     getCourse: async () => state.course,
     saveSettings: async () => {},
     listTopics: async () => [topic(), ...extra],
     findTopic: async (id) => (id === 't1' ? topic() : null),
     createTopic: async (d) => {
-      extra.push({ id: `n${extra.length}`, title: d.title, durationMinutes: d.durationMinutes, position: 1, questions: 0, starts: 0, attempts: 0 })
+      extra.push({ id: `n${extra.length}`, title: d.title, durationMinutes: d.durationMinutes, position: 1, questionLimit: d.questionLimit ?? null, questions: 0, starts: 0, attempts: 0 })
       return extra[extra.length - 1]
     },
     updateTopic: async () => {},
-    deleteTopic: async () => {},
+    deleteTopic: async (id) => void state.removed.push(id),
+    listResults: async () => [],
+    saveTranslation: async (sent, d) => {
+      const q = state.questions.find((x) => x.id === sent.id && x.text === sent.text && x.options.join() === sent.options.join())
+      if (q) Object.assign(q, d)
+    },
+    updateQuestion: async () => true,
     listQuestions: async () => state.questions,
     addQuestion: async (topicId, d) => {
-      const row = { id: `q${state.questions.length}`, topicId, position: state.questions.length, ...d }
+      const row = { id: `q${state.questions.length}`, topicId, position: state.questions.length, ...d, sourceFile: d.sourceFile ?? null, checkAnswer: d.checkAnswer ?? false, textMl: null as string | null, optionsMl: [] as string[], explanationMl: null as string | null, mlNote: null as string | null }
       state.questions.push(row)
       return row
     },
@@ -104,7 +112,7 @@ describe('topic exam', () => {
     expect(running.state).toBe('running')
     // one right, one wrong: 1 − 1/3
     const result = await submitTopicExam(repo, 't1', 'u1', [1, 1], new Date('2026-12-17T10:05:00Z'))
-    expect(result).toMatchObject({ score: 0.67, correct: 1, wrong: 1 })
+    expect(result).toMatchObject({ score: 0.67, correct: 1, wrong: 1, secondsTaken: 300 })
     await expect(submitTopicExam(repo, 't1', 'u1', [1, 0], new Date('2026-12-17T10:06:00Z'))).rejects.toBeInstanceOf(CrashCourseConflictError)
     expect((await getTopicExam(repo, 't1', 'u1', T0, TODAY)).state).toBe('done')
   })
@@ -132,5 +140,68 @@ describe('topic exam', () => {
     await getBanner(repo, '2026-12-20')
     const view = await getTopicExam(repo, 't1', 'u1', T0, '2026-12-20')
     expect(view).toMatchObject({ state: 'done', cleared: true, result: { score: 1, total: 1, review: [] } })
+  })
+})
+
+describe('managing topics', () => {
+  it('asks only the first questions when a topic has a limit, and marks those', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', Q)
+    await addQuestion(repo, 't1', { ...Q, text: 'Second?' })
+    state.limit = 1
+    await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    const running = await getTopicExam(repo, 't1', 'u1', T0, TODAY)
+    expect(running.state === 'running' && running.questions).toHaveLength(1)
+    expect(await submitTopicExam(repo, 't1', 'u1', [1, 1], T0)).toMatchObject({ total: 1, score: 1 })
+  })
+  it('removes a topic even after someone has started it', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', Q)
+    await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    await deleteTopic(repo, 't1')
+    expect(state.removed).toEqual(['t1'])
+  })
+  it('takes back a file, and refuses to cut into a started topic', async () => {
+    const { repo, state } = fake()
+    await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Law', questions: [{ text: 'one', options: ['a', 'b'], correctIndex: 0, explanation: null }] }], skipped: 0 }))
+    expect(await removeFile(repo, 'f.pdf')).toEqual({ questions: 1, topics: 1 })
+    await addQuestion(repo, 't1', Q)
+    await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    await expect(removeFile(repo, 'f.pdf')).rejects.toBeInstanceOf(CrashCourseConflictError)
+    expect(state.removed).toEqual(['t1'])
+  })
+})
+
+describe('results', () => {
+  const row = (appUserId: string, topicId: string, correct: number, wrong: number, seconds: number) => ({ appUserId, name: appUserId, topicId, topic: topicId, score: correct, total: 10, correct, wrong, seconds, at: new Date(seconds) })
+  it('gives one line per student with their topics, marks, accuracy and time', () => {
+    const out = summarizeResults([row('a', 't1', 5, 5, 60), row('a', 't2', 9, 0, 40), row('b', 't1', 10, 0, 30)])
+    expect(out.map((s) => s.appUserId)).toEqual(['a', 'b'])
+    expect(out[0]).toMatchObject({ percent: 70, accuracy: 74, seconds: 100 })
+    expect(durationLabel(out[0].seconds)).toBe('1m 40s')
+  })
+})
+
+describe('Malayalam', () => {
+  const ai = { translate: async (qs: { text: string; options: string[]; explanation: string | null }[]) => qs.map((q) => ({ ...q, ml: { text: 'ചോദ്യം', options: q.options.map((_, i) => `ഉത്തരം ${i}`), explanation: 'കാരണം' }, note: null })) }
+  it('keeps an edit made while the translation was on its way', async () => {
+    const { repo, state } = fake()
+    await addQuestion(repo, 't1', Q)
+    const slow = {
+      translate: async (qs: Parameters<typeof ai.translate>[0]) => {
+        state.questions[0] = { ...state.questions[0], text: 'Corrected?' }
+        return ai.translate(qs)
+      },
+    }
+    await translateQuestions(repo, slow, null)
+    expect(state.questions[0]).toMatchObject({ text: 'Corrected?', textMl: null })
+  })
+  it('translates what is missing and shows it, without the explanation while the exam runs', async () => {
+    const { repo } = fake()
+    await addQuestion(repo, 't1', { ...Q, explanation: 'why' })
+    expect(await translateQuestions(repo, ai, null)).toEqual({ translated: 1, remaining: 0 })
+    await startTopicExam(repo, 't1', 'u1', T0, TODAY)
+    const running = await getTopicExam(repo, 't1', 'u1', T0, TODAY)
+    expect(running.state === 'running' && running.questions[0].ml).toEqual({ text: 'ചോദ്യം', options: ['ഉത്തരം 0', 'ഉത്തരം 1'], explanation: null })
   })
 })

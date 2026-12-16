@@ -9,7 +9,7 @@ import { addDays, daysBetween, isDate } from '@/modules/tasks/domain/task'
 
 export const COURSE_ID = 'main'
 export const DEFAULT_TOPIC_MINUTES = 20
-export const MAX_TOPIC_QUESTIONS = 150
+export const MAX_TOPIC_QUESTIONS = 500
 
 export class CrashCourseValidationError extends Error {
   constructor(message: string) {
@@ -75,6 +75,22 @@ export function normalizeSettings(input: { enabled?: unknown; heading?: unknown;
   return { enabled, heading, subtitle, examOn }
 }
 
+/** The questions an exam asks: the first `limit` in order, or all of them. */
+export function askedQuestions<T>(questions: T[], limit: number | null): T[] {
+  return limit === null ? questions : questions.slice(0, limit)
+}
+
+/** How many questions a topic's exam has. */
+export const askedCount = (t: { questions: number; questionLimit: number | null }): number => (t.questionLimit === null ? t.questions : Math.min(t.questions, t.questionLimit))
+
+/** "Questions in the exam": empty or missing means all of them. */
+export function normalizeQuestionLimit(raw: unknown): number | null {
+  if (raw === null || raw === undefined || String(raw).trim() === '') return null
+  const n = Number(raw)
+  if (!Number.isInteger(n) || n < 1 || n > MAX_TOPIC_QUESTIONS) throw new CrashCourseValidationError(`questions in the exam must be a whole number (1–${MAX_TOPIC_QUESTIONS})`)
+  return n
+}
+
 export function normalizeTopic(input: { title?: unknown; durationMinutes?: unknown }): { title: string; durationMinutes: number } {
   const title = String(input.title ?? '').trim()
   if (!title || title.length > 120) throw new CrashCourseValidationError('give the topic a name (up to 120 characters)')
@@ -86,3 +102,62 @@ export function normalizeTopic(input: { title?: unknown; durationMinutes?: unkno
 
 /** The day after which the exam is over, for the director's note. */
 export const hidesAfter = (examOn: string): string => addDays(examOn, 1)
+
+/** Seconds from Start to hand-in, never more than the time limit. */
+export function secondsTaken(startedAt: Date, now: Date, limitMinutes: number): number {
+  return Math.min(limitMinutes * 60, Math.max(0, Math.round((now.getTime() - startedAt.getTime()) / 1000)))
+}
+
+export interface ResultRow {
+  appUserId: string
+  name: string
+  topicId: string
+  topic: string
+  score: number
+  total: number
+  correct: number
+  wrong: number
+  seconds: number | null
+  /** When it was handed in. */
+  at: Date
+}
+
+export interface StudentResult {
+  appUserId: string
+  name: string
+  /** Marks as a percentage of everything they have sat. */
+  percent: number
+  /** Right answers out of those they answered. */
+  accuracy: number
+  seconds: number
+  topics: ResultRow[]
+}
+
+export const percentOf = (part: number, whole: number): number => (whole > 0 ? Math.max(0, Math.round((part / whole) * 100)) : 0)
+
+/** One line per student, the most topics first, then the best marks. */
+export function summarizeResults(rows: readonly ResultRow[]): StudentResult[] {
+  const by = new Map<string, ResultRow[]>()
+  for (const r of rows) by.set(r.appUserId, [...(by.get(r.appUserId) ?? []), r])
+  return [...by.values()]
+    .map((list) => {
+      const sum = (f: (r: ResultRow) => number) => list.reduce((n, r) => n + f(r), 0)
+      return {
+        appUserId: list[0].appUserId,
+        name: list[0].name,
+        percent: percentOf(sum((r) => r.score), sum((r) => r.total)),
+        accuracy: percentOf(sum((r) => r.correct), sum((r) => r.correct + r.wrong)),
+        seconds: sum((r) => r.seconds ?? 0),
+        topics: [...list].sort((a, b) => a.at.getTime() - b.at.getTime()),
+      }
+    })
+    .sort((a, b) => b.topics.length - a.topics.length || b.percent - a.percent || a.name.localeCompare(b.name))
+}
+
+/** 95 → "1m 35s". */
+export function durationLabel(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds))
+  const h = Math.floor(s / 3600)
+  const m = Math.floor((s % 3600) / 60)
+  return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s % 60}s` : `${s}s`
+}

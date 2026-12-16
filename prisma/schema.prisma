@@ -1104,6 +1104,8 @@ model CrashTopic {
   courseId        String
   title           String
   durationMinutes Int      @default(20)
+  /// How many questions the exam asks (the first ones, in order); null = all of them.
+  questionLimit   Int?
   position        Int      @default(0)
   createdAt       DateTime @default(now())
 
@@ -1124,6 +1126,16 @@ model CrashQuestion {
   options      String[]
   correctIndex Int
   explanation  String?
+  /// The uploaded file the question was read from (null = typed in).
+  sourceFile   String?
+  /// The file did not mark the answer, so the AI chose it: the director should check it.
+  checkAnswer  Boolean  @default(false)
+  /// The same question in Malayalam, options in the same order (AI translated).
+  textMl        String?
+  optionsMl     String[] @default([])
+  explanationMl String?
+  /// What the translation check wants a person to look at.
+  mlNote        String?
   createdAt    DateTime @default(now())
 
   topic CrashTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
@@ -1152,6 +1164,8 @@ model CrashAttempt {
   correct   Int
   wrong     Int
   answers   Json // (chosen index | null)[] in question order
+  /// Seconds from Start to hand-in.
+  secondsTaken Int?
   createdAt DateTime @default(now())
 
   topic CrashTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)

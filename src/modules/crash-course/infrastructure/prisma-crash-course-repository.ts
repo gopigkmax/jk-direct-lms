@@ -3,10 +3,10 @@ import { COURSE_ID, CrashCourseConflictError } from '../domain/crash-course'
 import type { CrashCourseRepository, CrashTopicRow } from '../application/ports'
 
 const counts = { _count: { select: { questions: true, starts: true, attempts: true } } } as const
-type Row = { id: string; title: string; durationMinutes: number; position: number; _count: { questions: number; starts: number; attempts: number } }
-const toTopic = (r: Row): CrashTopicRow => ({ id: r.id, title: r.title, durationMinutes: r.durationMinutes, position: r.position, ...r._count })
+type Row = { id: string; title: string; durationMinutes: number; questionLimit: number | null; position: number; _count: { questions: number; starts: number; attempts: number } }
+const toTopic = (r: Row): CrashTopicRow => ({ id: r.id, title: r.title, durationMinutes: r.durationMinutes, questionLimit: r.questionLimit, position: r.position, ...r._count })
 const answersOf = (v: unknown) => (Array.isArray(v) ? v : []) as (number | null)[]
-const attemptOf = (r: { topicId: string; score: number; total: number; correct: number; wrong: number; answers: unknown }) => ({ topicId: r.topicId, score: r.score, total: r.total, correct: r.correct, wrong: r.wrong, answers: answersOf(r.answers) })
+const attemptOf = (r: { topicId: string; score: number; total: number; correct: number; wrong: number; answers: unknown; secondsTaken: number | null }) => ({ topicId: r.topicId, score: r.score, total: r.total, correct: r.correct, wrong: r.wrong, answers: answersOf(r.answers), secondsTaken: r.secondsTaken })
 
 /** Prisma side of the crash course. */
 export const crashCourseRepository: CrashCourseRepository = {
@@ -52,6 +52,15 @@ export const crashCourseRepository: CrashCourseRepository = {
     return prisma.crashQuestion.create({ data: { ...data, topicId, position: (last?.position ?? -1) + 1 } })
   },
 
+  async updateQuestion(topicId, questionId, data) {
+    const { count } = await prisma.crashQuestion.updateMany({ where: { id: questionId, topicId }, data })
+    return count > 0
+  },
+
+  async saveTranslation({ id, text, options }, data) {
+    await prisma.crashQuestion.updateMany({ where: { id, text, options: { equals: options } }, data })
+  },
+
   async deleteQuestion(topicId, questionId) {
     const { count } = await prisma.crashQuestion.deleteMany({ where: { id: questionId, topicId } })
     return count > 0
@@ -81,6 +90,13 @@ export const crashCourseRepository: CrashCourseRepository = {
 
   async listAttempts(appUserId) {
     return (await prisma.crashAttempt.findMany({ where: { appUserId } })).map(attemptOf)
+  },
+
+  async listResults() {
+    const rows = await prisma.crashAttempt.findMany({ include: { topic: { select: { title: true } } } })
+    const users = await prisma.appUser.findMany({ where: { id: { in: [...new Set(rows.map((r) => r.appUserId))] } }, select: { id: true, name: true, email: true } })
+    const names = new Map(users.map((u) => [u.id, u.name || u.email]))
+    return rows.map((r) => ({ appUserId: r.appUserId, name: names.get(r.appUserId) ?? 'Unknown', topicId: r.topicId, topic: r.topic.title, score: r.score, total: r.total, correct: r.correct, wrong: r.wrong, seconds: r.secondsTaken, at: r.createdAt }))
   },
 
   async saveAttempt(data) {

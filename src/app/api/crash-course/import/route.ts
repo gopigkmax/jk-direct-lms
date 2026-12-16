@@ -18,7 +18,7 @@ export const maxDuration = 300
 export async function POST(req: Request) {
   try {
     const session = await requirePermission('task:manage')
-    const body = (await req.json()) as { key?: string; filename?: string; contentType?: string }
+    const body = (await req.json()) as { key?: string; filename?: string; contentType?: string; questionLimit?: string; durationMinutes?: string }
     const key = body.key ?? ''
     const filename = body.filename ?? 'file'
     const contentType = body.contentType ?? ''
@@ -27,8 +27,9 @@ export async function POST(req: Request) {
       const out = await importPapers(crashCourseRepository, filename, async () => {
         const { bytes } = await confirmUpload(getStorage(), key, contentType)
         const source = await loadPaperSource({ storageKey: key, contentType, filename, bytes })
-        return readTopicsFromFile(source, filename, session.user?.id ?? null)
-      })
+        const { heading } = await crashCourseRepository.getCourse()
+        return readTopicsFromFile(source, filename, heading, session.user?.id ?? null)
+      }, body)
       const added = out.topics.reduce((n, t) => n + t.added, 0)
       await recordActivity(activityRepository, { ...actorIds(session), action: 'crash_course.file_read', subjectKind: 'crash_course', subjectId: 'main', summary: `Read ${added} crash course questions in ${out.topics.length} topics from a file` })
       return NextResponse.json(out, { status: 201 })
