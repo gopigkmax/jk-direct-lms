@@ -324,7 +324,7 @@ export function ExamPlayer({
             onClick={() => choose(oi)}
             className={cn(
               'flex w-full items-center gap-3 rounded-2xl border-2 px-3 py-2 text-left font-medium text-fg transition',
-              big ? 'min-h-20 gap-3.5 rounded-3xl px-4 py-3 text-lg' : 'min-h-16 text-base leading-snug',
+              big ? 'min-h-20 gap-3.5 rounded-3xl px-4 py-3 text-lg' : 'min-h-14 text-[15px] leading-snug sm:text-base',
               chosen ? 'border-[#1e3a8a] bg-[#e8eefc] font-bold ring-2 ring-[#1e3a8a]' : 'border-border bg-surface shadow-soft hover:border-[#1e3a8a]/50',
             )}
           >
@@ -399,9 +399,10 @@ export function ExamPlayer({
             <ChevronLeft className="size-5" aria-hidden />
           </button>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-[11px] leading-tight font-bold opacity-70">{answered} answered · {title}</p>
-            <p className="text-[15px] leading-tight font-semibold">
-              Question {at + 1} <span className="font-semibold opacity-70">/ {n}</span>
+            <p className="truncate text-[11px] leading-tight font-bold opacity-70">{answered} answered</p>
+            <p className="text-base leading-tight font-bold whitespace-nowrap tabular-nums">
+              <span className="sr-only">Question </span>
+              {at + 1} <span className="font-semibold opacity-70">/ {n}</span>
             </p>
           </div>
           <QuestionLanguageToggle hasMl={bilingual} dark compact />
@@ -436,7 +437,7 @@ export function ExamPlayer({
           <div className="absolute inset-0 space-y-3 overflow-y-auto overscroll-contain px-4 py-4">
             <div className="rounded-3xl bg-surface p-4 shadow-soft">
               <p className="mb-1 text-xs font-extrabold text-[#1e3a8a]">Question {at + 1}</p>
-              <h3 lang={inMl ? 'ml' : 'en'} className={cn('text-[19px] leading-snug font-bold whitespace-pre-line', inMl && 'ml')}>{q.text}</h3>
+              <h3 lang={inMl ? 'ml' : 'en'} className={cn('text-[17px] leading-relaxed font-bold whitespace-pre-line [overflow-wrap:anywhere]', inMl && 'ml')}>{q.text}</h3>
             </div>
             {options('', false)}
             {alerts}

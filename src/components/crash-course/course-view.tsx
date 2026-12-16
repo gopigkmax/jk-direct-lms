@@ -143,17 +143,17 @@ function StudentTopic({ card: c, n }: { card: TopicCard; n: number }) {
             <Clock className="size-3.5" aria-hidden /> {askedCount(topic)} questions · {topic.durationMinutes} min
           </p>
         </div>
-        {score && (
-          <span className="shrink-0 text-right">
-            <b className="block text-2xl leading-none tabular-nums">{score.score}</b>
-            <span className="text-xs font-bold text-muted-foreground">of {score.total}</span>
-          </span>
-        )}
       </div>
       {score ? (
-        <Link href={href} className={cn(button, 'border-2 border-[#1e3a8a]')}>
-          See answers
-        </Link>
+        <div className="mt-4 flex items-center gap-3">
+          <p className="shrink-0">
+            <b className="text-3xl leading-none tabular-nums">{score.score}</b>
+            <span className="text-sm font-bold text-muted-foreground"> / {score.total}</span>
+          </p>
+          <Link href={href} className={cn(button, 'mt-0 min-w-0 flex-1 border-2 border-[#1e3a8a]')}>
+            See answers
+          </Link>
+        </div>
       ) : topic.questions > 0 ? (
         <Link href={href} className={cn(button, 'pill-btn pill-btn-yellow')}>
           {started ? 'Continue exam' : 'Start exam'} <ArrowRight className="size-4" aria-hidden />

@@ -142,14 +142,14 @@ function StudentCard({ s, rank }: { s: StudentResult; rank: number | null }) {
   return (
     <li className={cn(box, 'overflow-hidden')}>
       <div className="flex items-center gap-3 sm:gap-4">
-        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[#1e3a8a] text-2xl font-extrabold text-white uppercase" aria-hidden>
+        <span className="flex size-14 shrink-0 items-center justify-center rounded-2xl bg-[#1e3a8a] text-2xl font-extrabold text-white uppercase max-sm:hidden" aria-hidden>
           {s.name.slice(0, 1)}
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-2xl leading-tight font-extrabold text-[#0a1a3f] [overflow-wrap:anywhere] sm:text-3xl">{s.name}</h3>
           <p className="mt-0.5 text-sm font-bold text-muted-foreground">
             {attended ? `${attended} of ${plural(exams, 'exam')} attended` : 'Has not attended any exam'}
-            {attended > 0 && s.missed.length > 0 && <span className="text-red-700"> · {s.missed.length} left</span>}
+            {attended > 0 && s.missed.length > 0 && <span className="whitespace-nowrap text-red-700"> · {s.missed.length} left</span>}
           </p>
         </div>
         {rank !== null ? (
