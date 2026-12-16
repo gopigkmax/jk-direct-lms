@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { joinReadTopics, minutesFor, titleFromFile } from './reading'
 
-const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, explanation: null })
+const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, answer_printed: true, explanation: null })
 
 describe('joinReadTopics', () => {
   it('makes one topic per heading', () => {

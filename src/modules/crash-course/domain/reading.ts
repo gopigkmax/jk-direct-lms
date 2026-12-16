@@ -12,19 +12,20 @@ export const ReadTopicsSchema = z.object({
     z.object({
       /** The topic's heading as printed; null when these pages carry on the previous topic. */
       title: z.string().nullable(),
-      questions: z.array(z.object({ text: z.string(), options: z.array(z.string()), correct_index: z.number().int().nullable(), explanation: z.string().nullable() })),
+      questions: z.array(z.object({ text: z.string(), options: z.array(z.string()), correct_index: z.number().int().nullable(), answer_printed: z.boolean(), explanation: z.string().nullable() })),
     }),
   ),
 })
 export type ReadTopics = z.infer<typeof ReadTopicsSchema>
 
-export function readTopicsSystemPrompt(): string {
-  return `You are turning uploaded study material into topic-wise online multiple-choice exams for Kerala PSC aspirants (the Company Board Assistant mains).
+export function readTopicsSystemPrompt(examName: string): string {
+  return `You are turning uploaded study material into topic-wise online multiple-choice exams for Kerala PSC aspirants (preparing for: ${examName}).
 The attachment is a question set (a PDF or photos; English and/or Malayalam). It may hold one topic or several, one after another.
 Group the questions by TOPIC. "title": the topic's name taken from the heading printed above its questions (for example "Company Law", "Banking Regulation Act"), kept in the language it is printed in and under 60 characters. If the pages carry on a topic from before with no new heading, or have no heading at all, return null for "title".
 For each topic copy EVERY multiple-choice question in the order printed, exactly as written: keep the original language and wording, fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D).
 Each question has its 4 options in printed order.
-"correct_index" (0 to 3): the answer marked on the paper or given in its answer key, if there is one. If not, give the answer you are certain of as an expert on Kerala PSC exams; if you are not certain, return null.
+"correct_index" (0 to 3): the answer marked on the paper or given in its answer key. If the file marks none, choose the best answer yourself as an expert on Kerala PSC exams, so that no question is left out.
+"answer_printed": true only when the file itself marks or lists that answer; false when you chose it.
 "explanation": one short sentence on why the answer is right, or null.
 Skip anything that is not a multiple-choice question. If the attachment is unreadable or holds no questions, return an empty array. Never invent questions.`
 }
@@ -34,7 +35,8 @@ const tidy = (t: string) => (/^[A-Z0-9 &,.'()-]+$/.test(t) && /[A-Z]{2}/.test(t)
 
 export interface ReadTopic {
   title: string
-  questions: ReadQuestion[]
+  /** `checkAnswer`: the file did not mark it, so the AI chose. */
+  questions: (ReadQuestion & { checkAnswer?: boolean })[]
 }
 
 const key = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
@@ -68,9 +70,10 @@ export function joinReadTopics(parts: ReadTopics[], fallbackTitle: string): { to
   const topics: ReadTopic[] = []
   for (const k of order) {
     const { title, raw } = byKey.get(k)!
+    const guessed = new Set(raw.filter((q) => !q.answer_printed).map((q) => key(q.text)))
     const read = normalizeReadQuestions({ questions: raw.map((q) => ({ ...q, number: null })), duration_minutes: null, paper_code: null, booklet_code: null }, { room: MAX_TOPIC_QUESTIONS })
     skipped += read.skipped
-    if (read.questions.length > 0) topics.push({ title, questions: read.questions.map(({ text, options, correctIndex, explanation }) => ({ text, options, correctIndex, explanation })) })
+    if (read.questions.length > 0) topics.push({ title, questions: read.questions.map(({ text, options, correctIndex, explanation }) => ({ text, options, correctIndex, explanation, checkAnswer: guessed.has(key(text)) })) })
   }
   return { topics, skipped }
 }

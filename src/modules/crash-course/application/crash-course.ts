@@ -1,5 +1,6 @@
 /** Use-cases for the crash course: the banner, the topic list, and each topic's exam. */
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
+import { completeMl, type MlText } from '@/modules/mentorship/domain/bilingual'
 import { SUBMIT_GRACE_SECONDS, secondsLeft } from '@/modules/tasks/domain/task'
 import type { ExamQuestionView, TaskExamResult } from '@/modules/tasks/application/use-cases'
 import {
@@ -7,15 +8,18 @@ import {
   CrashCourseNotFoundError,
   CrashCourseValidationError,
   MAX_TOPIC_QUESTIONS,
+  askedQuestions,
   countdownLabel,
   isLive,
   isOver,
+  normalizeQuestionLimit,
   normalizeSettings,
   normalizeTopic,
+  secondsTaken,
   type CrashSettings,
 } from '../domain/crash-course'
 import { minutesFor, titleFromFile, topicKey, type ReadTopic } from '../domain/reading'
-import type { CrashAttemptRow, CrashCourseRepository, CrashQuestionRow, CrashTopicRow } from './ports'
+import type { CrashAttemptRow, CrashCourseRepository, CrashQuestionRow, CrashTopicRow, CrashTranslator } from './ports'
 
 /** Where an uploaded file is kept just long enough to be read (then deleted). */
 export const CRASH_UPLOAD_FOLDER = 'crash-course/uploads'
@@ -76,8 +80,13 @@ export async function getBoard(repo: CrashCourseRepository, appUserId: string | 
 
 export type CrashExamView =
   | { state: 'closed' | 'not_ready' | 'ready'; topic: CrashTopicRow }
-  | { state: 'running'; topic: CrashTopicRow; questions: ExamQuestionView[]; secondsLeft: number }
-  | { state: 'done'; topic: CrashTopicRow; result: TaskExamResult; cleared: boolean }
+  | { state: 'running'; topic: CrashTopicRow; questions: (ExamQuestionView & { ml?: MlText })[]; secondsLeft: number }
+  | { state: 'done'; topic: CrashTopicRow; result: CrashResult; cleared: boolean }
+
+export type CrashResult = Omit<TaskExamResult, 'review'> & { secondsTaken: number | null; review: (TaskExamResult['review'][number] & { ml?: MlText })[] }
+
+/** The Malayalam of a question, when it is whole. */
+export const mlOf = (q: CrashQuestionRow): MlText | undefined => completeMl(q, q) ?? undefined
 
 async function mustFindTopic(repo: CrashCourseRepository, id: string) {
   const topic = await repo.findTopic(id)
@@ -85,15 +94,16 @@ async function mustFindTopic(repo: CrashCourseRepository, id: string) {
   return topic
 }
 
-function resultOf(questions: CrashQuestionRow[], attempt: CrashAttemptRow): TaskExamResult {
+function resultOf(questions: CrashQuestionRow[], attempt: CrashAttemptRow): CrashResult {
   // After the exam the questions are cleared: the score stays, the review is gone.
-  if (questions.length === 0) return { score: attempt.score, total: attempt.total, correct: attempt.correct, wrong: attempt.wrong, unanswered: Math.max(0, attempt.total - attempt.correct - attempt.wrong), review: [] }
+  if (questions.length === 0) return { score: attempt.score, total: attempt.total, correct: attempt.correct, wrong: attempt.wrong, unanswered: Math.max(0, attempt.total - attempt.correct - attempt.wrong), review: [], secondsTaken: attempt.secondsTaken }
   const marked = scoreAttempt(questions, attempt.answers)
   return {
     ...marked,
+    secondsTaken: attempt.secondsTaken,
     review: questions.map((q, i) => {
       const a = attempt.answers[i]
-      return { text: q.text, options: q.options, correctIndex: q.correctIndex, chosen: typeof a === 'number' ? a : null, explanation: q.explanation }
+      return { text: q.text, options: q.options, correctIndex: q.correctIndex, chosen: typeof a === 'number' ? a : null, explanation: q.explanation, ml: mlOf(q) }
     }),
   }
 }
@@ -101,12 +111,16 @@ function resultOf(questions: CrashQuestionRow[], attempt: CrashAttemptRow): Task
 /** Questions leave the server only once the student has started, and the answers only after handing in. */
 export async function getTopicExam(repo: CrashCourseRepository, topicId: string, appUserId: string, now: Date, today: string): Promise<CrashExamView> {
   const topic = await mustFindTopic(repo, topicId)
-  const [course, questions, startedAt, attempt] = await Promise.all([repo.getCourse(), repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const [course, all, startedAt, attempt] = await Promise.all([repo.getCourse(), repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const questions = askedQuestions(all, topic.questionLimit)
   if (attempt) return { state: 'done', topic, result: resultOf(questions, attempt), cleared: questions.length === 0 }
   if (!isLive(course, today)) return { state: 'closed', topic }
   if (questions.length === 0) return { state: 'not_ready', topic }
   if (!startedAt) return { state: 'ready', topic }
-  return { state: 'running', topic, questions: questions.map((q) => ({ id: q.id, text: q.text, options: q.options })), secondsLeft: secondsLeft(startedAt, topic.durationMinutes, now) }
+  return { state: 'running', topic, questions: questions.map((q) => {
+    const ml = mlOf(q)
+    return { id: q.id, text: q.text, options: q.options, ml: ml && { ...ml, explanation: null } }
+  }), secondsLeft: secondsLeft(startedAt, topic.durationMinutes, now) }
 }
 
 export async function startTopicExam(repo: CrashCourseRepository, topicId: string, appUserId: string, now: Date, today: string): Promise<void> {
@@ -116,9 +130,10 @@ export async function startTopicExam(repo: CrashCourseRepository, topicId: strin
   await repo.startTopic(topicId, appUserId)
 }
 
-export async function submitTopicExam(repo: CrashCourseRepository, topicId: string, appUserId: string, answers: unknown, now: Date): Promise<TaskExamResult> {
+export async function submitTopicExam(repo: CrashCourseRepository, topicId: string, appUserId: string, answers: unknown, now: Date): Promise<CrashResult> {
   const topic = await mustFindTopic(repo, topicId)
-  const [questions, startedAt, attempt] = await Promise.all([repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const [all, startedAt, attempt] = await Promise.all([repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const questions = askedQuestions(all, topic.questionLimit)
   if (attempt) throw new CrashCourseConflictError('you have already sat this exam')
   if (questions.length === 0) throw new CrashCourseValidationError('this exam has closed')
   if (!startedAt) throw new CrashCourseValidationError('start the exam first')
@@ -130,8 +145,9 @@ export async function submitTopicExam(repo: CrashCourseRepository, topicId: stri
     return typeof a === 'number' && Number.isInteger(a) ? a : null
   })
   const marked = scoreAttempt(questions, clean)
-  await repo.saveAttempt({ topicId, appUserId, score: marked.score, total: marked.total, correct: marked.correct, wrong: marked.wrong, answers: clean })
-  return resultOf(questions, { topicId, score: marked.score, total: marked.total, correct: marked.correct, wrong: marked.wrong, answers: clean })
+  const attempted = { topicId, score: marked.score, total: marked.total, correct: marked.correct, wrong: marked.wrong, answers: clean, secondsTaken: secondsTaken(startedAt, now, topic.durationMinutes) }
+  await repo.saveAttempt({ appUserId, ...attempted })
+  return resultOf(questions, attempted)
 }
 
 // ── the director ─────────────────────────────────────────────────────────────
@@ -146,15 +162,47 @@ export async function createTopic(repo: CrashCourseRepository, input: Parameters
   return repo.createTopic(normalizeTopic(input))
 }
 
-export async function updateTopic(repo: CrashCourseRepository, id: string, input: Parameters<typeof normalizeTopic>[0]) {
-  await mustFindTopic(repo, id)
-  await repo.updateTopic(id, normalizeTopic(input))
+export async function updateTopic(repo: CrashCourseRepository, id: string, input: Parameters<typeof normalizeTopic>[0] & { questionLimit?: unknown }) {
+  const topic = await mustFindTopic(repo, id)
+  const limit = input.questionLimit === undefined ? topic.questionLimit : normalizeQuestionLimit(input.questionLimit)
+  // Answers are kept by position, so how many are asked can't change under a running or handed-in paper.
+  if (limit !== topic.questionLimit && topic.starts > 0) throw new CrashCourseConflictError('students have started this topic, so the number of questions is locked')
+  await repo.updateTopic(id, { ...normalizeTopic(input), questionLimit: limit })
 }
 
-export async function deleteTopic(repo: CrashCourseRepository, id: string): Promise<void> {
+/** Removing a topic takes its questions, and any results on it, with it (the screen says so first). */
+export async function deleteTopic(repo: CrashCourseRepository, id: string): Promise<CrashTopicRow> {
   const topic = await mustFindTopic(repo, id)
-  if (topic.starts > 0) throw new CrashCourseConflictError('students have started this topic, so it cannot be removed')
   await repo.deleteTopic(id)
+  return topic
+}
+
+/**
+ * Takes back everything read from one uploaded file: its questions, and the topics left with none.
+ * A started topic that also holds other questions is refused: removing some would shift its answers.
+ */
+export async function removeFile(repo: CrashCourseRepository, filename: string): Promise<{ questions: number; topics: number }> {
+  if (!filename) throw new CrashCourseValidationError('which file?')
+  const found: { topic: CrashTopicRow; ids: string[]; whole: boolean }[] = []
+  for (const topic of await repo.listTopics()) {
+    const all = await repo.listQuestions(topic.id)
+    const ids = all.filter((q) => q.sourceFile === filename).map((q) => q.id)
+    if (ids.length === 0) continue
+    const whole = ids.length === all.length
+    if (!whole && topic.starts > 0) throw new CrashCourseConflictError(`students have started “${topic.title}”, which also has other questions. Remove that topic itself instead.`)
+    found.push({ topic, ids, whole })
+  }
+  if (found.length === 0) throw new CrashCourseNotFoundError('file')
+  let questions = 0
+  let topics = 0
+  for (const f of found) {
+    questions += f.ids.length
+    if (f.whole) {
+      await repo.deleteTopic(f.topic.id)
+      topics += 1
+    } else for (const id of f.ids) await repo.deleteQuestion(f.topic.id, id)
+  }
+  return { questions, topics }
 }
 
 /** Once anyone has started, the questions stay as they are: answers are kept by position. */
@@ -172,13 +220,20 @@ export async function getTopicForStaff(repo: CrashCourseRepository, id: string) 
 export async function addQuestion(repo: CrashCourseRepository, id: string, input: Parameters<typeof normalizeNewQuestion>[0]) {
   const topic = await unlocked(repo, id)
   if (topic.questions >= MAX_TOPIC_QUESTIONS) throw new CrashCourseValidationError('this topic already has as many questions as it can hold')
-  let q
+  return repo.addQuestion(id, cleanQuestion(input))
+}
+
+function cleanQuestion(input: Parameters<typeof normalizeNewQuestion>[0]) {
   try {
-    q = normalizeNewQuestion(input)
+    return normalizeNewQuestion(input)
   } catch (e) {
     throw new CrashCourseValidationError(e instanceof Error ? e.message : 'check the question')
   }
-  return repo.addQuestion(id, q)
+}
+
+export async function editQuestion(repo: CrashCourseRepository, id: string, questionId: string, input: Parameters<typeof normalizeNewQuestion>[0]): Promise<void> {
+  await unlocked(repo, id)
+  if (!(await repo.updateQuestion(id, questionId, { ...cleanQuestion(input), checkAnswer: false, textMl: null, optionsMl: [], explanationMl: null, mlNote: null }))) throw new CrashCourseNotFoundError('question')
 }
 
 export async function deleteQuestion(repo: CrashCourseRepository, id: string, questionId: string): Promise<void> {
@@ -197,7 +252,15 @@ export interface ImportResult {
  * a port). A topic that already has that name gets the questions added; otherwise a new topic is made.
  * Topics students have started are left alone (their questions are locked).
  */
-export async function importPapers(repo: CrashCourseRepository, filename: string, read: () => Promise<{ topics: ReadTopic[]; skipped: number }>): Promise<ImportResult> {
+export async function importPapers(
+  repo: CrashCourseRepository,
+  filename: string,
+  read: () => Promise<{ topics: ReadTopic[]; skipped: number }>,
+  /** What the director chose at upload, for the topics this file makes. Empty = all questions, about a minute each. */
+  choice: { questionLimit?: unknown; durationMinutes?: unknown } = {},
+): Promise<ImportResult> {
+  const limit = normalizeQuestionLimit(choice.questionLimit)
+  const chosenMinutes = String(choice.durationMinutes ?? '').trim() === '' ? null : normalizeTopic({ title: 'x', durationMinutes: choice.durationMinutes }).durationMinutes
   const { topics: found, skipped } = await read()
   const result: ImportResult = { topics: [], skipped }
   for (const t of found) {
@@ -208,20 +271,44 @@ export async function importPapers(repo: CrashCourseRepository, filename: string
     }
     const topic = existing ?? (await repo.createTopic({ title: t.title || titleFromFile(filename), durationMinutes: minutesFor(t.questions.length) }))
     const have = await repo.listQuestions(topic.id)
-    const seen = new Set(have.map((q) => topicKey(q.text)))
+    const seen = new Set(have.flatMap((q) => [q.text, q.textMl ?? q.text].map(topicKey)))
     let added = 0
     for (const q of t.questions) {
       if (have.length + added >= MAX_TOPIC_QUESTIONS || seen.has(topicKey(q.text))) {
         result.skipped += 1
         continue
       }
-      await repo.addQuestion(topic.id, q)
+      await repo.addQuestion(topic.id, { ...q, sourceFile: filename })
       seen.add(topicKey(q.text))
       added += 1
     }
     // A topic new from this file is timed by what it now holds; an older one keeps the director's time.
-    if (!existing) await repo.updateTopic(topic.id, { title: topic.title, durationMinutes: minutesFor(added) })
+    if (!existing) await repo.updateTopic(topic.id, { title: topic.title, durationMinutes: chosenMinutes ?? minutesFor(Math.min(added, limit ?? added)), questionLimit: limit })
     result.topics.push({ title: topic.title, added, created: !existing })
   }
   return result
+}
+
+/** Small enough that no one request runs for long. */
+export const TRANSLATE_BATCH = 12
+
+/**
+ * Puts the next few questions without Malayalam into both languages (a question typed or read in Malayalam
+ * gets its English). Call again while `remaining` and `translated` are both above 0.
+ */
+export async function translateQuestions(repo: CrashCourseRepository, ai: CrashTranslator, actorId: string | null): Promise<{ translated: number; remaining: number }> {
+  const all: CrashQuestionRow[] = []
+  for (const t of await repo.listTopics()) all.push(...(await repo.listQuestions(t.id)))
+  // Ones that failed before go last, so they cannot hold up the rest.
+  const waiting = all.filter((q) => !mlOf(q)).sort((a, b) => Number(!!a.mlNote) - Number(!!b.mlNote))
+  const batch = waiting.slice(0, TRANSLATE_BATCH)
+  if (batch.length === 0) return { translated: 0, remaining: 0 }
+  const out = await ai.translate(batch.map((q) => ({ text: q.text, options: q.options, explanation: q.explanation })), actorId)
+  let translated = 0
+  for (const [i, q] of batch.entries()) {
+    const t = out[i]
+    if (t?.ml) translated += 1
+    await repo.saveTranslation(q.id, t?.ml ? { text: t.text, options: t.options, explanation: t.explanation, textMl: t.ml.text, optionsMl: t.ml.options, explanationMl: t.ml.explanation, mlNote: t.note } : { mlNote: t?.note ?? 'not translated: try again' })
+  }
+  return { translated, remaining: waiting.length - translated }
 }

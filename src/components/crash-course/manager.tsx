@@ -2,7 +2,7 @@
 
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, FileUp, Loader2, Plus, Trash2 } from 'lucide-react'
+import { ChevronDown, FileText, FileUp, Loader2, Pencil, Plus, Trash2 } from 'lucide-react'
 import { DatePicker } from '@/components/ui/date-picker'
 import { cn } from '@/lib/utils'
 
@@ -11,6 +11,47 @@ const label = 'block space-y-1 text-xs font-semibold text-muted-foreground'
 const btn = 'inline-flex h-9 items-center justify-center gap-1.5 rounded-full px-4 text-[13px] font-bold transition hover:opacity-90 disabled:opacity-60'
 const dark = cn(btn, 'bg-night text-on-night')
 const soft = cn(btn, 'bg-[#EEF0F8] text-fg')
+
+/** Puts every question still without Malayalam into both languages, a few at a time. */
+async function translateAll(onProgress: (left: number) => void): Promise<number> {
+  for (;;) {
+    const out = (await call('/api/crash-course/translate', 'POST')) as { translated: number; remaining: number }
+    if (out.remaining === 0 || out.translated === 0) return out.remaining
+    onProgress(out.remaining)
+  }
+}
+
+/** For questions that have no Malayalam yet. */
+export function AddMalayalam({ missing }: { missing: number }) {
+  const [left, setLeft] = useState<number | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+  if (missing === 0) return null
+
+  async function run() {
+    setLeft(missing)
+    setError(null)
+    try {
+      const failed = await translateAll(setLeft)
+      if (failed > 0) setError(`${failed} could not be translated. Try again.`)
+      router.refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not translate')
+    } finally {
+      setLeft(null)
+    }
+  }
+
+  return (
+    <div>
+      <button type="button" onClick={run} disabled={left !== null} className={cn(soft, 'h-10 w-full sm:w-auto')}>
+        {left !== null && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
+        {left !== null ? `Translating… ${left} left` : `Add Malayalam (${missing})`}
+      </button>
+      <Err error={error} />
+    </div>
+  )
+}
 
 async function call(url: string, method: string, body?: unknown): Promise<unknown> {
   const res = await fetch(url, { method, headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined })
@@ -87,21 +128,21 @@ export function BannerForm({ heading, subtitle, examOn }: { heading: string; sub
   return (
     <form onSubmit={save} className="grid gap-3 sm:grid-cols-2">
       <label className={label}>
-        Heading
+        Exam name
         <input value={v.heading} maxLength={80} required onChange={(e) => (setSaved(false), setV({ ...v, heading: e.target.value }))} className={field} />
       </label>
       <label className={label}>
-        Exam date (it hides itself after that night)
+        Exam date
         <DatePicker ariaLabel="Exam date" value={v.examOn} onChange={(d) => (setSaved(false), setV({ ...v, examOn: d }))} />
       </label>
       <label className={cn(label, 'sm:col-span-2')}>
-        Line under the heading (optional)
+        Subtitle
         <input value={v.subtitle} maxLength={160} onChange={(e) => (setSaved(false), setV({ ...v, subtitle: e.target.value }))} className={field} />
       </label>
       <div className="flex items-center gap-3 sm:col-span-2">
         <button type="submit" disabled={busy} className={dark}>
           {busy && <Loader2 className="size-3.5 animate-spin" aria-hidden />}
-          {saved ? 'Saved' : 'Save banner'}
+          {saved ? 'Saved' : 'Save'}
         </button>
         <Err error={error} />
       </div>
@@ -125,6 +166,8 @@ export function UploadFiles() {
   const input = useRef<HTMLInputElement>(null)
   const [files, setFiles] = useState<FileState[]>([])
   const [busy, setBusy] = useState(false)
+  const [choice, setChoice] = useState({ questionLimit: '', durationMinutes: '' })
+  const [translating, setTranslating] = useState<string | null>(null)
   const router = useRouter()
   const patch = (i: number, p: Partial<FileState>) => setFiles((fs) => fs.map((f, j) => (j === i ? { ...f, ...p } : f)))
 
@@ -135,7 +178,7 @@ export function UploadFiles() {
     const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
     if (!put.ok) throw new Error('The upload did not go through. Try again.')
     patch(i, { status: 'reading' })
-    const out = (await call('/api/crash-course/import', 'POST', { ...meta, key: signed.key })) as { topics: { title: string; added: number }[]; skipped: number }
+    const out = (await call('/api/crash-course/import', 'POST', { ...meta, ...choice, key: signed.key })) as { topics: { title: string; added: number }[]; skipped: number }
     const list = out.topics.map((t) => `${t.title} (${t.added})`).join(', ')
     patch(i, { status: 'done', note: `${list}${out.skipped ? ` · ${out.skipped} skipped (no sure answer, or already there)` : ''}` })
   }
@@ -154,16 +197,34 @@ export function UploadFiles() {
       }
       router.refresh()
     }
+    setTranslating('Translating into Malayalam…')
+    try {
+      const failed = await translateAll((left) => setTranslating(`Translating into Malayalam… ${left} left`))
+      setTranslating(failed > 0 ? `${failed} not translated` : null)
+    } catch (e) {
+      setTranslating(e instanceof Error ? e.message : 'Could not translate')
+    }
+    router.refresh()
     setBusy(false)
   }
 
   return (
     <div className="space-y-2">
       <input ref={input} type="file" multiple accept={ACCEPT} onChange={onPick} className="sr-only" aria-label="Question files" />
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className={dark}>
-        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
-        {busy ? 'Reading…' : 'Upload question PDFs'}
-      </button>
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-[10rem_10rem_auto] sm:items-end">
+        <label className={label}>
+          Questions per exam
+          <input type="number" min={1} max={500} placeholder="All" value={choice.questionLimit} onChange={(e) => setChoice({ ...choice, questionLimit: e.target.value })} className={field} />
+        </label>
+        <label className={label}>
+          Minutes
+          <input type="number" min={1} max={300} placeholder="Auto" value={choice.durationMinutes} onChange={(e) => setChoice({ ...choice, durationMinutes: e.target.value })} className={field} />
+        </label>
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} className={cn(dark, 'h-11 max-sm:col-span-2 sm:h-10 sm:justify-self-start')}>
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
+          {busy ? 'Working…' : 'Upload PDFs'}
+        </button>
+      </div>
       {files.length > 0 && (
         <ul className="space-y-1 text-xs">
           {files.map((f, i) => (
@@ -179,7 +240,53 @@ export function UploadFiles() {
           ))}
         </ul>
       )}
-      {busy && <p className="text-xs text-muted-foreground">Reading takes a minute or two for each file. Keep this page open.</p>}
+      {translating && <p className="text-xs font-semibold">{translating}</p>}
+      {busy && <p className="text-xs text-muted-foreground">Keep this page open.</p>}
+    </div>
+  )
+}
+
+/** What has been uploaded, each with a way to take it back. */
+export function UploadedFiles({ files }: { files: { name: string; questions: number; topics: string }[] }) {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const router = useRouter()
+  if (files.length === 0) return null
+
+  async function remove(name: string, questions: number) {
+    if (!window.confirm(`Remove the ${questions} questions read from “${name}”? Topics left empty are removed too, with their results. This cannot be undone.`)) return
+    setBusy(name)
+    setError(null)
+    try {
+      await call('/api/crash-course/files', 'DELETE', { filename: name })
+      router.refresh()
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not remove it')
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  return (
+    <div className="space-y-1.5">
+      <h3 className="text-[13px] font-bold">Uploaded files</h3>
+      <ul className="space-y-1">
+        {files.map((f) => (
+          <li key={f.name} className="flex items-center gap-2.5 rounded-xl bg-[#f4f6fb] px-3 py-2 text-xs">
+            <FileText className="size-4 shrink-0 text-[#1b3380]" aria-hidden />
+            <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+              <b>{f.name}</b>
+              <span className="block text-muted-foreground">
+                {f.questions} questions · {f.topics}
+              </span>
+            </span>
+            <button type="button" disabled={busy !== null} onClick={() => remove(f.name, f.questions)} className="flex size-9 shrink-0 items-center justify-center rounded-full text-red-600 hover:bg-red-50" aria-label={`Remove ${f.name}`}>
+              {busy === f.name ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Trash2 className="size-4" aria-hidden />}
+            </button>
+          </li>
+        ))}
+      </ul>
+      <Err error={error} />
     </div>
   )
 }
@@ -187,16 +294,25 @@ export function UploadFiles() {
 export interface EditableQuestion {
   id: string
   text: string
+  options: string[]
+  correctIndex: number
+  explanation: string | null
+  checkAnswer: boolean
+  mlNote: string | null
 }
 
-/** One topic's editor, opened in place: its name and time, the questions, an upload that is read by the AI, and typing one in. */
-export function TopicEditor({ topic, questions, locked }: { topic: { id: string; title: string; durationMinutes: number; attempts: number }; questions: EditableQuestion[]; /** Students have started: the questions can no longer change. */ locked: boolean }) {
+const BLANK = { text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' }
+
+/** One topic's editor, opened in place: its name, time and number of questions; the questions, to correct, remove or add. */
+export function TopicEditor({ topic, questions, locked }: { topic: { id: string; title: string; durationMinutes: number; questionLimit: number | null; attempts: number }; questions: EditableQuestion[]; /** Students have started: the questions can no longer change. */ locked: boolean }) {
   const [open, setOpen] = useState(false)
-  const [v, setV] = useState({ title: topic.title, durationMinutes: String(topic.durationMinutes) })
+  const [v, setV] = useState({ title: topic.title, durationMinutes: String(topic.durationMinutes), questionLimit: topic.questionLimit === null ? '' : String(topic.questionLimit) })
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [hand, setHand] = useState(false)
-  const [q, setQ] = useState({ text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' })
+  const [q, setQ] = useState(BLANK)
+  /** The question being corrected; null while typing a new one. */
+  const [editing, setEditing] = useState<string | null>(null)
   const router = useRouter()
   const base = `/api/crash-course/topics/${topic.id}`
 
@@ -215,7 +331,8 @@ export function TopicEditor({ topic, questions, locked }: { topic: { id: string;
 
   const save = () => run('save', async () => void (await call(base, 'PATCH', v)))
   const remove = () => {
-    if (!window.confirm(`Remove “${topic.title}” and its questions? This cannot be undone.`)) return
+    const results = topic.attempts > 0 ? ` and ${topic.attempts} students’ results` : ''
+    if (!window.confirm(`Remove “${topic.title}”, its questions${results}? This cannot be undone.`)) return
     return run('remove', async () => void (await call(base, 'DELETE')))
   }
   const removeQuestion = (id: string) => run(`q${id}`, async () => void (await call(`${base}/questions/${id}`, 'DELETE')))
@@ -223,21 +340,34 @@ export function TopicEditor({ topic, questions, locked }: { topic: { id: string;
   const addByHand = (e: React.FormEvent) => {
     e.preventDefault()
     return run('hand', async () => {
-      await call(`${base}/questions`, 'POST', q)
-      setQ({ text: '', options: ['', '', '', ''], correctIndex: 0, explanation: '' })
+      if (editing) await call(`${base}/questions/${editing}`, 'PATCH', q)
+      else await call(`${base}/questions`, 'POST', q)
+      // Its Malayalam follows; if translating is not available, the English is still saved.
+      await call('/api/crash-course/translate', 'POST').catch(() => undefined)
+      setQ(BLANK)
+      if (editing) {
+        setEditing(null)
+        setHand(false)
+      }
     })
+  }
+
+  const startEdit = (x: EditableQuestion) => {
+    setEditing(x.id)
+    setQ({ text: x.text, options: x.options, correctIndex: x.correctIndex, explanation: x.explanation ?? '' })
+    setHand(true)
   }
 
   return (
     <div className="border-t border-border pt-3">
       <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="flex w-full items-center justify-between text-[13px] font-bold">
-        Edit topic and questions ({questions.length})
+        Edit ({questions.length})
         <ChevronDown className={cn('size-4 transition', open && 'rotate-180')} aria-hidden />
       </button>
       {open && (
         <div className="mt-3 space-y-3">
-          <div className="grid gap-2 sm:grid-cols-[1fr_6rem_auto] sm:items-end">
-            <label className={label}>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-[1fr_6rem_9rem_auto] sm:items-end">
+            <label className={cn(label, 'max-sm:col-span-2')}>
               Name
               <input value={v.title} maxLength={120} onChange={(e) => setV({ ...v, title: e.target.value })} className={field} />
             </label>
@@ -245,7 +375,11 @@ export function TopicEditor({ topic, questions, locked }: { topic: { id: string;
               Minutes
               <input type="number" min={1} max={300} value={v.durationMinutes} onChange={(e) => setV({ ...v, durationMinutes: e.target.value })} className={field} />
             </label>
-            <button type="button" onClick={save} disabled={busy !== null} className={dark}>
+            <label className={label}>
+              Questions
+              <input type="number" min={1} max={500} placeholder="All" disabled={locked} value={v.questionLimit} onChange={(e) => setV({ ...v, questionLimit: e.target.value })} className={cn(field, 'disabled:opacity-60')} />
+            </label>
+            <button type="button" onClick={save} disabled={busy !== null} className={cn(dark, 'max-sm:col-span-2 max-sm:h-11')}>
               {busy === 'save' && <Loader2 className="size-3.5 animate-spin" aria-hidden />} Save
             </button>
           </div>
@@ -253,7 +387,15 @@ export function TopicEditor({ topic, questions, locked }: { topic: { id: string;
           {locked ? (
             <p className="rounded-xl bg-[#fff1bf] px-3 py-2 text-xs font-semibold">Students have started this topic, so its questions are locked.</p>
           ) : (
-            <button type="button" onClick={() => setHand((h) => !h)} className={soft}>
+            <button
+              type="button"
+              onClick={() => {
+                setHand((h) => !h || editing !== null)
+                setEditing(null)
+                setQ(BLANK)
+              }}
+              className={soft}
+            >
               <Plus className="size-3.5" aria-hidden /> Type a question in
             </button>
           )}
@@ -273,19 +415,30 @@ export function TopicEditor({ topic, questions, locked }: { topic: { id: string;
                   </label>
                 ))}
               </div>
-              <p className="text-[11px] text-muted-foreground">Tick the circle beside the right answer.</p>
-              <button type="submit" disabled={busy !== null} className={dark}>
-                {busy === 'hand' && <Loader2 className="size-3.5 animate-spin" aria-hidden />} Add question
+                            <button type="submit" disabled={busy !== null} className={dark}>
+                {busy === 'hand' && <Loader2 className="size-3.5 animate-spin" aria-hidden />} {editing ? 'Save question' : 'Add question'}
               </button>
             </form>
           )}
 
           {questions.length > 0 && (
-            <ol className="max-h-56 space-y-1 overflow-y-auto pr-1">
+            <ol className="max-h-80 space-y-1 overflow-y-auto pr-1">
               {questions.map((x, i) => (
                 <li key={x.id} className="flex items-start gap-2 rounded-lg bg-[#f4f6fb] px-2.5 py-1.5 text-[13px]">
                   <span className="mt-0.5 w-5 shrink-0 font-bold text-[#1b3380]">{i + 1}.</span>
-                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">{x.text}</span>
+                  <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                    {x.text}
+                    <span className="mt-0.5 block text-xs font-semibold text-muted-foreground">
+                      Answer: {x.options[x.correctIndex]}
+                      {x.checkAnswer && <span className="ml-1.5 rounded-full bg-[#fff1bf] px-2 py-0.5 text-[11px] font-bold text-fg">Check: chosen by AI</span>}
+                      {x.mlNote && <span className="mt-1 block text-[11px] text-fg">Check Malayalam: {x.mlNote}</span>}
+                    </span>
+                  </span>
+                  {!locked && (
+                    <button type="button" disabled={busy !== null} onClick={() => startEdit(x)} className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" aria-label={`Edit question ${i + 1}`}>
+                      <Pencil className="size-3.5" aria-hidden />
+                    </button>
+                  )}
                   {!locked && (
                     <button type="button" disabled={busy !== null} onClick={() => removeQuestion(x.id)} className="flex size-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" aria-label={`Remove question ${i + 1}`}>
                       {busy === `q${x.id}` ? <Loader2 className="size-3.5 animate-spin" aria-hidden /> : <Trash2 className="size-3.5" aria-hidden />}
@@ -296,11 +449,9 @@ export function TopicEditor({ topic, questions, locked }: { topic: { id: string;
             </ol>
           )}
 
-          {topic.attempts === 0 && !locked && (
-            <button type="button" onClick={remove} disabled={busy !== null} className="text-xs font-bold text-red-600">
-              Remove this topic
-            </button>
-          )}
+          <button type="button" onClick={remove} disabled={busy !== null} className="text-xs font-bold text-red-600">
+            Remove this topic
+          </button>
         </div>
       )}
     </div>
