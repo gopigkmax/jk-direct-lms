@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { actorIds, requirePermission } from '@/modules/access/session'
 import { jsonError } from '@/modules/shared/api'
 import { recordActivity } from '@/modules/activity/application/use-cases'
@@ -7,6 +7,8 @@ import { getStorage } from '@/modules/storage/application/storage'
 import { confirmUpload } from '@/modules/storage/application/uploads'
 import { CRASH_UPLOAD_FOLDER, importPapers } from '@/modules/crash-course/application/crash-course'
 import { CrashCourseValidationError } from '@/modules/crash-course/domain/crash-course'
+import { aiRepeatFinder } from '@/modules/crash-course/infrastructure/ai-repeat-finder'
+import { translateInBackground } from '@/modules/crash-course/infrastructure/background-translation'
 import { readTopicsFromFile } from '@/modules/crash-course/infrastructure/ai-topic-reader'
 import { crashCourseRepository } from '@/modules/crash-course/infrastructure/prisma-crash-course-repository'
 import { loadPaperSource } from '@/modules/mentorship/infrastructure/notes-files'
@@ -28,10 +30,12 @@ export async function POST(req: Request) {
         const { bytes } = await confirmUpload(getStorage(), key, contentType)
         const source = await loadPaperSource({ storageKey: key, contentType, filename, bytes })
         const { heading } = await crashCourseRepository.getCourse()
-        return readTopicsFromFile(source, filename, heading, session.user?.id ?? null)
-      }, body)
+        const titles = (await crashCourseRepository.listTopics()).map((t) => t.title)
+        return readTopicsFromFile(source, filename, heading, session.user?.id ?? null, titles)
+      }, body, { finder: aiRepeatFinder, actorId: session.user?.id ?? null })
       const added = out.topics.reduce((n, t) => n + t.added, 0)
       await recordActivity(activityRepository, { ...actorIds(session), action: 'crash_course.file_read', subjectKind: 'crash_course', subjectId: 'main', summary: `Read ${added} crash course questions in ${out.topics.length} topics from a file` })
+      after(() => translateInBackground(session.user?.id ?? null))
       return NextResponse.json(out, { status: 201 })
     } finally {
       // The questions are in the database; the file is no longer needed.

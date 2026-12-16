@@ -16,7 +16,7 @@ const CALLS_AT_ONCE = 4
  * images: Malayalam survives); the groups' answers are put together in page order. With no AI configured it
  * throws AiNotConfiguredError (→ 503).
  */
-export async function readTopicsFromFile(source: LlmFile | { text: string } | null, filename: string, examName: string, actorId: string | null): Promise<{ topics: ReadTopic[]; skipped: number }> {
+export async function readTopicsFromFile(source: LlmFile | { text: string } | null, filename: string, examName: string, actorId: string | null, existingTitles: string[] = []): Promise<{ topics: ReadTopic[]; skipped: number }> {
   if (!source) throw new QuestionPaperValidationError('that file could not be opened for reading (use a PDF, photo, Word, Excel or CSV file)')
   const ask = (input: { files: LlmFile[]; text?: string }) =>
     askForObject(
@@ -25,7 +25,7 @@ export async function readTopicsFromFile(source: LlmFile | { text: string } | nu
       {
         schema: ReadTopicsSchema,
         name: 'crash_course_topics',
-        system: readTopicsSystemPrompt(examName),
+        system: readTopicsSystemPrompt(examName, existingTitles),
         user: input.text ? `Read the topics and questions in this text. It was taken from a document or spreadsheet, so a question and its options may be split across cells or lines:\n\n${input.text}` : 'Read the topics and questions in the attached pages.',
         files: input.files,
         reasoningEffort: 'medium',

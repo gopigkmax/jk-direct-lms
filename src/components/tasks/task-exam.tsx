@@ -31,23 +31,31 @@ export function StartExam({ endpoint, questionCount, minutes }: { endpoint: stri
 
   return (
     <div className="text-center">
-      <div className="mx-auto grid max-w-xs grid-cols-2 gap-3">
-        <div className="rounded-xl bg-muted/60 p-3">
-          <p className="text-2xl font-bold">{questionCount}</p>
-          <p className="text-xs text-muted-foreground">questions</p>
-        </div>
-        <div className="rounded-xl bg-muted/60 p-3">
-          <p className="text-2xl font-bold">{minutes}</p>
-          <p className="text-xs text-muted-foreground">minutes</p>
-        </div>
+      <div className="mx-auto grid max-w-sm grid-cols-2 gap-3">
+        {[
+          { value: questionCount, label: 'questions' },
+          { value: minutes, label: 'minutes' },
+        ].map((x) => (
+          <div key={x.label} className="rounded-2xl bg-muted/60 p-4">
+            <p className="text-4xl font-extrabold tabular-nums">{x.value}</p>
+            <p className="text-sm font-bold text-muted-foreground">{x.label}</p>
+          </div>
+        ))}
       </div>
-      <p className="mt-4 text-sm text-muted-foreground">One attempt. The timer starts when you press Start.</p>
+      <ol className="mx-auto mt-4 max-w-sm space-y-2 text-left text-sm font-semibold">
+        {['You can write this exam only once.', 'The timer starts when you press Start.', 'Tap an option to choose it. Tap again to clear.', 'When the time ends, it is handed in by itself.'].map((t, i) => (
+          <li key={t} className="flex items-center gap-3">
+            <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#1e3a8a] text-xs font-bold text-white">{i + 1}</span>
+            {t}
+          </li>
+        ))}
+      </ol>
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600">
           {error}
         </p>
       )}
-      <button type="button" onClick={start} disabled={busy} className="pill-btn pill-btn-yellow mt-5 h-12 w-full justify-center text-base disabled:opacity-60 sm:w-56">
+      <button type="button" onClick={start} disabled={busy} className="pill-btn pill-btn-yellow mt-5 h-14 w-full max-w-sm justify-center text-lg disabled:opacity-60">
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : null}
         Start exam
       </button>

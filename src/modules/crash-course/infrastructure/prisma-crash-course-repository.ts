@@ -47,6 +47,14 @@ export const crashCourseRepository: CrashCourseRepository = {
     return prisma.crashQuestion.findMany({ where: { topicId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] })
   },
 
+  async reorderTopics(ids) {
+    await prisma.$transaction(ids.map((id, position) => prisma.crashTopic.updateMany({ where: { id, courseId: COURSE_ID }, data: { position } })))
+  },
+
+  async reorderQuestions(topicId, ids) {
+    await prisma.$transaction(ids.map((id, position) => prisma.crashQuestion.updateMany({ where: { id, topicId }, data: { position } })))
+  },
+
   async addQuestion(topicId, data) {
     const last = await prisma.crashQuestion.findFirst({ where: { topicId }, orderBy: { position: 'desc' }, select: { position: true } })
     return prisma.crashQuestion.create({ data: { ...data, topicId, position: (last?.position ?? -1) + 1 } })

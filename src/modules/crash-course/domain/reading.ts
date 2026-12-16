@@ -18,10 +18,10 @@ export const ReadTopicsSchema = z.object({
 })
 export type ReadTopics = z.infer<typeof ReadTopicsSchema>
 
-export function readTopicsSystemPrompt(examName: string): string {
+export function readTopicsSystemPrompt(examName: string, existingTitles: string[] = []): string {
   return `You are turning uploaded study material into topic-wise online multiple-choice exams for Kerala PSC aspirants (preparing for: ${examName}).
 The attachment is a question set (a PDF or photos; English and/or Malayalam). It may hold one topic or several, one after another.
-Group the questions by TOPIC. "title": the topic's name taken from the heading printed above its questions (for example "Company Law", "Banking Regulation Act"), kept in the language it is printed in and under 60 characters. If the pages carry on a topic from before with no new heading, or have no heading at all, return null for "title".
+Group the questions by TOPIC. "title": the topic's name taken from the heading printed above its questions (for example "Company Law", "Banking Regulation Act"), always written in ENGLISH (translate a Malayalam heading) and under 60 characters.${existingTitles.length ? ` Topics already made: ${JSON.stringify(existingTitles)}. When a heading means the same subject as one of these, in any language, return that name exactly.` : ''} If the pages carry on a topic from before with no new heading, or have no heading at all, return null for "title".
 For each topic copy EVERY multiple-choice question in the order printed, exactly as written: keep the original language and wording, fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D).
 Each question has its 4 options in printed order.
 "correct_index" (0 to 3): the answer marked on the paper or given in its answer key. If the file marks none, choose the best answer yourself as an expert on Kerala PSC exams, so that no question is left out.

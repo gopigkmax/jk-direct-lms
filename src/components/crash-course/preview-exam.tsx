@@ -36,17 +36,12 @@ export function PreviewExam({ title, minutes, questions }: { title: string; minu
     setTaking(true)
   }
   return (
-    <div className="space-y-4">
-      <div className="flex items-center justify-between gap-3 rounded-3xl bg-surface p-3 shadow-soft sm:p-4">
-        <p className="text-sm font-bold">
-          {questions.length} questions · {minutes} min
-          <span className="block text-xs font-semibold text-muted-foreground">Not saved</span>
-        </p>
-        <button type="button" onClick={start} className="pill-btn pill-btn-yellow inline-flex h-11 shrink-0 items-center gap-2 px-5 text-sm">
-          {result ? <RotateCcw className="size-4" aria-hidden /> : <Play className="size-4" aria-hidden />}
-          {result ? 'Again' : 'Start'}
-        </button>
-      </div>
+    <div>
+      <button type="button" onClick={start} className="pill-btn pill-btn-yellow inline-flex h-12 w-full items-center justify-center gap-2 px-6 text-base">
+        {result ? <RotateCcw className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
+        {result ? 'Try the exam again' : 'Try the exam'}
+      </button>
+      <p className="mt-1.5 text-center text-xs font-semibold text-muted-foreground">As students see it. Nothing is saved.</p>
       {result && <ExamReview result={result} title={title} onRetry={start} />}
     </div>
   )
