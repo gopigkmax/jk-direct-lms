@@ -48,7 +48,7 @@ export function CourseView({ board, manager, tab, files, results }: { board: Cra
             ))}
           </nav>
 
-          {tab === 'students' && results && <StudentResults students={results} />}
+          {tab === 'students' && results && <StudentResults students={results} topics={board.topics.filter(({ topic }) => topic.questions > 0).map(({ topic }) => ({ id: topic.id, title: topic.title }))} />}
           {tab === 'topics' && (
             <div className="space-y-4">
               <UploadFiles />

@@ -3,30 +3,19 @@
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { ChevronDown, Search } from 'lucide-react'
-import { SplitBar, tone } from '@/components/crash-course/score'
-import { Err, box, call, field, plural } from '@/components/crash-course/shared'
-import { durationLabel, percentOf, type StudentResult } from '@/modules/crash-course/domain/crash-course'
+import { tone } from '@/components/crash-course/score'
+import { Err, box, call, field } from '@/components/crash-course/shared'
+import { durationLabel, percentOf, topicMarks, type StudentResult } from '@/modules/crash-course/domain/crash-course'
 import { dateInIst, shortDate } from '@/modules/tasks/domain/task'
 import { cn } from '@/lib/utils'
 
-type Sort = 'marks' | 'accuracy' | 'name'
+type Sort = 'marks' | 'name'
+type Topics = { id: string; title: string }[]
 type Who = 'all' | 'attended' | 'not'
 
 const marksText = (n: number) => String(Math.round(n * 100) / 100)
 
 const card = 'rounded-2xl border border-[#e0e4f0] bg-surface'
-
-/** A small labelled number. */
-function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
-  return (
-    <div className="min-w-0">
-      <dt className="text-[11px] font-bold text-muted-foreground">{label}</dt>
-      <dd className="text-base leading-tight font-extrabold whitespace-nowrap tabular-nums" style={{ color }}>
-        {value}
-      </dd>
-    </div>
-  )
-}
 
 /** The exams one by one: a table on wide screens, stacked on a phone. */
 function Exams({ s }: { s: StudentResult }) {
@@ -91,12 +80,6 @@ function Exams({ s }: { s: StudentResult }) {
             </li>
           )
         })}
-        {s.missed.map((title) => (
-          <li key={title} className="flex items-center justify-between gap-3 px-4 py-3">
-            <b className="min-w-0 text-sm [overflow-wrap:anywhere]">{title}</b>
-            <span className="shrink-0 rounded-full bg-red-50 px-3 py-1 text-xs font-extrabold text-red-700">Not attended</span>
-          </li>
-        ))}
       </ul>
       <div className="px-4 empty:hidden [&>p]:mb-3">
         <Err error={error} />
@@ -105,10 +88,40 @@ function Exams({ s }: { s: StudentResult }) {
   )
 }
 
-function StudentCard({ s, rank }: { s: StudentResult; rank: number | null }) {
+/** What the student scored in each topic: the thing staff come here to read. */
+function TopicMarks({ s, topics }: { s: StudentResult; topics: Topics }) {
+  return (
+    <ul className="mt-3 divide-y divide-[#e0e4f0] border-t border-[#e0e4f0]">
+      {topicMarks(s, topics).map(({ topicId, title, result: r }) => {
+        const pct = r ? percentOf(r.score, r.total) : 0
+        return (
+          <li key={topicId} className="flex items-center gap-3 py-2.5">
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-bold [overflow-wrap:anywhere]">{title}</p>
+              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EEF0F8]" aria-hidden>
+                <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: tone(pct) }} />
+              </div>
+            </div>
+            <p className="w-24 shrink-0 text-right whitespace-nowrap tabular-nums">
+              {r ? (
+                <>
+                  <b className="text-xl font-extrabold text-[#0a1a3f]">{marksText(r.score)}</b>
+                  <span className="text-sm font-bold text-muted-foreground"> / {r.total}</span>
+                </>
+              ) : (
+                <span className="text-xs font-extrabold text-muted-foreground">Not written</span>
+              )}
+            </p>
+          </li>
+        )
+      })}
+    </ul>
+  )
+}
+
+function StudentCard({ s, rank, topics }: { s: StudentResult; rank: number | null; topics: Topics }) {
   const [open, setOpen] = useState(false)
   const attended = s.topics.length
-  const exams = attended + s.missed.length
   return (
     <li className={cn(card, 'p-3.5 shadow-soft sm:p-4', open && 'lg:col-span-2')}>
       <div className="flex items-start gap-3">
@@ -117,43 +130,36 @@ function StudentCard({ s, rank }: { s: StudentResult; rank: number | null }) {
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-lg leading-tight font-extrabold text-[#0a1a3f] [overflow-wrap:anywhere]">{s.name}</h3>
-          <p className="text-xs font-semibold text-muted-foreground">
-            {attended ? `${attended} of ${plural(exams, 'exam')} attended` : 'Has not attended any exam'}
-            {attended > 0 && s.missed.length > 0 && <span className="whitespace-nowrap text-red-700"> · {s.missed.length} left</span>}
-          </p>
+          <p className="text-xs font-semibold text-muted-foreground">{attended === 0 ? 'Has not written any exam' : `Accuracy ${s.accuracy}%${s.seconds ? ` · Time ${durationLabel(s.seconds)}` : ''}`}</p>
         </div>
         {attended > 0 && (
-          <p className="shrink-0 text-right">
-            <b className="block text-[26px] leading-none font-extrabold text-[#0a1a3f] tabular-nums">{marksText(s.score)}</b>
-            <span className="text-xs font-bold text-muted-foreground">of {marksText(s.total)}</span>
+          <p className="shrink-0 text-right tabular-nums">
+            <b className="text-[28px] leading-none font-extrabold text-[#0a1a3f]">{marksText(s.score)}</b>
+            <span className="text-sm font-bold text-muted-foreground"> / {marksText(s.total)}</span>
+            <span className="block text-sm font-extrabold" style={{ color: tone(s.percent) }}>
+              {s.percent}%
+            </span>
           </p>
         )}
       </div>
 
       {attended > 0 && (
         <>
-          <div className="mt-3">
-            <SplitBar right={s.correct} wrong={s.wrong} blank={s.unanswered} />
-          </div>
-          <div className="mt-3 flex items-end justify-between gap-3 border-t border-[#e0e4f0] pt-3">
-            <dl className="flex gap-4 sm:gap-6">
-              <Stat label="Percent" value={`${s.percent}%`} color={tone(s.percent)} />
-              <Stat label="Accuracy" value={`${s.accuracy}%`} color={tone(s.accuracy)} />
-              <Stat label="Time" value={s.seconds ? durationLabel(s.seconds) : '–'} />
-            </dl>
-            <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="-mb-1 inline-flex h-9 shrink-0 items-center gap-1 rounded-full bg-[#EEF0F8] px-3 text-xs font-extrabold text-[#1e3a8a]">
-              {open ? 'Hide' : 'Exams'} <ChevronDown className={cn('size-4 transition', open && 'rotate-180')} aria-hidden />
-            </button>
-          </div>
-          {open && <Exams s={s} />}
+          <TopicMarks s={s} topics={topics} />
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex h-9 w-full items-center justify-center gap-1 rounded-full bg-[#EEF0F8] text-xs font-extrabold text-[#1e3a8a]">
+            {open ? 'Hide details' : 'Details'} <ChevronDown className={cn('size-4 transition', open && 'rotate-180')} aria-hidden />
+          </button>
+          {open && (
+            <Exams s={s} />
+          )}
         </>
       )}
     </li>
   )
 }
 
-/** Staff: the class's averages first, then every student by name with their marks, percentage, accuracy and time. */
-export function StudentResults({ students }: { students: StudentResult[] }) {
+/** Staff: the class's average and best first, then every student with their total and their marks in each topic. */
+export function StudentResults({ students, topics }: { students: StudentResult[]; topics: Topics }) {
   const [sort, setSort] = useState<Sort>('marks')
   const [search, setSearch] = useState('')
   const [who, setWho] = useState<Who>('all')
@@ -165,7 +171,7 @@ export function StudentResults({ students }: { students: StudentResult[] }) {
   const list = students
     .filter((s) => who === 'all' || (who === 'attended') === s.topics.length > 0)
     .filter((s) => s.name.toLowerCase().includes(search.trim().toLowerCase()))
-    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : sort === 'accuracy' ? b.accuracy - a.accuracy : 0))
+    .sort((a, b) => (sort === 'name' ? a.name.localeCompare(b.name) : 0))
 
   const tabs: { key: Who; label: string; count: number }[] = [
     { key: 'all', label: 'All', count: students.length },
@@ -175,12 +181,10 @@ export function StudentResults({ students }: { students: StudentResult[] }) {
 
   return (
     <div className="space-y-3">
-      <dl className={cn(card, 'grid grid-cols-2 gap-px overflow-hidden bg-[#e0e4f0] shadow-soft sm:grid-cols-4')} aria-label="Class summary">
+      <dl className={cn(card, 'grid grid-cols-2 gap-px overflow-hidden bg-[#e0e4f0] shadow-soft')} aria-label="Class summary">
         {[
           { label: 'Average marks', value: sat.length ? marksText(average((s) => s.score)) : '–' },
           { label: 'Highest marks', value: sat.length ? marksText(Math.max(...sat.map((s) => s.score))) : '–' },
-          { label: 'Average accuracy', value: sat.length ? `${Math.round(average((s) => s.accuracy))}%` : '–' },
-          { label: 'Average time', value: sat.length && average((s) => s.seconds) ? durationLabel(average((s) => s.seconds)) : '–' },
         ].map((x) => (
           <div key={x.label} className="bg-surface px-3.5 py-2.5">
             <dt className="text-[11px] font-bold text-muted-foreground">{x.label}</dt>
@@ -204,7 +208,7 @@ export function StudentResults({ students }: { students: StudentResult[] }) {
         </label>
         <div className="flex items-center gap-1 rounded-full bg-surface p-1 shadow-soft">
           <span className="pl-3 text-xs font-extrabold text-muted-foreground">Sort</span>
-          {(['marks', 'accuracy', 'name'] as const).map((k) => (
+          {(['marks', 'name'] as const).map((k) => (
             <button key={k} type="button" onClick={() => setSort(k)} aria-pressed={sort === k} className={cn('h-9 flex-1 rounded-full px-3 text-sm font-extrabold capitalize', sort === k ? 'bg-[#1e3a8a] text-white' : 'text-[#1e3a8a]')}>
               {k}
             </button>
@@ -217,7 +221,7 @@ export function StudentResults({ students }: { students: StudentResult[] }) {
       ) : (
         <ul className="grid items-start gap-2.5 lg:grid-cols-2">
           {list.map((s) => (
-            <StudentCard key={s.appUserId} s={s} rank={rank.get(s.appUserId) ?? null} />
+            <StudentCard key={s.appUserId} s={s} rank={rank.get(s.appUserId) ?? null} topics={topics} />
           ))}
         </ul>
       )}

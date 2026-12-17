@@ -180,6 +180,19 @@ export function summarizeResults(rows: readonly ResultRow[], roster: readonly { 
     .sort((a, b) => Number(b.topics.length > 0) - Number(a.topics.length > 0) || b.score - a.score || b.percent - a.percent || a.name.localeCompare(b.name))
 }
 
+/**
+ * One student's marks topic by topic, in the course's order (null = not written), so every student's list
+ * reads the same. An exam they wrote whose topic is no longer open comes last: its marks are in their total.
+ */
+export function topicMarks(s: Pick<StudentResult, 'topics'>, topics: readonly { id: string; title: string }[]): { topicId: string; title: string; result: ResultRow | null }[] {
+  const by = new Map(s.topics.map((r) => [r.topicId, r]))
+  const open = new Set(topics.map((t) => t.id))
+  return [
+    ...topics.map((t) => ({ topicId: t.id, title: t.title, result: by.get(t.id) ?? null })),
+    ...s.topics.filter((r) => !open.has(r.topicId)).map((r) => ({ topicId: r.topicId, title: r.topic, result: r })),
+  ]
+}
+
 /** The files a topic's questions came from, in the order they are asked ('' = typed in). */
 export function filesOf(questions: readonly { sourceFile: string | null }[]): { name: string; questions: number }[] {
   const by = new Map<string, number>()
