@@ -291,6 +291,8 @@ export interface ImportResult {
   skipped: number
   /** Questions that were already there, in either language. */
   repeated: number
+  /** Pages of the file the AI could not read; their questions are not in. */
+  unreadPages: number[]
 }
 
 /**
@@ -301,7 +303,7 @@ export interface ImportResult {
 export async function importPapers(
   repo: CrashCourseRepository,
   filename: string,
-  read: () => Promise<{ topics: ReadTopic[]; skipped: number }>,
+  read: () => Promise<{ topics: ReadTopic[]; skipped: number; unreadPages?: number[] }>,
   /** What the director chose at upload, for the topics this file makes. Empty = all questions, about a minute each. */
   choice: { questionLimit?: unknown; durationMinutes?: unknown } = {},
   /** Takes out what the file repeats (the other language, a second copy). */
@@ -309,8 +311,8 @@ export async function importPapers(
 ): Promise<ImportResult> {
   const limit = normalizeQuestionLimit(choice.questionLimit)
   const chosenMinutes = String(choice.durationMinutes ?? '').trim() === '' ? null : normalizeTopic({ title: 'x', durationMinutes: choice.durationMinutes }).durationMinutes
-  const { topics: found, skipped } = await read()
-  const result: ImportResult = { topics: [], skipped, repeated: 0 }
+  const { topics: found, skipped, unreadPages = [] } = await read()
+  const result: ImportResult = { topics: [], skipped, repeated: 0, unreadPages }
   for (const t of found) {
     const existing = (await repo.listTopics()).find((x) => topicKey(x.title) === topicKey(t.title))
     if (existing && existing.starts > 0) {

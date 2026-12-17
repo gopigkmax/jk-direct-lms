@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { joinReadTopics, minutesFor, titleFromFile } from './reading'
+import { joinReadTopics, minutesFor, readInPieces, titleFromFile } from './reading'
 
 const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, answer_printed: true, explanation: null })
 
@@ -36,5 +36,20 @@ describe('helpers', () => {
     expect(minutesFor(2)).toBe(5)
     expect(minutesFor(40)).toBe(40)
     expect(minutesFor(500)).toBe(120)
+  })
+})
+
+describe('readInPieces', () => {
+  const stopsOn = (bad: number) => async (pages: number[]) => {
+    if (pages.includes(bad)) throw new Error('stopped')
+    return pages
+  }
+  it('keeps every other page and names the one that cannot be read', async () => {
+    const out = await readInPieces([11, 12, 13, 14, 15], stopsOn(13), () => true, 11)
+    expect(out.parts.flat()).toEqual([11, 12, 14, 15])
+    expect(out.unread).toEqual([13])
+  })
+  it('passes on an error that smaller pieces cannot help', async () => {
+    await expect(readInPieces([1, 2], stopsOn(1), () => false)).rejects.toThrow('stopped')
   })
 })
