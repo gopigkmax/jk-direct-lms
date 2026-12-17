@@ -54,6 +54,19 @@ export interface AiUsageWriter {
   record(entry: AiUsageEntry): Promise<void>
 }
 
+/** The model stopped before finishing its answer. `reason` is the provider's (its output limit, or its content filter). */
+export class LlmIncompleteError extends Error {
+  constructor(
+    name: string,
+    readonly reason: string,
+    outputTokens = 0,
+    reasoningTokens = 0,
+  ) {
+    super(`The model returned no ${name} (incomplete: ${reason}, ${outputTokens} output tokens, ${reasoningTokens} of them reasoning)`)
+    this.name = 'LlmIncompleteError'
+  }
+}
+
 /** Neither Azure OpenAI nor OPENAI_API_KEY is set in this environment → `jsonError` answers 503. */
 export class AiNotConfiguredError extends Error {
   constructor(message = 'AI is not configured (set AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_DEPLOYMENT, or OPENAI_API_KEY)') {

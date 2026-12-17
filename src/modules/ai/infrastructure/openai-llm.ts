@@ -5,7 +5,7 @@ import type { z } from 'zod'
 import { getBearerTokenProvider } from '@azure/identity'
 import { env } from '@/env'
 import { azureCredential } from '@/lib/azure'
-import { AiNotConfiguredError, type Llm, type LlmRequest, type LlmUsage } from '../application/ports'
+import { AiNotConfiguredError, LlmIncompleteError, type Llm, type LlmRequest, type LlmUsage } from '../application/ports'
 import { fileInputKind, normalizeFileType, type LlmFile } from '../domain/files'
 import { azureOpenAiBaseUrl, pickAiProvider } from '../domain/provider'
 
@@ -130,6 +130,9 @@ export class OpenAiLlm implements Llm {
       callOptions(request),
     )
     const data = response.output_parsed as z.infer<S> | null
+    if (response.status === 'incomplete') {
+      throw new LlmIncompleteError(request.name, response.incomplete_details?.reason ?? 'unknown', response.usage?.output_tokens, response.usage?.output_tokens_details?.reasoning_tokens)
+    }
     if (data == null) {
       throw new Error(`The model returned no ${request.name} (status ${response.status ?? 'unknown'})`)
     }
