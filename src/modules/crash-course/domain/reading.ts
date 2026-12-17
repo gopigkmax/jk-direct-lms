@@ -1,6 +1,6 @@
 /**
- * Reading uploaded PDFs into crash course topics — pure logic, ZERO I/O. One file can hold one topic
- * or many: the AI names each topic from the heading printed on the pages and copies its questions.
+ * Reading uploaded PDFs into crash course topics — pure logic, ZERO I/O. One file is one topic: the AI
+ * names it from the heading printed on the pages and copies every question.
  */
 import { z } from 'zod'
 import { normalizeReadQuestions, type ReadQuestion } from '@/modules/exam-papers/domain/paper-reading'
@@ -20,9 +20,9 @@ export type ReadTopics = z.infer<typeof ReadTopicsSchema>
 
 export function readTopicsSystemPrompt(examName: string, existingTitles: string[] = []): string {
   return `You are turning uploaded study material into topic-wise online multiple-choice exams for Kerala PSC aspirants (preparing for: ${examName}).
-The attachment is a question set (a PDF or photos; English and/or Malayalam). It may hold one topic or several, one after another.
-Group the questions by TOPIC. "title": the topic's name taken from the heading printed above its questions (for example "Company Law", "Banking Regulation Act"), always written in ENGLISH (translate a Malayalam heading) and under 60 characters.${existingTitles.length ? ` Topics already made: ${JSON.stringify(existingTitles)}. When a heading means the same subject as one of these, in any language, return that name exactly.` : ''} If the pages carry on a topic from before with no new heading, or have no heading at all, return null for "title".
-For each topic copy EVERY multiple-choice question in the order printed, exactly as written: keep the original language and wording, fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D).
+The attachment is a question set, or some pages of one (a PDF or photos; English and/or Malayalam). The whole file is ONE topic: return a single entry, even when there are several section headings.
+"title": the topic's name taken from the main heading printed above the questions (for example "Company Law", "Banking Regulation Act"), always written in ENGLISH (translate a Malayalam heading) and under 60 characters.${existingTitles.length ? ` Topics already made: ${JSON.stringify(existingTitles)}. When a heading means the same subject as one of these, in any language, return that name exactly.` : ''} If the pages have no heading, return null for "title".
+Copy EVERY multiple-choice question in the order printed, exactly as written: keep the original language and wording, fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D).
 Each question has its 4 options in printed order.
 "correct_index" (0 to 3): the answer marked on the paper or given in its answer key. If the file marks none, choose the best answer yourself as an expert on Kerala PSC exams, so that no question is left out.
 "answer_printed": true only when the file itself marks or lists that answer; false when you chose it.
@@ -48,34 +48,18 @@ export function titleFromFile(filename: string): string {
 }
 
 /**
- * The model's answers for the page groups of one file, in page order, put together: a group that carries
- * on a topic (no title) continues the one before; the same title twice is one topic; malformed questions,
- * questions without a sure answer, and repeats are dropped (counted in `skipped`).
+ * The model's answers for the page groups of one file, in page order, put together as ONE topic: one upload
+ * is one topic, whatever headings are printed inside it. It is named by the first heading found. Malformed
+ * questions, questions without a sure answer, and repeats are dropped (counted in `skipped`).
  */
 export function joinReadTopics(parts: ReadTopics[], fallbackTitle: string): { topics: ReadTopic[]; skipped: number } {
-  const order: string[] = []
-  const byKey = new Map<string, { title: string; raw: ReadTopics['topics'][number]['questions'] }>()
-  let current: string | null = null
-  for (const t of parts.flatMap((p) => p.topics)) {
-    const title = tidy((t.title ?? '').trim().slice(0, 60))
-    const k: string = title ? key(title) : (current ?? key(fallbackTitle))
-    if (title) current = k
-    if (!byKey.has(k)) {
-      byKey.set(k, { title: title || fallbackTitle, raw: [] })
-      order.push(k)
-    }
-    byKey.get(k)!.raw.push(...t.questions)
-  }
-  let skipped = 0
-  const topics: ReadTopic[] = []
-  for (const k of order) {
-    const { title, raw } = byKey.get(k)!
-    const guessed = new Set(raw.filter((q) => !q.answer_printed).map((q) => key(q.text)))
-    const read = normalizeReadQuestions({ questions: raw.map((q) => ({ ...q, number: null })), duration_minutes: null, paper_code: null, booklet_code: null }, { room: MAX_TOPIC_QUESTIONS })
-    skipped += read.skipped
-    if (read.questions.length > 0) topics.push({ title, questions: read.questions.map(({ text, options, correctIndex, explanation }) => ({ text, options, correctIndex, explanation, checkAnswer: guessed.has(key(text)) })) })
-  }
-  return { topics, skipped }
+  const groups = parts.flatMap((p) => p.topics)
+  const title = tidy(groups.map((t) => (t.title ?? '').trim()).find(Boolean)?.slice(0, 60) ?? fallbackTitle)
+  const raw = groups.flatMap((t) => t.questions)
+  const guessed = new Set(raw.filter((q) => !q.answer_printed).map((q) => key(q.text)))
+  const read = normalizeReadQuestions({ questions: raw.map((q) => ({ ...q, number: null })), duration_minutes: null, paper_code: null, booklet_code: null }, { room: MAX_TOPIC_QUESTIONS })
+  const questions = read.questions.map(({ text, options, correctIndex, explanation }) => ({ text, options, correctIndex, explanation, checkAnswer: guessed.has(key(text)) }))
+  return { topics: questions.length > 0 ? [{ title, questions }] : [], skipped: read.skipped }
 }
 
 /** A sensible time limit for a topic read from a file: about a minute a question, 5–120. */

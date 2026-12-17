@@ -4,20 +4,20 @@ import { joinReadTopics, minutesFor, titleFromFile } from './reading'
 const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, answer_printed: true, explanation: null })
 
 describe('joinReadTopics', () => {
-  it('makes one topic per heading', () => {
-    const { topics } = joinReadTopics([{ topics: [{ title: 'Company Law', questions: [q('one')] }, { title: 'Banking', questions: [q('two')] }] }], 'file')
-    expect(topics.map((t) => t.title)).toEqual(['Company Law', 'Banking'])
+  it('makes one topic of a file, however many headings it holds, in page order', () => {
+    const { topics } = joinReadTopics(
+      [{ topics: [{ title: 'Rivers', questions: [q('one')] }, { title: 'Disaster Management', questions: [q('two')] }] }, { topics: [{ title: 'ദുരന്ത നിവാരണം', questions: [q('three')] }] }],
+      'file',
+    )
+    expect(topics.map((t) => t.title)).toEqual(['Rivers'])
+    expect(topics[0].questions.map((x) => x.text)).toEqual(['one', 'two', 'three'])
+  })
+  it('takes the name from the first heading found, even after pages without one', () => {
+    const { topics } = joinReadTopics([{ topics: [{ title: null, questions: [q('one')] }] }, { topics: [{ title: 'Company Law', questions: [q('two')] }] }], 'file')
+    expect(topics.map((t) => [t.title, t.questions.length])).toEqual([['Company Law', 2]])
   })
   it('tidies a heading printed in capitals', () => {
     expect(joinReadTopics([{ topics: [{ title: 'BANKING REGULATION', questions: [q('one')] }] }], 'f').topics[0].title).toBe('Banking Regulation')
-  })
-  it('carries a title-less group on the topic before, and merges the same title twice', () => {
-    const { topics } = joinReadTopics(
-      [{ topics: [{ title: 'Company Law', questions: [q('one')] }] }, { topics: [{ title: null, questions: [q('two')] }] }, { topics: [{ title: 'company law', questions: [q('three')] }] }],
-      'file',
-    )
-    expect(topics).toHaveLength(1)
-    expect(topics[0].questions.map((x) => x.text)).toEqual(['one', 'two', 'three'])
   })
   it('names a headingless file after the file, and drops questions with no sure answer', () => {
     const r = joinReadTopics([{ topics: [{ title: null, questions: [q('one'), q('two', null)] }] }], 'Banking set 1')
