@@ -201,11 +201,14 @@ export function ExamPlayer({
     let ran = 0
     let unreported = 0
     const onScreen = () => !pauseWhenHidden || document.visibilityState === 'visible'
+    // A sleeping device can stop the page without saying it was hidden: a paused exam never counts such a gap.
+    const since = (now: number) => (pauseWhenHidden ? Math.min(5, (now - last) / 1000) : (now - last) / 1000)
     const count = () => {
       const now = Date.now()
       if (onScreen()) {
-        ran += (now - last) / 1000
-        unreported += (now - last) / 1000
+        const gone = since(now)
+        ran += gone
+        unreported += gone
       }
       last = now
     }
@@ -230,8 +233,9 @@ export function ExamPlayer({
       if (document.visibilityState === 'hidden') {
         // It was on screen until now: count up to here, report, then stop counting.
         const now = Date.now()
-        ran += (now - last) / 1000
-        unreported += (now - last) / 1000
+        const gone = since(now)
+        ran += gone
+        unreported += gone
         last = now
         report()
       } else last = Date.now()

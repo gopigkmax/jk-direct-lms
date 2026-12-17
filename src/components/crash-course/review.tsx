@@ -24,7 +24,7 @@ const WORD: Record<Status, string> = { right: 'Right', wrong: 'Wrong', skipped: 
  * The mark screen, over the whole page: marks, accuracy and time in big boxes on top; below them every
  * question's number (green right, red wrong) and one question at a time with its right answer.
  */
-export function ExamReview({ result, title, onRetry }: { result: Omit<TaskExamResult, 'review'> & { secondsTaken?: number | null; review: (TaskExamResult['review'][number] & { ml?: MlText })[] }; title: string; /** The director's preview: go again. */ onRetry?: () => void }) {
+export function ExamReview({ result, title, onRetry, reattemptHref }: { result: Omit<TaskExamResult, 'review'> & { secondsTaken?: number | null; review: (TaskExamResult['review'][number] & { ml?: MlText })[] }; title: string; /** The director's preview: go again. */ onRetry?: () => void; /** A student may write it again for practice. */ reattemptHref?: string }) {
   const rows = result.review.map((q, i) => ({ ...q, n: i + 1, status: (q.chosen === null ? 'skipped' : q.chosen === q.correctIndex ? 'right' : 'wrong') as Status }))
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const [at, setAt] = useState(0)
@@ -58,6 +58,11 @@ export function ExamReview({ result, title, onRetry }: { result: Omit<TaskExamRe
           <p className="text-xs font-semibold text-muted-foreground">{onRetry ? 'Preview' : 'Your result'}</p>
         </div>
         <QuestionLanguageToggle hasMl={rows.some((r) => r.ml)} compact />
+        {reattemptHref && (
+          <Link href={reattemptHref} aria-label="Reattempt" className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#f2b705] px-3 text-sm font-bold text-[#0a1a3f] sm:px-4">
+            <RotateCcw className="size-4" aria-hidden /> <span className="max-sm:hidden">Reattempt</span>
+          </Link>
+        )}
         {onRetry && (
           <button type="button" onClick={onRetry} aria-label="Try again" className="inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-full bg-[#f2b705] px-3 text-sm font-bold text-[#0a1a3f] sm:px-4">
             <RotateCcw className="size-4" aria-hidden /> <span className="max-sm:hidden">Try again</span>

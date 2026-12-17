@@ -1,7 +1,8 @@
 /** Use-cases for the crash course: the banner, the topic list, and each topic's exam. */
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
 import { completeMl, type MlText } from '@/modules/mentorship/domain/bilingual'
-import { SUBMIT_GRACE_SECONDS, secondsLeft } from '@/modules/tasks/domain/task'
+import { SUBMIT_GRACE_SECONDS } from '@/modules/tasks/domain/task'
+import { MAX_TICK_SECONDS, tickIncrement } from '@/modules/mentorship/domain/gamification'
 import type { ExamQuestionView, TaskExamResult } from '@/modules/tasks/application/use-cases'
 import {
   CrashCourseConflictError,
@@ -16,6 +17,7 @@ import {
   normalizeSettings,
   normalizeTopic,
   orderByFiles,
+  secondsLeft,
   secondsTaken,
   type CrashSettings,
 } from '../domain/crash-course'
@@ -83,7 +85,7 @@ export async function getBoard(repo: CrashCourseRepository, appUserId: string | 
 export type CrashExamView =
   | { state: 'closed' | 'not_ready' | 'ready'; topic: CrashTopicRow }
   | { state: 'running'; topic: CrashTopicRow; questions: (ExamQuestionView & { ml?: MlText })[]; secondsLeft: number }
-  | { state: 'done'; topic: CrashTopicRow; result: CrashResult; cleared: boolean }
+  | { state: 'done'; topic: CrashTopicRow; result: CrashResult; cleared: boolean; /** May write it again for practice. */ reattempt: boolean }
 
 export type CrashResult = Omit<TaskExamResult, 'review'> & { secondsTaken: number | null; review: (TaskExamResult['review'][number] & { ml?: MlText })[] }
 
@@ -113,16 +115,43 @@ function resultOf(questions: CrashQuestionRow[], attempt: CrashAttemptRow): Cras
 /** Questions leave the server only once the student has started, and the answers only after handing in. */
 export async function getTopicExam(repo: CrashCourseRepository, topicId: string, appUserId: string, now: Date, today: string): Promise<CrashExamView> {
   const topic = await mustFindTopic(repo, topicId)
-  const [course, all, startedAt, attempt] = await Promise.all([repo.getCourse(), repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const [course, all, start, attempt] = await Promise.all([repo.getCourse(), repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
   const questions = askedQuestions(all, topic.questionLimit)
-  if (attempt) return { state: 'done', topic, result: resultOf(questions, attempt), cleared: questions.length === 0 }
+  if (attempt) return { state: 'done', topic, result: resultOf(questions, attempt), cleared: questions.length === 0, reattempt: questions.length > 0 && isLive(course, today) }
   if (!isLive(course, today)) return { state: 'closed', topic }
   if (questions.length === 0) return { state: 'not_ready', topic }
-  if (!startedAt) return { state: 'ready', topic }
-  return { state: 'running', topic, questions: questions.map((q) => {
-    const ml = mlOf(q)
-    return { id: q.id, text: q.text, options: q.options, ml: ml && { ...ml, explanation: null } }
-  }), secondsLeft: secondsLeft(startedAt, topic.durationMinutes, now) }
+  if (!start) return { state: 'ready', topic }
+  return { state: 'running', topic, questions: questions.map(toExamQuestion), secondsLeft: secondsLeft(topic.durationMinutes, start.activeSeconds) }
+}
+
+/** A question as it is asked: no right answer, no explanation. */
+function toExamQuestion(q: CrashQuestionRow) {
+  const ml = mlOf(q)
+  return { id: q.id, text: q.text, options: q.options, ml: ml && { ...ml, explanation: null } }
+}
+
+/**
+ * Writing a handed-in exam again, for practice. It happens wholly in the browser: nothing is marked, saved or
+ * published, so the first hand-in stays the only result.
+ */
+export async function getPracticeExam(repo: CrashCourseRepository, topicId: string, appUserId: string, today: string) {
+  const topic = await mustFindTopic(repo, topicId)
+  const [course, all, attempt] = await Promise.all([repo.getCourse(), repo.listQuestions(topicId), repo.findAttempt(topicId, appUserId)])
+  const questions = askedQuestions(all, topic.questionLimit)
+  if (!attempt || !isLive(course, today) || questions.length === 0) return null
+  return { topic, questions: questions.map(toExamQuestion) }
+}
+
+/**
+ * The exam screen's heartbeat: the seconds it was open. The clock runs on these alone, so leaving the screen
+ * pauses it. Asked with 0 on opening, to learn the time left.
+ */
+export async function tickTopicExam(repo: CrashCourseRepository, topicId: string, appUserId: string, seconds: unknown, now: Date, today: string): Promise<{ secondsLeft: number }> {
+  if (typeof seconds !== 'number' || !Number.isFinite(seconds)) throw new CrashCourseValidationError('seconds must be a number')
+  const topic = await mustFindTopic(repo, topicId)
+  const [course, start, attempt] = await Promise.all([repo.getCourse(), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  if (attempt || !start || !isLive(course, today)) return { secondsLeft: 0 }
+  return { secondsLeft: secondsLeft(topic.durationMinutes, await repo.addActiveSeconds(topicId, appUserId, seconds, now)) }
 }
 
 export async function startTopicExam(repo: CrashCourseRepository, topicId: string, appUserId: string, now: Date, today: string): Promise<void> {
@@ -134,20 +163,22 @@ export async function startTopicExam(repo: CrashCourseRepository, topicId: strin
 
 export async function submitTopicExam(repo: CrashCourseRepository, topicId: string, appUserId: string, answers: unknown, now: Date): Promise<CrashResult> {
   const topic = await mustFindTopic(repo, topicId)
-  const [all, startedAt, attempt] = await Promise.all([repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const [all, start, attempt] = await Promise.all([repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
   const questions = askedQuestions(all, topic.questionLimit)
   if (attempt) throw new CrashCourseConflictError('you have already sat this exam')
   if (questions.length === 0) throw new CrashCourseValidationError('this exam has closed')
-  if (!startedAt) throw new CrashCourseValidationError('start the exam first')
+  if (!start) throw new CrashCourseValidationError('start the exam first')
   if (!Array.isArray(answers)) throw new CrashCourseValidationError('answers are missing')
   // Same rule as the weekly exam: answers arriving after the limit (plus a short grace) do not count.
-  const overTime = secondsLeft(startedAt, topic.durationMinutes + SUBMIT_GRACE_SECONDS / 60, now) === 0
+  // The time used is what the exam screen was open: the counted seconds, plus those since the last heartbeat.
+  const used = start.activeSeconds + (start.lastTickAt ? tickIncrement(MAX_TICK_SECONDS, now.getTime() - start.lastTickAt.getTime()) : 0)
+  const overTime = used > topic.durationMinutes * 60 + SUBMIT_GRACE_SECONDS
   const clean = questions.map((_, i) => {
     const a = overTime ? null : answers[i]
     return typeof a === 'number' && Number.isInteger(a) ? a : null
   })
   const marked = scoreAttempt(questions, clean)
-  const attempted = { topicId, score: marked.score, total: marked.total, correct: marked.correct, wrong: marked.wrong, answers: clean, secondsTaken: secondsTaken(startedAt, now, topic.durationMinutes) }
+  const attempted = { topicId, score: marked.score, total: marked.total, correct: marked.correct, wrong: marked.wrong, answers: clean, secondsTaken: secondsTaken(used, topic.durationMinutes) }
   await repo.saveAttempt({ appUserId, ...attempted })
   return resultOf(questions, attempted)
 }

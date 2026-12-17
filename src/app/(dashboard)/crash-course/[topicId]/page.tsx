@@ -3,9 +3,11 @@ import { Hourglass, Lock } from 'lucide-react'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { EmptyState } from '@/components/app-shell/detail-ui'
-import { ExamResult, ExamRunner, StartExam } from '@/components/tasks/task-exam'
+import { StartExam } from '@/components/tasks/task-exam'
+import { ExamReview } from '@/components/crash-course/review'
+import { CrashExam, PracticeExam } from '@/components/crash-course/exam'
 import { crashCourseRepository } from '@/modules/crash-course/infrastructure/prisma-crash-course-repository'
-import { getTopicExam, getTopicForStaff, mlOf } from '@/modules/crash-course/application/crash-course'
+import { getPracticeExam, getTopicExam, getTopicForStaff, mlOf } from '@/modules/crash-course/application/crash-course'
 import { PreviewExam } from '@/components/crash-course/preview-exam'
 import { TopicManager } from '@/components/crash-course/topic-manager'
 import { CourseHeader } from '@/components/crash-course/course-header'
@@ -13,8 +15,8 @@ import { CrashCourseNotFoundError, askedCount, askedQuestions, filesOf } from '@
 import { dateInIst } from '@/modules/tasks/domain/task'
 import { cn } from '@/lib/utils'
 
-/** One topic. Students: the exam (one attempt, then the review). The director: its setup, and a try. */
-export default async function CrashTopicPage({ params }: { params: Promise<{ topicId: string }> }) {
+/** One topic. Students: the exam (one counted attempt, then the review and practice reattempts). The director: its setup, and a try. */
+export default async function CrashTopicPage({ params, searchParams }: { params: Promise<{ topicId: string }>; searchParams: Promise<{ reattempt?: string }> }) {
   const session = await getAccessSession()
   if (!session) return <NotInYourRole what="the crash course" />
   const { topicId } = await params
@@ -56,6 +58,14 @@ export default async function CrashTopicPage({ params }: { params: Promise<{ top
   if (!me) return <NotInYourRole what="the crash course" />
 
   const now = new Date()
+  // Writing it again after handing it in: practice only, so it is safe while viewing as them too.
+  if ((await searchParams).reattempt) {
+    const practice = await getPracticeExam(crashCourseRepository, topicId, me, dateInIst(now)).catch((e: unknown) => {
+      if (e instanceof CrashCourseNotFoundError) notFound()
+      throw e
+    })
+    if (practice) return <PracticeExam topicId={topicId} storageKey={`crash-practice:${topicId}:${me}`} title={practice.topic.title} questions={practice.questions} minutes={practice.topic.durationMinutes} />
+  }
   const exam = await getTopicExam(crashCourseRepository, topicId, me, now, dateInIst(now)).catch((e: unknown) => {
     if (e instanceof CrashCourseNotFoundError) notFound()
     throw e
@@ -64,25 +74,26 @@ export default async function CrashTopicPage({ params }: { params: Promise<{ top
   const count = askedCount(topic)
   const api = `/api/crash-course/topics/${topicId}/exam`
   const open = exam.state === 'ready' || exam.state === 'running'
-  // Viewing as a student: their one attempt is theirs to use.
-  const viewing = open && !!session.actor
+  // Viewing as a role alone: there is no student to sit it for.
+  const viewing = open && !!session.viewingAsRole
   return (
     <div className={cn('mx-auto', exam.state === 'ready' ? 'max-w-3xl' : 'max-w-5xl')}>
       <CourseHeader back={{ href: '/crash-course', label: 'Back to topics' }} title={topic.title} />
 
       {viewing && (
         <div className="rounded-3xl bg-surface p-6 text-center shadow-soft">
-          <p className="text-lg font-extrabold">{exam.state === 'running' ? 'This student is writing this exam' : 'This student has not written this exam'}</p>
+          <p className="text-lg font-extrabold">View as a student to sit this exam</p>
           <p className="mt-1 text-sm font-semibold text-muted-foreground">
-            {count} questions · {topic.durationMinutes} minutes. You are viewing as them, so it cannot be started or handed in here.
+            {count} questions · {topic.durationMinutes} minutes
           </p>
         </div>
       )}
-      {!viewing && exam.state === 'running' && <ExamRunner compact endpoint={api} storageKey={`crash-course:${topicId}:${me}`} oldStorageKey={`crash-course:${topicId}`} title={topic.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
-      {exam.state === 'done' && <ExamResult compact title={topic.title} result={exam.result} />}
+      {!viewing && exam.state === 'running' && <CrashExam topicId={topicId} storageKey={`crash-course:${topicId}:${me}`} oldStorageKey={`crash-course:${topicId}`} title={topic.title} questions={exam.questions} secondsLeft={exam.secondsLeft} />}
+      {exam.state === 'done' && <ExamReview title={topic.title} result={exam.result} reattemptHref={exam.reattempt ? `/crash-course/${topicId}?reattempt=1` : undefined} />}
       {!viewing && exam.state === 'ready' && (
         <div className="rounded-3xl bg-surface p-5 shadow-soft sm:p-8">
-          <StartExam endpoint={api} questionCount={count} minutes={topic.durationMinutes} />
+          {session.actor && <p className="mb-4 text-center text-sm font-bold">This uses {session.user?.name || session.user?.email}’s one attempt.</p>}
+          <StartExam pauses endpoint={api} questionCount={count} minutes={topic.durationMinutes} />
         </div>
       )}
       {(exam.state === 'closed' || exam.state === 'not_ready') && (

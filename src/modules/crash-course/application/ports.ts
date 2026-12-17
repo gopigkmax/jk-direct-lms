@@ -47,6 +47,12 @@ export interface CrashRepeatFinder {
   find(questions: { text: string; options: string[] }[], actorId: string | null): Promise<Repeat[]>
 }
 
+export interface CrashStartRow {
+  /** Seconds the exam screen has been open. */
+  activeSeconds: number
+  lastTickAt: Date | null
+}
+
 export interface CrashAttemptRow {
   topicId: string
   score: number
@@ -84,7 +90,9 @@ export interface CrashCourseRepository {
 
   /** Records the first start only; returns when it started. */
   startTopic(topicId: string, appUserId: string): Promise<Date>
-  findStart(topicId: string, appUserId: string): Promise<Date | null>
+  findStart(topicId: string, appUserId: string): Promise<CrashStartRow | null>
+  /** Adds time spent on the exam screen (the heartbeat rule caps it); returns the total so far. */
+  addActiveSeconds(topicId: string, appUserId: string, seconds: number, now: Date): Promise<number>
   findAttempt(topicId: string, appUserId: string): Promise<CrashAttemptRow | null>
   /** This person's hand-ins, for the topic list. */
   listAttempts(appUserId: string): Promise<CrashAttemptRow[]>

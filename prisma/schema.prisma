@@ -1148,6 +1148,9 @@ model CrashStart {
   topicId   String
   appUserId String
   startedAt DateTime @default(now())
+  /// Seconds the exam screen has been open: only these count against the time limit.
+  activeSeconds Int       @default(0)
+  lastTickAt    DateTime?
 
   topic CrashTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
 

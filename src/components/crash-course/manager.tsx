@@ -149,7 +149,7 @@ export function UploadFiles() {
           {busy ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <FileUp className="size-6" aria-hidden />}
         </span>
         <span className="text-base font-extrabold">{busy ? 'Reading your files. Keep this page open.' : 'Upload question files'}</span>
-        <span className="text-xs font-semibold text-muted-foreground">PDF, photo or Word · English or Malayalam</span>
+        <span className="text-xs font-semibold text-muted-foreground">PDF, photo or Word · English</span>
       </button>
 
       <details className="mt-3">
