@@ -67,6 +67,17 @@ export class LlmIncompleteError extends Error {
   }
 }
 
+/**
+ * The provider's safety filter blocked the request or the answer. Real PSC material does this (the wording of
+ * child-protection law, for one), so anything that reads in batches must work around it, not just fail.
+ */
+export class LlmContentFilterError extends LlmIncompleteError {
+  constructor(name: string) {
+    super(name, 'content_filter')
+    this.name = 'LlmContentFilterError'
+  }
+}
+
 /** Neither Azure OpenAI nor OPENAI_API_KEY is set in this environment → `jsonError` answers 503. */
 export class AiNotConfiguredError extends Error {
   constructor(message = 'AI is not configured (set AZURE_OPENAI_ENDPOINT + AZURE_OPENAI_DEPLOYMENT, or OPENAI_API_KEY)') {

@@ -5,7 +5,7 @@ import type { z } from 'zod'
 import { getBearerTokenProvider } from '@azure/identity'
 import { env } from '@/env'
 import { azureCredential } from '@/lib/azure'
-import { AiNotConfiguredError, LlmIncompleteError, type Llm, type LlmRequest, type LlmUsage } from '../application/ports'
+import { AiNotConfiguredError, LlmContentFilterError, LlmIncompleteError, type Llm, type LlmRequest, type LlmUsage } from '../application/ports'
 import { fileInputKind, normalizeFileType, type LlmFile } from '../domain/files'
 import { azureOpenAiBaseUrl, pickAiProvider } from '../domain/provider'
 
@@ -92,6 +92,16 @@ function usageOf(
 const reasoning = (request: LlmRequest) => (request.reasoningEffort ? { reasoning: { effort: request.reasoningEffort } } : {})
 const callOptions = (request: LlmRequest) => (request.timeoutMs ? { timeout: request.timeoutMs } : undefined)
 
+/** A blocked PROMPT comes back as a 400; a blocked ANSWER as an incomplete response. Both are one error here. */
+async function unlessFiltered<T>(name: string, call: () => Promise<T>): Promise<T> {
+  try {
+    return await call()
+  } catch (err) {
+    if (err instanceof OpenAI.APIError && err.code === 'content_filter') throw new LlmContentFilterError(name)
+    throw err
+  }
+}
+
 export class OpenAiLlm implements Llm {
   constructor(private readonly defaultModel?: string) {}
 
@@ -102,40 +112,48 @@ export class OpenAiLlm implements Llm {
   async text(request: LlmRequest) {
     const model = this.model(request)
     const started = Date.now()
-    const response = await getClient().responses.create(
-      {
-        model,
-        instructions: request.system,
-        input: input(request),
-        store: false,
-        ...reasoning(request),
-      },
-      callOptions(request),
+    const response = await unlessFiltered('text', () =>
+      getClient().responses.create(
+        {
+          model,
+          instructions: request.system,
+          input: input(request),
+          store: false,
+          ...reasoning(request),
+        },
+        callOptions(request),
+      ),
     )
+    if (response.status === 'incomplete' && response.incomplete_details?.reason === 'content_filter') throw new LlmContentFilterError('text')
     return { text: response.output_text, usage: usageOf(response, model, started) }
   }
 
   async object<S extends z.ZodType>(request: LlmRequest & { schema: S; name: string }) {
     const model = this.model(request)
     const started = Date.now()
-    const response = await getClient().responses.parse(
-      {
-        model,
-        instructions: request.system,
-        input: input(request),
-        text: { format: zodTextFormat(request.schema, request.name) },
-        store: false,
-        ...reasoning(request),
-      },
-      callOptions(request),
+    const format = zodTextFormat(request.schema, request.name)
+    const response = await unlessFiltered(request.name, () =>
+      getClient().responses.create(
+        {
+          model,
+          instructions: request.system,
+          input: input(request),
+          text: { format },
+          store: false,
+          ...reasoning(request),
+        },
+        callOptions(request),
+      ),
     )
-    const data = response.output_parsed as z.infer<S> | null
     if (response.status === 'incomplete') {
-      throw new LlmIncompleteError(request.name, response.incomplete_details?.reason ?? 'unknown', response.usage?.output_tokens, response.usage?.output_tokens_details?.reasoning_tokens)
+      const why = response.incomplete_details?.reason ?? 'unknown'
+      if (why === 'content_filter') throw new LlmContentFilterError(request.name)
+      throw new LlmIncompleteError(request.name, why, response.usage?.output_tokens, response.usage?.output_tokens_details?.reasoning_tokens)
     }
-    if (data == null) {
+    if (!response.output_text) {
       throw new Error(`The model returned no ${request.name} (status ${response.status ?? 'unknown'})`)
     }
+    const data = format.$parseRaw(response.output_text) as z.infer<S>
     return { data, usage: usageOf(response, model, started) }
   }
 }

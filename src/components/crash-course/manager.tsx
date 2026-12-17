@@ -121,7 +121,7 @@ export function UploadFiles() {
     patch(i, { status: 'reading' })
     const out = (await call('/api/crash-course/import', 'POST', { ...meta, ...choice, key: signed.key })) as { topics: { title: string; added: number }[]; skipped: number; repeated: number; unreadPages: number[] }
     const list = out.topics.map((t) => `${t.title}: ${plural(t.added, 'question')}`).join(' · ')
-    patch(i, { status: 'done', note: [list, out.repeated ? `${out.repeated} repeated, left out` : '', out.skipped ? `${out.skipped} skipped` : '', out.unreadPages.length ? `Could not read page ${out.unreadPages.join(', ')}. Upload a photo of ${out.unreadPages.length > 1 ? 'those pages' : 'that page'}` : ''].filter(Boolean).join(' · ') })
+    patch(i, { status: 'done', note: [list, out.repeated ? `${out.repeated} repeated, left out` : '', out.skipped ? `${out.skipped} skipped` : '', out.unreadPages.length ? `Could not read page ${out.unreadPages.join(', ')}. Check the questions there and add any that are missing by hand` : ''].filter(Boolean).join(' · ') })
   }
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {

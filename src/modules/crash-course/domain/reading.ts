@@ -62,25 +62,8 @@ export function joinReadTopics(parts: ReadTopics[], fallbackTitle: string): { to
   return { topics: questions.length > 0 ? [{ title, questions }] : [], skipped: read.skipped }
 }
 
-/**
- * Reads pages in one go; when that fails in a way smaller pieces may not (`canSplit`), reads each half,
- * down to single pages. A page that still fails is listed by its number (from 1) and the rest are kept.
- */
-export async function readInPieces<P, R>(pages: P[], ask: (pages: P[]) => Promise<R>, canSplit: (err: unknown) => boolean, first = 1): Promise<{ parts: R[]; unread: number[] }> {
-  try {
-    return { parts: [await ask(pages)], unread: [] }
-  } catch (err) {
-    if (!canSplit(err)) throw err
-    if (pages.length === 1) return { parts: [], unread: [first] }
-    const half = Math.ceil(pages.length / 2)
-    // One after the other: the groups already run side by side.
-    const a = await readInPieces(pages.slice(0, half), ask, canSplit, first)
-    const b = await readInPieces(pages.slice(half), ask, canSplit, first + half)
-    return { parts: [...a.parts, ...b.parts], unread: [...a.unread, ...b.unread] }
-  }
-}
-
 /** A sensible time limit for a topic read from a file: about a minute a question, 5–120. */
 export const minutesFor = (questions: number): number => Math.min(120, Math.max(5, questions))
 
 export { key as topicKey }
+export { readInPieces } from '@/modules/ai/domain/pieces'
