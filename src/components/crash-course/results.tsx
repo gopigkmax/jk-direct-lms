@@ -2,11 +2,10 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
-import { ChevronDown, Search } from 'lucide-react'
+import { RotateCcw, Search } from 'lucide-react'
 import { tone } from '@/components/crash-course/score'
-import { Err, box, call, field } from '@/components/crash-course/shared'
-import { durationLabel, percentOf, topicMarks, type StudentResult } from '@/modules/crash-course/domain/crash-course'
-import { dateInIst, shortDate } from '@/modules/tasks/domain/task'
+import { Err, box, call, field, iconBtn, plural } from '@/components/crash-course/shared'
+import { durationLabel, topicMarks, type StudentResult } from '@/modules/crash-course/domain/crash-course'
 import { cn } from '@/lib/utils'
 
 type Sort = 'marks' | 'name'
@@ -17,9 +16,8 @@ const marksText = (n: number) => String(Math.round(n * 100) / 100)
 
 const card = 'rounded-2xl border border-[#e0e4f0] bg-surface'
 
-/** The exams one by one: a table on wide screens, stacked on a phone. */
-function Exams({ s }: { s: StudentResult }) {
-  const cols = 'sm:grid sm:grid-cols-[minmax(0,1fr)_7rem_5.5rem_5.5rem_6rem] sm:items-center sm:gap-3'
+/** What the student scored in each exam they wrote, in the course's order. */
+function Marks({ s, topics }: { s: StudentResult; topics: Topics }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -37,100 +35,46 @@ function Exams({ s }: { s: StudentResult }) {
       setBusy(null)
     }
   }
-  return (
-    <div className="mt-3 overflow-hidden rounded-2xl border-2 border-[#e0e4f0]">
-      <div className={cn('hidden bg-[#1e3a8a] px-4 py-2 text-xs font-extrabold text-white', cols)}>
-        <span>Exam</span>
-        <span className="text-right">Marks</span>
-        <span className="text-right">Percent</span>
-        <span className="text-right">Accuracy</span>
-        <span className="text-right">Time</span>
-      </div>
-      <ul className="divide-y-2 divide-[#e0e4f0]">
-        {s.topics.map((t) => {
-          const pct = percentOf(t.score, t.total)
-          const acc = percentOf(t.correct, t.correct + t.wrong)
-          const cells = [
-            { label: 'Marks', value: `${marksText(t.score)} / ${t.total}` },
-            { label: 'Percent', value: `${pct}%`, color: tone(pct) },
-            { label: 'Accuracy', value: `${acc}%`, color: tone(acc) },
-            { label: 'Time', value: t.seconds === null ? '–' : durationLabel(t.seconds) },
-          ]
-          return (
-            <li key={t.topicId} className={cn('px-4 py-3', cols)}>
-              <span className="block min-w-0">
-                <b className="text-sm [overflow-wrap:anywhere]">{t.topic}</b>
-                <span className="block text-xs font-semibold text-muted-foreground">
-                  {t.correct} right · {t.wrong} wrong · {Math.max(0, t.total - t.correct - t.wrong)} blank · {shortDate(dateInIst(t.at))}
-                </span>
-                <button type="button" disabled={busy !== null} onClick={() => reset(t.topicId, t.topic)} className="mt-1.5 inline-flex h-9 items-center rounded-full border-2 border-red-200 px-3 text-xs font-extrabold text-red-700 disabled:opacity-50">
-                  {busy === t.topicId ? 'Resetting…' : 'Reset exam'}
-                </button>
-              </span>
-              <span className="mt-2 grid grid-cols-4 gap-2 sm:contents">
-                {cells.map((c) => (
-                  <span key={c.label} className="min-w-0 sm:text-right">
-                    <span className="block text-[11px] font-bold text-muted-foreground sm:hidden">{c.label}</span>
-                    <b className="text-sm whitespace-nowrap tabular-nums sm:text-base" style={{ color: c.color }}>
-                      {c.value}
-                    </b>
-                  </span>
-                ))}
-              </span>
-            </li>
-          )
-        })}
-      </ul>
-      <div className="px-4 empty:hidden [&>p]:mb-3">
-        <Err error={error} />
-      </div>
-    </div>
-  )
-}
 
-/** What the student scored in each topic: the thing staff come here to read. */
-function TopicMarks({ s, topics }: { s: StudentResult; topics: Topics }) {
   return (
-    <ul className="mt-3 divide-y divide-[#e0e4f0] border-t border-[#e0e4f0]">
-      {topicMarks(s, topics).map(({ topicId, title, result: r }) => {
-        const pct = r ? percentOf(r.score, r.total) : 0
-        return (
-          <li key={topicId} className="flex items-center gap-3 py-2.5">
-            <div className="min-w-0 flex-1">
-              <p className="text-sm font-bold [overflow-wrap:anywhere]">{title}</p>
-              <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#EEF0F8]" aria-hidden>
-                <div className="h-full rounded-full" style={{ width: `${Math.min(100, pct)}%`, background: tone(pct) }} />
+    <>
+      <ul className="mt-3 divide-y divide-[#e0e4f0] border-t border-[#e0e4f0]">
+        {topicMarks(s, topics).map(({ topicId, title, result: r }) =>
+          r ? (
+            <li key={topicId} className="flex items-center gap-2 py-2.5">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm font-bold [overflow-wrap:anywhere]">{title}</p>
+                <p className="text-xs font-semibold text-muted-foreground">
+                  {r.correct} right · {r.wrong} wrong{r.seconds === null ? '' : ` · ${durationLabel(r.seconds)}`}
+                </p>
               </div>
-            </div>
-            <p className="w-24 shrink-0 text-right whitespace-nowrap tabular-nums">
-              {r ? (
-                <>
-                  <b className="text-xl font-extrabold text-[#0a1a3f]">{marksText(r.score)}</b>
-                  <span className="text-sm font-bold text-muted-foreground"> / {r.total}</span>
-                </>
-              ) : (
-                <span className="text-xs font-extrabold text-muted-foreground">Not written</span>
-              )}
-            </p>
-          </li>
-        )
-      })}
-    </ul>
+              <p className="shrink-0 text-right whitespace-nowrap tabular-nums">
+                <b className="text-xl font-extrabold text-[#0a1a3f]">{marksText(r.score)}</b>
+                <span className="text-sm font-bold text-muted-foreground"> / {r.total}</span>
+              </p>
+              <button type="button" disabled={busy !== null} onClick={() => reset(topicId, title)} className={cn(iconBtn, 'size-9')} aria-label={`Reset ${title} for ${s.name}`} title="Reset exam">
+                <RotateCcw className={cn('size-4', busy === topicId && 'animate-spin')} aria-hidden />
+              </button>
+            </li>
+          ) : null,
+        )}
+      </ul>
+      <Err error={error} />
+    </>
   )
 }
 
 function StudentCard({ s, rank, topics }: { s: StudentResult; rank: number | null; topics: Topics }) {
-  const [open, setOpen] = useState(false)
   const attended = s.topics.length
   return (
-    <li className={cn(card, 'p-3.5 shadow-soft sm:p-4', open && 'lg:col-span-2')}>
+    <li className={cn(card, 'p-3.5 shadow-soft sm:p-4')}>
       <div className="flex items-start gap-3">
         <span className={cn('flex size-8 shrink-0 items-center justify-center rounded-full text-sm font-extrabold tabular-nums', rank !== null && rank <= 3 ? 'bg-[#f2b705] text-[#0a1a3f]' : 'bg-[#EEF0F8] text-[#1e3a8a]')} aria-label={rank === null ? 'No rank' : `Rank ${rank}`}>
           {rank ?? '–'}
         </span>
         <div className="min-w-0 flex-1">
           <h3 className="text-lg leading-tight font-extrabold text-[#0a1a3f] [overflow-wrap:anywhere]">{s.name}</h3>
-          <p className="text-xs font-semibold text-muted-foreground">{attended === 0 ? 'Has not written any exam' : `Accuracy ${s.accuracy}%${s.seconds ? ` · Time ${durationLabel(s.seconds)}` : ''}`}</p>
+          <p className="text-xs font-semibold text-muted-foreground">{attended === 0 ? 'Has not written any exam' : `${attended} of ${plural(attended + s.missed.length, 'exam')} written · Accuracy ${s.accuracy}%`}</p>
         </div>
         {attended > 0 && (
           <p className="shrink-0 text-right tabular-nums">
@@ -143,17 +87,7 @@ function StudentCard({ s, rank, topics }: { s: StudentResult; rank: number | nul
         )}
       </div>
 
-      {attended > 0 && (
-        <>
-          <TopicMarks s={s} topics={topics} />
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="inline-flex h-9 w-full items-center justify-center gap-1 rounded-full bg-[#EEF0F8] text-xs font-extrabold text-[#1e3a8a]">
-            {open ? 'Hide details' : 'Details'} <ChevronDown className={cn('size-4 transition', open && 'rotate-180')} aria-hidden />
-          </button>
-          {open && (
-            <Exams s={s} />
-          )}
-        </>
-      )}
+      {attended > 0 && <Marks s={s} topics={topics} />}
     </li>
   )
 }
