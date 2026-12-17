@@ -41,6 +41,9 @@ export function jsonError(err: unknown): NextResponse {
   if (status && err instanceof Error) {
     return NextResponse.json({ error: err.message }, { status })
   }
+  if (name === 'LlmContentFilterError') {
+    return NextResponse.json({ error: 'The AI’s safety filter blocked some of the wording in this. Upload the other parts separately, or add it by hand' }, { status: 422 })
+  }
   if (/NotConfiguredError$/.test(name)) {
     return NextResponse.json({ error: 'This feature isn’t set up yet' }, { status: 503 })
   }

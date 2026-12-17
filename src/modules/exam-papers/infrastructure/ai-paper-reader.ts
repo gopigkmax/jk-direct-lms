@@ -1,6 +1,10 @@
 import 'server-only'
 import sharp from 'sharp'
 import { normalizeFileType, type LlmFile } from '@/modules/ai/domain/files'
+import { QuestionPaperValidationError } from '../application/question-paper'
+import { LlmContentFilterError, LlmIncompleteError } from '@/modules/ai/application/ports'
+import { readInPieces } from '@/modules/ai/domain/pieces'
+import { printedQuestions, type PrintedQuestion } from '../domain/printed-questions'
 import { askForObject } from '@/modules/ai/application/use-cases'
 import { llm } from '@/modules/ai/infrastructure/openai-llm'
 import { aiUsageWriter } from '@/modules/ai/infrastructure/prisma-ai-usage'
@@ -35,33 +39,54 @@ export async function pageImages(file: LlmFile): Promise<LlmFile[]> {
   return pages
 }
 
+/** Each page's own text. Empty for a photo or a scan. */
+export async function pageTexts(file: LlmFile): Promise<string[]> {
+  if (normalizeFileType(file.contentType, file.fileName) !== 'application/pdf') return []
+  const m = await import('mupdf')
+  const doc = m.Document.openDocument(file.bytes, 'application/pdf')
+  return Array.from({ length: Math.min(doc.countPages(), MAX_PAGES) }, (_, i) => doc.loadPage(i).toStructuredText('preserve-whitespace').asText())
+}
+
+const printedPart = (questions: PrintedQuestion[]): ReadPaper => ({ questions, duration_minutes: null, paper_code: null, booklet_code: null })
+
+const blocked = (pages: number[]) => new QuestionPaperValidationError(`the AI could not read page ${pages.join(', ')}. Add the questions there by hand, or upload a paper without ${pages.length > 1 ? 'those pages' : 'that page'}`)
+
 /** The AI copies a question paper's questions out of its file. With no AI configured it throws AiNotConfiguredError (→ 503). */
 export const aiPaperReader: PaperReader = {
   async read({ examName, year, file }, actorId) {
     const pages = await pageImages(file)
     const groups: LlmFile[][] = []
     for (let i = 0; i < pages.length; i += PAGES_PER_CALL) groups.push(pages.slice(i, i + PAGES_PER_CALL))
+    const ask = (files: LlmFile[]) =>
+      askForObject(
+        { llm, usage: aiUsageWriter },
+        { feature: 'exam_paper_read', actorId },
+        {
+          schema: ReadPaperSchema,
+          name: 'exam_paper',
+          system: readPaperSystemPrompt(examName, year),
+          user: 'Copy the questions from these pages of the paper.',
+          files,
+          reasoningEffort: 'medium',
+          timeoutMs: 400_000,
+        },
+      ).then((a) => a.data)
+    const texts = await pageTexts(file)
+    const unread: number[] = []
+    const fromText = (page: number) => {
+      const own = printedQuestions(texts, page)
+      return own.complete ? printedPart(own.questions) : null
+    }
     const parts: ReadPaper[] = []
     for (let i = 0; i < groups.length; i += CALLS_AT_ONCE) {
-      const answers = await Promise.all(
-        groups.slice(i, i + CALLS_AT_ONCE).map((files) =>
-          askForObject(
-            { llm, usage: aiUsageWriter },
-            { feature: 'exam_paper_read', actorId },
-            {
-              schema: ReadPaperSchema,
-              name: 'exam_paper',
-              system: readPaperSystemPrompt(examName, year),
-              user: 'Copy the questions from these pages of the paper.',
-              files,
-              reasoningEffort: 'medium',
-              timeoutMs: 400_000,
-            },
-          ),
-        ),
-      )
-      parts.push(...answers.map((a) => a.data))
+      const done = await Promise.all(groups.slice(i, i + CALLS_AT_ONCE).map((files, j) => readInPieces(files, ask, (err) => err instanceof LlmIncompleteError, (i + j) * PAGES_PER_CALL + 1, fromText)))
+      for (const d of done) {
+        parts.push(...d.parts)
+        unread.push(...d.unread)
+      }
     }
+    // Staff publish this as a whole paper, so a missing page is said, never dropped quietly.
+    if (unread.length > 0) throw blocked(unread)
     return joinReadParts(parts)
   },
 }
@@ -94,7 +119,7 @@ export const loadPaperFile: PaperFileLoader = async (paper) => {
 /** The AI copies an uploaded paper's MCQs for one of the app's own exams (weekly exam, Smart Topics exam). */
 export const aiQuestionPaperReader: QuestionPaperReader = {
   async read({ label, file, text }, actorId) {
-    const { data } = await askForObject(
+    const request = askForObject(
       { llm, usage: aiUsageWriter },
       { feature: 'question_paper_read', actorId },
       {
@@ -108,6 +133,19 @@ ${text}` : 'Copy the questions from the attached paper.',
         files: file ? [file] : [],
       },
     )
-    return data
+    try {
+      return (await request).data
+    } catch (err) {
+      if (!(err instanceof LlmContentFilterError)) throw err
+      // Copy the questions from the file's own text instead.
+      const texts = text ? [text] : file ? await pageTexts(file) : []
+      const pages = texts.map((_, i) => ({ page: i + 1, ...printedQuestions(texts, i + 1) }))
+      const questions = pages.flatMap((p) => p.questions)
+      if (questions.length === 0) throw err
+      // A page of answers or a cover has no questions; only a page that looks half-copied is a problem.
+      const partly = pages.filter((p) => !p.complete && p.questions.length > 0).map((p) => p.page)
+      if (partly.length > 0) throw blocked(partly)
+      return printedPart(questions)
+    }
   },
 }

@@ -1,4 +1,6 @@
 import { askForObject } from '@/modules/ai/application/use-cases'
+import { LlmContentFilterError } from '@/modules/ai/application/ports'
+import { askAroundRefusals } from '@/modules/ai/domain/pieces'
 import { aiConfigured, llm } from '@/modules/ai/infrastructure/openai-llm'
 import { aiUsageWriter } from '@/modules/ai/infrastructure/prisma-ai-usage'
 import { FeedFetchError, type FeedReader, type GatherDeps, type NewsTriager } from '../application/gather'
@@ -36,9 +38,17 @@ export const httpFeedReader: FeedReader = {
 export const newsTriager: NewsTriager = {
   async triage(source, items) {
     if (!aiConfigured()) return source.kind === 'psc' ? draftsWithoutAi(source, items) : affairsWithoutAi(source, items)
-    const { system, user } = triagePrompt(source.kind, source.name, items)
-    const { data } = await askForObject({ llm, usage: aiUsageWriter }, { feature: 'news_gather', actorId: null }, { system, user, schema: TriageSchema, name: 'news_triage' })
-    return draftsFromTriage(source, items, data)
+    // One grim story must not lose the whole feed: the one the filter refuses is left out.
+    return askAroundRefusals(
+      items,
+      async (some) => {
+        const { system, user } = triagePrompt(source.kind, source.name, some)
+        const { data } = await askForObject({ llm, usage: aiUsageWriter }, { feature: 'news_gather', actorId: null }, { system, user, schema: TriageSchema, name: 'news_triage' })
+        return draftsFromTriage(source, some, data)
+      },
+      (err) => err instanceof LlmContentFilterError,
+      () => [],
+    )
   },
 }
 
