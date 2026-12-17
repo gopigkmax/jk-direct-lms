@@ -25,8 +25,8 @@ export default async function CrashCoursePage({ searchParams }: { searchParams: 
   const view = (await searchParams).view
   const tab: CourseTab = view === 'students' || view === 'settings' ? view : 'topics'
   const questions = manager ? await Promise.all(board.topics.map((t) => crashCourseRepository.listQuestions(t.topic.id))) : []
-  // Anything still in one language is translated behind the page (ones that failed wait for the next upload).
-  if (questions.flat().some((q) => !mlOf(q) && !q.mlNote)) after(() => translateInBackground(session.user?.id ?? null))
+  // Anything still without Malayalam is translated behind the page (ones that failed before are tried again, last).
+  if (questions.flat().some((q) => !mlOf(q))) after(() => translateInBackground(session.user?.id ?? null))
 
   let results = null
   if (manager && tab === 'students') {

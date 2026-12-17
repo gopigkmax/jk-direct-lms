@@ -11,7 +11,7 @@ import type { ExamQuestionView, TaskExamResult } from '@/modules/tasks/applicati
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
 /** `endpoint` is the exam's API base: `/api/tasks/<id>/exam` (weekly) or the monthly current affairs one. */
-export function StartExam({ endpoint, questionCount, minutes }: { endpoint: string; questionCount: number; minutes: number }) {
+export function StartExam({ endpoint, questionCount, minutes, pauses = false }: { endpoint: string; questionCount: number; minutes: number; /** The clock stops while the student is away from the exam. */ pauses?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const router = useRouter()
@@ -43,7 +43,7 @@ export function StartExam({ endpoint, questionCount, minutes }: { endpoint: stri
         ))}
       </div>
       <ol className="mx-auto mt-4 max-w-sm space-y-2 text-left text-sm font-semibold">
-        {['You can write this exam only once.', 'The timer starts when you press Start.', 'Tap an option to choose it. Tap again to clear.', 'When the time ends, it is handed in by itself.'].map((t, i) => (
+        {[pauses ? 'Only your first attempt counts for marks.' : 'You can write this exam only once.', pauses ? 'The timer runs only while the exam is on your screen.' : 'The timer starts when you press Start.', 'Tap an option to choose it. Tap again to clear.', 'When the time ends, it is handed in by itself.'].map((t, i) => (
           <li key={t} className="flex items-center gap-3">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-[#1e3a8a] text-xs font-bold text-white">{i + 1}</span>
             {t}

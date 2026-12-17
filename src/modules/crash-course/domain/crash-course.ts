@@ -103,9 +103,14 @@ export function normalizeTopic(input: { title?: unknown; durationMinutes?: unkno
 /** The day after which the exam is over, for the director's note. */
 export const hidesAfter = (examOn: string): string => addDays(examOn, 1)
 
-/** Seconds from Start to hand-in, never more than the time limit. */
-export function secondsTaken(startedAt: Date, now: Date, limitMinutes: number): number {
-  return Math.min(limitMinutes * 60, Math.max(0, Math.round((now.getTime() - startedAt.getTime()) / 1000)))
+/** Seconds spent on the exam screen, never more than the time limit. */
+export function secondsTaken(activeSeconds: number, limitMinutes: number): number {
+  return Math.min(limitMinutes * 60, Math.max(0, Math.round(activeSeconds)))
+}
+
+/** Time still to write: the limit less the seconds the exam screen has been open. */
+export function secondsLeft(limitMinutes: number, activeSeconds: number): number {
+  return Math.max(0, limitMinutes * 60 - activeSeconds)
 }
 
 export interface ResultRow {

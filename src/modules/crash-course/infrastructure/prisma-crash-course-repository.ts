@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db'
+import { tickIncrement } from '@/modules/mentorship/domain/gamification'
 import { COURSE_ID, CrashCourseConflictError } from '../domain/crash-course'
 import type { CrashCourseRepository, CrashTopicRow } from '../application/ports'
 
@@ -86,9 +87,16 @@ export const crashCourseRepository: CrashCourseRepository = {
     return row.startedAt
   },
 
-  async findStart(topicId, appUserId) {
-    const row = await prisma.crashStart.findUnique({ where: { topicId_appUserId: { topicId, appUserId } } })
-    return row?.startedAt ?? null
+  findStart(topicId, appUserId) {
+    return prisma.crashStart.findUnique({ where: { topicId_appUserId: { topicId, appUserId } }, select: { activeSeconds: true, lastTickAt: true } })
+  },
+
+  async addActiveSeconds(topicId, appUserId, seconds, now) {
+    const where = { topicId_appUserId: { topicId, appUserId } }
+    const row = await prisma.crashStart.findUnique({ where, select: { lastTickAt: true } })
+    const add = tickIncrement(seconds, row?.lastTickAt ? now.getTime() - row.lastTickAt.getTime() : null)
+    const updated = await prisma.crashStart.update({ where, data: { activeSeconds: { increment: add }, lastTickAt: now }, select: { activeSeconds: true } })
+    return updated.activeSeconds
   },
 
   async findAttempt(topicId, appUserId) {

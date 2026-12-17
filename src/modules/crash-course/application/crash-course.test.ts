@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, resetAttempt, mergeRepeats, reorderFiles, getTopicExam, startTopicExam, submitTopicExam } from './crash-course'
-import type { CrashAttemptRow, CrashCourseRepository, CrashCourseRow, CrashQuestionRow, CrashTopicRow } from './ports'
+import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, resetAttempt, mergeRepeats, reorderFiles, getTopicExam, getPracticeExam, tickTopicExam, startTopicExam, submitTopicExam } from './crash-course'
+import type { CrashAttemptRow, CrashCourseRepository, CrashCourseRow, CrashQuestionRow, CrashStartRow, CrashTopicRow } from './ports'
+import { tickIncrement } from '@/modules/mentorship/domain/gamification'
 import { CrashCourseConflictError, durationLabel, summarizeResults } from '../domain/crash-course'
 
 function fake(course: Partial<CrashCourseRow> = {}) {
   const state = {
     course: { enabled: true, heading: 'CBA Mains', subtitle: null, examOn: '2026-12-19', clearedAt: null, ...course } as CrashCourseRow,
     questions: [] as CrashQuestionRow[],
-    starts: new Map<string, Date>(),
+    starts: new Map<string, CrashStartRow>(),
     attempts: [] as (CrashAttemptRow & { appUserId: string })[],
     limit: null as number | null,
     removed: [] as string[],
@@ -53,9 +54,14 @@ function fake(course: Partial<CrashCourseRow> = {}) {
       state.course = { ...state.course, clearedAt: new Date(), enabled: false }
     },
     startTopic: async (_t, u) => {
-      const d = new Date('2026-12-17T10:00:00Z')
-      state.starts.set(u, d)
-      return d
+      if (!state.starts.has(u)) state.starts.set(u, { activeSeconds: 0, lastTickAt: null })
+      return new Date('2026-12-17T10:00:00Z')
+    },
+    addActiveSeconds: async (_t, u, seconds, now) => {
+      const s = state.starts.get(u)!
+      s.activeSeconds += tickIncrement(seconds, s.lastTickAt ? now.getTime() - s.lastTickAt.getTime() : null)
+      s.lastTickAt = now
+      return s.activeSeconds
     },
     findStart: async (_t, u) => state.starts.get(u) ?? null,
     findAttempt: async (_t, u) => state.attempts.find((a) => a.appUserId === u) ?? null,
@@ -120,6 +126,8 @@ describe('topic exam', () => {
     await startTopicExam(repo, 't1', 'u1', T0, TODAY)
     const running = await getTopicExam(repo, 't1', 'u1', T0, TODAY)
     expect(running.state).toBe('running')
+    // five minutes on the exam screen
+    for (let t = 0; t <= 300; t += 15) await tickTopicExam(repo, 't1', 'u1', t ? 15 : 0, new Date(T0.getTime() + t * 1000), TODAY)
     // one right, one wrong: 1 − 1/3
     const result = await submitTopicExam(repo, 't1', 'u1', [1, 1], new Date('2026-12-17T10:05:00Z'))
     expect(result).toMatchObject({ score: 0.67, correct: 1, wrong: 1, secondsTaken: 300 })
@@ -150,6 +158,40 @@ describe('topic exam', () => {
     await getBanner(repo, '2026-12-20')
     const view = await getTopicExam(repo, 't1', 'u1', T0, '2026-12-20')
     expect(view).toMatchObject({ state: 'done', cleared: true, result: { score: 1, total: 1, review: [] } })
+  })
+})
+
+describe('the exam clock', () => {
+  const at = (seconds: number) => new Date(T0.getTime() + seconds * 1000)
+  const sitting = async () => {
+    const f = fake()
+    await addQuestion(f.repo, 't1', Q)
+    await startTopicExam(f.repo, 't1', 'u1', T0, TODAY)
+    return f
+  }
+  it('runs only while the exam screen is open', async () => {
+    const { repo } = await sitting()
+    await tickTopicExam(repo, 't1', 'u1', 0, T0, TODAY)
+    expect(await tickTopicExam(repo, 't1', 'u1', 15, at(15), TODAY)).toEqual({ secondsLeft: 20 * 60 - 15 })
+    // away for an hour: opening it again costs nothing
+    expect(await tickTopicExam(repo, 't1', 'u1', 0, at(3600), TODAY)).toEqual({ secondsLeft: 20 * 60 - 15 })
+    expect(await getTopicExam(repo, 't1', 'u1', at(3600), TODAY)).toMatchObject({ state: 'running', secondsLeft: 20 * 60 - 15 })
+    // long after the start, the answers still count
+    expect(await submitTopicExam(repo, 't1', 'u1', [1], at(3605))).toMatchObject({ correct: 1, secondsTaken: 20 })
+  })
+  it('counts nothing once handed in', async () => {
+    const { repo, state } = await sitting()
+    await submitTopicExam(repo, 't1', 'u1', [1], T0)
+    expect(await tickTopicExam(repo, 't1', 'u1', 15, at(30), TODAY)).toEqual({ secondsLeft: 0 })
+    expect(state.starts.get('u1')!.activeSeconds).toBe(0)
+  })
+  it('offers practice only after the first hand-in, without the answers', async () => {
+    const { repo } = await sitting()
+    expect(await getPracticeExam(repo, 't1', 'u1', TODAY)).toBeNull()
+    await submitTopicExam(repo, 't1', 'u1', [1], T0)
+    const practice = await getPracticeExam(repo, 't1', 'u1', TODAY)
+    expect(practice!.questions[0]).not.toHaveProperty('correctIndex')
+    expect(await getTopicExam(repo, 't1', 'u1', T0, TODAY)).toMatchObject({ state: 'done', reattempt: true })
   })
 })
 

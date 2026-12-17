@@ -1,5 +1,5 @@
 import Link from 'next/link'
-import { ArrowRight, CheckCircle2, Clock, Hourglass, ListChecks, Settings2, Users } from 'lucide-react'
+import { ArrowRight, CheckCircle2, Clock, Hourglass, ListChecks, RotateCcw, Settings2, Users } from 'lucide-react'
 import { EmptyState } from '@/components/app-shell/detail-ui'
 import { CourseHeader } from '@/components/crash-course/course-header'
 import { BannerForm, CourseSwitch, UploadFiles, UploadedFiles } from '@/components/crash-course/manager'
@@ -145,14 +145,21 @@ function StudentTopic({ card: c, n }: { card: TopicCard; n: number }) {
         </div>
       </div>
       {score ? (
-        <div className="mt-4 flex items-center gap-3">
-          <p className="shrink-0">
+        <div className="mt-4">
+          <p>
             <b className="text-3xl leading-none tabular-nums">{score.score}</b>
             <span className="text-sm font-bold text-muted-foreground"> / {score.total}</span>
           </p>
-          <Link href={href} className={cn(button, 'mt-0 min-w-0 flex-1 border-2 border-[#1e3a8a]')}>
-            See answers
-          </Link>
+          <div className="mt-3 flex gap-2">
+            {topic.questions > 0 && (
+              <Link href={`${href}?reattempt=1`} className={cn(button, 'pill-btn pill-btn-yellow mt-0 min-w-0 flex-1')}>
+                <RotateCcw className="size-4" aria-hidden /> Reattempt
+              </Link>
+            )}
+            <Link href={href} className={cn(button, 'mt-0 min-w-0 flex-1 border-2 border-[#1e3a8a]')}>
+              Review
+            </Link>
+          </div>
         </div>
       ) : topic.questions > 0 ? (
         <Link href={href} className={cn(button, 'pill-btn pill-btn-yellow')}>

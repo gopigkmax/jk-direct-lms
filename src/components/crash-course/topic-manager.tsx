@@ -80,7 +80,7 @@ export function TopicManager({ topic, questions, files, locked }: { topic: Topic
   }
 
   const merge = () => {
-    if (!window.confirm('Find questions that are in this topic twice (also once in each language) and remove the extra ones? This cannot be undone.')) return
+    if (!window.confirm('Find questions that are in this topic twice and remove the extra ones? This cannot be undone.')) return
     return run('merge', async () => {
       setNote(null)
       const out = (await call(`${base}/repeats`, 'POST')) as { removed: number }
