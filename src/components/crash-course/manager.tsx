@@ -100,7 +100,7 @@ interface FileState {
 const STATUS = { waiting: 'Waiting', sending: 'Sending…', reading: 'Reading…', done: 'Done', failed: 'Failed' } as const
 
 /**
- * The director's one upload button: pick one or many files (a PDF can hold one topic or several). Each goes
+ * The director's one upload button: pick one or many files (each file makes one topic). Each goes
  * to the bucket, the AI names its topics and copies the questions in, and the file is deleted. Repeats are
  * taken out and the other language is added by the server: nothing else to press.
  */
