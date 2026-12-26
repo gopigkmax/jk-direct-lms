@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import Link from 'next/link'
+import { ClerkLoading } from '@clerk/nextjs'
 
 /**
  * The sign-in and sign-up pages: the "game style" night screen (dotted navy, a gold-edged card).
@@ -30,7 +31,22 @@ export function AuthScreen({ eyebrow, children }: { eyebrow: string; children: R
           </span>
         </div>
         <div className="flex w-full max-w-[400px] flex-col items-center gap-4">
-          <div className="flex w-full justify-center">{children}</div>
+          <div className="flex w-full justify-center">
+            {/* Clerk fetches its card from its own servers; until it arrives, show a card-shaped
+                placeholder so the right side is never an empty gap. */}
+            <ClerkLoading>
+              <div
+                aria-hidden
+                className="flex h-[360px] w-full max-w-[400px] animate-pulse flex-col gap-4 rounded-2xl border-[1.5px] border-[#f2b705] bg-[#14153b] p-8 shadow-[0_0_0_4px_rgba(242,183,5,0.1),0_0_34px_rgba(242,183,5,0.22)]"
+              >
+                <span className="mx-auto h-6 w-24 rounded bg-white/15" />
+                <span className="mt-4 h-11 rounded-xl bg-white/10" />
+                <span className="h-11 rounded-xl bg-white/10" />
+                <span className="mt-auto h-11 rounded-xl bg-[#f2b705]/70" />
+              </div>
+            </ClerkLoading>
+            {children}
+          </div>
           <p className="text-center text-xs text-white/60">
             By continuing you agree to our{' '}
             <Link href="/terms" className="text-[#f2b705] underline underline-offset-2">
