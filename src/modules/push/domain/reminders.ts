@@ -89,6 +89,12 @@ export interface MissedWork {
   justClosed: { coversFrom: number; coversTo: number } | null
 }
 
+/** "devasree k" → "Devasree"; null when there is no name. */
+export function firstName(name: string | null | undefined): string | null {
+  const first = name?.trim().split(/\s+/)[0]
+  return first ? first[0].toUpperCase() + first.slice(1) : null
+}
+
 /** Count what a student has missed from their plan. Pure: open exams, topics without notes and exams that never had questions don't count. */
 export function missedWork(p: {
   name: string | null
@@ -101,9 +107,8 @@ export function missedWork(p: {
   const exams = p.exams.filter((e) => e.state === 'missed' && e.questionCount > 0)
   const closed = exams.find((e) => e.slot.dayNumber + e.slot.windowDays === p.currentDay)
   const first = topics[0]
-  const name = p.name?.trim().split(/\s+/)[0]
   return {
-    name: name ? name[0].toUpperCase() + name.slice(1) : null,
+    name: firstName(p.name),
     topics: topics.length,
     firstDay: first ? { dayNumber: first.dayNumber, url: `${p.dayBase}/${first.dayNumber}` } : null,
     exams: exams.length,

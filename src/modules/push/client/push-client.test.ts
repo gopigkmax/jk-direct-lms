@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { base64UrlToBytes, pushSupport } from './push-client'
+import { base64UrlToBytes, promptKind, pushSupport } from './push-client'
 
 function fakeWindow({ ua, standalone = false, apis = true }: { ua: string; standalone?: boolean; apis?: boolean }) {
   const win: Record<string, unknown> = {
@@ -55,5 +55,20 @@ describe('push prompt snooze', () => {
     expect(pushNudgeSnoozed(now + PUSH_NUDGE_SNOOZE_MS - 1)).toBe(true)
     expect(pushNudgeSnoozed(now + PUSH_NUDGE_SNOOZE_MS)).toBe(false)
     delete (globalThis as { window?: unknown }).window
+  })
+})
+
+describe('promptKind', () => {
+  it('asks until this device is really subscribed', () => {
+    expect(promptKind({ support: 'supported', permission: 'default', subscribed: false })).toBe('ask')
+    expect(promptKind({ support: 'supported', permission: 'granted', subscribed: false })).toBe('ask')
+    expect(promptKind({ support: 'supported', permission: 'granted', subscribed: true })).toBeNull()
+  })
+  it('explains a block, and an iPhone that needs the app installed first', () => {
+    expect(promptKind({ support: 'supported', permission: 'denied', subscribed: false })).toBe('blocked')
+    expect(promptKind({ support: 'install-first', permission: 'unsupported', subscribed: false })).toBe('install')
+  })
+  it('stays away where notifications cannot work', () => {
+    expect(promptKind({ support: 'unsupported', permission: 'unsupported', subscribed: false })).toBeNull()
   })
 })
