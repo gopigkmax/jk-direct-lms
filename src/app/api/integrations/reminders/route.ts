@@ -25,7 +25,7 @@ function authorized(req: Request, secret: string): boolean {
 /**
  * Send this half-hour's push reminders (the timer calls it every 30 minutes; between slots it does nothing).
  * `?dry=1` counts who would hear what without sending and also reports whether the push keys are in place,
- * and `&slot=topic|staff|tasks|review|exam` looks at any slot out of hours (dry runs only).
+ * and `&slot=topic|staff|tasks|review|exam|missed` looks at any slot out of hours (dry runs only).
  */
 export async function POST(req: Request) {
   try {

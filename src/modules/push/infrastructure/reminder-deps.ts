@@ -9,7 +9,7 @@ import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-
 import { getStudentBoard, joinedOn } from '@/modules/tasks/application/use-cases'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import type { ReminderDeps } from '../application/daily-reminders'
-import { programmeGaps, type DailyReminder, type ReminderSlot, type StaffFacts, type StudentFacts } from '../domain/reminders'
+import { missedWork, programmeGaps, type DailyReminder, type ReminderSlot, type StaffFacts, type StudentFacts } from '../domain/reminders'
 import { deliverToUser } from './push-delivery'
 
 /** Where Messy's pictures live (public/messy/<pose>.png, made by `npm run gen:messy-icons`). */
@@ -31,7 +31,7 @@ async function recipients() {
 
 async function studentFacts(appUserId: string, slot: ReminderSlot): Promise<StudentFacts> {
   const today = todayInAppZone()
-  const facts: StudentFacts = { topic: null, tasksWaiting: 0, exam: null }
+  const facts: StudentFacts = { topic: null, tasksWaiting: 0, exam: null, missed: null }
   if (slot === 'topic' || slot === 'exam') {
     const journey = await getJourney(programmeRepository, appUserId, today)
     if (journey) {
@@ -41,6 +41,13 @@ async function studentFacts(appUserId: string, slot: ReminderSlot): Promise<Stud
       const open = journey.exams.find((e) => e.state === 'open' && !e.attempt)
       if (slot === 'exam' && open) facts.exam = { examId: open.examId, kind: open.slot.kind, url: `${journey.links.examBase}/${open.examId}` }
     }
+  }
+  if (slot === 'missed') {
+    const [journey, person] = await Promise.all([
+      getJourney(programmeRepository, appUserId, today),
+      prisma.appUser.findUnique({ where: { id: appUserId }, select: { name: true } }),
+    ])
+    if (journey) facts.missed = missedWork({ name: person?.name ?? null, currentDay: journey.currentDay, dayBase: journey.links.dayBase, days: journey.days, exams: journey.exams })
   }
   if (slot === 'tasks') {
     const board = await getStudentBoard(taskRepository, appUserId, today, await joinedOn(taskRepository, appUserId))

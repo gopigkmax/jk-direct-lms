@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { istDate, programmeGaps, slotAt, staffReminders, studentReminder, type ProgrammeSnapshot, type StaffFacts, type StudentFacts } from './reminders'
+import { istDate, missedWork, programmeGaps, slotAt, staffReminders, studentReminder, type ProgrammeSnapshot, type StaffFacts, type StudentFacts } from './reminders'
 
 /** A moment given in IST, as a Date (IST is UTC+05:30). */
 const ist = (iso: string) => new Date(`${iso}+05:30`)
@@ -15,6 +15,7 @@ describe('slotAt', () => {
     expect(slotAt(ist('2026-12-16T10:00:00'))).toBe('setup1')
     expect(slotAt(ist('2026-12-16T14:15:00'))).toBe('setup2')
     expect(slotAt(ist('2026-12-16T19:00:00'))).toBe('setup3')
+    expect(slotAt(ist('2026-12-16T20:00:00'))).toBe('missed')
   })
 
   it('is quiet between slots', () => {
@@ -37,7 +38,7 @@ describe('istDate', () => {
   })
 })
 
-const none: StudentFacts = { topic: null, tasksWaiting: 0, exam: null }
+const none: StudentFacts = { topic: null, tasksWaiting: 0, exam: null, missed: null }
 
 describe('studentReminder', () => {
   it('wakes them up for today’s topic, once it is ready', () => {
@@ -143,5 +144,36 @@ describe('programmeGaps', () => {
     expect(programmeGaps({ ...base, students: 1, currentDay: 3, daysWithNotes: [3, 4, 5, 6], exams }).examsMissing).toBe(1) // day 5
     expect(programmeGaps({ ...base, students: 1, currentDay: 12, daysWithNotes: [12, 13, 14, 15], exams }).examsMissing).toBe(1) // day 15 only
     expect(programmeGaps({ ...base, students: 1, currentDay: 20, daysWithNotes: [20, 21, 22, 23], exams }).examsMissing).toBe(0) // all earlier windows are over
+  })
+})
+
+describe('missed work', () => {
+  const day = (dayNumber: number, state: string, hasNotes = true) => ({ dayNumber, state, hasNotes })
+  const exam = (dayNumber: number, state: string, questionCount = 25) => ({ state, questionCount, slot: { dayNumber, windowDays: 3, coversFrom: dayNumber - 4, coversTo: dayNumber } })
+  const plan = { name: 'JK' as string | null, currentDay: 12, dayBase: '/smart-topics/day', days: [] as ReturnType<typeof day>[], exams: [] as ReturnType<typeof exam>[] }
+  const say = (over: Partial<typeof plan>) => studentReminder('missed', { ...none, missed: missedWork({ ...plan, ...over }) }, 'd')
+
+  it('names the student, counts what they missed and starts at the first missed day', () => {
+    const r = say({ days: [day(1, 'behind'), day(2, 'behind'), day(3, 'read')], exams: [exam(5, 'missed')] })
+    expect(r).toMatchObject({ title: 'JK, you’ve missed 2 topics and 1 exam. Let’s catch up, start with Day 1!', url: '/smart-topics/day/1', tag: 'missed:d' })
+  })
+
+  it('reads naturally for one topic', () => {
+    expect(say({ name: 'gouri s', days: [day(7, 'behind')] })?.title).toBe('Gouri, you’ve missed 1 topic. Let’s catch up with Day 7!')
+  })
+
+  it('leaves out today, days without notes, open exams and exams that never had questions', () => {
+    expect(say({ days: [day(11, 'behind', false), day(12, 'today')], exams: [exam(5, 'missed', 0), exam(10, 'open')] })).toBeNull()
+  })
+
+  it('mentions a missed exam on its own once, the day after it closed', () => {
+    const exams = [exam(5, 'missed')]
+    expect(say({ currentDay: 8, exams })?.title).toBe('JK, you missed the days 1–5 exam. Don’t miss the next one!')
+    expect(say({ currentDay: 9, exams })).toBeNull()
+  })
+
+  it('still reads well without a name, and is silent off the programme', () => {
+    expect(say({ name: null, days: [day(7, 'behind')] })?.title).toBe('You’ve missed 1 topic. Let’s catch up with Day 7!')
+    expect(studentReminder('missed', none, 'd')).toBeNull()
   })
 })
