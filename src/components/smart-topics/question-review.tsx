@@ -16,6 +16,14 @@ async function call<T>(url: string, init?: RequestInit): Promise<T> {
   return data
 }
 
+function StopButton({ onStop }: { onStop: () => void }) {
+  return (
+    <button type="button" onClick={onStop} className="inline-flex h-9 items-center rounded-full border border-border px-4 text-xs font-bold text-fg">
+      Stop
+    </button>
+  )
+}
+
 const send = <T,>(url: string, method: string, body: unknown) =>
   call<T>(url, {
     method,
@@ -62,6 +70,8 @@ export function QuestionReview({
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   // One translation loop at a time: a second upload is picked up by the one already running.
   const running = useRef(false)
+  // Set by the Stop button: the loop finishes the round in flight, then leaves the rest untouched.
+  const stopping = useRef(false)
   const [open, setOpen] = useState<'ready' | 'look' | null>(null)
 
   const load = useCallback(async () => {
@@ -80,11 +90,16 @@ export function QuestionReview({
   const translate = useCallback(async () => {
     if (running.current) return
     running.current = true
+    stopping.current = false
     setMessage(null)
     let done = 0
     let failures = 0
     try {
       for (;;) {
+        if (stopping.current) {
+          setMessage({ ok: true, text: `Stopped · ${done} done. The rest are left as they were.` })
+          break
+        }
         setBusy(`Sorting and translating${done ? ` · ${done} done` : ''}…`)
         let out: { translated: number; remaining: number }
         try {
@@ -94,7 +109,7 @@ export function QuestionReview({
           // A long paper can outrun the AI's per-minute limit: wait and carry on where it stopped.
           if (++failures > 3) throw err
           setBusy(`The AI is busy · ${done} done · trying again in a moment…`)
-          await new Promise((resolve) => setTimeout(resolve, 30_000))
+          for (let s = 0; s < 30 && !stopping.current; s++) await new Promise((resolve) => setTimeout(resolve, 1000))
           continue
         }
         done += out.translated
@@ -205,8 +220,9 @@ export function QuestionReview({
           )}
         </div>
         {busy && (
-          <p role="status" className="flex items-center gap-2 text-sm font-semibold text-fg-2">
+          <p role="status" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg-2">
             <Loader2 className="size-4 animate-spin" aria-hidden /> {busy} Keep this page open.
+            {running.current && <StopButton onStop={() => { stopping.current = true; setBusy('Stopping…') }} />}
           </p>
         )}
         {message && (
@@ -303,8 +319,9 @@ export function QuestionReview({
         )}
       </div>
       {busy && (
-        <p role="status" className="flex items-center gap-2 text-sm font-semibold text-fg-2">
+        <p role="status" className="flex flex-wrap items-center gap-2 text-sm font-semibold text-fg-2">
           <Loader2 className="size-4 animate-spin" aria-hidden /> {busy} Keep this page open.
+          {running.current && <StopButton onStop={() => { stopping.current = true; setBusy('Stopping…') }} />}
         </p>
       )}
       {message && (

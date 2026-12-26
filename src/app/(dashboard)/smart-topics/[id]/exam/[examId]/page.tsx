@@ -3,6 +3,7 @@ import { BackBar } from '@/components/smart-topics/back-bar'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { QuestionForm } from '@/components/smart-topics/manage-forms'
+import { ExamFromBank } from '@/components/smart-topics/exam-from-bank'
 import { QuestionReview } from '@/components/smart-topics/question-review'
 import { QuestionPaperImport } from '@/components/exam-papers/question-paper-import'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
@@ -30,6 +31,7 @@ export default async function EditExamPage({ params, searchParams }: { params: P
       </p>
 
       <div className="mb-6 space-y-3">
+        <ExamFromBank endpoint={`/api/smart-topics/programmes/${id}/exams/${examId}/from-bank`} covers={`days ${slot.coversFrom}–${slot.coversTo}`} weighted={slot.kind !== 'window'} />
         <QuestionPaperImport endpoint={`/api/smart-topics/programmes/${id}/exams/${examId}/question-paper`} />
         <QuestionForm examId={examId} />
       </div>

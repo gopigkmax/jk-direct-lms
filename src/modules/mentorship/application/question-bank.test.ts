@@ -3,7 +3,7 @@ import type { BankQuestionRow, ProgrammeRepository, SplitWrite } from './ports'
 import { tickIncrement } from '../domain/gamification'
 import { topicNeed } from '../domain/question-split'
 import { examSlots } from '../domain/schedule'
-import { bankFolder, clearSpareBank, generateDayContent, getBankOverview, getExamForTaking, importBankQuestions, splitQuestionBank, tickExam } from './use-cases'
+import { bankFolder, clearSpareBank, generateDayContent, getBankOverview, getExamForTaking, fillExamFromBank, importBankQuestions, splitQuestionBank, tickExam } from './use-cases'
 
 const q = (text: string) => ({ text, options: ['a', 'b', 'c', 'd'], correctIndex: 0, explanation: null })
 
@@ -183,5 +183,33 @@ describe('the mega exam clock', () => {
     const { repo } = fakeRepo()
     expect((await getExamForTaking(repo, 'u1', 'e20', '2026-01-20')).secondsLeft).toBeNull()
     expect(await tickExam(repo, 'u1', 'e20', 10, '2026-01-20')).toEqual({ secondsLeft: null })
+  })
+})
+
+describe('fillExamFromBank', () => {
+  it('fills a 5-day window from its own topics only, 5 per topic', async () => {
+    const all = Array.from({ length: 90 }, (_, i) => i + 1)
+    const { repo, writes, bank } = fakeRepo({ topics: all, bankPerTopic: 30 })
+    const out = await fillExamFromBank(repo, 'p1', 'e10', () => 0.3)
+    expect(out).toMatchObject({ added: 25, short: [], waiting: 0 })
+    expect(writes).toHaveLength(1)
+    expect(writes[0].exams.map((e) => e.examId)).toEqual(['e10'])
+    const used = bank.filter((b) => b.use !== null)
+    expect(new Set(used.map((b) => b.use))).toEqual(new Set(['exam-10']))
+    expect(used.every((b) => b.dayNumber! >= 6 && b.dayNumber! <= 10)).toBe(true)
+    expect((await fillExamFromBank(repo, 'p1', 'e10')).added).toBe(0)
+  })
+
+  it('fills a mega by weight: 4 per topic for days 1–25', async () => {
+    const all = Array.from({ length: 90 }, (_, i) => i + 1)
+    const { repo, bank } = fakeRepo({ topics: all, bankPerTopic: 30 })
+    expect((await fillExamFromBank(repo, 'p1', 'e25')).added).toBe(100)
+    expect(bank.filter((b) => b.use === 'exam-25' && b.dayNumber === 3)).toHaveLength(4)
+    expect(bank.filter((b) => b.use === 'exam-25' && b.dayNumber! > 25)).toHaveLength(0)
+  })
+
+  it('refuses an exam students have sat', async () => {
+    const { repo } = fakeRepo({ topics: [6], bankPerTopic: 30, sat: [10] })
+    await expect(fillExamFromBank(repo, 'p1', 'e10')).rejects.toThrow()
   })
 })

@@ -59,7 +59,7 @@ import {
   type ExamState,
 } from '../domain/schedule'
 import { hasQuestions, shownPages } from '../domain/notes-cut'
-import { DAILY, MAX_BANK_PER_TOPIC, dropRepeats, examDayOf, examPlans, gapFill, planSplit, summarizeBank, type ExamPlan, type Shortfall, type TopicBankSummary } from '../domain/question-split'
+import { DAILY, MAX_BANK_PER_TOPIC, dropRepeats, examDayOf, examPlans, examUse, gapFill, planSplit, summarizeBank, type ExamPlan, type Shortfall, type TopicBankSummary } from '../domain/question-split'
 import type { DayContentReader, NewChoiceQuestion, ProgrammeRepository, SplitWrite, StoredFile } from './ports'
 
 // ── director: programme, days, questions, enrolment ─────────────────────────
@@ -1600,4 +1600,46 @@ export async function splitQuestionBank(repo: ProgrammeRepository, programmeId: 
   }
   if (write.assign.length > 0) await repo.applySplit(write)
   return { assigned: write.assign.length, exams: write.exams.length, short: plan.short, ...ai }
+}
+
+export interface ExamFromBankResult {
+  /** Questions copied into the exam in this run. */
+  added: number
+  /** Topics that ran out of approved questions (only topics inside this exam's range). */
+  short: Shortfall[]
+  /** Uploaded or collected questions of this exam's topics still waiting for approval, so left out. */
+  waiting: number
+}
+
+/**
+ * Fill ONE exam from the question bank. Only the topics the exam covers give questions (a 6–10 window takes days
+ * 6–10 and nothing else), and each gives its share from the plan in domain/question-split: the same number per topic
+ * for a 5-day window, the weighted share for a mega or the final. Approved, unused questions only; none repeats another
+ * exam's. Run it again after more questions are approved and it tops up. An exam students have sat is never changed.
+ */
+export async function fillExamFromBank(repo: ProgrammeRepository, programmeId: string, examId: string, random: () => number = Math.random): Promise<ExamFromBankResult> {
+  const exam = await repo.findExam(examId)
+  if (!exam || exam.programmeId !== programmeId) throw new MentorshipNotFoundError('exam')
+  const slot = slotForDay(exam.dayNumber)
+  if (!slot) throw new MentorshipNotFoundError('exam')
+  if ((await repo.countExamAttempts(examId)) > 0) throw new MentorshipValidationError('students have already sat this exam, so it cannot change')
+  const bank = await repo.listBank(programmeId)
+  const use = examUse(exam.dayNumber)
+  // Every other exam is held back, so the plan places questions for this one only.
+  const locked = new Set(examSlots().map((s) => examUse(s.dayNumber)).filter((u) => u !== use))
+  const plan = planSplit(bank, { locked, random })
+  const byId = new Map(bank.map((q) => [q.id, q]))
+  const picked = shuffle(
+    plan.assign.filter((a) => a.use === use && a.dayNumber >= slot.coversFrom && a.dayNumber <= slot.coversTo).map((a) => a.id),
+    random,
+  )
+  const waiting = bank.filter((q) => q.pendingReview && q.dayNumber !== null && q.dayNumber >= slot.coversFrom && q.dayNumber <= slot.coversTo).length
+  if (picked.length > 0) {
+    const questions = picked.map((id): NewChoiceQuestion => {
+      const q = byId.get(id)!
+      return { text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation, ...mlFieldsOf(q) }
+    })
+    await repo.applySplit({ assign: picked.map((id) => ({ id, use })), exams: [{ examId, questions }] })
+  }
+  return { added: picked.length, short: plan.short.filter((s) => s.use === use), waiting }
 }
