@@ -145,12 +145,36 @@ export function snoozePushNudge(now: number = Date.now()): void {
   }
 }
 
-/** Ask the server whether this person has anything to be notified about. */
-export async function pushOffered(): Promise<boolean> {
+export interface PushOffer {
+  /** Has this person anything to be notified about? */
+  offer: boolean
+  /** A student: they get the card that stays until notifications are on. */
+  student: boolean
+  /** Their first name. */
+  name: string | null
+}
+
+export async function pushOffer(): Promise<PushOffer> {
   try {
     const res = await fetch('/api/push/offer')
-    return res.ok && Boolean(((await res.json()) as { offer?: unknown }).offer)
+    const answer = res.ok ? ((await res.json()) as Partial<PushOffer>) : {}
+    return { offer: Boolean(answer.offer), student: Boolean(answer.student), name: answer.name || null }
   } catch {
-    return false
+    return { offer: false, student: false, name: null }
   }
+}
+
+/** Ask the server whether this person has anything to be notified about. */
+export async function pushOffered(): Promise<boolean> {
+  return (await pushOffer()).offer
+}
+
+export type PromptKind = 'ask' | 'blocked' | 'install'
+
+/** Which version of the student's card this device needs; null = notifications are on, or can't work here. */
+export function promptKind(d: { support: PushSupport; permission: NotificationPermission | 'unsupported'; subscribed: boolean }): PromptKind | null {
+  if (d.support === 'install-first') return 'install'
+  if (d.support === 'unsupported') return null
+  if (d.permission === 'denied') return 'blocked'
+  return d.permission === 'granted' && d.subscribed ? null : 'ask'
 }

@@ -15,7 +15,9 @@ import {
 } from '@/modules/pwa/install-prompt'
 import { APP_CONFIG } from '@/app-config'
 import { BottomBanner, bannerActionClass } from './bottom-banner'
+import { pushOffer, type PushOffer } from '@/modules/push/client/push-client'
 import { NotificationNudge } from './notification-nudge'
+import { StudentPushPrompt } from './student-push-prompt'
 
 /**
  * The small "add this to your home screen" hint.
@@ -88,13 +90,25 @@ export function InstallNudge({ delayMs = DEFAULT_DELAY_MS }: { delayMs?: number 
   // the timer has fired, which can only happen after hydration.
   const [waited, setWaited] = useState(false)
   const [snoozed, setSnoozed] = useState(false)
+  // Who is this? Students get the notifications card instead of these hints (undefined = not answered yet).
+  const [offer, setOffer] = useState<PushOffer>()
 
   useEffect(() => {
+    let live = true
     const timer = window.setTimeout(() => setWaited(true), delayMs)
-    return () => window.clearTimeout(timer)
+    void pushOffer().then((answer) => {
+      if (live) setOffer(answer)
+    })
+    return () => {
+      live = false
+      window.clearTimeout(timer)
+    }
   }, [delayMs])
 
-  if (!waited || snoozed) return null
+  if (!waited || !offer) return null
+  // Its own iPhone version says "add to home screen", so a student never needs the install hint as well.
+  if (offer.student) return <StudentPushPrompt name={offer.name} />
+  if (snoozed) return null
   // Already installed — this is the launched app, or the tab that installed it.
   // Nothing to install; the slot goes to the notifications prompt (which only
   // shows for people who can see the MetaBuilder chat).

@@ -18,9 +18,12 @@ import { cn } from '@/lib/utils'
  */
 export function BottomBanner({
   className,
+  cardClassName,
   children,
 }: {
   className?: string
+  /** Overrides for the card itself (a smaller one, say). */
+  cardClassName?: string
   children: React.ReactNode
 }) {
   return (
@@ -34,7 +37,7 @@ export function BottomBanner({
     >
       <div
         role="status"
-        className="mx-auto w-full max-w-md rounded-2xl border bg-background/95 p-4 shadow-lg backdrop-blur"
+        className={cn('mx-auto w-full max-w-md rounded-2xl border bg-background/95 p-4 shadow-lg backdrop-blur', cardClassName)}
       >
         {children}
       </div>
