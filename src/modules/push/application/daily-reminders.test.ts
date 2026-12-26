@@ -11,7 +11,7 @@ function deps(over: Partial<ReminderDeps> & { people?: Recipient[]; facts?: Part
   const send = vi.fn<ReminderDeps['send']>(async () => ({ delivered: 1 }))
   const d: ReminderDeps = {
     recipients: async () => over.people ?? [student, director, stranger],
-    studentFacts: async () => ({ topic: { dayNumber: 14, url: '/day/14' }, tasksWaiting: 2, exam: null, ...over.facts }),
+    studentFacts: async () => ({ topic: { dayNumber: 14, url: '/day/14' }, tasksWaiting: 2, exam: null, missed: null, ...over.facts }),
     staffFacts: async () => ({ emptyProgrammes: 0, topicsWithoutNotes: 3, examsToAdd: 0, studentsNeedingAttention: 5, questionsWaiting: 12, ...over.staff }),
     send,
     ...over,
@@ -72,6 +72,14 @@ describe('sendDailyReminders', () => {
     const run = await sendDailyReminders(d, ist('2026-12-16T13:10:00'), { dry: true, forceSlot: 'tasks' })
     expect(run).toMatchObject({ slot: 'tasks', students: 1, notifications: 1, devices: 0 })
     expect(send).not.toHaveBeenCalled()
+  })
+
+  it('tells everyone on the programme what they missed at 8 pm, a director who is enrolled included', async () => {
+    const missed = { name: 'JK', topics: 1, firstDay: { dayNumber: 7, url: '/day/7' }, exams: 0, justClosed: null }
+    const { d, send } = deps({ facts: { missed } })
+    const run = await sendDailyReminders(d, ist('2026-12-16T20:00:00'))
+    expect(run).toMatchObject({ slot: 'missed', notifications: 2 })
+    expect(send.mock.calls.map(([id]) => id)).toEqual(['s1', 'd1'])
   })
 
   it('one failing person does not stop the rest', async () => {

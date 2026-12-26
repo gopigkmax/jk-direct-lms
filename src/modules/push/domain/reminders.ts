@@ -5,7 +5,7 @@
  * notification's title; the body stays empty. Times are India time (IST, +05:30, no daylight saving).
  */
 
-export type ReminderSlot = 'topic' | 'tasks' | 'exam' | 'staff' | 'review' | 'setup1' | 'setup2' | 'setup3'
+export type ReminderSlot = 'topic' | 'tasks' | 'exam' | 'staff' | 'review' | 'setup1' | 'setup2' | 'setup3' | 'missed'
 
 /** Which of Messy's pictures goes with the line (see public/messy/<pose>.png). */
 export type ReminderPose = 'wave' | 'point' | 'cheer' | 'think'
@@ -33,6 +33,8 @@ export const SLOT_MINUTES: Record<ReminderSlot, number> = {
   setup1: 10 * 60,
   setup2: 14 * 60,
   setup3: 19 * 60,
+  // What an enrolled student has missed, by name; every evening until they catch up.
+  missed: 20 * 60,
 }
 
 const IST_OFFSET_MS = (5 * 60 + 30) * 60 * 1000
@@ -70,6 +72,58 @@ export interface StudentFacts {
   tasksWaiting: number
   /** An exam that is open right now. */
   exam: { examId: string; kind: string; url: string } | null
+  /** What they have missed so far, or null when they are not on a programme. */
+  missed: MissedWork | null
+}
+
+export interface MissedWork {
+  /** The student's first name, or null when we don't know it. */
+  name: string | null
+  /** Topics whose date has passed, that have notes and were never finished. */
+  topics: number
+  /** The earliest of those: where to catch up from. */
+  firstDay: { dayNumber: number; url: string } | null
+  /** Exams whose window closed without them sitting it. */
+  exams: number
+  /** The exam whose window closed last night, if they missed it. */
+  justClosed: { coversFrom: number; coversTo: number } | null
+}
+
+/** Count what a student has missed from their plan. Pure: open exams, topics without notes and exams that never had questions don't count. */
+export function missedWork(p: {
+  name: string | null
+  currentDay: number
+  dayBase: string
+  days: readonly { dayNumber: number; state: string; hasNotes: boolean }[]
+  exams: readonly { state: string; questionCount: number; slot: { dayNumber: number; windowDays: number; coversFrom: number; coversTo: number } }[]
+}): MissedWork {
+  const topics = p.days.filter((d) => d.state === 'behind' && d.hasNotes)
+  const exams = p.exams.filter((e) => e.state === 'missed' && e.questionCount > 0)
+  const closed = exams.find((e) => e.slot.dayNumber + e.slot.windowDays === p.currentDay)
+  const first = topics[0]
+  const name = p.name?.trim().split(/\s+/)[0]
+  return {
+    name: name ? name[0].toUpperCase() + name.slice(1) : null,
+    topics: topics.length,
+    firstDay: first ? { dayNumber: first.dayNumber, url: `${p.dayBase}/${first.dayNumber}` } : null,
+    exams: exams.length,
+    justClosed: closed ? { coversFrom: closed.slot.coversFrom, coversTo: closed.slot.coversTo } : null,
+  }
+}
+
+function missedReminder(m: MissedWork, date: string): DailyReminder | null {
+  const line = (text: string) => (m.name ? `${m.name}, ${text}` : text[0].toUpperCase() + text.slice(1))
+  const base = { slot: 'missed' as const, pose: 'point' as const, tag: `missed:${date}` }
+  if (m.firstDay) {
+    const what = `${m.topics} ${plural(m.topics, 'topic', 'topics')}${m.exams > 0 ? ` and ${m.exams} ${plural(m.exams, 'exam', 'exams')}` : ''}`
+    const how = m.topics === 1 ? `Let’s catch up with Day ${m.firstDay.dayNumber}!` : `Let’s catch up, start with Day ${m.firstDay.dayNumber}!`
+    return { ...base, title: line(`you’ve missed ${what}. ${how}`), url: m.firstDay.url }
+  }
+  // A closed exam can't be sat any more, so on its own it is mentioned once: the evening after it closed.
+  if (m.justClosed) {
+    return { ...base, title: line(`you missed the days ${m.justClosed.coversFrom}–${m.justClosed.coversTo} exam. Don’t miss the next one!`), url: '/smart-topics' }
+  }
+  return null
 }
 
 const examName = (kind: string) => (kind === 'mega' ? 'Mega exam' : kind === 'final' ? 'Final exam' : 'exam')
@@ -87,6 +141,7 @@ export function studentReminder(slot: ReminderSlot, facts: StudentFacts, date: s
     const name = examName(facts.exam.kind)
     return { slot, title: `Exam time! Your ${name} is open. Let’s go!`, url: facts.exam.url, pose: 'cheer', tag: `exam:${facts.exam.examId}:${date}` }
   }
+  if (slot === 'missed' && facts.missed) return missedReminder(facts.missed, date)
   return null
 }
 

@@ -52,8 +52,10 @@ export async function sendDailyReminders(deps: ReminderDeps, now: Date, opts: { 
     }
   }
 
-  if (slot === 'topic' || slot === 'tasks' || slot === 'exam') {
-    for (const person of learners) {
+  if (slot === 'topic' || slot === 'tasks' || slot === 'exam' || slot === 'missed') {
+    // Missed work follows the enrolment, so a director who is also on the programme hears about theirs.
+    const audience = slot === 'missed' ? people.filter((p) => p.permissions.has('smart-topic:view')) : learners
+    for (const person of audience) {
       try {
         const reminder = studentReminder(slot, await deps.studentFacts(person.id, slot), date)
         if (!reminder) continue
