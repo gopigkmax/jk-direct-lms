@@ -3,8 +3,9 @@ import sharp from 'sharp'
 import { normalizeFileType, type LlmFile } from '@/modules/ai/domain/files'
 import { QuestionPaperValidationError } from '../application/question-paper'
 import { LlmContentFilterError, LlmIncompleteError } from '@/modules/ai/application/ports'
-import { readInPieces } from '@/modules/ai/domain/pieces'
-import { printedKeyNote, printedQuestions, type PrintedQuestion } from '../domain/printed-questions'
+import { isRateLimited, readInPieces, waitOutRateLimit } from '@/modules/ai/domain/pieces'
+import { groupOf, insertFound, joinPageGroups, missingNumbers } from '../domain/page-groups'
+import { printedKey, printedKeyNote, printedQuestions, type PrintedQuestion } from '../domain/printed-questions'
 import { askForObject } from '@/modules/ai/application/use-cases'
 import { llm } from '@/modules/ai/infrastructure/openai-llm'
 import { aiUsageWriter } from '@/modules/ai/infrastructure/prisma-ai-usage'
@@ -123,11 +124,18 @@ export const loadPaperFile: PaperFileLoader = async (paper) => {
 export const aiQuestionPaperReader: QuestionPaperReader = {
   async read({ label, file, text }, actorId) {
     const ask = (user: string, files: LlmFile[]) =>
-      askForObject(
-        { llm, usage: aiUsageWriter },
-        { feature: 'question_paper_read', actorId },
-        { schema: ReadPaperSchema, name: 'question_paper', system: readQuestionPaperSystemPrompt(label), user, files, reasoningEffort: 'medium', timeoutMs: 400_000 },
-      ).then((a) => a.data)
+      waitOutRateLimit(() =>
+        askForObject(
+          { llm, usage: aiUsageWriter },
+          { feature: 'question_paper_read', actorId },
+          { schema: ReadPaperSchema, name: 'question_paper', system: readQuestionPaperSystemPrompt(label), user, files, reasoningEffort: 'medium', timeoutMs: 400_000 },
+        ),
+      ).then(
+        (a) => a.data,
+        (err) => {
+          throw isRateLimited(err) ? new QuestionPaperValidationError('the AI is busy right now. Nothing was added; try again in a few minutes') : err
+        },
+      )
 
     if (text || !file) {
       try {
@@ -148,28 +156,69 @@ export const aiQuestionPaperReader: QuestionPaperReader = {
     // The model may answer a question itself when it sees no key, so every group must know the paper's key:
     // as text when it can be copied out, else by showing each group the last page.
     const keyNote = printedKeyNote(texts)
-    const lastPage = pages[pages.length - 1]
-    const askPages = (some: LlmFile[]) =>
-      keyNote || some.includes(lastPage)
-        ? ask(`${keyNote}Copy the questions from the attached pages of the paper.`, some)
-        : ask("Copy the questions from the attached pages of the paper. The LAST attached page is the paper's final page, there only in case it holds the answer key: use its answers, but do not copy any question from it.", [...some, lastPage])
+    /** Pages of the paper, then up to two more: the page after them, and the final page when the key may be on it. */
+    const askPages = (some: LlmFile[], only?: number[]) => {
+      const after = pages.indexOf(some[some.length - 1]) + 1
+      const extra: LlmFile[] = after < pages.length ? [pages[after]] : []
+      const notes = [only ? `Copy ONLY the questions printed with these numbers, wherever they are on the attached pages: ${only.join(', ')}. They were missed before, so look carefully.` : 'Copy the questions from the attached pages of the paper.']
+      if (extra.length && !only) notes.push(`Attached page ${some.length + 1} is the page after these: use it ONLY to finish a question that begins on an earlier attached page and runs over. Do not copy a question that begins on it.`)
+      if (!keyNote && after < pages.length - 1) {
+        extra.push(pages[pages.length - 1])
+        notes.push("The LAST attached page is the paper's final page, there only in case it holds the answer key: use its answers, but do not copy any question from it.")
+      } else if (!keyNote && extra.length) notes.push('If that page holds the answer key, use its answers.')
+      if (!only && some[0] !== pages[0]) notes.push('If the first page starts in the middle of a question (its number is on a page you were not given), leave that question out.')
+      return ask(keyNote + notes.join(' '), [...some, ...extra])
+    }
+    const readPages = (some: LlmFile[]) =>
+      askPages(some).catch((err) => {
+        // Down to one page, the blame may lie with the pages shown beside it: read it alone before giving up.
+        if (some.length > 1 || pages.length === 1 || !(err instanceof LlmIncompleteError)) throw err
+        return ask(`${keyNote}Copy the questions from the attached page of the paper.`, some)
+      })
     const fromText = (page: number) => {
       const own = printedQuestions(texts, page)
       return own.complete ? printedPart(own.questions) : null
     }
     const groups: LlmFile[][] = []
     for (let i = 0; i < pages.length; i += PAGES_PER_CALL) groups.push(pages.slice(i, i + PAGES_PER_CALL))
-    const questions: ReadPaper['questions'] = []
+    const read: ReadPaper['questions'][] = []
     const unread: number[] = []
     for (let i = 0; i < groups.length; i += CALLS_AT_ONCE) {
-      const done = await Promise.all(groups.slice(i, i + CALLS_AT_ONCE).map((some, j) => readInPieces(some, askPages, (err) => err instanceof LlmIncompleteError, (i + j) * PAGES_PER_CALL + 1, fromText)))
+      const done = await Promise.all(groups.slice(i, i + CALLS_AT_ONCE).map((some, j) => readInPieces(some, readPages, (err) => err instanceof LlmIncompleteError, (i + j) * PAGES_PER_CALL + 1, fromText)))
       for (const d of done) {
-        // Kept in page order, never matched up by number: a paper's sections may each start again at 1.
-        questions.push(...d.parts.flatMap((p) => p.questions))
+        // A group read in smaller pieces overlaps inside itself too.
+        read.push(joinPageGroups(d.parts.map((p) => p.questions)).flat())
         unread.push(...d.unread)
       }
     }
     if (unread.length > 0) throw blocked(unread)
-    return { questions, duration_minutes: null, paper_code: null, booklet_code: null }
+
+    const joined = joinPageGroups(read)
+    let questions = joined.flat()
+    // The numbering shows what was passed over: look for those once more, on the pages where they must be.
+    const keyNumbers = keyNote ? [...printedKey(texts).keys()] : []
+    const missing = missingNumbers(questions, keyNumbers)
+    if (missing.length > 0) {
+      const byGroup = new Map<number, number[]>()
+      for (const n of missing) {
+        const g = groupOf(joined, n)
+        byGroup.set(g, [...(byGroup.get(g) ?? []), n])
+      }
+      const again = [...byGroup]
+      for (let i = 0; i < again.length; i += CALLS_AT_ONCE) {
+        const found = await Promise.all(
+          again.slice(i, i + CALLS_AT_ONCE).map(([g, numbers]) =>
+            askPages(groups[g], numbers).catch((err) => {
+              // The rest of the paper is good: say these were not read rather than lose it all.
+              console.error('[exam-papers] could not re-read questions', numbers.join(', '), err)
+              return null
+            }),
+          ),
+        )
+        questions = insertFound(questions, found.flatMap((f) => f?.questions ?? []), missing)
+      }
+    }
+    const there = new Set(questions.map((q) => q.number))
+    return { questions, notRead: missing.filter((n) => !there.has(n)), duration_minutes: null, paper_code: null, booklet_code: null }
   },
 }

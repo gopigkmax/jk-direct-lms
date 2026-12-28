@@ -327,6 +327,7 @@
 .dark .text-\[\#ffd97a\]{color:#ffd97a}
 .dark .text-amber-700{color:#ec864a}
 .dark .text-amber-800{color:#f0966b}
+.dark .text-amber-950{color:#f8bda2}
 .dark .text-emerald-600{color:#4db68b}
 .dark .text-emerald-700{color:#6cbf9c}
 .dark .text-emerald-800{color:#7ec8aa}
@@ -469,6 +470,7 @@
 .dark .bg-\[\#E88A9A\].text-\[\#6b4f00\],.dark .bg-\[\#E88A9A\] .text-\[\#6b4f00\]{color:#6b4f00}
 .dark .bg-\[\#E88A9A\].text-\[\#7d2337\],.dark .bg-\[\#E88A9A\] .text-\[\#7d2337\]{color:#7d2337}
 .dark .bg-\[\#E88A9A\].text-\[\#8f2232\],.dark .bg-\[\#E88A9A\] .text-\[\#8f2232\]{color:#8f2232}
+.dark .bg-\[\#E88A9A\].text-amber-950,.dark .bg-\[\#E88A9A\] .text-amber-950{color:#461901}
 .dark .bg-\[\#E88A9A\].text-emerald-800,.dark .bg-\[\#E88A9A\] .text-emerald-800{color:#095f46}
 .dark .bg-\[\#E88A9A\].text-emerald-900,.dark .bg-\[\#E88A9A\] .text-emerald-900{color:#0e4d3b}
 .dark .bg-\[\#E88A9A\].text-emerald-950,.dark .bg-\[\#E88A9A\] .text-emerald-950{color:#052c22}
@@ -493,6 +495,7 @@
 .dark .bg-\[\#e9a514\].text-\[\#6b4f00\],.dark .bg-\[\#e9a514\] .text-\[\#6b4f00\]{color:#6b4f00}
 .dark .bg-\[\#e9a514\].text-\[\#7d2337\],.dark .bg-\[\#e9a514\] .text-\[\#7d2337\]{color:#7d2337}
 .dark .bg-\[\#e9a514\].text-\[\#8f2232\],.dark .bg-\[\#e9a514\] .text-\[\#8f2232\]{color:#8f2232}
+.dark .bg-\[\#e9a514\].text-amber-950,.dark .bg-\[\#e9a514\] .text-amber-950{color:#461901}
 .dark .bg-\[\#e9a514\].text-emerald-800,.dark .bg-\[\#e9a514\] .text-emerald-800{color:#095f46}
 .dark .bg-\[\#e9a514\].text-emerald-900,.dark .bg-\[\#e9a514\] .text-emerald-900{color:#0e4d3b}
 .dark .bg-\[\#e9a514\].text-emerald-950,.dark .bg-\[\#e9a514\] .text-emerald-950{color:#052c22}
@@ -517,6 +520,7 @@
 .dark .bg-\[\#f2b705\].text-\[\#6b4f00\],.dark .bg-\[\#f2b705\] .text-\[\#6b4f00\]{color:#6b4f00}
 .dark .bg-\[\#f2b705\].text-\[\#7d2337\],.dark .bg-\[\#f2b705\] .text-\[\#7d2337\]{color:#7d2337}
 .dark .bg-\[\#f2b705\].text-\[\#8f2232\],.dark .bg-\[\#f2b705\] .text-\[\#8f2232\]{color:#8f2232}
+.dark .bg-\[\#f2b705\].text-amber-950,.dark .bg-\[\#f2b705\] .text-amber-950{color:#461901}
 .dark .bg-\[\#f2b705\].text-emerald-800,.dark .bg-\[\#f2b705\] .text-emerald-800{color:#095f46}
 .dark .bg-\[\#f2b705\].text-emerald-900,.dark .bg-\[\#f2b705\] .text-emerald-900{color:#0e4d3b}
 .dark .bg-\[\#f2b705\].text-emerald-950,.dark .bg-\[\#f2b705\] .text-emerald-950{color:#052c22}

@@ -1,3 +1,4 @@
+import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
 import type { LlmFile } from '@/modules/ai/domain/files'
 import { filesIn, noteLanguage } from '../domain/note-language'
@@ -1389,8 +1390,8 @@ export async function importExamQuestions(
   programmeId: string,
   examId: string,
   storageKey: string,
-  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number }>,
-): Promise<{ added: number; skipped: number; title: string }> {
+  read: (target: { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number; leftOut?: LeftOut[] }>,
+): Promise<{ added: number; skipped: number; leftOut: LeftOut[]; title: string }> {
   const exam = await repo.findExam(examId)
   if (!exam || exam.programmeId !== programmeId) throw new MentorshipNotFoundError('exam')
   if (!storageKey.startsWith(examPaperFolder(programmeId, examId) + '/')) throw new MentorshipValidationError('that upload does not belong to this exam')
@@ -1398,9 +1399,9 @@ export async function importExamQuestions(
   if ((await repo.countExamAttempts(examId)) > 0) throw new MentorshipConflictError('students have already sat this exam, so its questions are locked')
   const title = slotForDay(exam.dayNumber)?.title ?? `Exam · day ${exam.dayNumber}`
   const existing = await repo.listQuestions(examId)
-  const { questions, skipped } = await read({ label: title, existingTexts: existing.map((q) => q.text), room: MAX_EXAM_QUESTIONS - existing.length })
+  const { questions, skipped, leftOut = [] } = await read({ label: title, existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
   for (const q of questions) await repo.addQuestion(examId, q)
-  return { added: questions.length, skipped, title }
+  return { added: questions.length, skipped, leftOut, title }
 }
 
 // ── the question bank: ready-made MCQs per topic, split so none repeats ─────

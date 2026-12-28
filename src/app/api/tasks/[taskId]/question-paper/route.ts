@@ -32,7 +32,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ taskId: string
         return readQuestionPaper(aiQuestionPaperReader, file, target, session.user?.id ?? null)
       })
       await recordActivity(activityRepository, { ...actorIds(session), action: 'task.exam_paper_read', subjectKind: 'weekly_task', subjectId: taskId, summary: `Read ${out.added} questions from a paper into “${out.task.title}”` })
-      return NextResponse.json({ added: out.added, skipped: out.skipped }, { status: 201 })
+      return NextResponse.json({ added: out.added, skipped: out.skipped, leftOut: out.leftOut }, { status: 201 })
     }, jsonError)
   } catch (err) {
     return jsonError(err)
