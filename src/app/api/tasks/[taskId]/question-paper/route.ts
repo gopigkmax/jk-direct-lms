@@ -26,7 +26,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ taskId: string
     const filename = body.filename ?? 'paper'
     // Minutes of silence would get the connection cut, so the answer is kept alive while the AI reads.
     return keepAliveJson(async () => {
-      const out = await importExamQuestions(taskRepository, taskId, key, async (target) => {
+      const out = await importExamQuestions(taskRepository, taskId, { storageKey: key, filename }, async (target) => {
         const { bytes } = await confirmUpload(getStorage(), key, contentType)
         const file = await loadLlmFile({ storageKey: key, contentType, filename, bytes })
         return readQuestionPaper(aiQuestionPaperReader, file, target, session.user?.id ?? null)

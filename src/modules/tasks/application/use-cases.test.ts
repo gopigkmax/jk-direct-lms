@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import type { PersonRef, StoredTaskFile, TaskQuestionRow, TaskRepository, WeekWithTasks } from './ports'
+import type { PersonRef, StoredTaskFile, TaskPaperRow, TaskQuestionRow, TaskRepository, WeekWithTasks } from './ports'
 import {
   BOARD_PAST_WEEKS,
+  LOOSE_QUESTIONS,
   addExamQuestion,
+  deleteExamPaper,
   authoriseTaskFile,
   ensureWeeks,
   examPaperFolder,
@@ -24,6 +26,7 @@ function fakeRepo(students: PersonRef[]) {
   const files: StoredTaskFile[] = []
   const reviews: TaskReviewEntity[] = []
   const questions: TaskQuestionRow[] = []
+  const papers: TaskPaperRow[] = []
   const starts: { taskId: string; appUserId: string; startedAt: Date }[] = []
   const attempts: TaskAttemptEntity[] = []
   let n = 0
@@ -87,7 +90,7 @@ function fakeRepo(students: PersonRef[]) {
       return new Map(ids.map((i) => [i, questions.filter((q) => q.taskId === i).length]))
     },
     async addQuestion(tid, d) {
-      const q = { ...d, id: id(), taskId: tid, position: questions.length }
+      const q = { ...d, paperId: d.paperId ?? null, id: id(), taskId: tid, position: questions.length }
       questions.push(q)
       return q
     },
@@ -96,6 +99,23 @@ function fakeRepo(students: PersonRef[]) {
       if (i < 0) return false
       questions.splice(i, 1)
       return true
+    },
+    async listPapers(tid) {
+      return papers.filter((p) => p.taskId === tid)
+    },
+    async addPaper(d) {
+      const p = { ...d, id: id(), createdAt: clock.now }
+      papers.push(p)
+      return p
+    },
+    async deletePaper(pid) {
+      papers.splice(papers.findIndex((p) => p.id === pid), 1)
+      questions.splice(0, questions.length, ...questions.filter((q) => q.paperId !== pid))
+    },
+    async deleteLooseQuestions(tid) {
+      const before = questions.length
+      questions.splice(0, questions.length, ...questions.filter((q) => q.taskId !== tid || q.paperId))
+      return before - questions.length
     },
     async startExam(tid, uid) {
       const s = starts.find((x) => x.taskId === tid && x.appUserId === uid)
@@ -122,6 +142,7 @@ function fakeRepo(students: PersonRef[]) {
 
 const anu = { id: 'anu', email: 'anu@x.in', name: 'Anu' }
 const binu = { id: 'binu', email: 'binu@x.in', name: 'Binu' }
+const file = (storageKey: string) => ({ storageKey, filename: 'paper.pdf' })
 const kind = (w: WeekWithTasks, k: WeeklyTaskEntity['kind']) => w.tasks.find((t) => t.kind === k)!
 
 /** The week of Mon 23 Nov 2026, created by the board on Tue 24 Nov. */
@@ -265,14 +286,38 @@ describe('weekly exam', () => {
       expect(t.existingTexts).toHaveLength(2)
       return { questions: [{ text: 'Largest district?', options: ['Idukki', 'Palakkad', 'Wayanad', 'Kollam'], correctIndex: 1, explanation: null }], skipped: 0 }
     }
-    await expect(importExamQuestions(repo, exam.id, 'elsewhere/p.pdf', read)).rejects.toThrow(TaskValidationError)
-    await expect(importExamQuestions(repo, kind(week, 'maths').id, `${examPaperFolder(kind(week, 'maths').id)}/p.pdf`, read)).rejects.toThrow(TaskValidationError)
-    expect(await importExamQuestions(repo, exam.id, `${examPaperFolder(exam.id)}/p.pdf`, read)).toMatchObject({ added: 1, skipped: 0 })
+    await expect(importExamQuestions(repo, exam.id, file('elsewhere/p.pdf'), read)).rejects.toThrow(TaskValidationError)
+    await expect(importExamQuestions(repo, kind(week, 'maths').id, file(`${examPaperFolder(kind(week, 'maths').id)}/p.pdf`), read)).rejects.toThrow(TaskValidationError)
+    expect(await importExamQuestions(repo, exam.id, file(`${examPaperFolder(exam.id)}/p.pdf`), read)).toMatchObject({ added: 1, skipped: 0 })
 
     clock.now = new Date('2026-11-29T06:00:00Z')
     await startTaskExam(repo, exam.id, 'anu', clock.now)
     await submitTaskExam(repo, exam.id, 'anu', [1, 1, 1], clock.now)
-    await expect(importExamQuestions(repo, exam.id, `${examPaperFolder(exam.id)}/q.pdf`, async () => ({ questions: [], skipped: 0 }))).rejects.toThrow(TaskConflictError)
+    await expect(importExamQuestions(repo, exam.id, file(`${examPaperFolder(exam.id)}/q.pdf`), async () => ({ questions: [], skipped: 0 }))).rejects.toThrow(TaskConflictError)
+  })
+
+  it('deletes one uploaded paper with its questions and leaves the rest, until someone sits the exam', async () => {
+    const { repo, clock, exam } = await examSetup()
+    const byHand = (await repo.listQuestions(exam.id)).length
+    const upload = (name: string, texts: string[]) =>
+      importExamQuestions(repo, exam.id, { storageKey: `${examPaperFolder(exam.id)}/${name}`, filename: name }, async () => ({ questions: texts.map((text) => ({ text, options: ['a', 'b', 'c', 'd'], correctIndex: 0, explanation: null })), skipped: 0 }))
+    await upload('one.pdf', ['P1', 'P2'])
+    await upload('two.pdf', ['P3'])
+    const [one, two] = await repo.listPapers(exam.id)
+
+    expect(await deleteExamPaper(repo, exam.id, one.id)).toMatchObject({ name: 'one.pdf', deleted: 2, storageKey: one.storageKey })
+    expect((await repo.listQuestions(exam.id)).map((q) => q.text)).toContain('P3')
+    expect(await repo.listQuestions(exam.id)).toHaveLength(byHand + 1)
+    await expect(deleteExamPaper(repo, exam.id, one.id)).rejects.toThrow(TaskNotFoundError)
+
+    expect(await deleteExamPaper(repo, exam.id, LOOSE_QUESTIONS)).toMatchObject({ deleted: byHand, storageKey: null })
+    expect((await repo.listQuestions(exam.id)).map((q) => q.text)).toEqual(['P3'])
+
+    clock.now = new Date('2026-11-29T06:00:00Z')
+    await startTaskExam(repo, exam.id, 'anu', clock.now)
+    await submitTaskExam(repo, exam.id, 'anu', [0], clock.now)
+    await expect(deleteExamPaper(repo, exam.id, two.id)).rejects.toThrow(TaskConflictError)
+    await expect(deleteExamPaper(repo, exam.id, LOOSE_QUESTIONS)).rejects.toThrow(TaskConflictError)
   })
 
   it('is missed after its day', async () => {

@@ -644,6 +644,7 @@ model WeeklyTask {
   files     TaskFile[]
   reviews   TaskReview[]
   questions TaskQuestion[]
+  papers    TaskPaper[]
   starts    TaskExamStart[]
   attempts  TaskAttempt[]
 
@@ -687,6 +688,7 @@ model TaskReview {
 model TaskQuestion {
   id           String   @id @default(cuid())
   taskId       String
+  paperId      String? // the uploaded paper it was read from; null when added by hand (or before papers were kept)
   position     Int      @default(0)
   text         String
   options      String[]
@@ -694,10 +696,27 @@ model TaskQuestion {
   explanation  String?
   createdAt    DateTime @default(now())
 
-  task WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  task  WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  paper TaskPaper? @relation(fields: [paperId], references: [id], onDelete: Cascade)
 
   @@index([taskId, position])
+  @@index([paperId])
   @@map("task_question")
+}
+
+// A question paper uploaded to a weekly exam. Deleting it deletes the questions read from it.
+model TaskPaper {
+  id         String   @id @default(cuid())
+  taskId     String
+  storageKey String
+  filename   String
+  createdAt  DateTime @default(now())
+
+  task      WeeklyTask     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  questions TaskQuestion[]
+
+  @@index([taskId])
+  @@map("task_paper")
 }
 
 // When a student started the weekly exam: the timer runs from here, even across a reload.
