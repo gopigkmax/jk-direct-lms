@@ -125,7 +125,7 @@ export class PrismaTaskRepository implements TaskRepository {
     return new Map(rows.map((r) => [r.taskId, r._count._all]))
   }
 
-  async addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
+  async addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null; paperId?: string | null }) {
     const last = await prisma.taskQuestion.findFirst({ where: { taskId }, orderBy: { position: 'desc' }, select: { position: true } })
     return prisma.taskQuestion.create({ data: { ...data, taskId, position: (last?.position ?? -1) + 1 } })
   }
@@ -133,6 +133,24 @@ export class PrismaTaskRepository implements TaskRepository {
   async deleteQuestion(taskId: string, questionId: string) {
     const { count } = await prisma.taskQuestion.deleteMany({ where: { id: questionId, taskId } })
     return count > 0
+  }
+
+  listPapers(taskId: string) {
+    return prisma.taskPaper.findMany({ where: { taskId }, orderBy: { createdAt: 'asc' } })
+  }
+
+  addPaper(data: { taskId: string; storageKey: string; filename: string }) {
+    return prisma.taskPaper.create({ data })
+  }
+
+  async deletePaper(paperId: string) {
+    // Its questions go with it (onDelete: Cascade).
+    await prisma.taskPaper.delete({ where: { id: paperId } })
+  }
+
+  async deleteLooseQuestions(taskId: string) {
+    const { count } = await prisma.taskQuestion.deleteMany({ where: { taskId, paperId: null } })
+    return count
   }
 
   async startExam(taskId: string, appUserId: string) {

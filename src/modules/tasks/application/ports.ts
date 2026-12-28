@@ -13,9 +13,20 @@ export interface PersonRef {
   name: string | null
 }
 
+/** A question paper uploaded to a weekly exam. */
+export interface TaskPaperRow {
+  id: string
+  taskId: string
+  storageKey: string
+  filename: string
+  createdAt: Date
+}
+
 export interface TaskQuestionRow {
   id: string
   taskId: string
+  /** The uploaded paper it was read from; null when it was added by hand. */
+  paperId: string | null
   position: number
   text: string
   options: string[]
@@ -52,9 +63,16 @@ export interface TaskRepository {
 
   listQuestions(taskId: string): Promise<TaskQuestionRow[]>
   countQuestions(taskIds: string[]): Promise<Map<string, number>>
-  addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<TaskQuestionRow>
+  addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null; paperId?: string | null }): Promise<TaskQuestionRow>
   /** False when the question is not in this task. */
   deleteQuestion(taskId: string, questionId: string): Promise<boolean>
+
+  listPapers(taskId: string): Promise<TaskPaperRow[]>
+  addPaper(data: { taskId: string; storageKey: string; filename: string }): Promise<TaskPaperRow>
+  /** Deletes the paper and every question read from it. */
+  deletePaper(paperId: string): Promise<void>
+  /** Deletes the questions that belong to no paper; returns how many. */
+  deleteLooseQuestions(taskId: string): Promise<number>
 
   /** Records the first start only; returns when it started. */
   startExam(taskId: string, appUserId: string): Promise<Date>
@@ -79,7 +97,7 @@ export interface MonthlyMaterialRow {
   createdAt: Date
 }
 
-export type MonthlyQuestionRow = Omit<TaskQuestionRow, 'taskId'> & { examId: string }
+export type MonthlyQuestionRow = Omit<TaskQuestionRow, 'taskId' | 'paperId'> & { examId: string }
 
 export interface MonthlyResultRow {
   appUserId: string
