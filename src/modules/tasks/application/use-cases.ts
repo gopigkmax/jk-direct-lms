@@ -1,3 +1,4 @@
+import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
 import type { PersonRef, StoredTaskFile, TaskPaperRow, TaskQuestionRow, TaskRepository, TaskWithWeek, WeekWithTasks } from './ports'
 import {
@@ -458,16 +459,16 @@ export async function importExamQuestions(
   repo: TaskRepository,
   taskId: string,
   paper: { storageKey: string; filename: string },
-  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number }>,
-): Promise<{ task: TaskWithWeek; added: number; skipped: number }> {
+  read: (target: { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number; leftOut?: LeftOut[] }>,
+): Promise<{ task: TaskWithWeek; added: number; skipped: number; leftOut: LeftOut[] }> {
   const task = examTask(await visibleTask(repo, taskId, true))
   if (!paper.storageKey.startsWith(examPaperFolder(task.id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
   if ((await repo.listAttempts([task.id])).length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
   const existing = await repo.listQuestions(task.id)
-  const { questions, skipped } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), room: MAX_EXAM_QUESTIONS - existing.length })
+  const { questions, skipped, leftOut = [] } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
   const { id: paperId } = await repo.addPaper({ taskId: task.id, storageKey: paper.storageKey, filename: paper.filename.trim().slice(0, 200) || 'Question paper' })
   for (const q of questions) await repo.addQuestion(task.id, { ...q, paperId })
-  return { task, added: questions.length, skipped }
+  return { task, added: questions.length, skipped, leftOut }
 }
 
 /** In place of a paper's id: the questions that belong to no listed paper. */

@@ -1,4 +1,5 @@
 /** Use-cases for the monthly current affairs exam and its notes. */
+import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
 import { SUBMIT_GRACE_SECONDS, TaskConflictError, TaskNotFoundError, TaskValidationError, dateInIst, secondsLeft } from '../domain/task'
 import { currentMonthlyExam, monthlyStatus, normalizeMonthlyExam, type MonthlyStatus } from '../domain/monthly-exam'
@@ -148,14 +149,14 @@ export async function importMonthlyQuestions(
   repo: MonthlyExamRepository,
   id: string,
   storageKey: string,
-  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number }>,
-): Promise<{ added: number; skipped: number }> {
+  read: (target: { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number; leftOut?: LeftOut[] }>,
+): Promise<{ added: number; skipped: number; leftOut: LeftOut[] }> {
   await unlocked(repo, id)
   if (!storageKey.startsWith(monthlyPaperFolder(id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
   const existing = await repo.listQuestions(id)
-  const { questions, skipped } = await read({ label: 'Monthly current affairs exam', existingTexts: existing.map((q) => q.text), room: MAX_EXAM_QUESTIONS - existing.length })
+  const { questions, skipped, leftOut = [] } = await read({ label: 'Monthly current affairs exam', existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
   // Reading takes a while: a student may have started in the meantime.
   await unlocked(repo, id)
   for (const q of questions) await repo.addQuestion(id, q)
-  return { added: questions.length, skipped }
+  return { added: questions.length, skipped, leftOut }
 }

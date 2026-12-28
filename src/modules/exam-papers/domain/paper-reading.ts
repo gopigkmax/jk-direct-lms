@@ -71,7 +71,23 @@ export interface ReadPaperQuestion extends ReadQuestion {
   deleted: boolean
 }
 
-const textKey = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim()
+// Signs that change what a question asks are kept: "5 + 3" is not "5 - 3".
+const textKey = (t: string) => t.toLowerCase().replace(/[‐-―−]/g, '-').replace(/[^\p{L}\p{M}\p{N}+\-×÷*/=<>%^√]+/gu, ' ').trim()
+
+/** Why a question on the paper was not added. */
+export type LeftOutReason = 'no_answer' | 'incomplete' | 'repeat' | 'in_exam' | 'no_room' | 'not_read'
+export interface LeftOut {
+  number: number | null
+  text: string
+  reason: LeftOutReason
+}
+
+/** Papers reuse a stem ("Find the odd one"): a repeat has the same words AND (all but one of) the same choices. */
+function repeats(a: { text: string; options: string[] }, b: { text: string; options: string[] }): boolean {
+  if (textKey(a.text) !== textKey(b.text)) return false
+  const theirs = new Set(b.options.map(textKey))
+  return a.options.filter((o) => theirs.has(textKey(o))).length >= Math.min(a.options.length, b.options.length) - 1
+}
 
 /** Which booklet's column of the key this paper is: what its cover says, else its file name ("85-26-M (A).pdf"). */
 export function bookletOf(read: string | null, filename: string | null): Booklet | null {
@@ -84,6 +100,8 @@ export function bookletOf(read: string | null, filename: string | null): Booklet
 export interface ReadOptions {
   /** Texts already on the paper: repeats of these are dropped. */
   existing?: string[]
+  /** The same, with their choices: then a reused stem with other choices is not a repeat. */
+  existingQuestions?: { text: string; options: string[] }[]
   /** Printed numbers already on the paper. */
   existingNumbers?: number[]
   room?: number
@@ -95,17 +113,18 @@ export interface ReadOptions {
  * The model's copy → questions safe to save. Dropped (never repaired by guessing): anything
  * malformed, without an answer from the paper or its key, or already on the paper.
  */
-export function normalizeReadQuestions(raw: ReadPaper, options: ReadOptions = {}): { questions: ReadPaperQuestion[]; skipped: number } {
+export function normalizeReadQuestions(raw: ReadPaper, options: ReadOptions = {}): { questions: ReadPaperQuestion[]; skipped: number; leftOut: LeftOut[] } {
   const { key, room = MAX_PAPER_QUESTIONS } = options
   const seenTexts = new Set((options.existing ?? []).map(textKey))
   const seenNumbers = new Set(options.existingNumbers ?? [])
   const out: ReadPaperQuestion[] = []
-  let skipped = 0
+  const leftOut: LeftOut[] = []
+  const leave = (q: ReadPaper['questions'][number], reason: LeftOutReason) => leftOut.push({ number: q.number, text: q.text.trim().slice(0, 120), reason })
   for (const q of raw.questions) {
     const number = q.number !== null && q.number > 0 ? q.number : null
     const answer = key ? (number === null ? undefined : key.answers.get(number)?.[key.booklet]) : (q.correct_index ?? undefined)
     if (out.length >= room || answer === undefined) {
-      skipped += 1
+      leave(q, answer === undefined ? 'no_answer' : 'no_room')
       continue
     }
     const deleted = answer === 'deleted'
@@ -113,21 +132,20 @@ export function normalizeReadQuestions(raw: ReadPaper, options: ReadOptions = {}
     try {
       clean = normalizePaperQuestion({ text: q.text, options: q.options, correctIndex: answer === 'deleted' ? 0 : answer, explanation: q.explanation })
     } catch {
-      skipped += 1
+      leave(q, 'incomplete')
       continue
     }
     const t = textKey(clean.text)
     // With a key the printed number tells questions apart (PSC repeats stems like "Find the odd one").
-    const repeat = !t || (key ? seenNumbers.has(number!) : seenTexts.has(t))
-    if (repeat) {
-      skipped += 1
+    const known = key ? seenNumbers.has(number!) : seenTexts.has(t) || (options.existingQuestions ?? []).some((e) => repeats(e, clean))
+    if (!t || known || (!key && out.some((o) => repeats(o, clean)))) {
+      leave(q, !t ? 'incomplete' : known ? 'in_exam' : 'repeat')
       continue
     }
-    seenTexts.add(t)
     if (number !== null) seenNumbers.add(number)
     out.push({ ...clean, number, deleted })
   }
-  return { questions: out, skipped }
+  return { questions: out, skipped: leftOut.length, leftOut }
 }
 
 /**
