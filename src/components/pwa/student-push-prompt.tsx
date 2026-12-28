@@ -59,7 +59,7 @@ export function StudentPushPrompt({ name }: { name: string | null }) {
     return () => document.removeEventListener('visibilitychange', onVisibility)
   }, [check])
 
-  if (!kind || closed || pathname === '/install' || /\/exam(\/|$)|^\/crash-course\/./.test(pathname)) return null
+  if (!kind || closed || pathname === '/install' || /\/exam(\/|$)|^\/advanced-topics\/./.test(pathname)) return null
 
   const line = (text: string) => (name ? `${name}, ${text}` : text[0].toUpperCase() + text.slice(1))
   const Icon = kind === 'ask' ? Bell : kind === 'blocked' ? BellOff : Smartphone

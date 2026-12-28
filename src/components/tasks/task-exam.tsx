@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Check, Loader2, X } from 'lucide-react'
 import { ExamPlayer } from '@/components/exam-player/exam-player'
-import { ExamReview } from '@/components/crash-course/review'
+import { ExamReview } from '@/components/advanced-topics/review'
 import { cn } from '@/lib/utils'
 import type { ExamQuestionView, TaskExamResult } from '@/modules/tasks/application/use-cases'
 
@@ -67,7 +67,7 @@ export function StartExam({ endpoint, questionCount, minutes, pauses = false }: 
  * A timed exam (weekly, or monthly current affairs) in the app's exam screen. The clock comes from the server (it survives a reload)
  * and the chosen answers are kept in this browser, so a reload loses nothing. At zero it hands itself in.
  */
-export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft, compact = false, oldStorageKey }: { oldStorageKey?: string; compact?: boolean; endpoint: string; /** Where this browser keeps the chosen answers. */ storageKey: string; title: string; questions: ExamQuestionView[]; secondsLeft: number }) {
+export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft, compact = false }: { compact?: boolean; endpoint: string; /** Where this browser keeps the chosen answers. */ storageKey: string; title: string; questions: ExamQuestionView[]; secondsLeft: number }) {
   const [result, setResult] = useState<TaskExamResult | null>(null)
   const router = useRouter()
 
@@ -95,14 +95,13 @@ export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft
       onFinish={submit}
       secondsLeft={secondsLeft}
       storageKey={storageKey}
-      oldStorageKey={oldStorageKey}
       confirmText="One attempt: you can't change your answers after this."
     />
   )
 }
 
 /** Marks first, then the questions with the right answer and what was chosen. */
-export function ExamResult({ result, compact = false, title = 'Your result' }: { result: TaskExamResult; /** A full-screen mark screen: for the crash course. */ compact?: boolean; title?: string }) {
+export function ExamResult({ result, compact = false, title = 'Your result' }: { result: TaskExamResult; /** A full-screen mark screen: for Advanced Topics. */ compact?: boolean; title?: string }) {
   const [all, setAll] = useState(false)
   const rows = result.review.map((q, i) => ({ ...q, n: i + 1, right: q.chosen === q.correctIndex }))
   const shown = all ? rows : rows.filter((r) => !r.right)
