@@ -37,7 +37,7 @@ export function PreviewExam({ title, minutes, questions }: { title: string; minu
   }
   return (
     <div>
-      <button type="button" onClick={start} className="pill-btn pill-btn-yellow inline-flex h-12 w-full items-center justify-center gap-2 px-6 text-base">
+      <button type="button" onClick={start} className="inline-flex h-12 w-full items-center justify-center gap-2 rounded-full bg-[var(--pc-tan)] px-6 text-base font-extrabold text-[color:var(--pc-on-color)] transition hover:opacity-85">
         {result ? <RotateCcw className="size-5" aria-hidden /> : <Play className="size-5" aria-hidden />}
         {result ? 'Try the exam again' : 'Try the exam'}
       </button>
