@@ -1081,10 +1081,8 @@ model MonthlyExamAttempt {
   @@map("monthly_exam_attempt")
 }
 
-// ─── JK Direct LMS: the crash course (CBA mains) ─────────────────────────────
-// One short-lived section for every student, switched on and off by the director. Module: src/modules/crash-course.
-// A single settings row (id 'main'). The banner hides itself after the night of `examOn`; the questions are cleared then,
-// the scores stay.
+// ─── JK Direct LMS: the CBA crash course (retired 2026-12-28) ────────────────
+// No code reads these tables any more. They stay so the students' marks are kept; Advanced Topics took over.
 model CrashCourse {
   id        String   @id
   enabled   Boolean  @default(false)
@@ -1175,4 +1173,93 @@ model CrashAttempt {
 
   @@unique([topicId, appUserId])
   @@map("crash_attempt")
+}
+
+// ─── JK Direct LMS: Advanced Topics ──────────────────────────────────────────
+// Topic-wise exams, permanent, beside Smart Topics. Module: src/modules/advanced-topics.
+// A single settings row (id 'main').
+model AdvancedSettings {
+  id        String   @id
+  /// Students can see the section.
+  enabled   Boolean  @default(true)
+  subtitle  String?
+  updatedAt DateTime @updatedAt
+
+  @@map("advanced_settings")
+}
+
+model AdvancedTopic {
+  id              String   @id @default(cuid())
+  title           String
+  durationMinutes Int      @default(20)
+  /// How many questions the exam asks (the first ones, in order); null = all of them.
+  questionLimit   Int?
+  position        Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  questions AdvancedQuestion[]
+  starts    AdvancedStart[]
+  attempts  AdvancedAttempt[]
+
+  @@index([position])
+  @@map("advanced_topic")
+}
+
+model AdvancedQuestion {
+  id           String   @id @default(cuid())
+  topicId      String
+  position     Int      @default(0)
+  text         String
+  options      String[]
+  correctIndex Int
+  explanation  String?
+  /// The uploaded file the question was read from (null = typed in).
+  sourceFile   String?
+  /// The file did not mark the answer, so the AI chose it: the director should check it.
+  checkAnswer  Boolean  @default(false)
+  /// The same question in Malayalam, options in the same order (AI translated).
+  textMl        String?
+  optionsMl     String[] @default([])
+  explanationMl String?
+  /// What the translation check wants a person to look at.
+  mlNote        String?
+  createdAt    DateTime @default(now())
+
+  topic AdvancedTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@index([topicId, position])
+  @@map("advanced_question")
+}
+
+model AdvancedStart {
+  topicId   String
+  appUserId String
+  startedAt DateTime @default(now())
+  /// Seconds the exam screen has been open: only these count against the time limit.
+  activeSeconds Int       @default(0)
+  lastTickAt    DateTime?
+
+  topic AdvancedTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@id([topicId, appUserId])
+  @@map("advanced_start")
+}
+
+model AdvancedAttempt {
+  id        String   @id @default(cuid())
+  topicId   String
+  appUserId String
+  score     Float
+  total     Int
+  correct   Int
+  wrong     Int
+  answers   Json // (chosen index | null)[] in question order
+  /// Seconds from Start to hand-in.
+  secondsTaken Int?
+  createdAt DateTime @default(now())
+
+  topic AdvancedTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+
+  @@unique([topicId, appUserId])
+  @@map("advanced_attempt")
 }

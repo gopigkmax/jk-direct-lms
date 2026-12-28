@@ -8,8 +8,8 @@ import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { AppearancePicker } from '@/components/theme/appearance-picker'
 import { ModuleHeader, SectionTitle, TONE, card } from '@/components/app-shell/module-ui'
 import type { ModuleTone } from '@/components/app-shell/modules'
-import { CourseSwitch } from '@/components/crash-course/manager'
-import { crashCourseRepository } from '@/modules/crash-course/infrastructure/prisma-crash-course-repository'
+import { CourseSwitch } from '@/components/advanced-topics/manager'
+import { advancedTopicsRepository } from '@/modules/advanced-topics/infrastructure/prisma-advanced-topics-repository'
 import { cn } from '@/lib/utils'
 
 interface Item {
@@ -40,7 +40,7 @@ export default async function SettingsPage() {
   // Smart Topics sessions are set up here, not on the Smart Topics board.
   const programmes = sessionCan(session, 'smart-topic:manage') ? await listProgrammes(programmeRepository, { canManage: true }) : []
 
-  const crash = sessionCan(session, 'task:manage') ? await crashCourseRepository.getCourse() : null
+  const advanced = sessionCan(session, 'advanced-topic:manage') ? await advancedTopicsRepository.getCourse() : null
 
   return (
     <div>
@@ -82,16 +82,14 @@ export default async function SettingsPage() {
           </section>
         )}
 
-        {crash && (
+        {advanced && (
           <section>
-            <SectionTitle title="Exam crash course" />
+            <SectionTitle title="Advanced Topics" />
             <div className={cn(card, 'flex flex-wrap items-center justify-between gap-3 p-4')}>
               <div className="min-w-0">
-                <span className="block text-[15px] font-semibold">{crash.heading}</span>
-                <span className="mb-2 block" />
-                <CourseSwitch enabled={crash.enabled} />
+                <CourseSwitch enabled={advanced.enabled} />
               </div>
-              <Link href="/crash-course" className="inline-flex h-10 items-center gap-2 rounded-xl bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90">
+              <Link href="/advanced-topics" className="inline-flex h-10 items-center gap-2 rounded-xl bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90">
                 Open <ArrowRight className="size-4" aria-hidden />
               </Link>
             </div>

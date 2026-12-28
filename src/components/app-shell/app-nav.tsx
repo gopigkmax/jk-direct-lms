@@ -37,7 +37,7 @@ interface MenuItem {
 }
 
 /** The menu's own glyph for each place (Material Symbols Rounded). */
-const GLYPH: Record<string, string> = { '/dashboard': 'grid_view', '/smart-topics': 'menu_book', '/tasks': 'task_alt', '/subjects': 'school', '/purchases': 'shopping_bag', '/progress': 'monitoring', '/settings': 'settings' }
+const GLYPH: Record<string, string> = { '/dashboard': 'grid_view', '/smart-topics': 'menu_book', '/advanced-topics': 'quiz', '/tasks': 'task_alt', '/subjects': 'school', '/purchases': 'shopping_bag', '/progress': 'monitoring', '/settings': 'settings' }
 const glyph = (name: string): AppIcon =>
   function Glyph({ className }) {
     return <Sym name={name} className={className} />
@@ -51,7 +51,7 @@ function IntelIcon({ className }: { className?: string }) {
   )
 }
 
-const SHORT: Record<string, string> = { '/smart-topics': 'Topics' }
+const SHORT: Record<string, string> = { '/smart-topics': 'Topics', '/advanced-topics': 'Advanced' }
 
 /**
  * The address the menu highlights: where you just tapped, before the new page has arrived, so the
@@ -112,7 +112,7 @@ function Brand() {
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/brand/logo.png" alt="" width={48} height={48} className="size-10 lg:size-12" />
       {/* Satoshi 900, the opening screen's face: the app face stops at a lighter 800. */}
-      <span className="text-[18px] tracking-tight antialiased lg:text-[21px]" style={{ color: 'var(--jk-ink)', fontFamily: 'var(--font-sans)', fontWeight: 900 }}>
+      <span className="text-[18px] tracking-tight whitespace-nowrap antialiased lg:text-[21px]" style={{ color: 'var(--jk-ink)', fontFamily: 'var(--font-sans)', fontWeight: 900 }}>
         JK DI<span style={{ color: '#f2b705' }}>RE</span>CT
       </span>
     </Link>

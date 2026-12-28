@@ -662,7 +662,7 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
     align-items: center;
     gap: 0.5rem;
     height: 2.75rem;
-    padding: 0 1rem;
+    padding: 0 0.65rem;
     border-radius: 999px;
     font-size: 14px;
     font-weight: 700;

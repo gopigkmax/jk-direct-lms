@@ -69,6 +69,19 @@ export const PERMISSIONS = [
     implies: ['smart-topic:view'],
   },
   {
+    key: 'advanced-topic:view',
+    label: 'See Advanced Topics',
+    group: 'Study',
+    description: 'Open Advanced Topics and sit each topic’s exam.',
+  },
+  {
+    key: 'advanced-topic:manage',
+    label: 'Manage Advanced Topics',
+    group: 'Study',
+    description: 'Upload topics and questions, show or hide the section, and see every student’s marks.',
+    implies: ['advanced-topic:view'],
+  },
+  {
     key: 'task:view',
     label: 'See weekly tasks',
     group: 'Study',

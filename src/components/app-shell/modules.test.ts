@@ -2,10 +2,10 @@ import { describe, expect, it } from 'vitest'
 import { activeModuleHref, splitForDock } from './modules'
 
 describe('the phone dock', () => {
-  const all = ['/dashboard', '/smart-topics', '/tasks', '/purchases', '/progress', '/settings']
+  const all = ['/dashboard', '/smart-topics', '/advanced-topics', '/tasks', '/purchases', '/progress', '/settings']
 
   it('keeps Home, Smart Topics, Tasks and Progress on the dock, in menu order, and fans out the rest', () => {
-    expect(splitForDock(all)).toEqual({ dock: ['/dashboard', '/smart-topics', '/tasks', '/progress'], fan: ['/purchases', '/settings'] })
+    expect(splitForDock(all)).toEqual({ dock: ['/dashboard', '/smart-topics', '/tasks', '/progress'], fan: ['/advanced-topics', '/purchases', '/settings'] })
   })
 
   it('tops the dock up from the rest when someone cannot see a preferred place, Settings last', () => {
@@ -30,6 +30,7 @@ describe('which menu entry a page sits under', () => {
   })
 
   it('matches the other modules by their address', () => {
+    expect(activeModuleHref('/advanced-topics/t1')).toBe('/advanced-topics')
     expect(activeModuleHref('/tasks/t1')).toBe('/tasks')
     expect(activeModuleHref('/purchases/admin')).toBe('/purchases')
     expect(activeModuleHref('/dashboard')).toBe('/dashboard')

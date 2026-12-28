@@ -24,9 +24,9 @@ import { partOfDay } from '@/components/home/home-blocks'
 import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
 import { examSoonLabel } from '@/modules/tasks/domain/monthly-exam'
 import { getMonthlyCard } from '@/modules/tasks/application/monthly-exam'
-import { crashCourseRepository } from '@/modules/crash-course/infrastructure/prisma-crash-course-repository'
-import { getBanner } from '@/modules/crash-course/application/crash-course'
-import { CrashCourseBanner } from '@/components/crash-course/crash-banner'
+import { advancedTopicsRepository } from '@/modules/advanced-topics/infrastructure/prisma-advanced-topics-repository'
+import { getBanner } from '@/modules/advanced-topics/application/advanced-topics'
+import { AdvancedTopicsBanner } from '@/components/advanced-topics/home-banner'
 
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
 
@@ -82,8 +82,8 @@ export default async function HomePage() {
   const monthly = sessionCan(session, 'task:view') ? await getMonthlyCard(monthlyExamRepository, session.user?.id ?? null, today) : null
   const soon = monthly ? examSoonLabel(monthly.exam, today, { submitted: monthly.status === 'done', questions: monthly.exam.questions }) : null
 
-  // The crash course advert: for everyone, while the director has it on (it hides itself after the exam night).
-  const crash = await getBanner(crashCourseRepository, today).catch(() => null)
+  // The Advanced Topics strip, for those who may see it, while the director has it on.
+  const advanced = sessionCan(session, 'advanced-topic:view') ? await getBanner(advancedTopicsRepository).catch(() => null) : null
 
   const data: HomeData = {
     ...board,
@@ -101,7 +101,7 @@ export default async function HomePage() {
   return (
     <>
       <LiveRefresh />
-      <PorcelainHome data={data} promo={crash ? <CrashCourseBanner banner={crash} manager={sessionCan(session, 'task:manage')} /> : undefined}>
+      <PorcelainHome data={data} promo={advanced ? <AdvancedTopicsBanner banner={advanced} manager={sessionCan(session, 'advanced-topic:manage')} /> : undefined}>
         <AgentNotes place="dashboard" label="Home" />
       </PorcelainHome>
     </>

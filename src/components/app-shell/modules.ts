@@ -1,4 +1,4 @@
-import { Books, ChartLineUp, GearSix, House, ListChecks, ShoppingBagOpen, Sparkle } from '@phosphor-icons/react/dist/ssr'
+import { Books, ChartLineUp, GearSix, GraduationCap, House, ListChecks, ShoppingBagOpen, Sparkle } from '@phosphor-icons/react/dist/ssr'
 import { duo, type AppIcon } from '@/components/icons'
 
 /**
@@ -25,6 +25,7 @@ export type ModuleTone = 'ink' | 'indigo' | 'gold' | 'violet' | 'green' | 'coral
 export const MODULES: readonly AppModule[] = [
   { href: '/dashboard', label: 'Home', blurb: 'Your day at a glance', icon: duo(House), tone: 'ink' },
   { href: '/smart-topics', label: 'Smart Topics', blurb: 'Hand-picked daily topics', icon: duo(Sparkle), permission: 'smart-topic:view', featured: true, tone: 'gold' },
+  { href: '/advanced-topics', label: 'Advanced Topics', blurb: 'Topic-wise exams', icon: duo(GraduationCap), permission: 'advanced-topic:view', tone: 'blue' },
   { href: '/tasks', label: 'Tasks', blurb: "This week's work", icon: duo(ListChecks), permission: 'task:view', tone: 'violet' },
   // Off the menus for now; its pages still work at their address. Remove offMenu to bring it back.
   { href: '/subjects', label: 'Subjects', blurb: 'Notes, materials and quizzes by subject', icon: duo(Books), permission: 'subject:view', tone: 'green', offMenu: true },

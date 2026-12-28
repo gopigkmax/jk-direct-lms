@@ -29,7 +29,7 @@ export interface HomeData {
  * Home. From `lg` it is exactly one screen tall (three bands that share the height), so nothing needs
  * scrolling on a laptop; below that the same boxes stack, compact.
  */
-export function PorcelainHome({ data, children, promo }: { data: HomeData; /** The page's notes strip. */ children?: React.ReactNode; /** A slim advert above the first band (the crash course); Home gives it its height. */ promo?: React.ReactNode }) {
+export function PorcelainHome({ data, children, promo }: { data: HomeData; /** The page's notes strip. */ children?: React.ReactNode; /** A slim advert above the first band (Advanced Topics); Home gives it its height. */ promo?: React.ReactNode }) {
   const { banner, ring, exam, tiles, chart, news, podium } = data
   const { primary, secondary, ...bannerProps } = banner
   return (
