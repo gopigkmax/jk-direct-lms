@@ -4,6 +4,7 @@ import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { CheckCircle2, FileText, FileUp, Loader2, Trash2, TriangleAlert } from 'lucide-react'
 import { Err, box, call, dark, field, iconBtn, label, plural } from '@/components/advanced-topics/shared'
+import { CardTitle, PC } from '@/components/porcelain/ui'
 import { cn } from '@/lib/utils'
 
 /** The director's switch: shows or hides Advanced Topics for everyone. */
@@ -132,7 +133,7 @@ export function UploadFiles() {
   return (
     <section className={box}>
       <input ref={input} type="file" multiple accept={ACCEPT} onChange={onPick} className="sr-only" aria-label="Question files" />
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#1e3a8a]/40 bg-[#f4f6fb] px-4 py-6 text-center transition hover:border-[#1e3a8a] disabled:opacity-70">
+      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#1e3a8a]/40 bg-[#f4f6fb] px-4 py-6 text-center transition lg:py-16 hover:border-[#1e3a8a] disabled:opacity-70">
         <span className="flex size-12 items-center justify-center rounded-full bg-[#1e3a8a] text-white">
           {busy ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <FileUp className="size-6" aria-hidden />}
         </span>
@@ -194,7 +195,9 @@ export function UploadedFiles({ files }: { files: { name: string; questions: num
 
   return (
     <section className={box}>
-      <h2 className="mb-2 text-base font-extrabold">Uploaded files</h2>
+      <div className="mb-4">
+        <CardTitle icon={<FileText className="size-5" aria-hidden />} color={PC.sky} title="Uploaded files" />
+      </div>
       {files.length === 0 && <p className="text-sm text-muted-foreground">No files yet.</p>}
       <ul className="space-y-1.5">
         {files.map((f) => (

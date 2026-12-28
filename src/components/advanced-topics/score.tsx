@@ -1,7 +1,7 @@
 /** Small pieces that show how an exam went. */
 
-/** Green, gold or red for how well. */
-export const tone = (pct: number) => (pct >= 70 ? '#047857' : pct >= 40 ? '#a16207' : '#b91c1c')
+/** Green, gold or red for how well: classes, so the dark theme lightens them. */
+export const tone = (pct: number) => (pct >= 70 ? 'text-emerald-700' : pct >= 40 ? 'text-amber-700' : 'text-red-700')
 
 /** The percentage inside a ring filled that far. */
 export function Ring({ pct }: { pct: number }) {
@@ -9,7 +9,7 @@ export function Ring({ pct }: { pct: number }) {
     <span className="relative flex size-14 shrink-0 items-center justify-center">
       <svg viewBox="0 0 36 36" className="absolute inset-0 -rotate-90" aria-hidden>
         <circle cx="18" cy="18" r="15.9" fill="none" strokeWidth="3.4" stroke="currentColor" className="opacity-10" />
-        <circle cx="18" cy="18" r="15.9" fill="none" strokeWidth="3.4" strokeLinecap="round" stroke={tone(pct)} strokeDasharray={`${Math.max(0, Math.min(100, pct))} 100`} />
+        <circle cx="18" cy="18" r="15.9" fill="none" strokeWidth="3.4" strokeLinecap="round" stroke="currentColor" className={tone(pct)} strokeDasharray={`${Math.max(0, Math.min(100, pct))} 100`} />
       </svg>
       <b className="text-sm font-extrabold tabular-nums">{pct}%</b>
     </span>

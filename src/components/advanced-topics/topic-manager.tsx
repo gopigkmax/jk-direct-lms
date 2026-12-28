@@ -27,8 +27,11 @@ interface Topic {
   attempts: number
 }
 
-/** One topic, for the director: its settings, the files it came from (in order) and every question. */
-export function TopicManager({ topic, questions, files, locked }: { topic: Topic; questions: EditableQuestion[]; files: { name: string; questions: number }[]; /** Students have started: the questions can no longer change. */ locked: boolean }) {
+/**
+ * One topic, for the director: its settings, the files it came from (in order) and every question. From `lg`
+ * the settings stay in a column on the left while the questions scroll beside them.
+ */
+export function TopicManager({ topic, questions, files, locked, preview }: { /** The "try the exam" button. */ preview?: React.ReactNode; topic: Topic; questions: EditableQuestion[]; files: { name: string; questions: number }[]; /** Students have started: the questions can no longer change. */ locked: boolean }) {
   const [v, setV] = useState({ title: topic.title, durationMinutes: String(topic.durationMinutes), questionLimit: topic.questionLimit === null ? '' : String(topic.questionLimit) })
   const [busy, setBusy] = useState<string | null>(null)
   const [error, setError] = useState<{ at: string; text: string } | null>(null)
@@ -150,18 +153,30 @@ export function TopicManager({ topic, questions, files, locked }: { topic: Topic
     </form>
   )
 
+  const removal = (
+    <>
+      <button type="button" onClick={remove} disabled={busy !== null} className={cn(soft, 'w-full bg-red-50 text-red-700 sm:w-auto lg:w-full')}>
+        <Trash2 className="size-4" aria-hidden /> Remove this topic
+      </button>
+      {errorAt('remove')}
+    </>
+  )
+
   return (
-    <div className="space-y-3">
+    <div className="space-y-3 lg:space-y-4">
       {locked && (
         <p className="flex items-center gap-2.5 rounded-2xl bg-[#fff1bf] px-4 py-3 text-sm font-bold text-[#0a1a3f]">
           <Lock className="size-4 shrink-0" aria-hidden /> Students have started this exam, so its questions can no longer change.
         </p>
       )}
 
+      <div className="space-y-3 lg:grid lg:grid-cols-[21rem_minmax(0,1fr)] lg:items-start lg:gap-4 lg:space-y-0 xl:grid-cols-[25rem_minmax(0,1fr)]">
+      <div className="space-y-3 lg:space-y-4">
+      {preview}
       <form onSubmit={save} className={box}>
         <h2 className="mb-3 text-base font-extrabold">Exam settings</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_8rem]">
-          <label className={cn(label, 'max-sm:col-span-2')}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-[minmax(0,1fr)_9rem_8rem] lg:grid-cols-2">
+          <label className={cn(label, 'max-sm:col-span-2 lg:col-span-2')}>
             Topic name
             <input value={v.title} maxLength={120} onChange={(e) => change({ title: e.target.value })} className={field} />
           </label>
@@ -174,7 +189,7 @@ export function TopicManager({ topic, questions, files, locked }: { topic: Topic
             <input type="number" min={1} max={300} value={v.durationMinutes} onChange={(e) => change({ durationMinutes: e.target.value })} className={field} />
           </label>
         </div>
-        <button type="submit" disabled={busy !== null} className={cn(dark, 'mt-3 max-sm:w-full')}>
+        <button type="submit" disabled={busy !== null} className={cn(dark, 'mt-3 max-sm:w-full lg:w-full')}>
           {spin('save')} {saved ? 'Saved' : 'Save'}
         </button>
         {errorAt('save')}
@@ -215,10 +230,14 @@ export function TopicManager({ topic, questions, files, locked }: { topic: Topic
         </section>
       )}
 
+      <div className="hidden lg:block">{removal}</div>
+      </div>
+
       <section className={box}>
-        <h2 className="text-base font-extrabold">{plural(questions.length, 'question')}</h2>
+        <div className="lg:flex lg:min-h-11 lg:items-center lg:justify-between lg:gap-3">
+        <h2 className="text-base font-extrabold lg:text-lg">{plural(questions.length, 'question')}</h2>
         {!locked && (
-          <div className="mt-2 flex flex-wrap gap-2">
+          <div className="mt-2 flex flex-wrap gap-2 lg:mt-0">
             <button type="button" onClick={toggleNew} className={soft}>
               <Plus className="size-4" aria-hidden /> Add a question
             </button>
@@ -230,6 +249,7 @@ export function TopicManager({ topic, questions, files, locked }: { topic: Topic
             )}
           </div>
         )}
+        </div>
         {note && (
           <p role="status" className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-sm font-semibold text-emerald-900">
             {note}
@@ -239,10 +259,10 @@ export function TopicManager({ topic, questions, files, locked }: { topic: Topic
         {errorAt('questions')}
         {hand && !editing && !locked && <div className="mt-3">{form}</div>}
 
-        <ol className="mt-3 space-y-2">
+        <ol className="mt-3 grid gap-2 2xl:grid-cols-2">
           {questions.map((x, i) =>
             editing === x.id && !locked ? (
-              <li key={x.id}>{form}</li>
+              <li key={x.id} className="2xl:col-span-2">{form}</li>
             ) : (
               <li key={x.id} className="flex items-start gap-3 rounded-2xl bg-[#f4f6fb] px-3 py-2.5">
                 <span className="mt-0.5 flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-surface px-1 text-xs font-extrabold text-[#1b3380] tabular-nums">{i + 1}</span>
@@ -269,11 +289,8 @@ export function TopicManager({ topic, questions, files, locked }: { topic: Topic
           )}
         </ol>
       </section>
-
-      <button type="button" onClick={remove} disabled={busy !== null} className={cn(soft, 'w-full bg-red-50 text-red-700 sm:w-auto')}>
-        <Trash2 className="size-4" aria-hidden /> Remove this topic
-      </button>
-      {errorAt('remove')}
+      </div>
+      <div className="lg:hidden">{removal}</div>
     </div>
   )
 }
