@@ -3,6 +3,7 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileUp, Loader2 } from 'lucide-react'
+import { ConnectionLostError, readKeptAlive } from '@/lib/keep-alive'
 
 /**
  * Director: upload a question paper (PDF or photos of an MCQ paper) and the AI copies its questions into
@@ -16,9 +17,8 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
   const [message, setMessage] = useState<string | null>(null)
   const router = useRouter()
 
-  async function fail(res: Response): Promise<never> {
-    const body = (await res.json().catch(() => ({}))) as { error?: string }
-    throw new Error(res.status === 503 ? 'Uploads or AI reading are not set up yet.' : (body.error ?? 'That did not work. Try again.'))
+  function fail(status: number, body: { error?: string }): never {
+    throw new Error(status === 503 ? 'Uploads or AI reading are not set up yet.' : (body.error ?? 'That did not work. Try again.'))
   }
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -30,19 +30,25 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
     setStep('uploading')
     try {
       const meta = { filename: file.name, contentType: file.type }
-      const presign = await fetch(`${endpoint}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, bytes: file.size }) })
-      if (!presign.ok) await fail(presign)
+      const lost = () => {
+        throw new Error('The upload did not go through. Check the internet connection and try again.')
+      }
+      const presign = await fetch(`${endpoint}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, bytes: file.size }) }).catch(lost)
+      if (!presign.ok) fail(presign.status, await presign.json().catch(() => ({})))
       const signed = (await presign.json()) as { url: string; key: string; requiredHeaders: Record<string, string> }
-      const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
+      const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file }).catch(lost)
       if (!put.ok) throw new Error('The upload did not go through. Try again.')
       setStep('reading')
-      const read = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, key: signed.key }) })
-      if (!read.ok) await fail(read)
-      const out = (await read.json()) as { added: number; skipped: number }
+      const read = await readKeptAlive<{ added: number; skipped: number }>(
+        fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, key: signed.key }) }),
+      )
+      if (!read.ok) fail(read.status, read.body)
+      const out = read.body
       setMessage(`${out.added} ${out.added === 1 ? 'question' : 'questions'} added${out.skipped ? ` · ${out.skipped} skipped (no sure answer, not MCQ, or already in)` : ''}. Check them below.`)
       router.refresh()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'That did not work. Try again.')
+      if (err instanceof ConnectionLostError) setError('The connection was lost, but the paper may still be being read. Wait a few minutes and refresh this page before uploading it again.')
+      else setError(err instanceof Error ? err.message : 'That did not work. Try again.')
     } finally {
       setStep('idle')
     }

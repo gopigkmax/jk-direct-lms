@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { actorIds, requirePermission } from '@/modules/access/session'
 import { jsonError } from '@/modules/shared/api'
+import { keepAliveJson } from '@/lib/keep-alive'
 import { getStorage } from '@/modules/storage/application/storage'
 import { confirmUpload } from '@/modules/storage/application/uploads'
 import { recordActivity } from '@/modules/activity/application/use-cases'
@@ -23,13 +24,16 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; ex
     const key = body.key ?? ''
     const contentType = body.contentType ?? ''
     const filename = body.filename ?? 'paper'
-    const out = await importExamQuestions(programmeRepository, id, examId, key, async (target) => {
-      const { bytes } = await confirmUpload(getStorage(), key, contentType)
-      const file = await loadLlmFile({ storageKey: key, contentType, filename, bytes })
-      return readQuestionPaper(aiQuestionPaperReader, file, target, session.user?.id ?? null)
-    })
-    await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.exam_paper_read', subjectKind: 'programme_exam', subjectId: examId, summary: `Read ${out.added} questions from a paper into “${out.title}”` })
-    return NextResponse.json({ added: out.added, skipped: out.skipped }, { status: 201 })
+    // Minutes of silence would get the connection cut, so the answer is kept alive while the AI reads.
+    return keepAliveJson(async () => {
+      const out = await importExamQuestions(programmeRepository, id, examId, key, async (target) => {
+        const { bytes } = await confirmUpload(getStorage(), key, contentType)
+        const file = await loadLlmFile({ storageKey: key, contentType, filename, bytes })
+        return readQuestionPaper(aiQuestionPaperReader, file, target, session.user?.id ?? null)
+      })
+      await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.exam_paper_read', subjectKind: 'programme_exam', subjectId: examId, summary: `Read ${out.added} questions from a paper into “${out.title}”` })
+      return NextResponse.json({ added: out.added, skipped: out.skipped }, { status: 201 })
+    }, jsonError)
   } catch (err) {
     return jsonError(err)
   }
