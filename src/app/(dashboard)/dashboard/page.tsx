@@ -29,6 +29,8 @@ import { getBanner } from '@/modules/advanced-topics/application/advanced-topics
 import { AdvancedTopicsBanner } from '@/components/advanced-topics/home-banner'
 
 const fmt = (date: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-IN', { ...o, timeZone: 'UTC' }).format(new Date(`${date}T00:00:00Z`))
+/** The weekly exam on its Home tile: "Opens by Sunday" until its paper is in, then "Closes Sunday". */
+const examWhen = (t: { opensOn: string; dueOn: string }, today: string) => (t.opensOn > today ? `Opens by ${fmt(t.opensOn, { weekday: 'long' })}` : `${t.dueOn < today ? 'Closed' : 'Closes'} ${fmt(t.dueOn, { weekday: 'long' })}`)
 
 const SHORT: Record<TaskKind, string> = { current_affairs: 'Current affairs', maths: 'Maths', vocabulary: 'Vocabulary', exam: 'Weekly exam' }
 
@@ -149,7 +151,7 @@ async function studentBoard(me: string | null, today: string, greeting: string):
       kind: task.kind,
       href: `/tasks/${task.id}`,
       title: SHORT[task.kind],
-      due: exam ? `Opens ${fmt(task.opensOn, { weekday: 'long' })}` : `Due ${fmt(task.dueOn, { weekday: 'long' })}`,
+      due: exam ? examWhen(task, today) : `Due ${fmt(task.dueOn, { weekday: 'long' })}`,
       figure: score !== null ? `${score}%` : mark === 'done' ? '✓' : mark === 'missed' ? '✗' : exam ? `${task.durationMinutes ?? 30}` : `${progress.fileCount}`,
       caption: score !== null ? 'scored' : mark === 'done' ? 'sent in' : mark === 'missed' ? 'missed' : exam ? (
         <>
@@ -227,7 +229,7 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
       kind: s.task.kind,
       href: `/tasks/${s.task.id}`,
       title: SHORT[s.task.kind],
-      due: exam ? `Opens ${fmt(s.task.opensOn, { weekday: 'long' })}` : `Due ${fmt(s.task.dueOn, { weekday: 'long' })}`,
+      due: exam ? examWhen(s.task, today) : `Due ${fmt(s.task.dueOn, { weekday: 'long' })}`,
       figure: `${s.handedIn}`,
       caption: `of ${s.students} ${exam ? 'sat' : 'handed in'}`,
       pct: percent(s.handedIn, s.students),

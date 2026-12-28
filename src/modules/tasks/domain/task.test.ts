@@ -9,6 +9,7 @@ import {
   normalizeTaskEdit,
   secondsLeft,
   taskStatus,
+  examOpensOn,
   weekLabel,
   weekStartOf,
 } from './task'
@@ -108,6 +109,18 @@ describe('week card circles', () => {
     expect(markOf('missed')).toBe('missed')
     expect(markOf('redo')).toBe('open')
     expect(markOf('upcoming')).toBe('upcoming')
+  })
+})
+
+describe('when an exam opens', () => {
+  const exam = { kind: 'exam' as const, opensOn: '2026-11-29' }
+  it('opens on the IST day its paper came in, never later than its set day', () => {
+    expect(examOpensOn(exam, null)).toBe('2026-11-29')
+    expect(examOpensOn(exam, new Date('2026-11-24T19:00:00Z'))).toBe('2026-11-25')
+    expect(examOpensOn(exam, new Date('2026-12-02T06:00:00Z'))).toBe('2026-11-29')
+  })
+  it('leaves upload tasks alone', () => {
+    expect(examOpensOn({ kind: 'maths', opensOn: '2026-11-23' }, new Date('2026-11-20T06:00:00Z'))).toBe('2026-11-23')
   })
 })
 

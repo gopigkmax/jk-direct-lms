@@ -60,6 +60,7 @@ export function TaskSettingsForm({
       className="space-y-3"
       onSubmit={async (e) => {
         e.preventDefault()
+        // An exam opens when its paper is uploaded; without one, on its closing day.
         const body = isExam ? { ...v, opensOn: v.dueOn } : v
         if (await send('PATCH', `/api/tasks/${taskId}`, body)) setSaved(true)
       }}
@@ -72,8 +73,8 @@ export function TaskSettingsForm({
           </label>
         )}
         <label className="space-y-1">
-          <span className={label}>{isExam ? 'Exam day' : 'Due'}</span>
-          <DatePicker ariaLabel={isExam ? 'Exam day' : 'Due'} value={v.dueOn} onChange={(d) => (setSaved(false), setV((x) => ({ ...x, dueOn: d })))} />
+          <span className={label}>{isExam ? 'Closes' : 'Due'}</span>
+          <DatePicker ariaLabel={isExam ? 'Closes' : 'Due'} value={v.dueOn} onChange={(d) => (setSaved(false), setV((x) => ({ ...x, dueOn: d })))} />
         </label>
         {isExam ? (
           <label className="space-y-1">

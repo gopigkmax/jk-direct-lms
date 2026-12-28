@@ -38,6 +38,7 @@ export type WeekWithTasks = TaskWeekEntity & { tasks: WeeklyTaskEntity[] }
 export type TaskWithWeek = WeeklyTaskEntity & { week: TaskWeekEntity }
 export type StoredTaskFile = TaskFileEntity & { storageKey: string }
 
+/** Tasks come back with an exam's `opensOn` already moved to the day its paper was uploaded (examOpensOn). */
 export interface TaskRepository {
   listWeeks(opts: { includeDrafts: boolean }): Promise<WeekWithTasks[]>
   /** Creates a live week with these tasks. Throws TaskConflictError if the week already exists. */
@@ -63,12 +64,13 @@ export interface TaskRepository {
 
   listQuestions(taskId: string): Promise<TaskQuestionRow[]>
   countQuestions(taskIds: string[]): Promise<Map<string, number>>
-  addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null; paperId?: string | null }): Promise<TaskQuestionRow>
+  addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<TaskQuestionRow>
   /** False when the question is not in this task. */
   deleteQuestion(taskId: string, questionId: string): Promise<boolean>
 
   listPapers(taskId: string): Promise<TaskPaperRow[]>
-  addPaper(data: { taskId: string; storageKey: string; filename: string }): Promise<TaskPaperRow>
+  /** Saves the paper and its questions (after the exam's existing ones) in one go: it opens the exam, so students must never see half of it. */
+  addPaper(data: { taskId: string; storageKey: string; filename: string; questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[] }): Promise<TaskPaperRow>
   /** Deletes the paper and every question read from it. */
   deletePaper(paperId: string): Promise<void>
   /** Deletes the questions that belong to no paper; returns how many. */

@@ -425,10 +425,15 @@ export async function reviewSubmission(
   return { task, person, status: input.status }
 }
 
+/** Answers are marked by position, so the questions must not change once anyone has started the exam. */
+async function assertQuestionsUnlocked(repo: TaskRepository, taskId: string): Promise<void> {
+  const [starts, attempts] = await Promise.all([repo.listStarts([taskId]), repo.listAttempts([taskId])])
+  if (starts.length > 0 || attempts.length > 0) throw new TaskConflictError('students have already started this exam, so its questions are locked')
+}
+
 export async function addExamQuestion(repo: TaskRepository, taskId: string, input: Parameters<typeof normalizeNewQuestion>[0]): Promise<TaskQuestionRow> {
   const task = examTask(await visibleTask(repo, taskId, true))
-  const attempts = await repo.listAttempts([task.id])
-  if (attempts.length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
+  await assertQuestionsUnlocked(repo, task.id)
   let q
   try {
     q = normalizeNewQuestion(input)
@@ -440,8 +445,7 @@ export async function addExamQuestion(repo: TaskRepository, taskId: string, inpu
 
 export async function deleteExamQuestion(repo: TaskRepository, taskId: string, questionId: string): Promise<void> {
   const task = examTask(await visibleTask(repo, taskId, true))
-  const attempts = await repo.listAttempts([task.id])
-  if (attempts.length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
+  await assertQuestionsUnlocked(repo, task.id)
   if (!(await repo.deleteQuestion(task.id, questionId))) throw new TaskNotFoundError('question')
 }
 
@@ -453,7 +457,8 @@ export const examPaperFolder = (taskId: string) => `tasks/${taskId}/question-pap
 
 /**
  * The director uploaded a question paper for the weekly exam: `read` turns it into MCQs (the AI, behind a
- * port) and they are added after the exam's existing questions. Locked once anyone has sat the exam.
+ * port) and they are added after the exam's existing questions. This opens the exam to students at once.
+ * Locked once anyone has started the exam.
  */
 export async function importExamQuestions(
   repo: TaskRepository,
@@ -463,11 +468,12 @@ export async function importExamQuestions(
 ): Promise<{ task: TaskWithWeek; added: number; skipped: number; leftOut: LeftOut[] }> {
   const task = examTask(await visibleTask(repo, taskId, true))
   if (!paper.storageKey.startsWith(examPaperFolder(task.id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
-  if ((await repo.listAttempts([task.id])).length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
+  await assertQuestionsUnlocked(repo, task.id)
   const existing = await repo.listQuestions(task.id)
   const { questions, skipped, leftOut = [] } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
-  const { id: paperId } = await repo.addPaper({ taskId: task.id, storageKey: paper.storageKey, filename: paper.filename.trim().slice(0, 200) || 'Question paper' })
-  for (const q of questions) await repo.addQuestion(task.id, { ...q, paperId })
+  // The exam may be open already, and reading takes minutes: someone may have started meanwhile.
+  await assertQuestionsUnlocked(repo, task.id)
+  await repo.addPaper({ taskId: task.id, storageKey: paper.storageKey, filename: paper.filename.trim().slice(0, 200) || 'Question paper', questions })
   return { task, added: questions.length, skipped, leftOut }
 }
 
@@ -476,11 +482,11 @@ export const LOOSE_QUESTIONS = 'other'
 
 /**
  * Deletes an uploaded paper with every question read from it, or (LOOSE_QUESTIONS) the questions that came
- * from no listed paper. Locked once anyone has sat the exam. `storageKey` is the file to take out of the bucket.
+ * from no listed paper. Locked once anyone has started the exam. `storageKey` is the file to take out of the bucket.
  */
 export async function deleteExamPaper(repo: TaskRepository, taskId: string, paperId: string): Promise<{ task: TaskWithWeek; name: string; deleted: number; storageKey: string | null }> {
   const task = examTask(await visibleTask(repo, taskId, true))
-  if ((await repo.listAttempts([task.id])).length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
+  await assertQuestionsUnlocked(repo, task.id)
   if (paperId === LOOSE_QUESTIONS) return { task, name: 'other questions', deleted: await repo.deleteLooseQuestions(task.id), storageKey: null }
   const paper = (await repo.listPapers(task.id)).find((p) => p.id === paperId)
   if (!paper) throw new TaskNotFoundError('paper')

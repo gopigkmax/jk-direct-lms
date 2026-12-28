@@ -1,18 +1,22 @@
 import { prisma } from '@/lib/db'
 import { withImplied } from '@/modules/access/permissions'
 import type { TaskRepository, WeekWithTasks } from '../application/ports'
-import { TASK_KINDS, TaskConflictError, isTaskKind, type TaskAttemptEntity, type TaskKind, type WeeklyTaskEntity } from '../domain/task'
+import { TASK_KINDS, TaskConflictError, examOpensOn, isTaskKind, type TaskAttemptEntity, type TaskKind, type WeeklyTaskEntity } from '../domain/task'
 
 const fileSelect = { id: true, taskId: true, appUserId: true, filename: true, contentType: true, bytes: true, pageCount: true, createdAt: true } as const
 
-type TaskRow = Omit<WeeklyTaskEntity, 'kind'> & { kind: string }
+/** A task's first paper that still has questions: the day it came in is the day the exam opens. */
+const withFirstPaper = { papers: { where: { questions: { some: {} } }, orderBy: { createdAt: 'asc' }, take: 1, select: { createdAt: true } } } as const
+
+type TaskRow = Omit<WeeklyTaskEntity, 'kind'> & { kind: string; papers?: { createdAt: Date }[] }
+const kindOf = (kind: string): TaskKind => (isTaskKind(kind) ? kind : 'current_affairs')
 const toTask = (t: TaskRow): WeeklyTaskEntity => ({
   id: t.id,
   weekId: t.weekId,
-  kind: (isTaskKind(t.kind) ? t.kind : 'current_affairs') as TaskKind,
+  kind: kindOf(t.kind),
   title: t.title,
   note: t.note,
-  opensOn: t.opensOn,
+  opensOn: examOpensOn({ kind: kindOf(t.kind), opensOn: t.opensOn }, t.papers?.[0]?.createdAt ?? null),
   dueOn: t.dueOn,
   target: t.target,
   durationMinutes: t.durationMinutes,
@@ -33,7 +37,7 @@ export class PrismaTaskRepository implements TaskRepository {
     const rows = await prisma.taskWeek.findMany({
       where: opts.includeDrafts ? {} : { published: true },
       orderBy: { startsOn: 'desc' },
-      include: { tasks: true },
+      include: { tasks: { include: withFirstPaper } },
     })
     return rows.map(toWeek)
   }
@@ -49,7 +53,7 @@ export class PrismaTaskRepository implements TaskRepository {
   }
 
   async findTask(id: string) {
-    const t = await prisma.weeklyTask.findUnique({ where: { id }, include: { week: true } })
+    const t = await prisma.weeklyTask.findUnique({ where: { id }, include: { week: true, ...withFirstPaper } })
     if (!t) return null
     const { week, ...task } = t
     return { ...toTask(task), week: { id: week.id, startsOn: week.startsOn, published: week.published } }
@@ -125,9 +129,13 @@ export class PrismaTaskRepository implements TaskRepository {
     return new Map(rows.map((r) => [r.taskId, r._count._all]))
   }
 
-  async addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null; paperId?: string | null }) {
+  async addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
+    return prisma.taskQuestion.create({ data: { ...data, taskId, position: await this.nextPosition(taskId) } })
+  }
+
+  private async nextPosition(taskId: string) {
     const last = await prisma.taskQuestion.findFirst({ where: { taskId }, orderBy: { position: 'desc' }, select: { position: true } })
-    return prisma.taskQuestion.create({ data: { ...data, taskId, position: (last?.position ?? -1) + 1 } })
+    return (last?.position ?? -1) + 1
   }
 
   async deleteQuestion(taskId: string, questionId: string) {
@@ -139,8 +147,10 @@ export class PrismaTaskRepository implements TaskRepository {
     return prisma.taskPaper.findMany({ where: { taskId }, orderBy: { createdAt: 'asc' } })
   }
 
-  addPaper(data: { taskId: string; storageKey: string; filename: string }) {
-    return prisma.taskPaper.create({ data })
+  async addPaper({ questions, ...paper }: Parameters<TaskRepository['addPaper']>[0]) {
+    const from = await this.nextPosition(paper.taskId)
+    const data = questions.map((q, i) => ({ text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation, taskId: paper.taskId, position: from + i }))
+    return prisma.taskPaper.create({ data: { ...paper, questions: { createMany: { data } } } })
   }
 
   async deletePaper(paperId: string) {
