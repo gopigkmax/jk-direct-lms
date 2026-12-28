@@ -24,15 +24,27 @@ function furniture(pages: string[]): Set<string> {
 
 const KEY_LINE = /^(\d{1,3})\s*[.):-]\s*\(?([A-D])\)?$/
 
-/** Question number → 0…3, from any page that is a table of answers. */
-export function printedKey(pages: string[]): Map<number, number> {
-  const key = new Map<number, number>()
-  for (const p of pages) {
+/** Every "12. B" of every page that is a table of answers, as [question number, 0…3], in printed order. */
+function keyEntries(pages: string[]): [number, number][] {
+  return pages.flatMap((p) => {
     const found = lines(p).map((l) => KEY_LINE.exec(l)).filter((m) => m !== null)
-    if (found.length < 5) continue
-    for (const m of found) key.set(Number(m[1]), m[2].charCodeAt(0) - 65)
-  }
-  return key
+    return found.length < 5 ? [] : found.map((m): [number, number] => [Number(m[1]), m[2].charCodeAt(0) - 65])
+  })
+}
+
+/** Question number → 0…3, from any page that is a table of answers. */
+export const printedKey = (pages: string[]): Map<number, number> => new Map(keyEntries(pages))
+
+/**
+ * The file's answer key as a line for the AI: pages are read in groups, and the key is usually on the last
+ * page. Empty when there is none, or when a number has two answers (sections that each start again at 1).
+ */
+export function printedKeyNote(pages: string[]): string {
+  const entries = keyEntries(pages)
+  const key = new Map(entries)
+  if (key.size === 0 || entries.some(([n, i]) => key.get(n) !== i)) return ''
+  const list = [...key].sort((x, y) => x[0] - y[0]).map(([n, i]) => `${n}-${'ABCD'[i]}`)
+  return `This file's answer key, by printed question number (it is the answer to use, and counts as printed): ${list.join(' ')}\n\n`
 }
 
 /** Pre-Unicode Malayalam fonts copy out as accented Latin letters; such text is not what the page says. */

@@ -4,7 +4,7 @@ import { normalizeFileType, type LlmFile } from '@/modules/ai/domain/files'
 import { QuestionPaperValidationError } from '../application/question-paper'
 import { LlmContentFilterError, LlmIncompleteError } from '@/modules/ai/application/ports'
 import { readInPieces } from '@/modules/ai/domain/pieces'
-import { printedQuestions, type PrintedQuestion } from '../domain/printed-questions'
+import { printedKeyNote, printedQuestions, type PrintedQuestion } from '../domain/printed-questions'
 import { askForObject } from '@/modules/ai/application/use-cases'
 import { llm } from '@/modules/ai/infrastructure/openai-llm'
 import { aiUsageWriter } from '@/modules/ai/infrastructure/prisma-ai-usage'
@@ -116,36 +116,60 @@ export const loadPaperFile: PaperFileLoader = async (paper) => {
   return loadLlmFile({ storageKey: paper.storageKey, contentType: paper.contentType, filename: paper.filename, bytes: paper.bytes ?? 0 })
 }
 
-/** The AI copies an uploaded paper's MCQs for one of the app's own exams (weekly exam, Smart Topics exam). */
+/**
+ * The AI copies an uploaded paper's MCQs for one of the app's own exams (weekly exam, Smart Topics exam).
+ * A file is read in groups of pages, side by side: a whole paper in one call ran past the AI's time limit.
+ */
 export const aiQuestionPaperReader: QuestionPaperReader = {
   async read({ label, file, text }, actorId) {
-    const request = askForObject(
-      { llm, usage: aiUsageWriter },
-      { feature: 'question_paper_read', actorId },
-      {
-        schema: ReadPaperSchema,
-        name: 'question_paper',
-        system: readQuestionPaperSystemPrompt(label),
-        // A Word / Excel / CSV file arrives as its text (the paper is then below, not attached).
-        user: text ? `Copy the questions from this paper. Its text was taken from a document or spreadsheet, so a question and its options may be split across cells or lines:
+    const ask = (user: string, files: LlmFile[]) =>
+      askForObject(
+        { llm, usage: aiUsageWriter },
+        { feature: 'question_paper_read', actorId },
+        { schema: ReadPaperSchema, name: 'question_paper', system: readQuestionPaperSystemPrompt(label), user, files, reasoningEffort: 'medium', timeoutMs: 400_000 },
+      ).then((a) => a.data)
 
-${text}` : 'Copy the questions from the attached paper.',
-        files: file ? [file] : [],
-      },
-    )
-    try {
-      return (await request).data
-    } catch (err) {
-      if (!(err instanceof LlmContentFilterError)) throw err
-      // Copy the questions from the file's own text instead.
-      const texts = text ? [text] : file ? await pageTexts(file) : []
-      const pages = texts.map((_, i) => ({ page: i + 1, ...printedQuestions(texts, i + 1) }))
-      const questions = pages.flatMap((p) => p.questions)
-      if (questions.length === 0) throw err
-      // A page of answers or a cover has no questions; only a page that looks half-copied is a problem.
-      const partly = pages.filter((p) => !p.complete && p.questions.length > 0).map((p) => p.page)
-      if (partly.length > 0) throw blocked(partly)
-      return printedPart(questions)
+    if (text || !file) {
+      try {
+        // A Word / Excel / CSV file arrives as its text.
+        return await ask(`Copy the questions from this paper. Its text was taken from a document or spreadsheet, so a question and its options may be split across cells or lines:\n\n${text ?? ''}`, [])
+      } catch (err) {
+        if (!(err instanceof LlmContentFilterError)) throw err
+        // Copy the questions from the text itself instead.
+        const own = printedQuestions([text ?? ''], 1)
+        if (own.questions.length === 0) throw err
+        if (!own.complete) throw blocked([1])
+        return printedPart(own.questions)
+      }
     }
+
+    const pages = await pageImages(file)
+    const texts = await pageTexts(file)
+    // The model may answer a question itself when it sees no key, so every group must know the paper's key:
+    // as text when it can be copied out, else by showing each group the last page.
+    const keyNote = printedKeyNote(texts)
+    const lastPage = pages[pages.length - 1]
+    const askPages = (some: LlmFile[]) =>
+      keyNote || some.includes(lastPage)
+        ? ask(`${keyNote}Copy the questions from the attached pages of the paper.`, some)
+        : ask("Copy the questions from the attached pages of the paper. The LAST attached page is the paper's final page, there only in case it holds the answer key: use its answers, but do not copy any question from it.", [...some, lastPage])
+    const fromText = (page: number) => {
+      const own = printedQuestions(texts, page)
+      return own.complete ? printedPart(own.questions) : null
+    }
+    const groups: LlmFile[][] = []
+    for (let i = 0; i < pages.length; i += PAGES_PER_CALL) groups.push(pages.slice(i, i + PAGES_PER_CALL))
+    const questions: ReadPaper['questions'] = []
+    const unread: number[] = []
+    for (let i = 0; i < groups.length; i += CALLS_AT_ONCE) {
+      const done = await Promise.all(groups.slice(i, i + CALLS_AT_ONCE).map((some, j) => readInPieces(some, askPages, (err) => err instanceof LlmIncompleteError, (i + j) * PAGES_PER_CALL + 1, fromText)))
+      for (const d of done) {
+        // Kept in page order, never matched up by number: a paper's sections may each start again at 1.
+        questions.push(...d.parts.flatMap((p) => p.questions))
+        unread.push(...d.unread)
+      }
+    }
+    if (unread.length > 0) throw blocked(unread)
+    return { questions, duration_minutes: null, paper_code: null, booklet_code: null }
   },
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { askAroundRefusals } from '@/modules/ai/domain/pieces'
-import { printedKey, printedQuestions } from './printed-questions'
+import { printedKey, printedKeyNote, printedQuestions } from './printed-questions'
 
 const page = (body: string, n: number) => `JK Direct - Law\n\n${body}\n\nJK Direct | Coaching\nPage ${n} / 3\n`
 const pages = [
@@ -30,6 +30,12 @@ describe('copying questions from a PDF’s own text', () => {
   it('reads answers only from a table of answers', () => {
     expect(printedKey(pages).get(12)).toBe(2)
     expect(printedKey(['1. A']).size).toBe(0)
+  })
+
+  it('writes the key out for the AI, but not one where a number has two answers', () => {
+    expect(printedKeyNote(pages)).toContain('10-B 11-A 12-C 13-D 14-A')
+    expect(printedKeyNote(['no key here'])).toBe('')
+    expect(printedKeyNote(['1. A\n2. B\n3. C\n1. D\n2. B\n3. C'])).toBe('')
   })
 
   it('never saves what an old Malayalam font copies out as', () => {
