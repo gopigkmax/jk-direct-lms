@@ -1,5 +1,5 @@
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
-import type { PersonRef, StoredTaskFile, TaskQuestionRow, TaskRepository, TaskWithWeek, WeekWithTasks } from './ports'
+import type { PersonRef, StoredTaskFile, TaskPaperRow, TaskQuestionRow, TaskRepository, TaskWithWeek, WeekWithTasks } from './ports'
 import {
   SUBMIT_GRACE_SECONDS,
   TASK_KIND_INFO,
@@ -380,9 +380,9 @@ export interface StaffTaskRow {
   progress: TaskProgress
 }
 
-export async function getStaffTask(repo: TaskRepository, taskId: string, today: string): Promise<{ task: TaskWithWeek; rows: StaffTaskRow[]; questions: TaskQuestionRow[] }> {
+export async function getStaffTask(repo: TaskRepository, taskId: string, today: string): Promise<{ task: TaskWithWeek; rows: StaffTaskRow[]; questions: TaskQuestionRow[]; papers: TaskPaperRow[] }> {
   const task = await visibleTask(repo, taskId, true)
-  const [students, data, questions] = await Promise.all([repo.listStudents(), loadData(repo, [task.id]), repo.listQuestions(task.id)])
+  const [students, data, questions, papers] = await Promise.all([repo.listStudents(), loadData(repo, [task.id]), repo.listQuestions(task.id), repo.listPapers(task.id)])
   // People who handed something in but are no longer counted as students still show up.
   const extra = [...new Set([...data.files, ...data.attempts].map((x) => x.appUserId))].filter((id) => !students.some((s) => s.id === id))
   const others = (await Promise.all(extra.map((id) => repo.findPerson(id)))).filter((p): p is PersonRef => !!p)
@@ -390,7 +390,7 @@ export async function getStaffTask(repo: TaskRepository, taskId: string, today: 
   const rows = [...students, ...others]
     .map((person) => ({ person, progress: progressOf(task, person.id, data, today) }))
     .sort((a, b) => order[a.progress.status] - order[b.progress.status] || (a.person.name ?? a.person.email).localeCompare(b.person.name ?? b.person.email))
-  return { task, rows, questions }
+  return { task, rows, questions, papers }
 }
 
 export async function getSubmissionForReview(repo: TaskRepository, taskId: string, appUserId: string, today: string) {
@@ -457,14 +457,33 @@ export const examPaperFolder = (taskId: string) => `tasks/${taskId}/question-pap
 export async function importExamQuestions(
   repo: TaskRepository,
   taskId: string,
-  storageKey: string,
+  paper: { storageKey: string; filename: string },
   read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number }>,
 ): Promise<{ task: TaskWithWeek; added: number; skipped: number }> {
   const task = examTask(await visibleTask(repo, taskId, true))
-  if (!storageKey.startsWith(examPaperFolder(task.id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
+  if (!paper.storageKey.startsWith(examPaperFolder(task.id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
   if ((await repo.listAttempts([task.id])).length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
   const existing = await repo.listQuestions(task.id)
   const { questions, skipped } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), room: MAX_EXAM_QUESTIONS - existing.length })
-  for (const q of questions) await repo.addQuestion(task.id, q)
+  const { id: paperId } = await repo.addPaper({ taskId: task.id, storageKey: paper.storageKey, filename: paper.filename.trim().slice(0, 200) || 'Question paper' })
+  for (const q of questions) await repo.addQuestion(task.id, { ...q, paperId })
   return { task, added: questions.length, skipped }
+}
+
+/** In place of a paper's id: the questions that belong to no listed paper. */
+export const LOOSE_QUESTIONS = 'other'
+
+/**
+ * Deletes an uploaded paper with every question read from it, or (LOOSE_QUESTIONS) the questions that came
+ * from no listed paper. Locked once anyone has sat the exam. `storageKey` is the file to take out of the bucket.
+ */
+export async function deleteExamPaper(repo: TaskRepository, taskId: string, paperId: string): Promise<{ task: TaskWithWeek; name: string; deleted: number; storageKey: string | null }> {
+  const task = examTask(await visibleTask(repo, taskId, true))
+  if ((await repo.listAttempts([task.id])).length > 0) throw new TaskConflictError('students have already sat this exam, so its questions are locked')
+  if (paperId === LOOSE_QUESTIONS) return { task, name: 'other questions', deleted: await repo.deleteLooseQuestions(task.id), storageKey: null }
+  const paper = (await repo.listPapers(task.id)).find((p) => p.id === paperId)
+  if (!paper) throw new TaskNotFoundError('paper')
+  const deleted = (await repo.listQuestions(task.id)).filter((q) => q.paperId === paper.id).length
+  await repo.deletePaper(paper.id)
+  return { task, name: paper.filename, deleted, storageKey: paper.storageKey }
 }

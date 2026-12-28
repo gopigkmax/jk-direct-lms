@@ -29,8 +29,9 @@ import { TaskUploader } from '@/components/tasks/task-uploader'
 import { ExamResult, ExamRunner, StartExam } from '@/components/tasks/task-exam'
 import { DeleteQuestionButton, QuestionForm, ReviewForm, TaskSettingsForm } from '@/components/tasks/staff-forms'
 import { QuestionPaperImport } from '@/components/exam-papers/question-paper-import'
+import { ExamPapersList } from '@/components/tasks/exam-papers-list'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
-import { getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview, type TaskProgress } from '@/modules/tasks/application/use-cases'
+import { LOOSE_QUESTIONS, getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview, type TaskProgress } from '@/modules/tasks/application/use-cases'
 import type { TaskWithWeek } from '@/modules/tasks/application/ports'
 import { MonthlyExamCard } from '@/components/current-affairs/monthly-card'
 import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
@@ -297,7 +298,12 @@ function journey(task: TaskWithWeek, p: TaskProgress, fileCount: number, today: 
 // ── staff ────────────────────────────────────────────────────────────────────
 
 async function StaffTask({ taskId, today, filter }: { taskId: string; today: string; filter: ClassFilter }) {
-  const { task, rows, questions } = await getStaffTask(taskRepository, taskId, today)
+  const { task, rows, questions, papers } = await getStaffTask(taskRepository, taskId, today)
+  const loose = questions.filter((q) => !q.paperId).length
+  const paperItems = [
+    ...papers.map((p) => ({ id: p.id, name: p.filename, questions: questions.filter((q) => q.paperId === p.id).length, loose: false })),
+    ...(loose ? [{ id: LOOSE_QUESTIONS, name: papers.length ? 'Other questions' : 'Questions in this exam', questions: loose, loose: true }] : []),
+  ]
   const exam = isExamTask(task)
   const hex = ACCENT[task.kind].ring
   const a = ACCENT[task.kind]
@@ -468,6 +474,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
           </div>
           {exam && <div className="min-w-0">
           <Window title="Questions" hex={hex} right={questions.length} bodyClassName="xl:max-h-[max(16rem,calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-27rem))] xl:overflow-y-auto">
+            {handedIn === 0 && <ExamPapersList taskId={task.id} papers={paperItems} />}
             {questions.length > 0 && (
               <ol className="mb-4 divide-y divide-[#ebeef4] overflow-hidden rounded-xl ring-1 ring-[#ebeef4]">
                 {questions.map((q, i) => (
