@@ -3,7 +3,17 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileUp, Loader2 } from 'lucide-react'
+import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { ConnectionLostError, readKeptAlive } from '@/lib/keep-alive'
+
+const REASON: Record<LeftOut['reason'], string> = {
+  no_answer: 'no sure answer found',
+  incomplete: 'the four choices could not be read',
+  repeat: 'the same question is already in this paper',
+  in_exam: 'already in this exam',
+  no_room: 'this exam is full',
+  not_read: 'could not be read',
+}
 
 /**
  * Director: upload a question paper (PDF or photos of an MCQ paper) and the AI copies its questions into
@@ -15,6 +25,7 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
   const [step, setStep] = useState<'idle' | 'uploading' | 'reading'>('idle')
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
+  const [leftOut, setLeftOut] = useState<LeftOut[]>([])
   const router = useRouter()
 
   function fail(status: number, body: { error?: string }): never {
@@ -27,6 +38,7 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
     if (!file) return
     setError(null)
     setMessage(null)
+    setLeftOut([])
     setStep('uploading')
     try {
       const meta = { filename: file.name, contentType: file.type }
@@ -39,12 +51,14 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
       const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file }).catch(lost)
       if (!put.ok) throw new Error('The upload did not go through. Try again.')
       setStep('reading')
-      const read = await readKeptAlive<{ added: number; skipped: number }>(
+      const read = await readKeptAlive<{ added: number; skipped: number; leftOut: LeftOut[] }>(
         fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, key: signed.key }) }),
       )
       if (!read.ok) fail(read.status, read.body)
       const out = read.body
-      setMessage(`${out.added} ${out.added === 1 ? 'question' : 'questions'} added${out.skipped ? ` · ${out.skipped} skipped (no sure answer, not MCQ, or already in)` : ''}. Check them below.`)
+      const known = out.leftOut.filter((q) => q.reason === 'in_exam').length
+      setMessage(`${out.added} ${out.added === 1 ? 'question' : 'questions'} added${known ? ` · ${known} already in this exam` : ''}. Check them below.`)
+      setLeftOut(out.leftOut.filter((q) => q.reason !== 'in_exam'))
       router.refresh()
     } catch (err) {
       if (err instanceof ConnectionLostError) setError('The connection was lost, but the paper may still be being read. Wait a few minutes and refresh this page before uploading it again.')
@@ -74,6 +88,22 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
         <p role="status" className="mt-2 text-sm font-semibold text-emerald-700">
           {message}
         </p>
+      )}
+      {leftOut.length > 0 && (
+        <div role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
+          <p className="font-bold">
+            {leftOut.length} {leftOut.length === 1 ? 'question was' : 'questions were'} not added
+          </p>
+          <ul className="mt-1.5 space-y-1.5">
+            {leftOut.map((q, i) => (
+              <li key={i} className="break-words">
+                <span className="font-semibold">{q.number ? `Question ${q.number}` : 'A question'}</span>: {REASON[q.reason]}
+                {q.text && <span className="block truncate text-xs opacity-80">{q.text}</span>}
+              </li>
+            ))}
+          </ul>
+          <p className="mt-2 text-xs">Add {leftOut.length === 1 ? 'it' : 'them'} by hand if needed.</p>
+        </div>
       )}
       {error && (
         <p role="alert" className="mt-2 text-sm text-red-600">

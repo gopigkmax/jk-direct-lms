@@ -42,3 +42,19 @@ export async function askAroundRefusals<T, R>(items: T[], ask: (items: T[], offs
     return [...a, ...b]
   }
 }
+
+/** The AI service's per-minute limit was reached (HTTP 429): the same call works a little later. */
+export const isRateLimited = (err: unknown): boolean => typeof err === 'object' && err !== null && (err as { status?: unknown }).status === 429
+
+/** Makes a call again after each wait while the service says "too many requests"; anything else is thrown at once. */
+export async function waitOutRateLimit<R>(call: () => Promise<R>, waitsMs: readonly number[] = [15_000, 30_000, 60_000, 60_000]): Promise<R> {
+  for (const wait of waitsMs) {
+    try {
+      return await call()
+    } catch (err) {
+      if (!isRateLimited(err)) throw err
+      await new Promise((r) => setTimeout(r, wait))
+    }
+  }
+  return call()
+}

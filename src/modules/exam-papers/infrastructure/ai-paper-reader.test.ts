@@ -47,7 +47,7 @@ describe('reading an uploaded question paper', () => {
   it('shows every group the last page when the key cannot be copied out', async () => {
     mocks.texts = Array(10).fill('')
     await aiQuestionPaperReader.read({ label: 'x', file }, null)
-    expect(asked().map(pagesOf)).toEqual([[1, 2, 3, 4, 10], [5, 6, 7, 8, 10], [9, 10]])
+    expect(asked().map(pagesOf)).toEqual([[1, 2, 3, 4, 5, 10], [5, 6, 7, 8, 9, 10], [9, 10]])
     expect(asked()[0].user).toContain('do not copy any question from it')
     expect(asked()[2].user).not.toContain('do not copy')
   })
@@ -55,8 +55,30 @@ describe('reading an uploaded question paper', () => {
   it('tells every group a key it could copy out', async () => {
     mocks.texts = ['', '', '', '', '1. A\n2. B\n3. C\n4. D\n5. A']
     await aiQuestionPaperReader.read({ label: 'x', file }, null)
-    expect(asked().map(pagesOf)).toEqual([[1, 2, 3, 4], [5]])
+    expect(asked().map(pagesOf)).toEqual([[1, 2, 3, 4, 5], [5]])
     expect(asked().every((a) => a.user.includes('1-A 2-B 3-C 4-D 5-A'))).toBe(true)
+  })
+
+  it('looks again for a number that was passed over, and says when it still is not there', async () => {
+    mocks.texts = Array(8).fill('')
+    const numbered = (n: number) => ({ ...question(n), text: `question ${n}`, number: n })
+    const reply = (ns: number[]) => ({ data: { questions: ns.map(numbered), duration_minutes: null, paper_code: null, booklet_code: null } })
+    mocks.ask.mockImplementation(async (_d, _m, a: Asked) => (a.user.includes('Copy ONLY') ? reply([4]) : pagesOf(a)[0] === 1 ? reply([1, 2, 3, 5]) : reply([6, 8, 9])))
+    const out = await aiQuestionPaperReader.read({ label: 'x', file }, null)
+    expect(out.questions.map((q) => q.number)).toEqual([1, 2, 3, 4, 5, 6, 8, 9])
+    expect(out.notRead).toEqual([7])
+    expect(asked().filter((a) => a.user.includes('Copy ONLY')).map((a) => [pagesOf(a)[0], /ages: ([\d, ]+)\./.exec(a.user)![1]])).toEqual([[1, '4'], [5, '7']])
+  })
+
+  it('keeps the paper when the second look fails', async () => {
+    mocks.texts = Array(2).fill('')
+    mocks.ask.mockImplementation(async (_d, _m, a: Asked) => {
+      if (a.user.includes('Copy ONLY')) throw new Error('timed out')
+      return { data: { questions: [1, 2, 4].map((n) => ({ ...question(n), number: n })), duration_minutes: null, paper_code: null, booklet_code: null } }
+    })
+    const out = await aiQuestionPaperReader.read({ label: 'x', file }, null)
+    expect(out.questions).toHaveLength(3)
+    expect(out.notRead).toEqual([3])
   })
 
   it('names a page that could not be read at all', async () => {
