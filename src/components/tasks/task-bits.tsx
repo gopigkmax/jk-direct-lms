@@ -58,12 +58,16 @@ export function StatusChip({ status, className }: { status: TaskStatus; classNam
   return <span className={cn('inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold whitespace-nowrap', TONE[status], className)}>{STATUS_LABEL[status]}</span>
 }
 
-/** "Due today", "Due tomorrow", "Due Thu 26 Nov", "Opens Sun 29 Nov". */
+/**
+ * "Due today", "Due tomorrow", "Due Thu 26 Nov", "Opens Sun 29 Nov". An exam opens when its paper is
+ * uploaded, its set day at the latest: "Opens by Sun 29 Nov", then "Closes Sun 29 Nov".
+ */
 export function whenLabel(t: { opensOn: string; dueOn: string; kind: TaskKind }, today: string): string {
   const until = daysBetween(today, t.opensOn)
-  if (until > 0) return t.kind === 'exam' ? `On ${shortDate(t.opensOn)}` : `Opens ${shortDate(t.opensOn)}`
+  if (until > 0) return `${t.kind === 'exam' ? 'Opens by' : 'Opens'} ${shortDate(t.opensOn)}`
   const d = daysBetween(today, t.dueOn)
-  if (d === 0) return t.kind === 'exam' ? 'Today' : 'Due today'
+  if (t.kind === 'exam') return d === 0 ? 'Closes today' : d === 1 ? 'Closes tomorrow' : `${d < 0 ? 'Closed' : 'Closes'} ${shortDate(t.dueOn)}`
+  if (d === 0) return 'Due today'
   if (d === 1) return 'Due tomorrow'
   return `${d < 0 ? 'Was due' : 'Due'} ${shortDate(t.dueOn)}`
 }

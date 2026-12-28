@@ -19,7 +19,7 @@ import {
   startTaskExam,
   submitTaskExam,
 } from './use-cases'
-import { TaskConflictError, TaskNotFoundError, TaskValidationError, type TaskAttemptEntity, type TaskReviewEntity, type WeeklyTaskEntity } from '../domain/task'
+import { TaskConflictError, TaskNotFoundError, TaskValidationError, examOpensOn, type TaskAttemptEntity, type TaskReviewEntity, type WeeklyTaskEntity } from '../domain/task'
 
 function fakeRepo(students: PersonRef[]) {
   const weeks: WeekWithTasks[] = []
@@ -32,9 +32,11 @@ function fakeRepo(students: PersonRef[]) {
   let n = 0
   const id = () => `id${++n}`
   const allTasks = () => weeks.flatMap((w) => w.tasks)
+  /** As the real repository does: an exam's opening day follows its first paper that still has questions. */
+  const opened = (t: WeeklyTaskEntity) => ({ ...t, opensOn: examOpensOn(t, papers.find((p) => p.taskId === t.id && questions.some((q) => q.paperId === p.id))?.createdAt ?? null) })
   const repo: TaskRepository = {
     async listWeeks({ includeDrafts }) {
-      return weeks.filter((w) => includeDrafts || w.published).sort((a, b) => b.startsOn.localeCompare(a.startsOn))
+      return weeks.filter((w) => includeDrafts || w.published).sort((a, b) => b.startsOn.localeCompare(a.startsOn)).map((w) => ({ ...w, tasks: w.tasks.map(opened) }))
     },
     async createWeek(startsOn, tasks) {
       if (weeks.some((w) => w.startsOn === startsOn)) throw new TaskConflictError('exists')
@@ -46,7 +48,7 @@ function fakeRepo(students: PersonRef[]) {
     async findTask(tid) {
       const w = weeks.find((x) => x.tasks.some((t) => t.id === tid))
       const t = w?.tasks.find((x) => x.id === tid)
-      return w && t ? { ...t, week: { id: w.id, startsOn: w.startsOn, published: w.published } } : null
+      return w && t ? { ...opened(t), week: { id: w.id, startsOn: w.startsOn, published: w.published } } : null
     },
     async updateTask(tid, data) {
       Object.assign(allTasks().find((t) => t.id === tid)!, data)
@@ -90,7 +92,7 @@ function fakeRepo(students: PersonRef[]) {
       return new Map(ids.map((i) => [i, questions.filter((q) => q.taskId === i).length]))
     },
     async addQuestion(tid, d) {
-      const q = { ...d, paperId: d.paperId ?? null, id: id(), taskId: tid, position: questions.length }
+      const q = { ...d, paperId: null, id: id(), taskId: tid, position: questions.length }
       questions.push(q)
       return q
     },
@@ -103,9 +105,10 @@ function fakeRepo(students: PersonRef[]) {
     async listPapers(tid) {
       return papers.filter((p) => p.taskId === tid)
     },
-    async addPaper(d) {
+    async addPaper({ questions: read, ...d }) {
       const p = { ...d, id: id(), createdAt: clock.now }
       papers.push(p)
+      for (const q of read) questions.push({ ...q, paperId: p.id, id: id(), taskId: d.taskId, position: questions.length })
       return p
     },
     async deletePaper(pid) {
@@ -318,6 +321,41 @@ describe('weekly exam', () => {
     await submitTaskExam(repo, exam.id, 'anu', [0], clock.now)
     await expect(deleteExamPaper(repo, exam.id, two.id)).rejects.toThrow(TaskConflictError)
     await expect(deleteExamPaper(repo, exam.id, LOOSE_QUESTIONS)).rejects.toThrow(TaskConflictError)
+  })
+
+  const upload = (repo: TaskRepository, taskId: string, whileReading?: () => Promise<void>) =>
+    importExamQuestions(repo, taskId, file(`${examPaperFolder(taskId)}/p.pdf`), async () => {
+      await whileReading?.()
+      return { questions: [{ text: 'Largest district?', options: ['Idukki', 'Palakkad'], correctIndex: 1, explanation: null }], skipped: 0 }
+    })
+
+  it('opens the moment its paper is uploaded and closes at the end of Sunday', async () => {
+    const { repo, week } = await setup()
+    const exam = kind(week, 'exam')
+    const tuesday = new Date('2026-11-24T06:00:00Z')
+    expect((await getStudentExam(repo, exam.id, 'anu', tuesday)).state).toBe('upcoming')
+    await upload(repo, exam.id)
+    const at = async (iso: string) => (await getStudentExam(repo, exam.id, 'anu', new Date(iso))).state
+    expect(await at('2026-11-24T06:00:00Z')).toBe('ready')
+    expect(await at('2026-11-29T18:29:00Z')).toBe('ready') // 11:59 pm on Sunday, IST
+    expect(await at('2026-11-29T18:30:00Z')).toBe('missed') // midnight
+  })
+
+  it('shuts again when its only paper is deleted', async () => {
+    const { repo, week, clock } = await setup()
+    const exam = kind(week, 'exam')
+    await upload(repo, exam.id)
+    await deleteExamPaper(repo, exam.id, (await repo.listPapers(exam.id))[0].id)
+    expect((await getStudentExam(repo, exam.id, 'anu', clock.now)).state).toBe('upcoming')
+  })
+
+  it('locks the questions once someone has started, even while a second paper is being read', async () => {
+    const { repo, week, clock } = await setup()
+    const exam = kind(week, 'exam')
+    await upload(repo, exam.id)
+    await expect(upload(repo, exam.id, () => startTaskExam(repo, exam.id, 'anu', clock.now))).rejects.toThrow(TaskConflictError)
+    expect(await repo.listQuestions(exam.id)).toHaveLength(1)
+    await expect(deleteExamPaper(repo, exam.id, (await repo.listPapers(exam.id))[0].id)).rejects.toThrow(TaskConflictError)
   })
 
   it('is missed after its day', async () => {

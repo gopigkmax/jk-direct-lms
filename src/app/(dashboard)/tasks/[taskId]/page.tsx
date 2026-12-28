@@ -132,14 +132,14 @@ function TaskHero({ task, back, today, right, slim }: { task: TaskWithWeek; back
 function TaskDates({ task, today }: { task: TaskWithWeek; today: string }) {
   const { fraction, daysLeft } = dateProgress(task.opensOn, task.dueOn, today)
   const before = daysBetween(today, task.opensOn) > 0
-  const label = before ? 'Not open yet' : daysLeft > 1 ? `${daysLeft} days left` : daysLeft === 1 ? '1 day left' : daysLeft === 0 ? 'Due today' : 'Closed'
+  const label = before ? 'Not open yet' : daysLeft > 1 ? `${daysLeft} days left` : daysLeft === 1 ? '1 day left' : daysLeft === 0 ? (isExamTask(task) ? 'Closes today' : 'Due today') : 'Closed'
   return (
     <DateTrack
       hex={daysLeft < 0 ? '#999fab' : ACCENT[task.kind].ring}
       fraction={fraction}
       todayLabel={label}
-      start={{ label: 'Opens', date: shortDate(task.opensOn) }}
-      end={{ label: isExamTask(task) ? 'Exam day' : 'Due', date: shortDate(task.dueOn) }}
+      start={{ label: before && isExamTask(task) ? 'Opens by' : 'Opens', date: shortDate(task.opensOn) }}
+      end={{ label: isExamTask(task) ? 'Closes' : 'Due', date: shortDate(task.dueOn) }}
     />
   )
 }
@@ -152,7 +152,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
   const hex = ACCENT[task.kind].ring
   const daysLeft = daysBetween(today, task.dueOn)
   const waiting = !isHandedIn(progress.status) && progress.status !== 'upcoming' && progress.status !== 'missed' && progress.status !== 'overdue'
-  const right = waiting && daysLeft >= 0 ? <Countdown days={daysLeft} hex={hex} label={`Due ${shortDate(task.dueOn)}`} /> : <StatusChip status={progress.status} className="px-3 py-1.5 text-sm" />
+  const right = waiting && daysLeft >= 0 ? <Countdown days={daysLeft} hex={hex} label={whenLabel(task, today)} /> : <StatusChip status={progress.status} className="px-3 py-1.5 text-sm" />
 
   if (isExamTask(task)) {
     const exam = await getStudentExam(taskRepository, taskId, me, new Date())
@@ -175,7 +175,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
                 <EmptyState
                   className="bg-surface"
                   art={<span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#999fab' : hex }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
-                  title={exam.state === 'upcoming' ? `Opens on ${shortDate(task.opensOn)}` : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}
+                  title={exam.state === 'upcoming' ? whenLabel(task, today) : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}
                   sub={exam.state === 'upcoming' ? `${task.durationMinutes ?? 30} minutes, one attempt` : undefined}
                 />
               )}
@@ -309,6 +309,8 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
   const a = ACCENT[task.kind]
   const counts = classCounts(rows.map((r) => r.progress.status))
   const handedIn = rows.filter((r) => isHandedIn(r.progress.status)).length
+  // As in the use-cases: once anyone has started, the questions can't change.
+  const locked = exam && rows.some((r) => r.progress.status === 'in_progress' || r.progress.status === 'done')
   const percents = rows.flatMap((r) => (r.progress.score && r.progress.score.total > 0 ? [Math.round((r.progress.score.score / r.progress.score.total) * 100)] : []))
   const average = percents.length ? Math.round(percents.reduce((n, p) => n + p, 0) / percents.length) : null
   const next = nextToCheck(
@@ -474,7 +476,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
           </div>
           {exam && <div className="min-w-0">
           <Window title="Questions" hex={hex} right={questions.length} bodyClassName="xl:max-h-[max(16rem,calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-27rem))] xl:overflow-y-auto">
-            {handedIn === 0 && <ExamPapersList taskId={task.id} papers={paperItems} />}
+            {!locked && <ExamPapersList taskId={task.id} papers={paperItems} />}
             {questions.length > 0 && (
               <ol className="mb-4 divide-y divide-[#ebeef4] overflow-hidden rounded-xl ring-1 ring-[#ebeef4]">
                 {questions.map((q, i) => (
@@ -486,13 +488,14 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
                         Answer: <span className="font-semibold text-emerald-700">{q.options[q.correctIndex]}</span>
                       </p>
                     </div>
-                    {handedIn === 0 && <DeleteQuestionButton taskId={task.id} questionId={q.id} />}
+                    {!locked && <DeleteQuestionButton taskId={task.id} questionId={q.id} />}
                   </li>
                 ))}
               </ol>
             )}
-            {handedIn === 0 ? (
+            {!locked ? (
               <div className="space-y-3">
+                {papers.length === 0 && <p className="text-xs font-semibold text-[#606774]">Opens for students as soon as the paper is read.</p>}
                 <QuestionPaperImport endpoint={`/api/tasks/${task.id}/question-paper`} />
                 <details className="rounded-xl border border-dashed border-border">
                   <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#1b3380] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
@@ -503,7 +506,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
               </div>
             ) : (
               <p className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Lock className="size-3.5" aria-hidden /> Locked: students have sat this exam.
+                <Lock className="size-3.5" aria-hidden /> Locked: students have started this exam.
               </p>
             )}
           </Window>
@@ -518,7 +521,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
             <span className="min-w-0 flex-1">
               <span className="block text-[15px] font-semibold">Dates & note</span>
               <span className="block truncate text-xs font-semibold text-[#606774]">
-                {shortDate(task.opensOn)} → {shortDate(task.dueOn)}
+                {exam && task.opensOn === task.dueOn ? `Closes ${shortDate(task.dueOn)}` : `${shortDate(task.opensOn)} → ${shortDate(task.dueOn)}`}
                 {task.note ? ` · ${task.note}` : ' · no note'}
               </span>
             </span>

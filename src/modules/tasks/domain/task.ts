@@ -158,7 +158,7 @@ export function weekLabel(startsOn: string): string {
 
 // ── setting up a week ────────────────────────────────────────────────────────
 
-/** The four standard tasks of a week, on their default days. The exam opens on its own day. */
+/** The four standard tasks of a week, on their default days. The exam closes on Sunday, and opens earlier once its paper is in (examOpensOn). */
 export function defaultWeekTasks(startsOn: string): Omit<WeeklyTaskEntity, 'id' | 'weekId'>[] {
   if (!isDate(startsOn) || weekStartOf(startsOn) !== startsOn) throw new TaskValidationError('a week starts on a Monday')
   return TASK_KINDS.map((kind) => {
@@ -174,6 +174,16 @@ export function defaultWeekTasks(startsOn: string): Omit<WeeklyTaskEntity, 'id' 
       durationMinutes: info.durationMinutes,
     }
   })
+}
+
+/**
+ * A weekly exam opens the day its first question paper is read in, not on its closing day. With no paper
+ * (or one whose questions are all gone) it keeps its set day, so questions typed by hand wait for that.
+ */
+export function examOpensOn(task: Pick<WeeklyTaskEntity, 'kind' | 'opensOn'>, firstPaperAt: Date | null): string {
+  if (TASK_KIND_INFO[task.kind].mode !== 'exam' || !firstPaperAt) return task.opensOn
+  const uploadedOn = dateInIst(firstPaperAt)
+  return uploadedOn < task.opensOn ? uploadedOn : task.opensOn
 }
 
 /** Checks a staff edit of a task. Dates must sit inside the week (or a few days after it, for a late exam). */

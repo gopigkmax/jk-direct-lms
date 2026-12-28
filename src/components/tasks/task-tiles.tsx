@@ -121,7 +121,7 @@ export function PersonExam({ task, progress, today, viewing }: { task: WeeklyTas
         ) : (
           <>
             <span className={locked}>
-              <Sym name="lock" className="text-[18px]" /> {s === 'missed' ? 'Missed' : `Opens ${shortDate(task.opensOn)}`}
+              <Sym name="lock" className="text-[18px]" /> {s === 'missed' ? 'Missed' : whenLabel(task, today)}
             </span>
             <Link href={href} className={btnGhost}>
               Details
