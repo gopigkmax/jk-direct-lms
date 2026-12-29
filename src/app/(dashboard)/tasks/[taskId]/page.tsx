@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { after } from 'next/server'
 import { ArrowLeft, ArrowRight, CalendarDays, Camera, CheckCircle2, Upload, ChevronRight, Clock, FileText, Hourglass, Inbox, ListChecks, Lock, PenLine, RotateCcw, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
@@ -31,6 +32,8 @@ import { DeleteQuestionButton, QuestionForm, ReviewForm, TaskSettingsForm } from
 import { EditQuestionButton } from '@/components/exam-papers/question-editor'
 import { QuestionPaperImport } from '@/components/exam-papers/question-paper-import'
 import { ExamPapersList } from '@/components/tasks/exam-papers-list'
+import { translateExamsInBackground } from '@/modules/tasks/infrastructure/background-translation'
+import { mlOf, needsMalayalam } from '@/modules/tasks/application/translate-questions'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { LOOSE_QUESTIONS, getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview, type TaskProgress } from '@/modules/tasks/application/use-cases'
 import type { TaskWithWeek } from '@/modules/tasks/application/ports'
@@ -312,6 +315,9 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
     ...(loose ? [{ id: LOOSE_QUESTIONS, name: papers.length ? 'Other questions' : 'Questions in this exam', questions: loose, loose: true }] : []),
   ]
   const exam = isExamTask(task)
+  // Anything still in one language is translated behind the page.
+  const oneLanguage = exam && daysBetween(task.dueOn, today) <= 0 ? questions.filter(needsMalayalam).length : 0
+  if (oneLanguage > 0) after(() => translateExamsInBackground(null))
   const hex = ACCENT[task.kind].ring
   const a = ACCENT[task.kind]
   const counts = classCounts(rows.map((r) => r.progress.status))
@@ -495,6 +501,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
               </div>
             )}
             {!locked && <ExamPapersList taskId={task.id} papers={paperItems} />}
+            {oneLanguage > 0 && <p className="mb-3 text-xs font-semibold text-[#606774]">Adding the second language to {oneLanguage} of {questions.length} questions. Refresh in a few minutes.</p>}
             {questions.length > 0 && (
               <ol className="mb-4 divide-y divide-[#ebeef4] overflow-hidden rounded-xl ring-1 ring-[#ebeef4]">
                 {questions.map((q, i) => (
@@ -505,6 +512,14 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
                       <p className="mt-1 text-xs text-muted-foreground">
                         Answer: <span className="font-semibold text-emerald-700">{q.options[q.correctIndex]}</span>
                       </p>
+                      {mlOf(q) && (
+                        <details className="mt-1 text-xs">
+                          <summary className="w-fit cursor-pointer font-semibold text-[#1b3380]">Malayalam</summary>
+                          <p lang="ml" className="ml mt-1 font-medium">{mlOf(q)!.text}</p>
+                          <p lang="ml" className="ml mt-0.5 text-muted-foreground">{mlOf(q)!.options.join(' · ')}</p>
+                        </details>
+                      )}
+                      {q.mlNote && <p className="mt-1 text-[11px] text-muted-foreground">Check Malayalam: {q.mlNote}</p>}
                     </div>
                     {!locked && (
                       <span className="flex shrink-0">

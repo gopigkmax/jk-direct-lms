@@ -4,7 +4,8 @@ import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-
 import { SUBMIT_GRACE_SECONDS, TaskConflictError, TaskNotFoundError, TaskValidationError, dateInIst, secondsLeft } from '../domain/task'
 import { EXAM_SUBJECTS, MONTHLY_QUESTIONS, SUBJECT_NAME, addMonths, currentMonthlyExam, defaultMonthlyExam, monthOf, monthlyStatus, normalizeMonthlyExam, type ExamSubject, type MonthlyStatus } from '../domain/monthly-exam'
 import type { MonthlyExamRepository, MonthlyExamSummary, MonthlyMaterialRow, MonthlyQuestionRow, MonthlyResultRow, NewMonthlyQuestion } from './ports'
-import { resultOf, type ExamQuestionView, type TaskExamResult } from './use-cases'
+import { bothWordings } from './translate-questions'
+import { askedView, resultOf, type ExamQuestionView, type TaskExamResult } from './use-cases'
 
 /** Where a month's files live in the bucket (the folder is from when there was only current affairs). */
 export const monthlyMaterialFolder = (examId: string) => `current-affairs/${examId}/materials`
@@ -75,7 +76,7 @@ export async function getMonthlyExam(repo: MonthlyExamRepository, id: string, ap
   if (status === 'upcoming' || status === 'missed') return { state: status, exam }
   if (questions.length === 0 || (!exam.published && !startedAt)) return { state: 'not_ready', exam }
   if (!startedAt) return { state: 'ready', exam }
-  return { state: 'running', exam, questions: questions.map((q) => ({ id: q.id, text: q.text, options: q.options })), secondsLeft: secondsLeft(startedAt, exam.durationMinutes, now) }
+  return { state: 'running', exam, questions: questions.map(askedView), secondsLeft: secondsLeft(startedAt, exam.durationMinutes, now) }
 }
 
 export async function startMonthlyExam(repo: MonthlyExamRepository, id: string, appUserId: string, now: Date): Promise<void> {
@@ -211,7 +212,7 @@ export async function readMonthlyPaper(
   const exam = await unlocked(repo, id)
   if (!storageKey.startsWith(monthlyPaperFolder(id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
   const existing = await repo.listQuestions(id)
-  const { questions, skipped, leftOut = [] } = await read({ label: `Monthly ${SUBJECT_NAME[exam.subject].toLowerCase()} exam`, existingTexts: existing.map((q) => q.text), existing, room: MONTHLY_QUESTIONS - existing.length })
+  const { questions, skipped, leftOut = [] } = await read({ label: `Monthly ${SUBJECT_NAME[exam.subject].toLowerCase()} exam`, existingTexts: existing.map((q) => q.text), existing: bothWordings(existing), room: MONTHLY_QUESTIONS - existing.length })
   return { exam, questions, skipped, leftOut }
 }
 

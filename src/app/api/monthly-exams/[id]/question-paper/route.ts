@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { actorIds, requirePermission } from '@/modules/access/session'
 import { jsonError } from '@/modules/shared/api'
+import { translateExamsInBackground } from '@/modules/tasks/infrastructure/background-translation'
 import { keepAliveJson } from '@/lib/keep-alive'
 import { recordActivity } from '@/modules/activity/application/use-cases'
 import { activityRepository } from '@/modules/activity/infrastructure/prisma-activity-repository'
@@ -46,6 +47,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ id: string }> }
     const body = (await req.json()) as { key?: string; filename?: string; questions?: unknown }
     const out = await saveMonthlyPaper(monthlyExamRepository, id, body.key ?? '', body.questions)
     await recordActivity(activityRepository, { ...actorIds(session), action: 'monthly_exam.paper_read', subjectKind: 'monthly_exam', subjectId: id, summary: `Saved ${out.added} questions from a paper into the ${monthLabel(out.exam.month)} ${SUBJECT_NAME[out.exam.subject].toLowerCase()} exam` })
+    after(() => translateExamsInBackground(session.user?.id ?? null))
     return NextResponse.json({ added: out.added, leftOut: out.leftOut }, { status: 201 })
   } catch (err) {
     return jsonError(err)

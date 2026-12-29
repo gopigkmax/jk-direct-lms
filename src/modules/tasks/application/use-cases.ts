@@ -1,6 +1,8 @@
 import { checkedQuestions, type LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
-import type { PersonRef, StoredTaskFile, TaskPaperRow, TaskQuestionRow, TaskRepository, TaskWithWeek, WeekWithTasks } from './ports'
+import type { MlText } from '@/modules/mentorship/domain/bilingual'
+import { bothWordings, mlOf } from './translate-questions'
+import type { PersonRef, SecondLanguage, StoredTaskFile, TaskPaperRow, TaskQuestionRow, TaskRepository, TaskWithWeek, WeekWithTasks } from './ports'
 import {
   SUBMIT_GRACE_SECONDS,
   TASK_KIND_INFO,
@@ -221,6 +223,14 @@ export interface ExamQuestionView {
   id: string
   text: string
   options: string[]
+  /** The same question in Malayalam, options in the same order. */
+  ml?: MlText
+}
+
+/** A question as it is asked: no right answer, no explanation. */
+export function askedView(q: Pick<TaskQuestionRow, 'id' | 'text' | 'options'> & Partial<SecondLanguage>): ExamQuestionView {
+  const ml = mlOf(q)
+  return { id: q.id, text: q.text, options: q.options, ...(ml && { ml: { ...ml, explanation: null } }) }
 }
 
 export interface TaskExamResult {
@@ -229,16 +239,17 @@ export interface TaskExamResult {
   correct: number
   wrong: number
   unanswered: number
-  review: { text: string; options: string[]; correctIndex: number; chosen: number | null; explanation: string | null }[]
+  review: { text: string; options: string[]; correctIndex: number; chosen: number | null; explanation: string | null; ml?: MlText }[]
 }
 
-export function resultOf(questions: Pick<TaskQuestionRow, 'text' | 'options' | 'correctIndex' | 'explanation'>[], attempt: Pick<TaskAttemptEntity, 'answers'>): TaskExamResult {
+export function resultOf(questions: (Pick<TaskQuestionRow, 'text' | 'options' | 'correctIndex' | 'explanation'> & Partial<SecondLanguage>)[], attempt: Pick<TaskAttemptEntity, 'answers'>): TaskExamResult {
   const marked = scoreAttempt(questions, attempt.answers)
   return {
     ...marked,
     review: questions.map((q, i) => {
       const a = attempt.answers[i]
-      return { text: q.text, options: q.options, correctIndex: q.correctIndex, chosen: typeof a === 'number' ? a : null, explanation: q.explanation }
+      const ml = mlOf(q)
+      return { text: q.text, options: q.options, correctIndex: q.correctIndex, chosen: typeof a === 'number' ? a : null, explanation: q.explanation, ...(ml && { ml }) }
     }),
   }
 }
@@ -266,7 +277,7 @@ export async function getStudentExam(repo: TaskRepository, taskId: string, appUs
   return {
     state: 'running',
     task,
-    questions: questions.map((q) => ({ id: q.id, text: q.text, options: q.options })),
+    questions: questions.map(askedView),
     secondsLeft: secondsLeft(starts[0].startedAt, task.durationMinutes ?? 30, now),
   }
 }
@@ -512,7 +523,7 @@ export async function readExamPaper(
   assertNotClosed(task, today)
   await assertQuestionsUnlocked(repo, task.id)
   const existing = await repo.listQuestions(task.id)
-  const { questions, skipped, leftOut = [] } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
+  const { questions, skipped, leftOut = [] } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), existing: bothWordings(existing), room: MAX_EXAM_QUESTIONS - existing.length })
   return { task, questions, skipped, leftOut }
 }
 

@@ -158,7 +158,7 @@ The paper is attached (a PDF or photos; English and/or Malayalam; it may be hand
 Copy EVERY multiple-choice question in the order printed, exactly as written: keep the original language and wording, fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D).
 Each question has its 4 options in printed order.
 "correct_index" (0 to 3): the answer marked on the paper or given in its answer key, if there is one. If not, give the answer you are certain of as an expert on Kerala PSC exams; if you are not certain, return null.
-"explanation": one short sentence on why the answer is right, or null.
+"explanation": one short sentence on why the answer is right, in the same language as the question, or null.
 "number": the question number printed beside the question, or null. "duration_minutes", "paper_code" and "booklet_code": null.
 Skip anything that is not a 4-option multiple-choice question. If the attachment is unreadable or not a question paper, return an empty array. Never invent questions.`
 }

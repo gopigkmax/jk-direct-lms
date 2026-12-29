@@ -15,6 +15,7 @@ interface Question {
   options: string[]
   correctIndex: number
   explanation: string | null
+  mlNote: string | null
 }
 
 interface Exam {
@@ -31,7 +32,7 @@ const BLANK = { text: '', options: ['', '', '', ''], correctIndex: 0, explanatio
  * One month's exam for the director, laid out as an Advanced Topics topic is: the try, opening it to students and the settings
  * in a column on the left, and the question paper with every question beside them.
  */
-export function MonthlyExamManager({ exam, questions, locked, preview, children }: { exam: Exam; questions: Question[]; /** Students have started: the questions can no longer change. */ locked: boolean; /** The "try the exam" button. */ preview: React.ReactNode; /** Notes and marks, at the foot of the left column. */ children?: React.ReactNode }) {
+export function MonthlyExamManager({ exam, questions, oneLanguage, locked, preview, children }: { exam: Exam; questions: Question[]; /** Questions still waiting for their second language. */ oneLanguage: number; /** Students have started: the questions can no longer change. */ locked: boolean; /** The "try the exam" button. */ preview: React.ReactNode; /** Notes and marks, at the foot of the left column. */ children?: React.ReactNode }) {
   const [v, setV] = useState({ opensOn: exam.opensOn, closesOn: exam.closesOn, durationMinutes: String(exam.durationMinutes) })
   const [saved, setSaved] = useState(false)
   const [busy, setBusy] = useState<string | null>(null)
@@ -184,6 +185,7 @@ export function MonthlyExamManager({ exam, questions, locked, preview, children 
             {editing === 'new' && form}
           </div>
         )}
+        {oneLanguage > 0 && <p className="mt-3 text-xs font-semibold text-muted-foreground">Adding the second language to {oneLanguage} of {questions.length} questions. Refresh in a few minutes.</p>}
         {errorAt('list')}
         <ol className="mt-3 grid gap-2 2xl:grid-cols-2">
           {questions.map((x, i) =>
@@ -199,6 +201,7 @@ export function MonthlyExamManager({ exam, questions, locked, preview, children 
                   <span className="mt-1 flex items-start gap-1.5 text-xs font-bold text-emerald-700">
                     <Check className="mt-0.5 size-3.5 shrink-0" aria-hidden /> {x.options[x.correctIndex]}
                   </span>
+                  {x.mlNote && <span className="mt-1 block text-[11px] text-muted-foreground">Check Malayalam: {x.mlNote}</span>}
                 </span>
                 {!locked && (
                   <span className="flex shrink-0 gap-1.5 max-sm:flex-col">

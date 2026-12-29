@@ -56,8 +56,9 @@ export const monthlyExamRepository: MonthlyExamRepository = {
     await prisma.monthlyExamQuestion.createMany({ data: data.map(({ text, options, correctIndex, explanation }, i) => ({ text, options, correctIndex, explanation, examId, position: from + i })) })
   },
 
-  async updateQuestion(examId, questionId, data) {
-    const { count } = await prisma.monthlyExamQuestion.updateMany({ where: { id: questionId, examId }, data })
+  async updateQuestion(examId, questionId, { text, options, correctIndex, explanation }) {
+    // A changed question's Malayalam no longer matches it.
+    const { count } = await prisma.monthlyExamQuestion.updateMany({ where: { id: questionId, examId }, data: { text, options, correctIndex, explanation, textMl: null, optionsMl: [], explanationMl: null, mlNote: null } })
     return count > 0
   },
 

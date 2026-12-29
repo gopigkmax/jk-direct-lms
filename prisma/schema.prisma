@@ -694,6 +694,12 @@ model TaskQuestion {
   options      String[]
   correctIndex Int
   explanation  String?
+  /// The same question in Malayalam, options in the same order (AI translated). Never set for vocabulary or maths.
+  textMl        String?
+  optionsMl     String[] @default([])
+  explanationMl String?
+  /// What the translation check wants a person to look at.
+  mlNote        String?
   createdAt    DateTime @default(now())
 
   task  WeeklyTask @relation(fields: [taskId], references: [id], onDelete: Cascade)
@@ -1067,6 +1073,12 @@ model MonthlyExamQuestion {
   options      String[]
   correctIndex Int
   explanation  String?
+  /// The same question in Malayalam, options in the same order (AI translated). Never set for vocabulary or maths.
+  textMl        String?
+  optionsMl     String[] @default([])
+  explanationMl String?
+  /// What the translation check wants a person to look at.
+  mlNote        String?
   createdAt    DateTime @default(now())
 
   exam MonthlyExam @relation(fields: [examId], references: [id], onDelete: Cascade)

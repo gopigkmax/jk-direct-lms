@@ -6,6 +6,7 @@ import { Check, Loader2, X } from 'lucide-react'
 import { ExamPlayer } from '@/components/exam-player/exam-player'
 import { ExamReview } from '@/components/advanced-topics/review'
 import { cn } from '@/lib/utils'
+import { QuestionLanguageToggle, inLanguage, useStudyLanguage } from '@/components/study-language'
 import type { ExamQuestionView, TaskExamResult } from '@/modules/tasks/application/use-cases'
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
@@ -103,7 +104,8 @@ export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft
 /** Marks first, then the questions with the right answer and what was chosen. */
 export function ExamResult({ result, compact = false, title = 'Your result', back }: { back?: { href: string; label: string }; result: TaskExamResult; /** The full-screen mark screen of Advanced Topics. */ compact?: boolean; title?: string }) {
   const [all, setAll] = useState(false)
-  const rows = result.review.map((q, i) => ({ ...q, n: i + 1, right: q.chosen === q.correctIndex }))
+  const [language] = useStudyLanguage()
+  const rows = result.review.map((q, i) => ({ ...inLanguage(q, language), n: i + 1, right: q.chosen === q.correctIndex }))
   const shown = all ? rows : rows.filter((r) => !r.right)
   const pct = result.total ? Math.round((result.score / result.total) * 100) : 0
   if (compact) return <ExamReview result={result} title={title} back={back} />
@@ -119,11 +121,14 @@ export function ExamResult({ result, compact = false, title = 'Your result', bac
         </p>
       </div>
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="font-bold">{all ? 'All questions' : `Mistakes (${rows.length - rows.filter((r) => r.right).length})`}</h2>
-        <button type="button" onClick={() => setAll((v) => !v)} className="text-sm font-semibold text-[#1b3380]">
-          {all ? 'Show mistakes' : 'Show all'}
-        </button>
+        <span className="flex items-center gap-3">
+          <button type="button" onClick={() => setAll((v) => !v)} className="text-sm font-semibold text-[#1b3380]">
+            {all ? 'Show mistakes' : 'Show all'}
+          </button>
+          <QuestionLanguageToggle hasMl={result.review.some((q) => q.ml)} compact />
+        </span>
       </div>
 
       {shown.length === 0 && <p className="rounded-2xl border border-border bg-surface p-5 text-center text-sm text-muted-foreground">No mistakes.</p>}
