@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { FileUp, Loader2 } from 'lucide-react'
+import { DraftQuestions, useKept, type DraftQuestion } from '@/components/exam-papers/draft-questions'
+import { call } from '@/components/advanced-topics/shared'
 import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { ConnectionLostError, readKeptAlive } from '@/lib/keep-alive'
 
@@ -16,8 +18,8 @@ const REASON: Record<LeftOut['reason'], string> = {
 }
 
 /**
- * Director: upload a question paper (PDF or photos of an MCQ paper) and the AI copies its questions into
- * this exam. `endpoint` is the exam's question-paper route; `${endpoint}/presign` signs the upload.
+ * Director: upload a question paper (PDF or photos of an MCQ paper) and the AI copies its questions out.
+ * They wait on screen, to correct or take out, until Save puts them into the exam. `endpoint` is the exam's question-paper route; `${endpoint}/presign` signs the upload.
  * Students then sit the questions in the app's exam screen.
  */
 export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { endpoint: string; disabled?: boolean; disabledReason?: string }) {
@@ -26,6 +28,7 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [leftOut, setLeftOut] = useState<LeftOut[]>([])
+  const [draft, setDraft] = useKept<{ key: string; filename: string; questions: DraftQuestion[] }>(`paper-draft:${endpoint}`)
   const router = useRouter()
 
   function fail(status: number, body: { error?: string }): never {
@@ -51,38 +54,52 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
       const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file }).catch(lost)
       if (!put.ok) throw new Error('The upload did not go through. Try again.')
       setStep('reading')
-      const read = await readKeptAlive<{ added: number; skipped: number; leftOut: LeftOut[] }>(
+      const read = await readKeptAlive<{ questions: DraftQuestion[]; skipped: number; leftOut: LeftOut[] }>(
         fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, key: signed.key }) }),
       )
       if (!read.ok) fail(read.status, read.body)
       const out = read.body
       const known = out.leftOut.filter((q) => q.reason === 'in_exam').length
-      setMessage(`${out.added} ${out.added === 1 ? 'question' : 'questions'} added${known ? ` · ${known} already in this exam` : ''}. Check them below.`)
       setLeftOut(out.leftOut.filter((q) => q.reason !== 'in_exam'))
-      router.refresh()
+      if (out.questions.length > 0) setDraft({ key: signed.key, filename: file.name, questions: out.questions })
+      else setMessage(known ? 'Every question on this paper is already in this exam.' : 'No questions could be added from this paper.')
     } catch (err) {
-      if (err instanceof ConnectionLostError) setError('The connection was lost, but the paper may still be being read. Wait a few minutes and refresh this page before uploading it again.')
+      if (err instanceof ConnectionLostError) setError('The connection was lost while the paper was being read. Nothing was saved. Upload it again.')
       else setError(err instanceof Error ? err.message : 'That did not work. Try again.')
     } finally {
       setStep('idle')
     }
   }
 
+  async function save() {
+    if (!draft) return
+    const out = (await call(endpoint, 'PUT', draft)) as { added: number; leftOut: LeftOut[] }
+    setDraft(null)
+    setLeftOut(out.leftOut)
+    setMessage(`${out.added} ${out.added === 1 ? 'question' : 'questions'} saved.`)
+    router.refresh()
+  }
+
   const busy = step !== 'idle'
   return (
+    <div className="space-y-3">
+    {draft && (
+      <DraftQuestions name={draft.filename} questions={draft.questions} onChange={(questions) => setDraft({ ...draft, questions })} onSave={save} onDiscard={() => { setDraft(null); setLeftOut([]) }} />
+    )}
     <div className="rounded-xl border border-dashed border-border p-4">
       <p className="text-sm font-bold">Upload a question paper</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">A PDF or photo of an MCQ paper (4 options each). The questions are read out and added to this exam; check them before students sit it.</p>
+      <p className="mt-0.5 text-xs text-muted-foreground">A PDF or photo of an MCQ paper (4 options each). The questions are read out for you to check and save.</p>
       <input ref={input} type="file" accept="image/*,application/pdf" onChange={onPick} className="sr-only" aria-label="Question paper" />
       <button
         type="button"
-        disabled={busy || disabled}
+        disabled={busy || disabled || !!draft}
         onClick={() => input.current?.click()}
         className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90 disabled:opacity-60"
       >
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
         {step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading the questions…' : 'Choose paper'}
       </button>
+      {draft && <p className="mt-2 text-xs font-semibold text-muted-foreground">Save or discard the questions above before the next paper.</p>}
       {disabled && disabledReason && <p className="mt-2 text-xs text-muted-foreground">{disabledReason}</p>}
       {message && (
         <p role="status" className="mt-2 text-sm font-semibold text-emerald-700">
@@ -110,6 +127,7 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
           {error}
         </p>
       )}
+    </div>
     </div>
   )
 }

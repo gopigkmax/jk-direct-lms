@@ -18,7 +18,7 @@ import {
   secondsTaken,
   type AdvancedSettings,
 } from '../domain/advanced-topics'
-import { minutesFor, titleFromFile, topicKey, type ReadTopic } from '../domain/reading'
+import { checkedTopics, minutesFor, titleFromFile, topicKey, type ReadTopic } from '../domain/reading'
 import { planMerge } from '../domain/repeats'
 import type { AdvancedAttemptRow, AdvancedTopicsRepository, AdvancedQuestionRow, AdvancedRepeatFinder, AdvancedTopicRow, AdvancedTranslator } from './ports'
 
@@ -361,6 +361,14 @@ export async function importPapers(
     result.topics.push({ title: topic.title, added, created: !existing })
   }
   return result
+}
+
+/** Save on the topics read from a file, as the director left them (a topic may have been renamed). */
+export async function saveReadTopics(repo: AdvancedTopicsRepository, filename: string, input: unknown, choice: Parameters<typeof importPapers>[3], repeats?: Parameters<typeof importPapers>[4]): Promise<ImportResult> {
+  const topics = checkedTopics(input)
+  const taken = (await repo.listTopics()).find((x) => x.starts > 0 && topics.some((t) => topicKey(t.title) === topicKey(x.title)))
+  if (taken) throw new AdvancedTopicsConflictError(`students have started “${taken.title}”, so its questions are locked. Give this topic another name`)
+  return importPapers(repo, filename, async () => ({ topics, skipped: 0 }), choice, repeats)
 }
 
 /** Small enough that no one request runs for long. */

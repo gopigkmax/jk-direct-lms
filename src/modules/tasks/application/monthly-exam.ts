@@ -1,12 +1,12 @@
-/** Use-cases for the monthly current affairs exam and its notes. */
-import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
+/** Use-cases for the monthly exams (current affairs, maths, vocabulary) and their notes. */
+import { checkedQuestions, type LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
 import { SUBMIT_GRACE_SECONDS, TaskConflictError, TaskNotFoundError, TaskValidationError, dateInIst, secondsLeft } from '../domain/task'
-import { currentMonthlyExam, monthlyStatus, normalizeMonthlyExam, type MonthlyStatus } from '../domain/monthly-exam'
-import type { MonthlyExamRepository, MonthlyExamSummary, MonthlyMaterialRow, MonthlyQuestionRow, MonthlyResultRow } from './ports'
-import { MAX_EXAM_QUESTIONS, resultOf, type ExamQuestionView, type TaskExamResult } from './use-cases'
+import { EXAM_SUBJECTS, MONTHLY_QUESTIONS, SUBJECT_NAME, addMonths, currentMonthlyExam, defaultMonthlyExam, monthOf, monthlyStatus, normalizeMonthlyExam, type ExamSubject, type MonthlyStatus } from '../domain/monthly-exam'
+import type { MonthlyExamRepository, MonthlyExamSummary, MonthlyMaterialRow, MonthlyQuestionRow, MonthlyResultRow, NewMonthlyQuestion } from './ports'
+import { resultOf, type ExamQuestionView, type TaskExamResult } from './use-cases'
 
-/** Where a month's files live in the bucket. */
+/** Where a month's files live in the bucket (the folder is from when there was only current affairs). */
 export const monthlyMaterialFolder = (examId: string) => `current-affairs/${examId}/materials`
 export const monthlyPaperFolder = (examId: string) => `current-affairs/${examId}/question-paper`
 
@@ -31,12 +31,34 @@ export interface MonthlyCard {
   score: { score: number; total: number } | null
 }
 
-/** What the Tasks page shows: the next exam (or the last one) and where this person stands on it. */
-export async function getMonthlyCard(repo: MonthlyExamRepository, appUserId: string | null, today: string): Promise<MonthlyCard | null> {
-  const exam = currentMonthlyExam(await repo.list(), today)
-  if (!exam) return null
-  const [started, attempt] = appUserId ? await Promise.all([repo.findStart(exam.id, appUserId), repo.findAttempt(exam.id, appUserId)]) : [null, null]
-  return { exam, status: monthlyStatus(exam, today, !!started, !!attempt), score: attempt ? { score: attempt.score, total: attempt.total } : null }
+/**
+ * What the Tasks page and Home show: for each subject, the exam to sit next (or the last one) and where
+ * this person stands on it. An exam staff have not opened is not there at all.
+ */
+export async function getMonthlyCards(repo: MonthlyExamRepository, appUserId: string | null, today: string): Promise<Partial<Record<ExamSubject, MonthlyCard>>> {
+  const [exams, mine] = await Promise.all([repo.list(), appUserId ? repo.listMine(appUserId) : []])
+  const own = new Map(mine.map((m) => [m.examId, m]))
+  const cards: Partial<Record<ExamSubject, MonthlyCard>> = {}
+  for (const subject of EXAM_SUBJECTS) {
+    const visible = exams.filter((e) => e.subject === subject && (e.published || own.has(e.id)))
+    const exam = currentMonthlyExam(visible, today, (e) => (own.get(e.id)?.total ?? null) !== null)
+    if (!exam) continue
+    const o = own.get(exam.id)
+    const score = o && o.score !== null && o.total !== null ? { score: o.score, total: o.total } : null
+    cards[subject] = { exam, status: monthlyStatus(exam, today, !!o, !!score), score }
+  }
+  return cards
+}
+
+/** One person's marks in the monthly exams, by subject, oldest month first. */
+export async function getMonthlyScores(repo: MonthlyExamRepository, appUserId: string): Promise<{ subject: ExamSubject; month: string; score: number; total: number }[]> {
+  const [exams, mine] = await Promise.all([repo.list(), repo.listMine(appUserId)])
+  return mine
+    .flatMap((m) => {
+      const exam = exams.find((e) => e.id === m.examId)
+      return exam && m.score !== null && m.total ? [{ subject: exam.subject, month: exam.month, score: m.score, total: m.total }] : []
+    })
+    .sort((a, b) => a.month.localeCompare(b.month))
 }
 
 export type MonthlyExamView =
@@ -51,7 +73,7 @@ export async function getMonthlyExam(repo: MonthlyExamRepository, id: string, ap
   if (attempt) return { state: 'done', exam, result: resultOf(questions, attempt) }
   const status = monthlyStatus(exam, dateInIst(now), !!startedAt, false)
   if (status === 'upcoming' || status === 'missed') return { state: status, exam }
-  if (questions.length === 0) return { state: 'not_ready', exam }
+  if (questions.length === 0 || (!exam.published && !startedAt)) return { state: 'not_ready', exam }
   if (!startedAt) return { state: 'ready', exam }
   return { state: 'running', exam, questions: questions.map((q) => ({ id: q.id, text: q.text, options: q.options })), secondsLeft: secondsLeft(startedAt, exam.durationMinutes, now) }
 }
@@ -95,17 +117,33 @@ export async function getStaffMonthlyExam(repo: MonthlyExamRepository, id: strin
   return { exam, materials, questions, results }
 }
 
-export function saveMonthlyExam(repo: MonthlyExamRepository, input: Parameters<typeof normalizeMonthlyExam>[0]) {
-  return repo.save(normalizeMonthlyExam(input))
+/**
+ * A subject's exams for staff, newest month first. This month's and next month's are always there: nobody
+ * sets a month up, they only fill it.
+ */
+export async function listSubjectExams(repo: MonthlyExamRepository, subject: ExamSubject, today: string): Promise<MonthlyExamSummary[]> {
+  const month = monthOf(today)
+  const have = (await repo.list()).filter((e) => e.subject === subject)
+  const missing = [month, addMonths(month, 1)].filter((m) => !have.some((e) => e.month === m))
+  const made = await Promise.all(missing.map((m) => repo.ensure(defaultMonthlyExam(subject, m))))
+  return [...have, ...made].sort((a, b) => b.month.localeCompare(a.month))
 }
 
-/** Removes a month set up by mistake; returns the files to delete. Not once anyone has started it. */
-export async function deleteMonthlyExam(repo: MonthlyExamRepository, id: string): Promise<{ month: string; keys: string[] }> {
+/** Changes an exam's dates and time limit. */
+export async function updateMonthlyExam(repo: MonthlyExamRepository, id: string, input: Parameters<typeof normalizeMonthlyExam>[1]): Promise<MonthlyExamSummary> {
   const exam = await mustFind(repo, id)
-  if (exam.starts > 0) throw new TaskConflictError('students have started this exam, so it cannot be removed')
-  const keys = (await repo.listMaterials(id)).map((m) => m.storageKey)
-  await repo.delete(id)
-  return { month: exam.month, keys }
+  await repo.update(id, normalizeMonthlyExam(exam.month, input))
+  return exam
+}
+
+/** Opens an exam to students, or takes it back while nobody has started. */
+export async function publishMonthlyExam(repo: MonthlyExamRepository, id: string, open: boolean, today: string): Promise<MonthlyExamSummary> {
+  const exam = await mustFind(repo, id)
+  if (open && exam.questions === 0) throw new TaskValidationError('add the questions first')
+  if (open && exam.closesOn < today) throw new TaskValidationError('its last day has passed. Change the dates first')
+  if (!open && exam.starts > 0) throw new TaskConflictError('students have started this exam, so it stays open')
+  await repo.update(id, { published: open })
+  return exam
 }
 
 export async function addMonthlyMaterial(
@@ -127,16 +165,23 @@ export async function removeMonthlyMaterial(repo: MonthlyExamRepository, materia
   return m
 }
 
-export async function addMonthlyQuestion(repo: MonthlyExamRepository, id: string, input: Parameters<typeof normalizeNewQuestion>[0]) {
-  const exam = await unlocked(repo, id)
-  if (exam.questions >= MAX_EXAM_QUESTIONS) throw new TaskValidationError('this exam already has as many questions as it can hold')
-  let q
+function cleanQuestion(input: Parameters<typeof normalizeNewQuestion>[0]) {
   try {
-    q = normalizeNewQuestion(input)
+    return normalizeNewQuestion(input)
   } catch (e) {
     throw new TaskValidationError(e instanceof Error ? e.message : 'check the question')
   }
-  return repo.addQuestion(id, q)
+}
+
+export async function addMonthlyQuestion(repo: MonthlyExamRepository, id: string, input: Parameters<typeof normalizeNewQuestion>[0]): Promise<void> {
+  const exam = await unlocked(repo, id)
+  if (exam.questions >= MONTHLY_QUESTIONS) throw new TaskValidationError(`this exam already has its ${MONTHLY_QUESTIONS} questions`)
+  await repo.addQuestions(id, [cleanQuestion(input)])
+}
+
+export async function updateMonthlyQuestion(repo: MonthlyExamRepository, id: string, questionId: string, input: Parameters<typeof normalizeNewQuestion>[0]): Promise<void> {
+  await unlocked(repo, id)
+  if (!(await repo.updateQuestion(id, questionId, cleanQuestion(input)))) throw new TaskNotFoundError('question')
 }
 
 export async function deleteMonthlyQuestion(repo: MonthlyExamRepository, id: string, questionId: string): Promise<void> {
@@ -144,19 +189,35 @@ export async function deleteMonthlyQuestion(repo: MonthlyExamRepository, id: str
   if (!(await repo.deleteQuestion(id, questionId))) throw new TaskNotFoundError('question')
 }
 
-/** A question paper was uploaded: `read` turns it into MCQs (the AI, behind a port) and they are added. */
-export async function importMonthlyQuestions(
+/** Empties an exam (the wrong paper was uploaded) and closes it to students until it is filled again. */
+export async function clearMonthlyQuestions(repo: MonthlyExamRepository, id: string): Promise<{ exam: MonthlyExamSummary; removed: number }> {
+  const exam = await unlocked(repo, id)
+  await repo.update(id, { published: false })
+  return { exam, removed: await repo.clearQuestions(id) }
+}
+
+type PaperTarget = { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }
+
+/**
+ * A question paper was uploaded: `read` turns it into MCQs (the AI, behind a port). Nothing is saved: they are
+ * shown to be checked, and saveMonthlyPaper puts them in.
+ */
+export async function readMonthlyPaper(
   repo: MonthlyExamRepository,
   id: string,
   storageKey: string,
-  read: (target: { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number; leftOut?: LeftOut[] }>,
-): Promise<{ added: number; skipped: number; leftOut: LeftOut[] }> {
-  await unlocked(repo, id)
+  read: (target: PaperTarget) => Promise<{ questions: NewMonthlyQuestion[]; skipped: number; leftOut?: LeftOut[] }>,
+): Promise<{ exam: MonthlyExamSummary; questions: NewMonthlyQuestion[]; skipped: number; leftOut: LeftOut[] }> {
+  const exam = await unlocked(repo, id)
   if (!storageKey.startsWith(monthlyPaperFolder(id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
   const existing = await repo.listQuestions(id)
-  const { questions, skipped, leftOut = [] } = await read({ label: 'Monthly current affairs exam', existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
-  // Reading takes a while: a student may have started in the meantime.
-  await unlocked(repo, id)
-  for (const q of questions) await repo.addQuestion(id, q)
-  return { added: questions.length, skipped, leftOut }
+  const { questions, skipped, leftOut = [] } = await read({ label: `Monthly ${SUBJECT_NAME[exam.subject].toLowerCase()} exam`, existingTexts: existing.map((q) => q.text), existing, room: MONTHLY_QUESTIONS - existing.length })
+  return { exam, questions, skipped, leftOut }
+}
+
+/** Save on the questions read from a paper, as the director left them. */
+export async function saveMonthlyPaper(repo: MonthlyExamRepository, id: string, storageKey: string, input: unknown): Promise<{ exam: MonthlyExamSummary; added: number; leftOut: LeftOut[] }> {
+  const { exam, questions, leftOut } = await readMonthlyPaper(repo, id, storageKey, async ({ existing, room }) => checkedQuestions(input, { existingQuestions: existing, room }))
+  await repo.addQuestions(id, questions)
+  return { exam, added: questions.length, leftOut }
 }

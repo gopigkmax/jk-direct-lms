@@ -11,6 +11,7 @@ import { durationLabel, percentOf } from '@/modules/advanced-topics/domain/advan
 import type { TaskExamResult } from '@/modules/tasks/application/use-cases'
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
+const backBtn = 'flex size-10 shrink-0 items-center justify-center rounded-full bg-[#EEF0F8] text-[#1e3a8a] transition hover:opacity-80'
 type Status = 'right' | 'wrong' | 'skipped'
 
 const SQUARE: Record<Status, string> = {
@@ -24,7 +25,7 @@ const WORD: Record<Status, string> = { right: 'Right', wrong: 'Wrong', skipped: 
  * The mark screen, over the whole page: marks, accuracy and time in big boxes on top; below them every
  * question's number (green right, red wrong) and one question at a time with its right answer.
  */
-export function ExamReview({ result, title, onRetry, reattemptHref }: { result: Omit<TaskExamResult, 'review'> & { secondsTaken?: number | null; review: (TaskExamResult['review'][number] & { ml?: MlText })[] }; title: string; /** The director's preview: go again. */ onRetry?: () => void; /** A student may write it again for practice. */ reattemptHref?: string }) {
+export function ExamReview({ result, title, onRetry, onClose, reattemptHref, back = { href: '/advanced-topics', label: 'Back to topics' } }: { result: Omit<TaskExamResult, 'review'> & { secondsTaken?: number | null; review: (TaskExamResult['review'][number] & { ml?: MlText })[] }; title: string; /** The director's preview: go again. */ onRetry?: () => void; /** The director's preview: close the marks and stay on the page. */ onClose?: () => void; /** A student may write it again for practice. */ reattemptHref?: string; back?: { href: string; label: string } }) {
   const rows = result.review.map((q, i) => ({ ...q, n: i + 1, status: (q.chosen === null ? 'skipped' : q.chosen === q.correctIndex ? 'right' : 'wrong') as Status }))
   const [filter, setFilter] = useState<Status | 'all'>('all')
   const [at, setAt] = useState(0)
@@ -50,9 +51,15 @@ export function ExamReview({ result, title, onRetry, reattemptHref }: { result: 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-canvas text-fg">
       <header className="flex shrink-0 items-center gap-3 border-b border-border bg-surface px-3 pt-[max(0.625rem,env(safe-area-inset-top))] pb-2.5 lg:px-5">
-        <Link href="/advanced-topics" aria-label="Back to topics" className="flex size-10 shrink-0 items-center justify-center rounded-full bg-[#EEF0F8] text-[#1e3a8a] transition hover:opacity-80">
-          <ChevronLeft className="size-5" aria-hidden />
-        </Link>
+        {onClose ? (
+          <button type="button" onClick={onClose} aria-label="Close the preview" className={backBtn}>
+            <ChevronLeft className="size-5" aria-hidden />
+          </button>
+        ) : (
+          <Link href={back.href} aria-label={back.label} className={backBtn}>
+            <ChevronLeft className="size-5" aria-hidden />
+          </Link>
+        )}
         <div className="min-w-0 flex-1">
           <p className="truncate text-base leading-tight font-bold">{title}</p>
           <p className="text-xs font-semibold text-muted-foreground">{onRetry ? 'Preview' : 'Your result'}</p>

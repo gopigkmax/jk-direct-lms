@@ -2,9 +2,11 @@ import type { ProgrammeRepository } from '@/modules/mentorship/application/ports
 import { getJourney, listProgrammes, listStudentAnalyses, percent, type SavedDay, type StudentAnalysis, type StudentStanding } from '@/modules/mentorship/application/use-cases'
 import { analyse, type Analysis } from '@/modules/mentorship/domain/analysis'
 import { classSummary, type ClassSummary } from '@/modules/mentorship/domain/class-summary'
-import type { TaskRepository } from '@/modules/tasks/application/ports'
+import type { MonthlyExamRepository, TaskRepository } from '@/modules/tasks/application/ports'
+import { getMonthlyScores } from '@/modules/tasks/application/monthly-exam'
+import { EXAM_SUBJECTS, SUBJECT_NAME, monthLabel, type ExamSubject } from '@/modules/tasks/domain/monthly-exam'
 import { getStaffBoard, getStudentBoard, joinedOn, type StaffBoardWeek } from '@/modules/tasks/application/use-cases'
-import { TASK_KIND_INFO, weekLabel } from '@/modules/tasks/domain/task'
+import { weekLabel } from '@/modules/tasks/domain/task'
 import type { SubjectRepository } from '@/modules/subjects/application/ports'
 import { listSubjectCards } from '@/modules/subjects/application/use-cases'
 import type { SubjectGroup } from '@/modules/subjects/domain/subjects'
@@ -12,6 +14,7 @@ import type { SubjectGroup } from '@/modules/subjects/domain/subjects'
 export interface ProgressRepos {
   programmes: ProgrammeRepository
   tasks: TaskRepository
+  monthly: MonthlyExamRepository
   subjects: SubjectRepository
 }
 
@@ -27,6 +30,8 @@ export interface ProgressData {
   log?: SavedDay[]
   /** Weekly exam scores, oldest first (the last 8). */
   examScores: { label: string; pct: number }[]
+  /** Each subject's monthly exams, once one has been sat: the scores, oldest first, and their average. */
+  subjectExams: { subject: ExamSubject; title: string; scores: { label: string; pct: number }[]; average: number }[]
   tasksDone: number
   tasksMissed: number
   /** Subjects with at least one quiz taken, best first. */
@@ -34,10 +39,11 @@ export interface ProgressData {
 }
 
 export async function getStudentProgress(repos: ProgressRepos, appUserId: string, today: string): Promise<ProgressData> {
-  const [journey, weeks, subjects] = await Promise.all([
+  const [journey, weeks, subjects, monthly] = await Promise.all([
     getJourney(repos.programmes, appUserId, today),
     joinedOn(repos.tasks, appUserId).then((joined) => getStudentBoard(repos.tasks, appUserId, today, joined)),
     listSubjectCards(repos.subjects, { canManage: false, appUserId }),
+    getMonthlyScores(repos.monthly, appUserId),
   ])
 
   const analysis =
@@ -55,10 +61,14 @@ export async function getStudentProgress(repos: ProgressRepos, appUserId: string
   const examScores = weeks
     .filter((w) => w.tag !== 'next')
     .flatMap((w) => {
-      const c = w.cards.find((x) => TASK_KIND_INFO[x.task.kind].mode === 'exam')
-      return c?.progress.score ? [{ label: weekLabel(w.week.startsOn).split(' – ')[0], pct: percent(c.progress.score.score, c.progress.score.total) }] : []
+      const score = w.cards.find((x) => x.task.kind === 'exam')?.progress.score
+      return score ? [{ label: weekLabel(w.week.startsOn).split(' – ')[0], pct: percent(score.score, score.total) }] : []
     })
     .slice(-8)
+  const subjectExams = EXAM_SUBJECTS.flatMap((subject) => {
+    const scores = monthly.filter((m) => m.subject === subject).map((m) => ({ label: monthLabel(m.month), pct: percent(m.score, m.total) }))
+    return scores.length ? [{ subject, title: SUBJECT_NAME[subject], scores, average: Math.round(scores.reduce((n, x) => n + x.pct, 0) / scores.length) }] : []
+  })
 
   return {
     enrolled: !!journey,
@@ -67,6 +77,7 @@ export async function getStudentProgress(repos: ProgressRepos, appUserId: string
     standing: journey?.ranking.mine ? { points: journey.ranking.mine.points, rank: journey.ranking.mine.points > 0 ? journey.ranking.mine.rank : null, of: journey.ranking.total, streak: journey.streak } : undefined,
     log: journey?.dayLog.filter((d) => d.done).slice(0, 6),
     examScores,
+    subjectExams,
     tasksDone: weeks.reduce((n, w) => n + w.done, 0),
     tasksMissed: weeks.reduce((n, w) => n + w.cards.filter((c) => c.mark === 'missed').length, 0),
     quizzed: subjects.filter((s) => s.bestAvg !== null).sort((a, b) => (b.bestAvg ?? 0) - (a.bestAvg ?? 0)),
@@ -108,7 +119,7 @@ export async function getClassProgress(repos: ProgressRepos, today: string, prog
   const programme = programmes.find((p) => p.id === programmeId) ?? [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
   const analyses: StudentAnalysis[] = programme ? await listStudentAnalyses(repos.programmes, programme.id, today) : []
   const dayTitles = Object.fromEntries((programme ? await repos.programmes.listDays(programme.id) : []).map((d) => [d.dayNumber, d.title]))
-  const taskTotal = tasks.weeks.find((w) => w.tag === 'this')?.summaries.length ?? 0
+  const taskTotal = tasks.weeks.find((w) => w.tag === 'this')?.total ?? 0
 
   const byUser = new Map(analyses.map((a) => [a.appUserId, a]))
   const people = [...tasks.students.map((p) => ({ id: p.id, name: p.name?.trim() || p.email })), ...analyses.filter((a) => !tasks.students.some((p) => p.id === a.appUserId)).map((a) => ({ id: a.appUserId, name: a.name }))]

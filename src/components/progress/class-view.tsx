@@ -6,7 +6,7 @@ import { TaskArt } from '@/components/tasks/task-art'
 import { bandFor, type PerformanceBand } from '@/modules/mentorship/domain/analysis'
 import { classParts } from '@/modules/mentorship/domain/class-summary'
 import type { ClassProgress } from '@/modules/progress/application/student-progress'
-import { TASK_KIND_INFO, TASK_KINDS, type TaskKind } from '@/modules/tasks/domain/task'
+import { TASK_KINDS, isExamKind, type TaskKind } from '@/modules/tasks/domain/task'
 import { BAND_LOOK } from './band-look'
 import { ChartPlaceholder, Panel, PanelHead, TrendLine } from './progress-ui'
 import { count, smartCells, type SheetRow } from './sheet-rows'
@@ -264,32 +264,31 @@ function Tasks({ data }: { data: ClassProgress }) {
   const current = weeks.find((w) => w.tag === 'this')
   const history = weeks.slice(-8).map((w) => ({
     label: dayMonth(w.week.startsOn),
-    pct: share(
-      w.summaries.reduce((n, s) => n + s.handedIn, 0),
-      w.summaries.reduce((n, s) => n + s.students, 0),
-    ),
+    pct: share(w.handedIn, w.expected),
   }))
   // Each kind of task over every week on the board. This week is still open, so it is left out once there is a past one.
   const past = weeks.filter((w) => w.tag !== 'this')
   const judged = past.length ? past : weeks
-  const kinds = TASK_KINDS.map((kind) => {
-    const all = judged.flatMap((w) => w.summaries.filter((s) => s.task.kind === kind))
+  // An exam no one has had yet has nothing to show.
+  const kinds = TASK_KINDS.flatMap((kind) => {
+    const all = judged.flatMap((w) => w.summaries.filter((s) => s.task.kind === kind && s.counts))
+    if (all.length === 0) return []
     const scores = all.flatMap((s) => s.averagePercent ?? [])
-    return {
+    return [{
       kind,
       pct: share(
         all.reduce((n, s) => n + s.handedIn, 0),
         all.reduce((n, s) => n + s.students, 0),
       ),
       score: scores.length ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : null,
-    }
+    }]
   })
 
   return (
     <div className="space-y-3 sm:space-y-4">
       <div className="grid grid-cols-2 gap-2 sm:gap-4 lg:grid-cols-4">
         {(current?.summaries ?? []).map((s) => {
-          const exam = TASK_KIND_INFO[s.task.kind].mode === 'exam'
+          const exam = isExamKind(s.task.kind)
           return (
             <Link key={s.task.id} href={`/tasks/${s.task.id}`} className="flex min-w-0 flex-col items-center gap-2 rounded-2xl bg-surface p-3 text-center shadow-soft transition hover:-translate-y-0.5">
               <span className="flex items-center gap-2 text-[13px] font-extrabold">
@@ -301,7 +300,7 @@ function Tasks({ data }: { data: ClassProgress }) {
                 </span>
               </Donut>
               <span className={cn('rounded-full px-2.5 py-1 text-[12px] font-bold', !exam && s.toCheck > 0 ? 'bg-[#fff2cc] text-[#7a5d00]' : 'bg-[#e9eefa] text-[#1b3380]')}>
-                {exam ? `Average ${pctText(s.averagePercent)}` : s.toCheck > 0 ? `${s.toCheck} to check` : 'All checked'}
+                {!s.counts ? 'No questions yet' : exam ? `Average ${pctText(s.averagePercent)}` : s.toCheck > 0 ? `${s.toCheck} to check` : 'All checked'}
               </span>
             </Link>
           )

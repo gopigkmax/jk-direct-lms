@@ -66,6 +66,8 @@ export interface ExamPaperRepository {
   addQuestions(paperId: string, questions: NewPaperQuestion[]): Promise<number>
   /** False when the question is not on this paper. */
   deleteQuestion(paperId: string, questionId: string): Promise<boolean>
+  /** False when the question is not there. */
+  updateQuestion(paperId: string, questionId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<boolean>
 
   /** One person's attempts on an exam, newest first. */
   listAttempts(examId: string, appUserId: string): Promise<PaperAttemptRow[]>

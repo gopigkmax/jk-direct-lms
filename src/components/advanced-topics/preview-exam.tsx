@@ -17,7 +17,7 @@ export interface PreviewQuestion {
   ml?: MlText
 }
 
-/** The director tries a topic exactly as a student sees it. Marked in the browser; nothing is saved. */
+/** The director tries a topic (or a monthly exam) exactly as a student sees it. Marked in the browser; nothing is saved. */
 export function PreviewExam({ title, minutes, questions }: { title: string; minutes: number; questions: PreviewQuestion[] }) {
   const [taking, setTaking] = useState(false)
   const [result, setResult] = useState<(TaskExamResult & { secondsTaken: number }) | null>(null)
@@ -42,7 +42,7 @@ export function PreviewExam({ title, minutes, questions }: { title: string; minu
         {result ? 'Try the exam again' : 'Try the exam'}
       </button>
       <p className="mt-1.5 text-center text-xs font-semibold text-muted-foreground">As students see it. Nothing is saved.</p>
-      {result && <ExamReview result={result} title={title} onRetry={start} />}
+      {result && <ExamReview result={result} title={title} onRetry={start} onClose={() => setResult(null)} />}
     </div>
   )
 }

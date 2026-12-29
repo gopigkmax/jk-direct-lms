@@ -19,7 +19,8 @@ import {
   getExamResult,
   getJourney,
   getMissedDays,
-  importExamQuestions,
+  readExamPaper,
+  saveExamPaper,
   examPaperFolder,
   prepareUpload,
   removeTeacherFile,
@@ -170,6 +171,12 @@ async function takeQuiz(repo: ProgrammeRepository, right: number, today = '2026-
   const quiz = await getDayQuiz(repo, 'u1', day, today)
   const answers = Object.fromEntries(quiz.questions.map((q, i) => [q.id, i < right ? 'Yes' : 'no']))
   return submitDayCheck(repo, 'u1', day, answers, today)
+}
+
+/** Read a paper, then press Save on what was read. */
+async function importPaper(repo: Parameters<typeof readExamPaper>[0], programmeId: string, examId: string, key: string, read: Parameters<typeof readExamPaper>[4]) {
+  const { questions, skipped } = await readExamPaper(repo, programmeId, examId, key, read)
+  return { ...(await saveExamPaper(repo, programmeId, examId, key, questions)), skipped }
 }
 
 describe('enrolment and days', () => {
@@ -626,14 +633,14 @@ describe('a question paper for a Smart Topics exam', () => {
     let sat = 0
     const r = { ...repo, countExamAttempts: async () => sat, addQuestion: async (_e: string, q: unknown) => (added.push(q), q) } as unknown as ProgrammeRepository
     const read = async () => ({ questions: [{ text: 'Q', options: ['a', 'b', 'c', 'd'], correctIndex: 2, explanation: null }], skipped: 1 })
-    await expect(importExamQuestions(r, 'p1', 'e5', 'elsewhere/x.pdf', read)).rejects.toThrow(/does not belong/)
-    await expect(importExamQuestions(r, 'p2', 'e5', `${examPaperFolder('p2', 'e5')}/x.pdf`, read)).rejects.toThrow(/not found/)
-    const out = await importExamQuestions(r, 'p1', 'e5', `${examPaperFolder('p1', 'e5')}/x.pdf`, read)
+    await expect(importPaper(r, 'p1', 'e5', 'elsewhere/x.pdf', read)).rejects.toThrow(/does not belong/)
+    await expect(importPaper(r, 'p2', 'e5', `${examPaperFolder('p2', 'e5')}/x.pdf`, read)).rejects.toThrow(/not found/)
+    const out = await importPaper(r, 'p1', 'e5', `${examPaperFolder('p1', 'e5')}/x.pdf`, read)
     expect(out).toMatchObject({ added: 1, skipped: 1 })
     expect(added).toHaveLength(1)
     // once anyone has sat it, its questions are locked (results pair answers with questions by position)
     sat = 1
-    await expect(importExamQuestions(r, 'p1', 'e5', `${examPaperFolder('p1', 'e5')}/y.pdf`, read)).rejects.toThrow(/locked/)
+    await expect(importPaper(r, 'p1', 'e5', `${examPaperFolder('p1', 'e5')}/y.pdf`, read)).rejects.toThrow(/locked/)
   })
 })
 

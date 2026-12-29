@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowRight, Books, CalendarCheck, ChartBar, CheckSquareOffset, Target, Timer } from '@phosphor-icons/react/dist/ssr'
 import { BAND, MyAnalysis } from '@/components/smart-topics/my-analysis'
+import { TaskArt } from '@/components/tasks/task-art'
 import { GROUP_LOOK } from '@/components/subjects/look'
 import { PROGRAMME_DAYS } from '@/modules/mentorship/domain/schedule'
 import { formatStudyTime } from '@/modules/mentorship/domain/gamification'
@@ -16,7 +17,7 @@ const pctText = (v: number | null | undefined) => (v == null ? '–' : `${Math.r
  * the last fortnight; the weekly exam chart beside the tasks ring; then Smart Topics exams and subject
  * quizzes side by side. Everything stacks into one column on a phone.
  */
-export function ProgressView({ enrolled, readCount, analysis, standing, log, examScores, tasksDone, tasksMissed, quizzed }: ProgressData) {
+export function ProgressView({ enrolled, readCount, analysis, standing, log, examScores, subjectExams, tasksDone, tasksMissed, quizzed }: ProgressData) {
   const examTrend = examScores.length >= 2 ? examScores[examScores.length - 1].pct - examScores[examScores.length - 2].pct : null
   const band = analysis?.band ? BAND[analysis.band] : null
   const days = enrolled ? (readCount ?? 0) : null
@@ -64,6 +65,22 @@ export function ProgressView({ enrolled, readCount, analysis, standing, log, exa
         <Panel i={1} className="lg:col-span-2">
           <PanelHead title="Weekly exam scores" sub={examScores.length ? `Your last ${examScores.length} weekly ${examScores.length === 1 ? 'exam' : 'exams'}` : 'One point for every weekly exam'} right={<TrendChip value={examTrend} />} />
           {examScores.length === 0 ? <ChartPlaceholder icon={ChartBar} title="No exam scores yet" sub="Your weekly exam scores show here after your first exam." /> : <TrendLine points={examScores} label="Weekly exam scores" />}
+          {subjectExams.length > 0 && (
+            <ul className="mt-4 grid gap-2.5 border-t border-[#ebeef4] pt-4 sm:grid-cols-3" aria-label="Monthly exams">
+              {subjectExams.map((e) => (
+                <li key={e.subject} className="flex items-center gap-3 rounded-xl bg-[#f8fbfa] p-3">
+                  <TaskArt kind={e.subject} className="size-9" />
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-bold">{e.title} exam</span>
+                    <span className="block text-[11px] font-semibold text-[#606774]">
+                      Last {e.scores[e.scores.length - 1].pct}%{e.scores.length > 1 && ` · ${e.scores.length} exams`}
+                    </span>
+                  </span>
+                  <b className="text-xl leading-none tabular-nums" title="Average">{e.average}%</b>
+                </li>
+              ))}
+            </ul>
+          )}
         </Panel>
 
         <Panel i={2}>

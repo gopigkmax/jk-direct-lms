@@ -69,6 +69,8 @@ export interface SubjectRepository {
   addQuestion(quizId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<QuizQuestionRow>
   /** False when the question is not in this quiz. */
   deleteQuestion(quizId: string, questionId: string): Promise<boolean>
+  /** False when the question is not there. */
+  updateQuestion(quizId: string, questionId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<boolean>
 
   /** Attempts on these quizzes, newest first; one person's only when `appUserId` is given. */
   listAttempts(quizIds: string[], appUserId?: string): Promise<QuizAttemptRow[]>

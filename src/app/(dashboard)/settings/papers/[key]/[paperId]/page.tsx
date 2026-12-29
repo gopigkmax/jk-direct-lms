@@ -6,6 +6,7 @@ import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { Board, Figure } from '@/components/app-shell/module-ui'
 import { SideBlock, Steps } from '@/components/app-shell/detail-ui'
+import { EditQuestionButton } from '@/components/exam-papers/question-editor'
 import { DeleteQuestionButton, QuestionForm } from '@/components/tasks/staff-forms'
 import { Chip, EXAM_HEX, ExamHead, Panel } from '@/components/exam-papers/look'
 import { PaperControls, PaperFileTools, TimeLimitForm } from '@/components/exam-papers/staff-forms'
@@ -128,7 +129,7 @@ export default async function ConfigurePaperPage({ params }: { params: Promise<{
                     </ul>
                     {q.explanation && <p className="mt-1.5 text-xs text-muted-foreground">{q.explanation}</p>}
                   </div>
-                  <DeleteQuestionButton questionId={q.id} endpoint={`/api/exam-papers/${paper.id}/questions`} />
+                  <span className="flex shrink-0"><EditQuestionButton question={{ id: q.id, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }} endpoint={`/api/exam-papers/${paper.id}/questions`} /><DeleteQuestionButton questionId={q.id} endpoint={`/api/exam-papers/${paper.id}/questions`} /></span>
                 </li>
               ))}
             </ol>

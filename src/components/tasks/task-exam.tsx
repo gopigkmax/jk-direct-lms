@@ -10,7 +10,7 @@ import type { ExamQuestionView, TaskExamResult } from '@/modules/tasks/applicati
 
 const LETTERS = ['A', 'B', 'C', 'D', 'E', 'F']
 
-/** `endpoint` is the exam's API base: `/api/tasks/<id>/exam` (weekly) or the monthly current affairs one. */
+/** `endpoint` is the exam's API base: `/api/tasks/<id>/exam` (weekly) or a monthly exam's. */
 export function StartExam({ endpoint, questionCount, minutes, pauses = false }: { endpoint: string; questionCount: number; minutes: number; /** The clock stops while the student is away from the exam. */ pauses?: boolean }) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -64,10 +64,10 @@ export function StartExam({ endpoint, questionCount, minutes, pauses = false }: 
 }
 
 /**
- * A timed exam (weekly, or monthly current affairs) in the app's exam screen. The clock comes from the server (it survives a reload)
+ * A timed exam (weekly or monthly) in the app's exam screen. The clock comes from the server (it survives a reload)
  * and the chosen answers are kept in this browser, so a reload loses nothing. At zero it hands itself in.
  */
-export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft, compact = false }: { compact?: boolean; endpoint: string; /** Where this browser keeps the chosen answers. */ storageKey: string; title: string; questions: ExamQuestionView[]; secondsLeft: number }) {
+export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft, compact = false, back }: { compact?: boolean; /** Where the full-screen marks lead back to. */ back?: { href: string; label: string }; endpoint: string; /** Where this browser keeps the chosen answers. */ storageKey: string; title: string; questions: ExamQuestionView[]; secondsLeft: number }) {
   const [result, setResult] = useState<TaskExamResult | null>(null)
   const router = useRouter()
 
@@ -86,7 +86,7 @@ export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft
     router.refresh()
   }
 
-  if (result) return <div className={cn('mx-auto', compact ? 'max-w-5xl' : 'max-w-2xl')}><ExamResult result={result} compact={compact} title={title} /></div>
+  if (result) return <div className={cn('mx-auto', compact ? 'max-w-5xl' : 'max-w-2xl')}><ExamResult result={result} compact={compact} title={title} back={back} /></div>
 
   return (
     <ExamPlayer
@@ -101,12 +101,12 @@ export function ExamRunner({ endpoint, storageKey, title, questions, secondsLeft
 }
 
 /** Marks first, then the questions with the right answer and what was chosen. */
-export function ExamResult({ result, compact = false, title = 'Your result' }: { result: TaskExamResult; /** A full-screen mark screen: for Advanced Topics. */ compact?: boolean; title?: string }) {
+export function ExamResult({ result, compact = false, title = 'Your result', back }: { back?: { href: string; label: string }; result: TaskExamResult; /** The full-screen mark screen of Advanced Topics. */ compact?: boolean; title?: string }) {
   const [all, setAll] = useState(false)
   const rows = result.review.map((q, i) => ({ ...q, n: i + 1, right: q.chosen === q.correctIndex }))
   const shown = all ? rows : rows.filter((r) => !r.right)
   const pct = result.total ? Math.round((result.score / result.total) * 100) : 0
-  if (compact) return <ExamReview result={result} title={title} />
+  if (compact) return <ExamReview result={result} title={title} back={back} />
   return (
     <div className="space-y-4">
       <div className="rounded-2xl border border-border bg-surface p-6 text-center">
