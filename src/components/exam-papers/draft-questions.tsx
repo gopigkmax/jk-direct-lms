@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { Check, Loader2, Pencil, Save, Trash2 } from 'lucide-react'
 import { Err, dark, plural, soft } from '@/components/advanced-topics/shared'
 import { QuestionDialog, editIconBtn, type EditedQuestion } from '@/components/exam-papers/question-editor'
@@ -11,12 +11,16 @@ export type DraftQuestion = EditedQuestion & { /** The file did not mark the ans
 /** State kept in this browser tab, so a reload does not lose questions that were read but not saved yet. */
 export function useKept<T>(key: string): [T | null, (next: T | null | ((now: T | null) => T | null)) => void] {
   const [value, setValue] = useState<T | null>(null)
+  const latest = useRef<T | null>(null)
   useEffect(() => {
     // After hydration, so server and browser agree first.
     const t = setTimeout(() => {
       try {
         const kept = sessionStorage.getItem(key)
-        if (kept) setValue((now) => now ?? (JSON.parse(kept) as T))
+        if (kept && latest.current === null) {
+          latest.current = JSON.parse(kept) as T
+          setValue(latest.current)
+        }
       } catch {
         /* storage blocked */
       }
@@ -24,17 +28,18 @@ export function useKept<T>(key: string): [T | null, (next: T | null | ((now: T |
     return () => clearTimeout(t)
   }, [key])
   const set = useCallback(
-    (next: T | null | ((now: T | null) => T | null)) =>
-      setValue((now) => {
-        const v = typeof next === 'function' ? (next as (now: T | null) => T | null)(now) : next
-        try {
-          if (v === null) sessionStorage.removeItem(key)
-          else sessionStorage.setItem(key, JSON.stringify(v))
-        } catch {
-          /* storage blocked or full */
-        }
-        return v
-      }),
+    (next: T | null | ((now: T | null) => T | null)) => {
+      const v = typeof next === 'function' ? (next as (now: T | null) => T | null)(latest.current) : next
+      latest.current = v
+      // Written here, not in the state update: that never runs once the person has gone to another page.
+      try {
+        if (v === null) sessionStorage.removeItem(key)
+        else sessionStorage.setItem(key, JSON.stringify(v))
+      } catch {
+        /* storage blocked or full */
+      }
+      setValue(v)
+    },
     [key],
   )
   return [value, set]

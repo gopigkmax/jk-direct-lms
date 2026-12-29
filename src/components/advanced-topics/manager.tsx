@@ -121,7 +121,7 @@ export function UploadFiles() {
     patch(i, { status: 'reading' })
     const out = (await call('/api/advanced-topics/import', 'POST', { ...meta, key: signed.key })) as { topics: { title: string; questions: DraftQuestion[] }[]; skipped: number; unreadPages?: number[] }
     const unread = out.unreadPages ?? []
-    const read = out.topics.map((t) => ({ id: signed.key, filename: file.name, title: t.title, questions: t.questions }))
+    const read = out.topics.map((t, n) => ({ id: `${signed.key}#${n}`, filename: file.name, title: t.title, questions: t.questions }))
     setDrafts((now) => [...(now ?? []), ...read])
     patch(i, { status: read.length ? 'done' : 'failed', note: [read.length ? 'Check and save the questions on top' : 'No questions could be read', out.skipped ? `${out.skipped} skipped` : '', unread.length ? `Could not read page ${unread.join(', ')}. Check the questions there and add any that are missing by hand` : ''].filter(Boolean).join(' · ') })
   }
@@ -159,62 +159,62 @@ export function UploadFiles() {
 
   return (
     <>
-    {((drafts && drafts.length > 0) || saved) && (
-      <div className="order-first space-y-3 lg:col-span-full">
-        {saved && (
-          <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
-            {saved}
-          </p>
-        )}
-        {drafts?.map((d) => (
-          <DraftQuestions key={d.id} name={d.filename} questions={d.questions} onChange={(questions) => change(d.id, { questions })} onSave={() => save(d)} onDiscard={() => drop(d.id)}>
-            <label className={cn(label, 'max-w-md')}>
-              Topic name
-              <input value={d.title} maxLength={120} onChange={(e) => change(d.id, { title: e.target.value })} className={field} />
-            </label>
-          </DraftQuestions>
-        ))}
-      </div>
-    )}
-    <section className={box}>
-      <input ref={input} type="file" multiple accept={ACCEPT} onChange={onPick} className="sr-only" aria-label="Question files" />
-      <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#1e3a8a]/40 bg-[#f4f6fb] px-4 py-6 text-center transition lg:py-16 hover:border-[#1e3a8a] disabled:opacity-70">
-        <span className="flex size-12 items-center justify-center rounded-full bg-[#1e3a8a] text-white">
-          {busy ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <FileUp className="size-6" aria-hidden />}
-        </span>
-        <span className="text-base font-extrabold">{busy ? 'Reading your files. Keep this page open.' : 'Upload question files'}</span>
-        <span className="text-xs font-semibold text-muted-foreground">PDF, photo or Word · English</span>
-      </button>
-
-      <details className="mt-3">
-        <summary className="cursor-pointer text-sm font-bold text-[#1b3380]">Set number of questions and time (optional)</summary>
-        <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-sm">
-          <label className={label}>
-            Questions per exam
-            <input type="number" min={1} max={500} placeholder="All" value={choice.questionLimit} onChange={(e) => setChoice({ ...choice, questionLimit: e.target.value })} className={field} />
-          </label>
-          <label className={label}>
-            Minutes
-            <input type="number" min={1} max={300} placeholder="Auto" value={choice.durationMinutes} onChange={(e) => setChoice({ ...choice, durationMinutes: e.target.value })} className={field} />
-          </label>
-        </div>
-      </details>
-
-      {files.length > 0 && (
-        <ul className="mt-3 space-y-1.5">
-          {files.map((f, i) => (
-            <li key={i} className={cn('flex items-start gap-2.5 rounded-2xl bg-[#f4f6fb] px-3 py-2.5 text-xs', f.status === 'failed' && 'bg-red-50 text-red-700')}>
-              {f.status === 'done' ? <CheckCircle2 className="size-5 shrink-0 text-emerald-600" aria-hidden /> : f.status === 'failed' ? <TriangleAlert className="size-5 shrink-0" aria-hidden /> : <Loader2 className="size-5 shrink-0 animate-spin text-[#1b3380]" aria-hidden />}
-              <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
-                <b className="text-[13px]">{f.name}</b>
-                {f.note && <span className="block font-semibold text-muted-foreground">{f.note}</span>}
-              </span>
-              <span className="shrink-0 font-bold">{STATUS[f.status]}</span>
-            </li>
+      {((drafts && drafts.length > 0) || saved) && (
+        <div className="order-first space-y-3 lg:col-span-full">
+          {saved && (
+            <p role="status" className="rounded-2xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-900">
+              {saved}
+            </p>
+          )}
+          {drafts?.map((d) => (
+            <DraftQuestions key={d.id} name={d.filename} questions={d.questions} onChange={(questions) => change(d.id, { questions })} onSave={() => save(d)} onDiscard={() => drop(d.id)}>
+              <label className={cn(label, 'max-w-md')}>
+                Topic name
+                <input value={d.title} maxLength={120} onChange={(e) => change(d.id, { title: e.target.value })} className={field} />
+              </label>
+            </DraftQuestions>
           ))}
-        </ul>
+        </div>
       )}
-    </section>
+      <section className={box}>
+        <input ref={input} type="file" multiple accept={ACCEPT} onChange={onPick} className="sr-only" aria-label="Question files" />
+        <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#1e3a8a]/40 bg-[#f4f6fb] px-4 py-6 text-center transition lg:py-16 hover:border-[#1e3a8a] disabled:opacity-70">
+          <span className="flex size-12 items-center justify-center rounded-full bg-[#1e3a8a] text-white">
+            {busy ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <FileUp className="size-6" aria-hidden />}
+          </span>
+          <span className="text-base font-extrabold">{busy ? 'Reading your files. Keep this page open.' : 'Upload question files'}</span>
+          <span className="text-xs font-semibold text-muted-foreground">PDF, photo or Word · English</span>
+        </button>
+
+        <details className="mt-3">
+          <summary className="cursor-pointer text-sm font-bold text-[#1b3380]">Set number of questions and time (optional)</summary>
+          <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-sm">
+            <label className={label}>
+              Questions per exam
+              <input type="number" min={1} max={500} placeholder="All" value={choice.questionLimit} onChange={(e) => setChoice({ ...choice, questionLimit: e.target.value })} className={field} />
+            </label>
+            <label className={label}>
+              Minutes
+              <input type="number" min={1} max={300} placeholder="Auto" value={choice.durationMinutes} onChange={(e) => setChoice({ ...choice, durationMinutes: e.target.value })} className={field} />
+            </label>
+          </div>
+        </details>
+
+        {files.length > 0 && (
+          <ul className="mt-3 space-y-1.5">
+            {files.map((f, i) => (
+              <li key={i} className={cn('flex items-start gap-2.5 rounded-2xl bg-[#f4f6fb] px-3 py-2.5 text-xs', f.status === 'failed' && 'bg-red-50 text-red-700')}>
+                {f.status === 'done' ? <CheckCircle2 className="size-5 shrink-0 text-emerald-600" aria-hidden /> : f.status === 'failed' ? <TriangleAlert className="size-5 shrink-0" aria-hidden /> : <Loader2 className="size-5 shrink-0 animate-spin text-[#1b3380]" aria-hidden />}
+                <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
+                  <b className="text-[13px]">{f.name}</b>
+                  {f.note && <span className="block font-semibold text-muted-foreground">{f.note}</span>}
+                </span>
+                <span className="shrink-0 font-bold">{STATUS[f.status]}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
     </>
   )
 }

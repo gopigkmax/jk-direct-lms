@@ -38,7 +38,10 @@ export function QuestionDialog({ question, onSave, onClose }: { question: Edited
     setBusy(true)
     setError(null)
     try {
-      await onSave({ ...q, text: q.text.trim(), options: q.options.map((o) => o.trim()), explanation: q.explanation.trim() || null })
+      const options = q.options.map((o) => o.trim())
+      if (!options[q.correctIndex]) throw new Error('The option marked right is empty.')
+      // Empty options go, so the right one is counted among those left.
+      await onSave({ text: q.text.trim(), options: options.filter(Boolean), correctIndex: options.slice(0, q.correctIndex).filter(Boolean).length, explanation: q.explanation.trim() || null })
       onClose()
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not save it')

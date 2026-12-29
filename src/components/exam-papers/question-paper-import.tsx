@@ -75,7 +75,8 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
     if (!draft) return
     const out = (await call(endpoint, 'PUT', draft)) as { added: number; leftOut: LeftOut[] }
     setDraft(null)
-    setLeftOut(out.leftOut)
+    // What the reading left out stays listed: those are the ones to add by hand.
+    setLeftOut((before) => [...before, ...out.leftOut])
     setMessage(`${out.added} ${out.added === 1 ? 'question' : 'questions'} saved.`)
     router.refresh()
   }
@@ -83,51 +84,51 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
   const busy = step !== 'idle'
   return (
     <div className="space-y-3">
-    {draft && (
-      <DraftQuestions name={draft.filename} questions={draft.questions} onChange={(questions) => setDraft({ ...draft, questions })} onSave={save} onDiscard={() => { setDraft(null); setLeftOut([]) }} />
-    )}
-    <div className="rounded-xl border border-dashed border-border p-4">
-      <p className="text-sm font-bold">Upload a question paper</p>
-      <p className="mt-0.5 text-xs text-muted-foreground">A PDF or photo of an MCQ paper (4 options each). The questions are read out for you to check and save.</p>
-      <input ref={input} type="file" accept="image/*,application/pdf" onChange={onPick} className="sr-only" aria-label="Question paper" />
-      <button
-        type="button"
-        disabled={busy || disabled || !!draft}
-        onClick={() => input.current?.click()}
-        className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90 disabled:opacity-60"
-      >
-        {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
-        {step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading the questions…' : 'Choose paper'}
-      </button>
-      {draft && <p className="mt-2 text-xs font-semibold text-muted-foreground">Save or discard the questions above before the next paper.</p>}
-      {disabled && disabledReason && <p className="mt-2 text-xs text-muted-foreground">{disabledReason}</p>}
-      {message && (
-        <p role="status" className="mt-2 text-sm font-semibold text-emerald-700">
-          {message}
-        </p>
+      {draft && (
+        <DraftQuestions name={draft.filename} questions={draft.questions} onChange={(questions) => setDraft({ ...draft, questions })} onSave={save} onDiscard={() => { setDraft(null); setLeftOut([]) }} />
       )}
-      {leftOut.length > 0 && (
-        <div role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
-          <p className="font-bold">
-            {leftOut.length} {leftOut.length === 1 ? 'question was' : 'questions were'} not added
+      <div className="rounded-xl border border-dashed border-border p-4">
+        <p className="text-sm font-bold">Upload a question paper</p>
+        <p className="mt-0.5 text-xs text-muted-foreground">A PDF or photo of an MCQ paper (4 options each). The questions are read out for you to check and save.</p>
+        <input ref={input} type="file" accept="image/*,application/pdf" onChange={onPick} className="sr-only" aria-label="Question paper" />
+        <button
+          type="button"
+          disabled={busy || disabled || !!draft}
+          onClick={() => input.current?.click()}
+          className="mt-3 inline-flex h-10 items-center gap-2 rounded-full bg-night px-4 text-sm font-bold text-on-night transition hover:opacity-90 disabled:opacity-60"
+        >
+          {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
+          {step === 'uploading' ? 'Uploading…' : step === 'reading' ? 'Reading the questions…' : 'Choose paper'}
+        </button>
+        {draft && <p className="mt-2 text-xs font-semibold text-muted-foreground">Save or discard the questions above before the next paper.</p>}
+        {disabled && disabledReason && <p className="mt-2 text-xs text-muted-foreground">{disabledReason}</p>}
+        {message && (
+          <p role="status" className="mt-2 text-sm font-semibold text-emerald-700">
+            {message}
           </p>
-          <ul className="mt-1.5 space-y-1.5">
-            {leftOut.map((q, i) => (
-              <li key={i} className="break-words">
-                <span className="font-semibold">{q.number ? `Question ${q.number}` : 'A question'}</span>: {REASON[q.reason]}
-                {q.text && <span className="block truncate text-xs opacity-80">{q.text}</span>}
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-xs">Add {leftOut.length === 1 ? 'it' : 'them'} by hand if needed.</p>
-        </div>
-      )}
-      {error && (
-        <p role="alert" className="mt-2 text-sm text-red-600">
-          {error}
-        </p>
-      )}
-    </div>
+        )}
+        {leftOut.length > 0 && (
+          <div role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
+            <p className="font-bold">
+              {leftOut.length} {leftOut.length === 1 ? 'question was' : 'questions were'} not added
+            </p>
+            <ul className="mt-1.5 space-y-1.5">
+              {leftOut.map((q, i) => (
+                <li key={i} className="break-words">
+                  <span className="font-semibold">{q.number ? `Question ${q.number}` : 'A question'}</span>: {REASON[q.reason]}
+                  {q.text && <span className="block truncate text-xs opacity-80">{q.text}</span>}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs">Add {leftOut.length === 1 ? 'it' : 'them'} by hand if needed.</p>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="mt-2 text-sm text-red-600">
+            {error}
+          </p>
+        )}
+      </div>
     </div>
   )
 }
