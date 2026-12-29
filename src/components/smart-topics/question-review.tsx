@@ -2,7 +2,7 @@
 
 import { Select } from '@/components/ui/select'
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import { Check, Languages, Loader2, Trash2, TriangleAlert } from 'lucide-react'
+import { Check, Languages, Loader2, Pencil, Trash2, TriangleAlert, X } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { QuestionScope, ReviewItem } from '@/modules/mentorship/application/question-language'
 
@@ -469,8 +469,8 @@ function ReviewCard({
               <Check className="size-3" aria-hidden /> Approved
             </span>
           )}
-          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} className="h-9 rounded-full px-3 text-xs font-bold text-fg-2 hover:bg-canvas hover:text-fg">
-            {open ? 'Close' : 'Edit'}
+          <button type="button" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? `Close question ${n}` : `Edit question ${n}`} className="flex size-9 items-center justify-center rounded-full text-fg-2 hover:bg-canvas hover:text-fg">
+            {open ? <X className="size-4" aria-hidden /> : <Pencil className="size-4" aria-hidden />}
           </button>
           {bank && (
             <button

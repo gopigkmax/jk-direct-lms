@@ -29,7 +29,7 @@ export async function DELETE(_req: Request, ctx: { params: Promise<{ materialId:
     const { materialId } = await ctx.params
     const m = await removeMonthlyMaterial(monthlyExamRepository, materialId)
     await getStorage().deleteObject(m.storageKey).catch(() => undefined)
-    await recordActivity(activityRepository, { ...actorIds(session), action: 'current_affairs.material_removed', subjectKind: 'monthly_exam', subjectId: m.examId, summary: `Removed “${m.title}” from current affairs notes` })
+    await recordActivity(activityRepository, { ...actorIds(session), action: 'monthly_exam.material_removed', subjectKind: 'monthly_exam', subjectId: m.examId, summary: `Removed “${m.title}” from a monthly exam’s notes` })
     return NextResponse.json({ ok: true })
   } catch (err) {
     return jsonError(err)

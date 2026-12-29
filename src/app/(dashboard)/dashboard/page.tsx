@@ -22,8 +22,8 @@ import { daysUntil, nextExam } from '@/modules/updates/domain/updates'
 import { storyLink } from '@/modules/updates/domain/gather'
 import { partOfDay } from '@/components/home/home-blocks'
 import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
-import { examSoonLabel } from '@/modules/tasks/domain/monthly-exam'
-import { getMonthlyCard } from '@/modules/tasks/application/monthly-exam'
+import { SUBJECT_NAME, examSoonLabel } from '@/modules/tasks/domain/monthly-exam'
+import { getMonthlyCards } from '@/modules/tasks/application/monthly-exam'
 import { advancedTopicsRepository } from '@/modules/advanced-topics/infrastructure/prisma-advanced-topics-repository'
 import { getBanner } from '@/modules/advanced-topics/application/advanced-topics'
 import { AdvancedTopicsBanner } from '@/components/advanced-topics/home-banner'
@@ -80,9 +80,13 @@ export default async function HomePage() {
   const greeting = `Good ${partOfDay(now)}, ${name} · ${fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}`
   const board = isStaff ? await staffBoard(today, greeting, sessionCan(session, 'smart-topic:manage')) : await studentBoard(session.user?.id ?? null, today, greeting)
 
-  // The monthly current affairs exam lives on Tasks; Home only says when it is near.
-  const monthly = sessionCan(session, 'task:view') ? await getMonthlyCard(monthlyExamRepository, session.user?.id ?? null, today) : null
-  const soon = monthly ? examSoonLabel(monthly.exam, today, { submitted: monthly.status === 'done', questions: monthly.exam.questions }) : null
+  // The monthly exams live on Tasks; Home only says when one is near, the one closing first.
+  const monthly = sessionCan(session, 'task:view') ? Object.values(await getMonthlyCards(monthlyExamRepository, session.user?.id ?? null, today)) : []
+  const near = monthly
+    .map(({ exam, status }) => ({ exam, label: examSoonLabel(exam, today, { submitted: status === 'done', questions: exam.questions }) }))
+    .filter((x) => x.label)
+    .sort((a, b) => a.exam.closesOn.localeCompare(b.exam.closesOn))[0]
+  const soon = near?.label
 
   // The Advanced Topics strip, for those who may see it, while the director has it on.
   const advanced = sessionCan(session, 'advanced-topic:view') ? await getBanner(advancedTopicsRepository).catch(() => null) : null
@@ -97,7 +101,7 @@ export default async function HomePage() {
     },
     news,
     canPost: sessionCan(session, 'update:manage'),
-    examSoon: soon ? { label: `Current affairs: ${soon.charAt(0).toLowerCase()}${soon.slice(1)}`, href: '/tasks' } : undefined,
+    examSoon: soon ? { label: `${SUBJECT_NAME[near.exam.subject]}: ${soon.charAt(0).toLowerCase()}${soon.slice(1)}`, href: '/tasks' } : undefined,
   }
 
   return (
@@ -146,7 +150,7 @@ async function studentBoard(me: string | null, today: string, greeting: string):
     const exam = TASK_KIND_INFO[task.kind].mode === 'exam'
     const score = progress.score ? percent(progress.score.score, progress.score.total) : null
     const action =
-      progress.score ? 'See answers' : progress.status === 'overdue' ? 'Upload late' : mark === 'done' || mark === 'missed' ? 'View' : progress.status === 'upcoming' ? 'Opens soon' : progress.status === 'in_progress' ? 'Continue exam' : exam ? 'Start exam' : progress.fileCount ? 'Add pages' : 'Upload'
+      progress.score ? 'See answers' : progress.status === 'overdue' ? 'Upload late' : mark === 'done' || mark === 'missed' ? 'View' : progress.status === 'upcoming' ? 'Opens soon' : progress.status === 'no_questions' ? 'View' : progress.status === 'in_progress' ? 'Continue exam' : exam ? 'Start exam' : progress.fileCount ? 'Add pages' : 'Upload'
     return {
       kind: task.kind,
       href: `/tasks/${task.id}`,

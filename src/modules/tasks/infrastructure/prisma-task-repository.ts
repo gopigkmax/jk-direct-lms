@@ -138,6 +138,11 @@ export class PrismaTaskRepository implements TaskRepository {
     return (last?.position ?? -1) + 1
   }
 
+  async updateQuestion(taskId: string, questionId: string, { text, options, correctIndex, explanation }: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
+    const { count } = await prisma.taskQuestion.updateMany({ where: { id: questionId, taskId }, data: { text, options, correctIndex, explanation } })
+    return count > 0
+  }
+
   async deleteQuestion(taskId: string, questionId: string) {
     const { count } = await prisma.taskQuestion.deleteMany({ where: { id: questionId, taskId } })
     return count > 0

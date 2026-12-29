@@ -105,6 +105,11 @@ export class PrismaSubjectRepository implements SubjectRepository {
     return prisma.subjectQuizQuestion.create({ data: { ...data, quizId, position: (last?.position ?? -1) + 1 } })
   }
 
+  async updateQuestion(quizId: string, questionId: string, { text, options, correctIndex, explanation }: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
+    const { count } = await prisma.subjectQuizQuestion.updateMany({ where: { id: questionId, quizId }, data: { text, options, correctIndex, explanation } })
+    return count > 0
+  }
+
   async deleteQuestion(quizId: string, questionId: string) {
     const { count } = await prisma.subjectQuizQuestion.deleteMany({ where: { id: questionId, quizId } })
     return count > 0

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, resetAttempt, mergeRepeats, reorderFiles, getTopicExam, getPracticeExam, tickTopicExam, startTopicExam, submitTopicExam } from './advanced-topics'
+import { addQuestion, deleteTopic, removeFile, translateQuestions, getBanner, importPapers, saveReadTopics, resetAttempt, mergeRepeats, reorderFiles, getTopicExam, getPracticeExam, tickTopicExam, startTopicExam, submitTopicExam } from './advanced-topics'
 import type { AdvancedAttemptRow, AdvancedTopicsRepository, AdvancedQuestionRow, AdvancedStartRow, AdvancedTopicRow } from './ports'
 import { tickIncrement } from '@/modules/mentorship/domain/gamification'
 import { AdvancedTopicsConflictError, durationLabel, summarizeResults, type AdvancedSettings } from '../domain/advanced-topics'
@@ -91,6 +91,17 @@ describe('importPapers', () => {
     const out = await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Banking', questions: [rq('one'), rq('two')] }, { title: 'Law', questions: [rq('three')] }], skipped: 0 }))
     expect(out.topics).toEqual([{ title: 'Banking', added: 2, created: true }, { title: 'Law', added: 1, created: false }])
     expect(state.questions.map((x) => x.text)).toEqual(['one', 'two', 'three'])
+  })
+  it('saves what the director checked, under the name given, and refuses a topic students have started', async () => {
+    const { repo, state } = fake()
+    const four = (text: string, checkAnswer = false) => ({ text, options: ['a', 'b', 'c', 'd'], correctIndex: 2, explanation: null, checkAnswer })
+    const out = await saveReadTopics(repo, 'f.pdf', [{ title: ' Banking  Law ', questions: [four('one', true), four('two')] }], {})
+    expect(out.topics).toEqual([{ title: 'Banking Law', added: 2, created: true }])
+    expect(state.questions.map((x) => x.checkAnswer)).toEqual([true, false])
+    await expect(saveReadTopics(repo, 'f.pdf', [{ title: '', questions: [four('x')] }], {})).rejects.toThrow(/name/)
+    await addQuestion(repo, 't1', Q)
+    await startTopicExam(repo, 't1', 'u1')
+    await expect(saveReadTopics(repo, 'f.pdf', [{ title: 'law', questions: [four('x')] }], {})).rejects.toBeInstanceOf(AdvancedTopicsConflictError)
   })
   it('skips repeats and topics students have started', async () => {
     const { repo, state } = fake()

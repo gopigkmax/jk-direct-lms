@@ -91,6 +91,9 @@ function fakeRepo() {
       questions.push(q)
       return q
     },
+    async updateQuestion(owner, id, data) {
+      return !!questions.filter((q) => q.id === id && q.quizId === owner).map((q) => Object.assign(q, data))[0]
+    },
     async deleteQuestion(qid, xid) {
       const i = questions.findIndex((x) => x.id === xid && x.quizId === qid)
       if (i < 0) return false

@@ -67,6 +67,8 @@ export interface TaskRepository {
   addQuestion(taskId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<TaskQuestionRow>
   /** False when the question is not in this task. */
   deleteQuestion(taskId: string, questionId: string): Promise<boolean>
+  /** False when the question is not there. */
+  updateQuestion(taskId: string, questionId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<boolean>
 
   listPapers(taskId: string): Promise<TaskPaperRow[]>
   /** Saves the paper and its questions (after the exam's existing ones) in one go: it opens the exam, so students must never see half of it. */
@@ -84,7 +86,7 @@ export interface TaskRepository {
   saveAttempt(data: Omit<TaskAttemptEntity, 'id' | 'createdAt'>): Promise<TaskAttemptEntity>
 }
 
-// ── the monthly current affairs exam ─────────────────────────────────────────
+// ── the monthly exams ────────────────────────────────────────────────────────
 
 export type MonthlyExamSummary = MonthlyExamEntity & { materials: number; questions: number; starts: number; attempts: number }
 
@@ -108,13 +110,15 @@ export interface MonthlyResultRow {
   total: number
 }
 
+export type NewMonthlyQuestion = Pick<MonthlyQuestionRow, 'text' | 'options' | 'correctIndex' | 'explanation'>
+
 export interface MonthlyExamRepository {
   /** Newest month first. */
   list(): Promise<MonthlyExamSummary[]>
   find(id: string): Promise<MonthlyExamSummary | null>
-  /** Creates the month's exam, or changes its dates and time limit. */
-  save(data: Omit<MonthlyExamEntity, 'id'>): Promise<MonthlyExamEntity>
-  delete(id: string): Promise<void>
+  /** The subject's exam for the month, made from `data` when there is none yet. */
+  ensure(data: Omit<MonthlyExamEntity, 'id'>): Promise<MonthlyExamSummary>
+  update(id: string, data: Partial<Pick<MonthlyExamEntity, 'opensOn' | 'closesOn' | 'durationMinutes' | 'published'>>): Promise<void>
 
   listMaterials(examId: string): Promise<MonthlyMaterialRow[]>
   findMaterial(id: string): Promise<MonthlyMaterialRow | null>
@@ -122,9 +126,14 @@ export interface MonthlyExamRepository {
   deleteMaterial(id: string): Promise<void>
 
   listQuestions(examId: string): Promise<MonthlyQuestionRow[]>
-  addQuestion(examId: string, data: { text: string; options: string[]; correctIndex: number; explanation: string | null }): Promise<MonthlyQuestionRow>
+  /** Adds them after the existing ones, all or none. */
+  addQuestions(examId: string, data: NewMonthlyQuestion[]): Promise<void>
+  /** False when the question is not in this exam. */
+  updateQuestion(examId: string, questionId: string, data: NewMonthlyQuestion): Promise<boolean>
   /** False when the question is not in this exam. */
   deleteQuestion(examId: string, questionId: string): Promise<boolean>
+  /** Deletes every question; returns how many. */
+  clearQuestions(examId: string): Promise<number>
 
   /** Records the first start only; returns when it started. */
   startExam(examId: string, appUserId: string): Promise<Date>
@@ -132,6 +141,8 @@ export interface MonthlyExamRepository {
   findAttempt(examId: string, appUserId: string): Promise<{ answers: (number | null)[]; score: number; total: number } | null>
   /** Throws TaskConflictError if this student already has an attempt. */
   saveAttempt(data: { examId: string; appUserId: string; score: number; total: number; correct: number; wrong: number; answers: (number | null)[] }): Promise<void>
+  /** The exams this person started, with their marks once handed in. */
+  listMine(appUserId: string): Promise<{ examId: string; score: number | null; total: number | null }[]>
   /** Who has sat it, best first. */
   listResults(examId: string): Promise<MonthlyResultRow[]>
 }

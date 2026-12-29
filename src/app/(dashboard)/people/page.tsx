@@ -21,7 +21,7 @@ export default async function PeoplePage() {
   const today = dateInIst(new Date())
   const [tasks, programmes] = await Promise.all([getStaffBoard(taskRepository, today), listProgrammes(programmeRepository, { canManage: true })])
   const week = tasks.weeks.find((w) => w.tag === 'this')
-  const taskCount = week?.summaries.length ?? 0
+  const taskCount = week?.total ?? 0
   // The programme the class is in: the published one with the most students.
   const programme = [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
   const analyses = programme ? await listStudentAnalyses(programmeRepository, programme.id, today) : []

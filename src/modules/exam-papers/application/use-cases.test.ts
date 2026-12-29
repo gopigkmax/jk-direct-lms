@@ -83,6 +83,9 @@ function fakeRepo() {
       qs.forEach((q) => questions.push({ ...q, number: q.number ?? null, deleted: q.deleted ?? false, id: id('q'), paperId, position: questions.length }))
       return qs.length
     },
+    async updateQuestion(owner, id, data) {
+      return !!questions.filter((q) => q.id === id && q.paperId === owner).map((q) => Object.assign(q, data))[0]
+    },
     async deleteQuestion(paperId, qid) {
       const i = questions.findIndex((q) => q.id === qid && q.paperId === paperId)
       if (i < 0) return false

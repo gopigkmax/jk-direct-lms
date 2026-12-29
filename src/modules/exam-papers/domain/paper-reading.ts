@@ -4,7 +4,7 @@
  */
 import { z } from 'zod'
 import { BOOKLETS, type AnswerKey, type Booklet } from './answer-key'
-import { MAX_PAPER_QUESTIONS, normalizePaperQuestion } from './exam-papers'
+import { ExamPaperValidationError, MAX_PAPER_QUESTIONS, normalizePaperQuestion } from './exam-papers'
 
 /** OpenAI strict mode: every field required; nullable rather than optional. */
 export const ReadPaperSchema = z.object({
@@ -161,4 +161,31 @@ Each question has its 4 options in printed order.
 "explanation": one short sentence on why the answer is right, or null.
 "number": the question number printed beside the question, or null. "duration_minutes", "paper_code" and "booklet_code": null.
 Skip anything that is not a 4-option multiple-choice question. If the attachment is unreadable or not a question paper, return an empty array. Never invent questions.`
+}
+
+const MAX_CHECKED = 1000
+
+/**
+ * The questions staff checked on screen and pressed Save on. They come back from the browser, so each is
+ * checked again; one that is not complete stops the save and is named by its place in the list.
+ */
+export function checkedQuestions(input: unknown, options: Pick<ReadOptions, 'existingQuestions' | 'room'> = {}): { questions: ReadQuestion[]; skipped: number; leftOut: LeftOut[] } {
+  if (!Array.isArray(input) || input.length === 0) throw new ExamPaperValidationError('there are no questions to save')
+  if (input.length > MAX_CHECKED) throw new ExamPaperValidationError(`save at most ${MAX_CHECKED} questions at a time`)
+  const clean = input.map((q: Partial<Record<keyof ReadQuestion, unknown>> | null, i) => {
+    try {
+      return normalizePaperQuestion({
+        text: typeof q?.text === 'string' ? q.text : '',
+        options: Array.isArray(q?.options) ? q.options.map((o) => (typeof o === 'string' ? o : '')) : [],
+        correctIndex: typeof q?.correctIndex === 'number' ? q.correctIndex : -1,
+        explanation: typeof q?.explanation === 'string' ? q.explanation : null,
+      })
+    } catch (e) {
+      throw new ExamPaperValidationError(`question ${i + 1}: ${e instanceof Error ? e.message : 'check it'}`)
+    }
+  })
+  const raw = clean.map((q) => ({ text: q.text, options: q.options, correct_index: q.correctIndex, explanation: q.explanation, number: null }))
+  const out = normalizeReadQuestions({ questions: raw, duration_minutes: null, paper_code: null, booklet_code: null }, options)
+  if (out.questions.length === 0) throw new ExamPaperValidationError(options.room !== undefined && options.room <= 0 ? 'this exam is full' : 'these questions are already in this exam')
+  return { questions: out.questions.map(({ text, options: o, correctIndex, explanation }) => ({ text, options: o, correctIndex, explanation })), skipped: out.skipped, leftOut: out.leftOut }
 }

@@ -28,15 +28,17 @@ import { FilePages } from '@/components/tasks/file-pages'
 import { TaskUploader } from '@/components/tasks/task-uploader'
 import { ExamResult, ExamRunner, StartExam } from '@/components/tasks/task-exam'
 import { DeleteQuestionButton, QuestionForm, ReviewForm, TaskSettingsForm } from '@/components/tasks/staff-forms'
+import { EditQuestionButton } from '@/components/exam-papers/question-editor'
 import { QuestionPaperImport } from '@/components/exam-papers/question-paper-import'
 import { ExamPapersList } from '@/components/tasks/exam-papers-list'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { LOOSE_QUESTIONS, getStaffTask, getStudentExam, getStudentTask, getSubmissionForReview, type TaskProgress } from '@/modules/tasks/application/use-cases'
 import type { TaskWithWeek } from '@/modules/tasks/application/ports'
-import { MonthlyExamCard } from '@/components/current-affairs/monthly-card'
+import { ExamLine, ManageExamButton, TakeExamButton } from '@/components/monthly-exams/monthly-card'
+import { isExamSubject } from '@/modules/tasks/domain/monthly-exam'
 import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
-import { getMonthlyCard } from '@/modules/tasks/application/monthly-exam'
-import { TASK_KIND_INFO, TaskNotFoundError, dateInIst, defaultTaskBrief, daysBetween, isHandedIn, shortDate, weekLabel } from '@/modules/tasks/domain/task'
+import { getMonthlyCards } from '@/modules/tasks/application/monthly-exam'
+import { TaskNotFoundError, dateInIst, defaultTaskBrief, daysBetween, isExamKind, isHandedIn, shortDate, weekLabel } from '@/modules/tasks/domain/task'
 import { bucketOf, classCounts, dateProgress, matchesFilter, nextToCheck, parseClassFilter, scoreBands, type ClassFilter } from '@/modules/tasks/domain/class-view'
 
 /* A literal mid blue: it gets an alpha suffix below, and reads on both themes. */
@@ -83,7 +85,7 @@ function Gone() {
 
 // ── shared ───────────────────────────────────────────────────────────────────
 
-const isExamTask = (task: TaskWithWeek) => TASK_KIND_INFO[task.kind].mode === 'exam'
+const isExamTask = (task: TaskWithWeek) => isExamKind(task.kind)
 
 /** The task's hero: its sticker, week, title, due day, and a few facts along the bottom. */
 function TaskHero({ task, back, today, right, slim }: { task: TaskWithWeek; back: { href: string; label: string }; today: string; right?: React.ReactNode; slim?: boolean }) {
@@ -151,7 +153,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
   const back = { href: `/tasks?week=${task.week.id}`, label: 'Tasks' }
   const hex = ACCENT[task.kind].ring
   const daysLeft = daysBetween(today, task.dueOn)
-  const waiting = !isHandedIn(progress.status) && progress.status !== 'upcoming' && progress.status !== 'missed' && progress.status !== 'overdue'
+  const waiting = !isHandedIn(progress.status) && progress.status !== 'upcoming' && progress.status !== 'missed' && progress.status !== 'no_questions' && progress.status !== 'overdue'
   const right = waiting && daysLeft >= 0 ? <Countdown days={daysLeft} hex={hex} label={whenLabel(task, today)} /> : <StatusChip status={progress.status} className="px-3 py-1.5 text-sm" />
 
   if (isExamTask(task)) {
@@ -175,7 +177,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
                 <EmptyState
                   className="bg-surface"
                   art={<span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#999fab' : hex }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
-                  title={exam.state === 'upcoming' ? whenLabel(task, today) : exam.state === 'missed' ? 'This exam has closed' : 'Questions coming soon'}
+                  title={exam.state === 'upcoming' ? whenLabel(task, today) : exam.state === 'missed' ? 'This exam has closed' : daysLeft < 0 ? 'This exam was not held' : 'Questions coming soon'}
                   sub={exam.state === 'upcoming' ? `${task.durationMinutes ?? 30} minutes, one attempt` : undefined}
                 />
               )}
@@ -196,7 +198,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
     )
   }
 
-  const monthly = task.kind === 'current_affairs' ? await getMonthlyCard(monthlyExamRepository, me, today) : null
+  const monthly = isExamSubject(task.kind) ? (await getMonthlyCards(monthlyExamRepository, me, today))[task.kind] : undefined
   const locked = progress.review?.status === 'checked'
   const opened = progress.status !== 'upcoming'
   const pages = files.reduce((n, f) => n + f.pageCount, 0)
@@ -204,8 +206,13 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
     <div>
       <TaskHero task={task} back={back} today={today} right={right} />
       {monthly && (
-        <div className="mb-4">
-          <MonthlyExamCard card={monthly} />
+        <div className={cn(card, 'mb-4 flex flex-wrap items-center gap-3 p-3 sm:p-4')}>
+          <div className="min-w-0 flex-1 max-sm:basis-full">
+            <ExamLine card={monthly} />
+          </div>
+          <div className="flex w-44 max-sm:w-full">
+            <TakeExamButton card={monthly} />
+          </div>
         </div>
       )}
       {progress.review && (
@@ -332,6 +339,11 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
   const ranked = exam ? [...rows].filter((r) => r.progress.score).sort((x, y) => pctOf(y.progress) - pctOf(x.progress)).slice(0, 3) : []
   const side = (
     <>
+      {isExamSubject(task.kind) && (
+        <div className="flex">
+          <ManageExamButton subject={task.kind} />
+        </div>
+      )}
       {next && (
         <Link
           href={`${base}?student=${next.id}`}
@@ -476,6 +488,12 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
           </div>
           {exam && <div className="min-w-0">
           <Window title="Questions" hex={hex} right={questions.length} bodyClassName="xl:max-h-[max(16rem,calc(100dvh-var(--bar-h)-var(--view-as-h,0px)-27rem))] xl:overflow-y-auto">
+            {!locked && daysBetween(task.dueOn, today) <= 0 && (
+              <div className="mb-4 space-y-3">
+                <QuestionPaperImport endpoint={`/api/tasks/${task.id}/question-paper`} />
+                {questions.length === 0 && <p className="text-xs font-semibold text-[#606774]">Opens for students as soon as you save the questions.</p>}
+              </div>
+            )}
             {!locked && <ExamPapersList taskId={task.id} papers={paperItems} />}
             {questions.length > 0 && (
               <ol className="mb-4 divide-y divide-[#ebeef4] overflow-hidden rounded-xl ring-1 ring-[#ebeef4]">
@@ -488,15 +506,22 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
                         Answer: <span className="font-semibold text-emerald-700">{q.options[q.correctIndex]}</span>
                       </p>
                     </div>
-                    {!locked && <DeleteQuestionButton taskId={task.id} questionId={q.id} />}
+                    {!locked && (
+                      <span className="flex shrink-0">
+                        <EditQuestionButton question={{ id: q.id, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }} endpoint={`/api/tasks/${task.id}/questions`} />
+                        <DeleteQuestionButton taskId={task.id} questionId={q.id} />
+                      </span>
+                    )}
                   </li>
                 ))}
               </ol>
             )}
-            {!locked ? (
+            {!locked && daysBetween(task.dueOn, today) > 0 ? (
+              <p className="flex items-center gap-2 text-xs font-semibold text-[#606774]">
+                <Lock className="size-3.5 shrink-0" aria-hidden /> This exam has closed. To add questions, first move its closing date under Dates & note.
+              </p>
+            ) : !locked ? (
               <div className="space-y-3">
-                {papers.length === 0 && <p className="text-xs font-semibold text-[#606774]">Opens for students as soon as the paper is read.</p>}
-                <QuestionPaperImport endpoint={`/api/tasks/${task.id}/question-paper`} />
                 <details className="rounded-xl border border-dashed border-border">
                   <summary className="cursor-pointer list-none p-3 text-sm font-semibold text-[#1b3380] [&::-webkit-details-marker]:hidden">+ Add a question by hand</summary>
                   <div className="p-3 pt-0">

@@ -1,4 +1,4 @@
-import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
+import { checkedQuestions, type LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
 import type { PersonRef, StoredTaskFile, TaskPaperRow, TaskQuestionRow, TaskRepository, TaskWithWeek, WeekWithTasks } from './ports'
 import {
@@ -11,12 +11,14 @@ import {
   dateInIst,
   daysBetween,
   defaultWeekTasks,
+  isExamKind,
   isHandedIn,
   isTaskForJoiner,
   markOf,
   normalizeRemark,
   normalizeTaskEdit,
   secondsLeft,
+  taskCounts,
   taskStatus,
   weekStartOf,
   type TaskAttemptEntity,
@@ -34,6 +36,8 @@ interface StudentData {
   reviews: TaskReviewEntity[]
   starts: { taskId: string; appUserId: string; startedAt: Date }[]
   attempts: TaskAttemptEntity[]
+  /** Questions per exam. */
+  questions: Map<string, number>
 }
 
 export interface TaskProgress {
@@ -55,6 +59,7 @@ function progressOf(task: WeeklyTaskEntity, appUserId: string, data: StudentData
     firstUploadOn: first ? dateInIst(first.createdAt) : null,
     uploadedAfterRedo: review?.status === 'redo' && files.some((f) => f.createdAt > review.reviewedAt),
     review,
+    hasQuestions: taskCounts(task, data.questions.get(task.id) ?? 0),
     examStarted: started,
     examSubmitted: !!attempt,
   })
@@ -67,14 +72,15 @@ function progressOf(task: WeeklyTaskEntity, appUserId: string, data: StudentData
 }
 
 async function loadData(repo: TaskRepository, taskIds: string[], appUserId?: string): Promise<StudentData> {
-  if (taskIds.length === 0) return { files: [], reviews: [], starts: [], attempts: [] }
-  const [files, reviews, starts, attempts] = await Promise.all([
+  if (taskIds.length === 0) return { files: [], reviews: [], starts: [], attempts: [], questions: new Map() }
+  const [files, reviews, starts, attempts, questions] = await Promise.all([
     repo.listFiles(taskIds, appUserId),
     repo.listReviews(taskIds, appUserId),
     repo.listStarts(taskIds, appUserId),
     repo.listAttempts(taskIds, appUserId),
+    repo.countQuestions(taskIds),
   ])
-  return { files, reviews, starts, attempts }
+  return { files, reviews, starts, attempts, questions }
 }
 
 // ── the week board ───────────────────────────────────────────────────────────
@@ -120,8 +126,10 @@ const tagOf = (startsOn: string, today: string): WeekTag => {
 export interface StudentBoardWeek {
   week: WeekWithTasks
   tag: WeekTag
-  cards: { task: WeeklyTaskEntity; progress: TaskProgress; mark: TaskMark }[]
+  cards: { task: WeeklyTaskEntity; progress: TaskProgress; mark: TaskMark; /** False for an exam with no questions: shown, but in no total. */ counts: boolean }[]
   done: number
+  /** The tasks that count. */
+  total: number
 }
 
 /**
@@ -136,9 +144,9 @@ export async function getStudentBoard(repo: TaskRepository, appUserId: string, t
   return weeks.map((week) => {
     const cards = week.tasks.filter((task) => isTaskForJoiner(task, joinedOn)).map((task) => {
       const progress = progressOf(task, appUserId, data, today)
-      return { task, progress, mark: markOf(progress.status) }
+      return { task, progress, mark: markOf(progress.status), counts: taskCounts(task, data.questions.get(task.id) ?? 0) }
     })
-    return { week, tag: tagOf(week.startsOn, today), cards, done: cards.filter((c) => c.mark === 'done').length }
+    return { week, tag: tagOf(week.startsOn, today), cards, done: cards.filter((c) => c.mark === 'done').length, total: cards.filter((c) => c.counts).length }
   })
 }
 
@@ -242,7 +250,7 @@ export type StudentExamView =
   | { state: 'done'; task: TaskWithWeek; result: TaskExamResult }
 
 function examTask(task: TaskWithWeek) {
-  if (TASK_KIND_INFO[task.kind].mode !== 'exam') throw new TaskValidationError('this task is not an exam')
+  if (!isExamKind(task.kind)) throw new TaskValidationError('this task is not an exam')
   return task
 }
 
@@ -251,9 +259,9 @@ export async function getStudentExam(repo: TaskRepository, taskId: string, appUs
   const today = dateInIst(now)
   const [questions, starts, attempts] = await Promise.all([repo.listQuestions(task.id), repo.listStarts([task.id], appUserId), repo.listAttempts([task.id], appUserId)])
   if (attempts[0]) return { state: 'done', task, result: resultOf(questions, attempts[0]) }
-  const status = taskStatus({ task, today, examStarted: starts.length > 0 })
+  const status = taskStatus({ task, today, hasQuestions: questions.length > 0, examStarted: starts.length > 0 })
   if (status === 'upcoming' || status === 'missed') return { state: status, task, questionCount: questions.length }
-  if (questions.length === 0) return { state: 'not_ready', task, questionCount: 0 }
+  if (status === 'no_questions') return { state: 'not_ready', task, questionCount: 0 }
   if (!starts[0]) return { state: 'ready', task, questionCount: questions.length }
   return {
     state: 'running',
@@ -297,6 +305,8 @@ export interface StaffTaskSummary {
   /** Uploads waiting for the teacher to check. */
   toCheck: number
   questionCount: number | null
+  /** False for an exam with no questions: shown, but in no total. */
+  counts: boolean
   averagePercent: number | null
 }
 
@@ -304,6 +314,10 @@ export interface StaffBoardWeek {
   week: WeekWithTasks
   tag: WeekTag
   summaries: StaffTaskSummary[]
+  /** Over the tasks that count: hand-ins, how many there could be, and the number of tasks. */
+  handedIn: number
+  expected: number
+  total: number
 }
 
 /** The whole class, week by week (oldest first): per task, how many handed in and how many wait to be checked. */
@@ -313,28 +327,37 @@ export async function getStaffBoard(
 ): Promise<{ weeks: StaffBoardWeek[]; students: PersonRef[]; /** This week: how many tasks each student (by app_user id) has handed in. */ thisWeekByStudent: Record<string, number> }> {
   const weeks = await ensureWeeks(repo, today)
   const ids = weeks.flatMap((w) => w.tasks.map((t) => t.id))
-  const [students, data, counts] = await Promise.all([repo.listStudents(), loadData(repo, ids), repo.countQuestions(ids)])
+  const [students, data] = await Promise.all([repo.listStudents(), loadData(repo, ids)])
   const thisWeek = weeks.find((w) => tagOf(w.startsOn, today) === 'this')
   const thisWeekByStudent = Object.fromEntries(students.map((s) => [s.id, thisWeek ? thisWeek.tasks.filter((t) => isHandedIn(progressOf(t, s.id, data, today).status)).length : 0]))
   return {
     thisWeekByStudent,
     students,
-    weeks: weeks.map((week) => ({
-      week,
-      tag: tagOf(week.startsOn, today),
-      summaries: week.tasks.map((task) => {
+    weeks: weeks.map((week) => {
+      const summaries = week.tasks.map((task): StaffTaskSummary => {
         const rows = students.map((s) => progressOf(task, s.id, data, today))
         const scored = rows.flatMap((r) => (r.score && r.score.total > 0 ? [(r.score.score / r.score.total) * 100] : []))
+        const questions = data.questions.get(task.id) ?? 0
         return {
           task,
           students: students.length,
           handedIn: rows.filter((r) => isHandedIn(r.status)).length,
           toCheck: rows.filter((r) => r.status === 'submitted' || r.status === 'late').length,
-          questionCount: TASK_KIND_INFO[task.kind].mode === 'exam' ? (counts.get(task.id) ?? 0) : null,
+          questionCount: isExamKind(task.kind) ? questions : null,
+          counts: taskCounts(task, questions),
           averagePercent: scored.length ? Math.round(scored.reduce((a, b) => a + b, 0) / scored.length) : null,
         }
-      }),
-    })),
+      })
+      const counted = summaries.filter((s) => s.counts)
+      return {
+        week,
+        tag: tagOf(week.startsOn, today),
+        summaries,
+        handedIn: counted.reduce((n, s) => n + s.handedIn, 0),
+        expected: counted.length * students.length,
+        total: counted.length,
+      }
+    }),
   }
 }
 
@@ -355,7 +378,7 @@ export async function getTaskTallies(repo: TaskRepository, today: string, before
   const tasks = weeks.flatMap((w) => w.tasks)
   const [students, all] = await Promise.all([repo.listStudents(), loadData(repo, tasks.map((t) => t.id))])
   const earlier = (at: Date) => !before || dateInIst(at) < before
-  const data: StudentData = { files: all.files.filter((f) => earlier(f.createdAt)), reviews: all.reviews.filter((r) => earlier(r.reviewedAt)), starts: all.starts, attempts: all.attempts.filter((a) => earlier(a.createdAt)) }
+  const data: StudentData = { ...all, files: all.files.filter((f) => earlier(f.createdAt)), reviews: all.reviews.filter((r) => earlier(r.reviewedAt)), attempts: all.attempts.filter((a) => earlier(a.createdAt)) }
   const tallies: Record<string, TaskTally> = {}
   for (const s of students) {
     const t: TaskTally = { onTime: 0, late: 0, examPcts: [] }
@@ -363,7 +386,7 @@ export async function getTaskTallies(repo: TaskRepository, today: string, before
       const p = progressOf(task, s.id, data, today)
       if (p.status === 'late') t.late += 1
       else if (isHandedIn(p.status)) t.onTime += 1
-      if (TASK_KIND_INFO[task.kind].mode === 'exam' && p.score && p.score.total > 0) t.examPcts.push((p.score.score / p.score.total) * 100)
+      if (isExamKind(task.kind) && p.score && p.score.total > 0) t.examPcts.push((p.score.score / p.score.total) * 100)
     }
     tallies[s.id] = t
   }
@@ -387,7 +410,7 @@ export async function getStaffTask(repo: TaskRepository, taskId: string, today: 
   // People who handed something in but are no longer counted as students still show up.
   const extra = [...new Set([...data.files, ...data.attempts].map((x) => x.appUserId))].filter((id) => !students.some((s) => s.id === id))
   const others = (await Promise.all(extra.map((id) => repo.findPerson(id)))).filter((p): p is PersonRef => !!p)
-  const order: Record<TaskStatus, number> = { submitted: 0, late: 0, in_progress: 1, redo: 2, open: 3, due_today: 3, overdue: 3, upcoming: 4, missed: 5, done: 6 }
+  const order: Record<TaskStatus, number> = { submitted: 0, late: 0, in_progress: 1, redo: 2, open: 3, due_today: 3, overdue: 3, upcoming: 4, no_questions: 4, missed: 5, done: 6 }
   const rows = [...students, ...others]
     .map((person) => ({ person, progress: progressOf(task, person.id, data, today) }))
     .sort((a, b) => order[a.progress.status] - order[b.progress.status] || (a.person.name ?? a.person.email).localeCompare(b.person.name ?? b.person.email))
@@ -431,16 +454,31 @@ async function assertQuestionsUnlocked(repo: TaskRepository, taskId: string): Pr
   if (starts.length > 0 || attempts.length > 0) throw new TaskConflictError('students have already started this exam, so its questions are locked')
 }
 
-export async function addExamQuestion(repo: TaskRepository, taskId: string, input: Parameters<typeof normalizeNewQuestion>[0]): Promise<TaskQuestionRow> {
+/** Questions added after the closing day would make a class that never had an exam miss it. */
+function assertNotClosed(task: TaskWithWeek, today: string): void {
+  if (daysBetween(task.dueOn, today) > 0) throw new TaskValidationError('this exam has closed. Move its closing date first, then add the questions')
+}
+
+export async function addExamQuestion(repo: TaskRepository, taskId: string, input: Parameters<typeof normalizeNewQuestion>[0], today: string): Promise<TaskQuestionRow> {
   const task = examTask(await visibleTask(repo, taskId, true))
+  assertNotClosed(task, today)
   await assertQuestionsUnlocked(repo, task.id)
-  let q
+  return repo.addQuestion(task.id, cleanQuestion(input))
+}
+
+function cleanQuestion(input: Parameters<typeof normalizeNewQuestion>[0]) {
   try {
-    q = normalizeNewQuestion(input)
+    return normalizeNewQuestion(input)
   } catch (e) {
     throw new TaskValidationError(e instanceof Error ? e.message : 'check the question')
   }
-  return repo.addQuestion(task.id, q)
+}
+
+/** Correct a question; locked once anyone has started the exam. */
+export async function updateExamQuestion(repo: TaskRepository, taskId: string, questionId: string, input: Parameters<typeof normalizeNewQuestion>[0]): Promise<void> {
+  const task = examTask(await visibleTask(repo, taskId, true))
+  await assertQuestionsUnlocked(repo, task.id)
+  if (!(await repo.updateQuestion(task.id, questionId, cleanQuestion(input)))) throw new TaskNotFoundError('question')
 }
 
 export async function deleteExamQuestion(repo: TaskRepository, taskId: string, questionId: string): Promise<void> {
@@ -455,26 +493,37 @@ export const MAX_EXAM_QUESTIONS = 150
 /** Where a weekly exam's uploaded question papers live in the bucket. */
 export const examPaperFolder = (taskId: string) => `tasks/${taskId}/question-paper`
 
+type ReadPaperQuestions = { text: string; options: string[]; correctIndex: number; explanation: string | null }[]
+type PaperTarget = { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }
+
 /**
  * The director uploaded a question paper for the weekly exam: `read` turns it into MCQs (the AI, behind a
- * port) and they are added after the exam's existing questions. This opens the exam to students at once.
- * Locked once anyone has started the exam.
+ * port). Nothing is saved: they are shown to be checked, and saveExamPaper puts them in.
  */
-export async function importExamQuestions(
+export async function readExamPaper(
   repo: TaskRepository,
   taskId: string,
-  paper: { storageKey: string; filename: string },
-  read: (target: { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number; leftOut?: LeftOut[] }>,
-): Promise<{ task: TaskWithWeek; added: number; skipped: number; leftOut: LeftOut[] }> {
+  storageKey: string,
+  read: (target: PaperTarget) => Promise<{ questions: ReadPaperQuestions; skipped: number; leftOut?: LeftOut[] }>,
+  today: string,
+): Promise<{ task: TaskWithWeek; questions: ReadPaperQuestions; skipped: number; leftOut: LeftOut[] }> {
   const task = examTask(await visibleTask(repo, taskId, true))
-  if (!paper.storageKey.startsWith(examPaperFolder(task.id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
+  if (!storageKey.startsWith(examPaperFolder(task.id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
+  assertNotClosed(task, today)
   await assertQuestionsUnlocked(repo, task.id)
   const existing = await repo.listQuestions(task.id)
   const { questions, skipped, leftOut = [] } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
-  // The exam may be open already, and reading takes minutes: someone may have started meanwhile.
-  await assertQuestionsUnlocked(repo, task.id)
+  return { task, questions, skipped, leftOut }
+}
+
+/**
+ * Save on the questions read from a paper, as the director left them: they go in after the exam's existing
+ * ones, under the paper. This opens the exam to students at once. Locked once anyone has started the exam.
+ */
+export async function saveExamPaper(repo: TaskRepository, taskId: string, paper: { storageKey: string; filename: string }, input: unknown, today: string): Promise<{ task: TaskWithWeek; added: number; leftOut: LeftOut[] }> {
+  const { task, questions, leftOut } = await readExamPaper(repo, taskId, paper.storageKey, async ({ existing, room }) => checkedQuestions(input, { existingQuestions: existing, room }), today)
   await repo.addPaper({ taskId: task.id, storageKey: paper.storageKey, filename: paper.filename.trim().slice(0, 200) || 'Question paper', questions })
-  return { task, added: questions.length, skipped, leftOut }
+  return { task, added: questions.length, leftOut }
 }
 
 /** In place of a paper's id: the questions that belong to no listed paper. */

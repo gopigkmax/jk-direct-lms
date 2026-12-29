@@ -149,3 +149,13 @@ describe('what to write', () => {
     expect(defaultTaskBrief({ kind: 'vocabulary', target: 40 })).toContain('Aim for 40')
   })
 })
+
+describe('an exam without questions', () => {
+  const exam = { kind: 'exam' as const, opensOn: '2027-01-08', dueOn: '2027-01-08' }
+  it('is never to do and never missed', () => {
+    expect(taskStatus({ task: exam, today: '2027-01-06', hasQuestions: false })).toBe('upcoming')
+    expect(taskStatus({ task: exam, today: '2027-01-08', hasQuestions: false })).toBe('no_questions')
+    expect(taskStatus({ task: exam, today: '2027-01-09', hasQuestions: false })).toBe('no_questions')
+    expect(markOf('no_questions')).toBe('upcoming')
+  })
+})

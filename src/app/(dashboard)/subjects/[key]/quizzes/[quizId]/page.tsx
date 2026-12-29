@@ -8,6 +8,7 @@ import { SubjectHead } from '@/components/subjects/subject-head'
 import { QuizControls } from '@/components/subjects/subject-forms'
 import { QuizPlayer } from '@/components/subjects/quiz-player'
 import { GROUP_LOOK } from '@/components/subjects/look'
+import { EditQuestionButton } from '@/components/exam-papers/question-editor'
 import { DeleteQuestionButton, QuestionForm } from '@/components/tasks/staff-forms'
 import { subjectRepository } from '@/modules/subjects/infrastructure/prisma-subject-repository'
 import { getQuizToEdit, getQuizToTake, quizMode } from '@/modules/subjects/application/use-cases'
@@ -90,7 +91,7 @@ export default async function QuizPage({ params }: { params: Promise<{ key: stri
                       </p>
                       {q.explanation && <p className="mt-0.5 text-xs text-muted-foreground">{q.explanation}</p>}
                     </div>
-                    {!locked && <DeleteQuestionButton questionId={q.id} endpoint={`/api/subjects/quizzes/${quiz.id}/questions`} />}
+                    {!locked && <span className="flex shrink-0"><EditQuestionButton question={{ id: q.id, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }} endpoint={`/api/subjects/quizzes/${quiz.id}/questions`} /><DeleteQuestionButton questionId={q.id} endpoint={`/api/subjects/quizzes/${quiz.id}/questions`} /></span>}
                   </li>
                 ))}
               </ol>

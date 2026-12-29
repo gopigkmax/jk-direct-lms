@@ -204,13 +204,20 @@ async function assertEditable(repo: SubjectRepository, quizId: string) {
 
 export async function addQuizQuestion(repo: SubjectRepository, quizId: string, input: Parameters<typeof normalizeNewQuestion>[0]) {
   const quiz = await assertEditable(repo, quizId)
-  let q
+  return repo.addQuestion(quiz.id, cleanQuestion(input))
+}
+
+function cleanQuestion(input: Parameters<typeof normalizeNewQuestion>[0]) {
   try {
-    q = normalizeNewQuestion(input)
+    return normalizeNewQuestion(input)
   } catch (e) {
     throw new SubjectValidationError(e instanceof Error ? e.message : 'check the question')
   }
-  return repo.addQuestion(quiz.id, q)
+}
+
+export async function updateQuizQuestion(repo: SubjectRepository, quizId: string, questionId: string, input: Parameters<typeof normalizeNewQuestion>[0]) {
+  const quiz = await assertEditable(repo, quizId)
+  if (!(await repo.updateQuestion(quiz.id, questionId, cleanQuestion(input)))) throw new SubjectNotFoundError('question')
 }
 
 export async function deleteQuizQuestion(repo: SubjectRepository, quizId: string, questionId: string) {

@@ -9,6 +9,8 @@
  *   vocabulary       English + Malayalam vocabulary (idioms, synonyms … )
  *   exam             the weekly exam: multiple choice, timed, one attempt
  *
+ * An exam only counts once it has questions: without any it is never to do, never missed, and in no total.
+ *
  * A week starts on Monday. Dates are plain 'YYYY-MM-DD' strings in IST, so
  * there is no clock arithmetic here; "due on" means by the end of that day.
  */
@@ -35,6 +37,10 @@ export const TASK_KIND_INFO: Record<TaskKind, TaskKindInfo> = {
   maths: { kind: 'maths', title: 'Maths', titleMl: 'ഗണിതം', mode: 'upload', dueOffset: 3, target: 30, durationMinutes: null },
   vocabulary: { kind: 'vocabulary', title: 'English & Malayalam vocabulary', titleMl: 'പദസമ്പത്ത്', mode: 'upload', dueOffset: 5, target: null, durationMinutes: null },
   exam: { kind: 'exam', title: 'Weekly exam', titleMl: 'പ്രതിവാര പരീക്ഷ', mode: 'exam', dueOffset: 6, target: null, durationMinutes: 30 },
+}
+
+export function isExamKind(kind: TaskKind): boolean {
+  return TASK_KIND_INFO[kind].mode === 'exam'
 }
 
 export function isTaskKind(s: string): s is TaskKind {
@@ -181,7 +187,7 @@ export function defaultWeekTasks(startsOn: string): Omit<WeeklyTaskEntity, 'id' 
  * (or one whose questions are all gone) it keeps its set day, so questions typed by hand wait for that.
  */
 export function examOpensOn(task: Pick<WeeklyTaskEntity, 'kind' | 'opensOn'>, firstPaperAt: Date | null): string {
-  if (TASK_KIND_INFO[task.kind].mode !== 'exam' || !firstPaperAt) return task.opensOn
+  if (!isExamKind(task.kind) || !firstPaperAt) return task.opensOn
   const uploadedOn = dateInIst(firstPaperAt)
   return uploadedOn < task.opensOn ? uploadedOn : task.opensOn
 }
@@ -207,7 +213,7 @@ export function normalizeTaskEdit(
     if (!Number.isInteger(n) || n < min || n > max) throw new TaskValidationError(`${what} must be a whole number (${min}–${max})`)
     return n
   }
-  const isExam = TASK_KIND_INFO[task.kind].mode === 'exam'
+  const isExam = isExamKind(task.kind)
   const target = isExam ? null : whole(input.target, 1, 500, 'questions')
   const durationMinutes = isExam ? whole(input.durationMinutes, 1, 300, 'time limit') : null
   if (isExam && durationMinutes === null) throw new TaskValidationError('set the time limit')
@@ -239,12 +245,18 @@ export function defaultTaskBrief(task: Pick<WeeklyTaskEntity, 'kind' | 'target'>
   }
 }
 
+/** Does the task count towards what a student has to do? An upload always; an exam once it has questions. */
+export function taskCounts(task: Pick<WeeklyTaskEntity, 'kind'>, questionCount: number): boolean {
+  return !isExamKind(task.kind) || questionCount > 0
+}
+
 export type TaskStatus =
   | 'upcoming' // not open yet
   | 'open' // do it now
   | 'due_today'
   | 'overdue' // past due, nothing handed in (an upload can still be sent, late)
   | 'missed' // an exam whose day has passed
+  | 'no_questions' // an exam's day came but it has no questions: nothing to do, nothing missed
   | 'in_progress' // exam started, not submitted
   | 'submitted' // handed in on time, waiting for the teacher
   | 'late' // handed in after the due date
@@ -259,7 +271,8 @@ export interface StatusInput {
   /** Upload tasks: has anything been uploaded since the teacher asked for a redo? */
   uploadedAfterRedo?: boolean
   review?: Pick<TaskReviewEntity, 'status'> | null
-  /** Exam tasks. */
+  /** Exam tasks. `hasQuestions` is taken as true when left out. */
+  hasQuestions?: boolean
   examStarted?: boolean
   examSubmitted?: boolean
 }
@@ -270,11 +283,12 @@ export function taskStatus(i: StatusInput): TaskStatus {
   const after = daysBetween(task.dueOn, today) > 0
   const dueToday = task.dueOn === today
 
-  if (TASK_KIND_INFO[task.kind].mode === 'exam') {
+  if (isExamKind(task.kind)) {
     if (i.examSubmitted) return 'done'
     // Started before the day ended: the timer decides, not the calendar.
     if (i.examStarted) return 'in_progress'
     if (before) return 'upcoming'
+    if (i.hasQuestions === false) return 'no_questions'
     if (after) return 'missed'
     return dueToday ? 'due_today' : 'open'
   }
@@ -293,7 +307,7 @@ export type TaskMark = 'done' | 'missed' | 'open' | 'upcoming'
 export function markOf(s: TaskStatus): TaskMark {
   if (s === 'submitted' || s === 'late' || s === 'done') return 'done'
   if (s === 'overdue' || s === 'missed') return 'missed'
-  if (s === 'upcoming') return 'upcoming'
+  if (s === 'upcoming' || s === 'no_questions') return 'upcoming'
   return 'open'
 }
 
@@ -308,6 +322,7 @@ export const STATUS_LABEL: Record<TaskStatus, string> = {
   due_today: 'Due today',
   overdue: 'Overdue',
   missed: 'Missed',
+  no_questions: 'No questions',
   in_progress: 'In progress',
   submitted: 'Submitted',
   late: 'Submitted late',

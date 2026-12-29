@@ -21,7 +21,7 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     const contentType = body.contentType ?? ''
     const { bytes } = await confirmUpload(getStorage(), key, contentType)
     const m = await addMonthlyMaterial(monthlyExamRepository, id, { storageKey: key, title: body.title, filename: body.filename, contentType, bytes })
-    await recordActivity(activityRepository, { ...actorIds(session), action: 'current_affairs.material_added', subjectKind: 'monthly_exam', subjectId: id, summary: `Uploaded “${m.title}” to current affairs notes` })
+    await recordActivity(activityRepository, { ...actorIds(session), action: 'monthly_exam.material_added', subjectKind: 'monthly_exam', subjectId: id, summary: `Uploaded “${m.title}” to a monthly exam’s notes` })
     return NextResponse.json({ id: m.id }, { status: 201 })
   } catch (err) {
     return jsonError(err)

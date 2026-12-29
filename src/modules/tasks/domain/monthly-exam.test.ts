@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { currentMonthlyExam, examSoonLabel, lastDayOf, monthLabel, monthlyStatus, normalizeMonthlyExam } from './monthly-exam'
+import { addMonths, currentMonthlyExam, defaultMonthlyExam, examSoonLabel, lastDayOf, monthLabel, monthlyStatus, normalizeMonthlyExam } from './monthly-exam'
 import { TaskValidationError } from './task'
 
 const exam = { opensOn: '2026-12-27', closesOn: '2026-12-28' }
@@ -8,14 +8,18 @@ describe('monthly exam', () => {
   it('names months and finds their last day', () => {
     expect(monthLabel('2026-12')).toBe('December 2026')
     expect(lastDayOf('2028-02')).toBe('2028-02-29')
+    expect(addMonths('2026-12', 1)).toBe('2027-01')
   })
 
   it('takes what staff typed, with defaults', () => {
-    expect(normalizeMonthlyExam({ month: '2026-12', opensOn: '2026-12-27' })).toEqual({ month: '2026-12', opensOn: '2026-12-27', closesOn: '2026-12-27', durationMinutes: 30 })
-    expect(() => normalizeMonthlyExam({ month: '2026-13', opensOn: '2026-12-27' })).toThrow(TaskValidationError)
-    expect(() => normalizeMonthlyExam({ month: '2026-12', opensOn: '2026-11-30' })).toThrow(TaskValidationError)
-    expect(() => normalizeMonthlyExam({ month: '2026-12', opensOn: '2026-12-27', closesOn: '2026-12-26' })).toThrow(TaskValidationError)
-    expect(() => normalizeMonthlyExam({ month: '2026-12', opensOn: '2026-12-27', durationMinutes: 0 })).toThrow(TaskValidationError)
+    expect(normalizeMonthlyExam('2026-12', { opensOn: '2026-12-27' })).toEqual({ opensOn: '2026-12-27', closesOn: '2026-12-27', durationMinutes: 90 })
+    expect(() => normalizeMonthlyExam('2026-12', { opensOn: '2026-11-30' })).toThrow(TaskValidationError)
+    expect(() => normalizeMonthlyExam('2026-12', { opensOn: '2026-12-27', closesOn: '2026-12-26' })).toThrow(TaskValidationError)
+    expect(() => normalizeMonthlyExam('2026-12', { opensOn: '2026-12-27', durationMinutes: 0 })).toThrow(TaskValidationError)
+  })
+
+  it('starts out closed, for the whole month', () => {
+    expect(defaultMonthlyExam('maths', '2027-02')).toEqual({ subject: 'maths', month: '2027-02', opensOn: '2027-02-01', closesOn: '2027-02-28', durationMinutes: 90, published: false })
   })
 
   it('opens on its day and closes after the last day', () => {
@@ -31,6 +35,10 @@ describe('monthly exam', () => {
     expect(currentMonthlyExam([nov, exam], '2026-12-01')).toBe(exam)
     expect(currentMonthlyExam([nov, exam], '2027-01-05')).toBe(exam)
     expect(currentMonthlyExam([], '2026-12-01')).toBeNull()
+    // One handed in gives way to the next, and is shown again when there is none.
+    const jan = { opensOn: '2027-01-01', closesOn: '2027-01-31' }
+    expect(currentMonthlyExam([exam, jan], '2026-12-27', (e) => e === exam)).toBe(jan)
+    expect(currentMonthlyExam([exam], '2026-12-27', (e) => e === exam)).toBe(exam)
   })
 
   it('flags Home from three days before until it closes', () => {

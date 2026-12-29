@@ -303,6 +303,10 @@ export async function addPaperQuestion(repo: ExamPaperRepository, paperId: strin
   return paper
 }
 
+export async function updatePaperQuestion(repo: ExamPaperRepository, paperId: string, questionId: string, input: Parameters<typeof normalizePaperQuestion>[0]) {
+  if (!(await repo.updateQuestion(paperId, questionId, normalizePaperQuestion(input)))) throw new ExamPaperNotFoundError('question')
+}
+
 export async function deletePaperQuestion(repo: ExamPaperRepository, paperId: string, questionId: string) {
   if (!(await repo.deleteQuestion(paperId, questionId))) throw new ExamPaperNotFoundError('question')
 }

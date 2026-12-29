@@ -3,8 +3,8 @@
  * names it from the heading printed on the pages and copies every question.
  */
 import { z } from 'zod'
-import { normalizeReadQuestions, type ReadQuestion } from '@/modules/exam-papers/domain/paper-reading'
-import { MAX_TOPIC_QUESTIONS } from './advanced-topics'
+import { checkedQuestions, normalizeReadQuestions, type ReadQuestion } from '@/modules/exam-papers/domain/paper-reading'
+import { AdvancedTopicsValidationError, MAX_TOPIC_QUESTIONS } from './advanced-topics'
 
 /** OpenAI strict mode: every field required; nullable rather than optional. */
 export const ReadTopicsSchema = z.object({
@@ -60,6 +60,19 @@ export function joinReadTopics(parts: ReadTopics[], fallbackTitle: string): { to
   const read = normalizeReadQuestions({ questions: raw.map((q) => ({ ...q, number: null })), duration_minutes: null, paper_code: null, booklet_code: null }, { room: MAX_TOPIC_QUESTIONS })
   const questions = read.questions.map(({ text, options, correctIndex, explanation }) => ({ text, options, correctIndex, explanation, checkAnswer: guessed.has(key(text)) }))
   return { topics: questions.length > 0 ? [{ title, questions }] : [], skipped: read.skipped }
+}
+
+/** What the director pressed Save on: it comes back from the browser, so it is checked again. */
+export function checkedTopics(input: unknown): ReadTopic[] {
+  if (!Array.isArray(input) || input.length === 0) throw new AdvancedTopicsValidationError('there are no questions to save')
+  return input.map((t: { title?: unknown; questions?: unknown } | null) => {
+    const title = typeof t?.title === 'string' ? t.title.trim().replace(/\s+/g, ' ') : ''
+    if (!title || title.length > 120) throw new AdvancedTopicsValidationError('give the topic a name')
+    const { questions } = checkedQuestions(t?.questions, { room: MAX_TOPIC_QUESTIONS })
+    const sent = t?.questions as { text?: unknown; checkAnswer?: unknown }[]
+    const guessed = new Set(sent.filter((q) => q.checkAnswer === true && typeof q.text === 'string').map((q) => key(q.text as string)))
+    return { title, questions: questions.map((q) => ({ ...q, checkAnswer: guessed.has(key(q.text)) })) }
+  })
 }
 
 /** A sensible time limit for a topic read from a file: about a minute a question, 5–120. */

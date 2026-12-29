@@ -1020,14 +1020,16 @@ model CompanionMessage {
   @@map("companion_message")
 }
 
-// ─── JK Direct LMS: the monthly current affairs exam ─────────────────────────
-// One exam a month, set up under Settings → Uploads and sat from Tasks. Module: src/modules/tasks.
+// ─── JK Direct LMS: the monthly exams ────────────────────────────────────────
+// One 100-mark exam a month on each subject (current affairs, maths, vocabulary), managed and sat from Tasks. Module: src/modules/tasks.
 model MonthlyExam {
   id              String   @id @default(cuid())
-  month           String   @unique // 'YYYY-MM'
+  month           String // 'YYYY-MM'
+  subject         String   @default("current_affairs") // current_affairs | maths | vocabulary
   opensOn         String // 'YYYY-MM-DD' (IST): the exam day
   closesOn        String // 'YYYY-MM-DD' (IST): last day it can be started
   durationMinutes Int      @default(30)
+  published       Boolean  @default(true) // students see it only once staff open it; the app creates new ones closed
   createdAt       DateTime @default(now())
   updatedAt       DateTime @updatedAt
 
@@ -1036,6 +1038,7 @@ model MonthlyExam {
   starts    MonthlyExamStart[]
   attempts  MonthlyExamAttempt[]
 
+  @@unique([month, subject])
   @@map("monthly_exam")
 }
 

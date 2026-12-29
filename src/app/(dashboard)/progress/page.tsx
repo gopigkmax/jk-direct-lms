@@ -4,13 +4,14 @@ import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
 import { CLASS_TABS, ClassView } from '@/components/progress/class-view'
 import { ProgressHero } from '@/components/progress/progress-hero'
 import { ProgressView } from '@/components/progress/progress-view'
+import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
 import { getClassProgress, getStudentProgress, type ProgressRepos } from '@/modules/progress/application/student-progress'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repository'
 import { subjectRepository } from '@/modules/subjects/infrastructure/prisma-subject-repository'
 import { dateInIst } from '@/modules/tasks/domain/task'
 
-const repos: ProgressRepos = { programmes: programmeRepository, tasks: taskRepository, subjects: subjectRepository }
+const repos: ProgressRepos = { programmes: programmeRepository, tasks: taskRepository, monthly: monthlyExamRepository, subjects: subjectRepository }
 
 /**
  * Progress. A student sees My progress: their own results across the app. Staff who may see the
@@ -49,7 +50,7 @@ export default async function ProgressPage({ searchParams }: { searchParams: Pro
     )
   }
 
-  const data = session.user ? await getStudentProgress(repos, session.user.id, today) : { enrolled: false, readCount: null, analysis: null, examScores: [], tasksDone: 0, tasksMissed: 0, quizzed: [] }
+  const data = session.user ? await getStudentProgress(repos, session.user.id, today) : { enrolled: false, readCount: null, analysis: null, examScores: [], subjectExams: [], tasksDone: 0, tasksMissed: 0, quizzed: [] }
   return (
     <div>
       <ProgressHero title="My progress" tabs={{ active: 'mine' }} />

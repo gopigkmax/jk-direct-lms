@@ -99,6 +99,11 @@ export class PrismaExamPaperRepository implements ExamPaperRepository {
     })
   }
 
+  async updateQuestion(paperId: string, questionId: string, { text, options, correctIndex, explanation }: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
+    const { count } = await prisma.examPaperQuestion.updateMany({ where: { id: questionId, paperId }, data: { text, options, correctIndex, explanation } })
+    return count > 0
+  }
+
   async deleteQuestion(paperId: string, questionId: string) {
     const { count } = await prisma.examPaperQuestion.deleteMany({ where: { id: questionId, paperId } })
     return count > 0

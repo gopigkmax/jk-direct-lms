@@ -47,6 +47,7 @@ const TONE: Record<TaskStatus, string> = {
   due_today: 'bg-[#f2b705]/30 text-[#6b4f00]',
   overdue: 'bg-red-100 text-red-700',
   missed: 'bg-red-100 text-red-700',
+  no_questions: 'bg-muted text-muted-foreground',
   in_progress: 'bg-[#f2b705]/30 text-[#6b4f00]',
   submitted: 'bg-sky-100 text-sky-800',
   late: 'bg-orange-100 text-orange-700',

@@ -1,4 +1,4 @@
-import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
+import { checkedQuestions, type LeftOut } from '@/modules/exam-papers/domain/paper-reading'
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
 import type { LlmFile } from '@/modules/ai/domain/files'
 import { filesIn, noteLanguage } from '../domain/note-language'
@@ -1381,17 +1381,19 @@ export const MAX_EXAM_QUESTIONS = 150
 /** Where a Smart Topics exam's uploaded question papers live in the bucket. */
 export const examPaperFolder = (programmeId: string, examId: string) => `smart-topics/${programmeId}/exams/${examId}/question-paper`
 
+type ReadPaperQuestions = { text: string; options: string[]; correctIndex: number; explanation: string | null }[]
+
 /**
- * The director uploaded a question paper for a Smart Topics exam: `read` turns it into MCQs (the AI,
- * behind a port) and they are added after the exam's existing questions.
+ * The director uploaded a question paper for a Smart Topics exam: `read` turns it into MCQs (the AI, behind a
+ * port). Nothing is saved: they are shown to be checked, and saveExamPaper puts them in.
  */
-export async function importExamQuestions(
+export async function readExamPaper(
   repo: ProgrammeRepository,
   programmeId: string,
   examId: string,
   storageKey: string,
-  read: (target: { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: { text: string; options: string[]; correctIndex: number; explanation: string | null }[]; skipped: number; leftOut?: LeftOut[] }>,
-): Promise<{ added: number; skipped: number; leftOut: LeftOut[]; title: string }> {
+  read: (target: { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: ReadPaperQuestions; skipped: number; leftOut?: LeftOut[] }>,
+): Promise<{ questions: ReadPaperQuestions; skipped: number; leftOut: LeftOut[]; title: string }> {
   const exam = await repo.findExam(examId)
   if (!exam || exam.programmeId !== programmeId) throw new MentorshipNotFoundError('exam')
   if (!storageKey.startsWith(examPaperFolder(programmeId, examId) + '/')) throw new MentorshipValidationError('that upload does not belong to this exam')
@@ -1400,8 +1402,14 @@ export async function importExamQuestions(
   const title = slotForDay(exam.dayNumber)?.title ?? `Exam · day ${exam.dayNumber}`
   const existing = await repo.listQuestions(examId)
   const { questions, skipped, leftOut = [] } = await read({ label: title, existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
+  return { questions, skipped, leftOut, title }
+}
+
+/** Save on the questions read from a paper, as the director left them. */
+export async function saveExamPaper(repo: ProgrammeRepository, programmeId: string, examId: string, storageKey: string, input: unknown): Promise<{ added: number; leftOut: LeftOut[]; title: string }> {
+  const { questions, leftOut, title } = await readExamPaper(repo, programmeId, examId, storageKey, async ({ existing, room }) => checkedQuestions(input, { existingQuestions: existing, room }))
   for (const q of questions) await repo.addQuestion(examId, q)
-  return { added: questions.length, skipped, leftOut, title }
+  return { added: questions.length, leftOut, title }
 }
 
 // ── the question bank: ready-made MCQs per topic, split so none repeats ─────

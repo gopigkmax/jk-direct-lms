@@ -8,7 +8,9 @@ import {
   authoriseTaskFile,
   ensureWeeks,
   examPaperFolder,
-  importExamQuestions,
+  readExamPaper,
+  saveExamPaper,
+  updateExamQuestion,
   getStaffBoard,
   getStudentBoard,
   getStudentExam,
@@ -18,6 +20,7 @@ import {
   reviewSubmission,
   startTaskExam,
   submitTaskExam,
+  updateTask,
 } from './use-cases'
 import { TaskConflictError, TaskNotFoundError, TaskValidationError, examOpensOn, type TaskAttemptEntity, type TaskReviewEntity, type WeeklyTaskEntity } from '../domain/task'
 
@@ -96,6 +99,9 @@ function fakeRepo(students: PersonRef[]) {
       questions.push(q)
       return q
     },
+    async updateQuestion(tid, qid, data) {
+      return !!questions.filter((q) => q.id === qid && q.taskId === tid).map((q) => Object.assign(q, data))[0]
+    },
     async deleteQuestion(tid, qid) {
       const i = questions.findIndex((q) => q.id === qid && q.taskId === tid)
       if (i < 0) return false
@@ -143,6 +149,7 @@ function fakeRepo(students: PersonRef[]) {
   return { repo, clock, weeks }
 }
 
+const TUESDAY = '2026-11-24'
 const anu = { id: 'anu', email: 'anu@x.in', name: 'Anu' }
 const binu = { id: 'binu', email: 'binu@x.in', name: 'Binu' }
 const file = (storageKey: string) => ({ storageKey, filename: 'paper.pdf' })
@@ -153,6 +160,14 @@ async function setup() {
   const f = fakeRepo([anu, binu])
   const weeks = await ensureWeeks(f.repo, '2026-11-24')
   return { ...f, week: weeks.find((w) => w.startsOn === '2026-11-23')! }
+}
+
+/** Read a paper, then press Save on what was read. */
+async function importExamQuestions(repo: Parameters<typeof readExamPaper>[0], taskId: string, paper: { storageKey: string; filename: string }, read: Parameters<typeof readExamPaper>[3], today: string) {
+  const { questions, skipped } = await readExamPaper(repo, taskId, paper.storageKey, read, today)
+  // A question on a paper has four choices; the samples here give fewer.
+  const four = questions.map((q) => ({ ...q, options: [...q.options, 'w', 'x', 'y', 'z'].slice(0, 4) }))
+  return { ...(await saveExamPaper(repo, taskId, paper, four, today)), skipped }
 }
 
 describe('weeks run by themselves', () => {
@@ -251,8 +266,8 @@ describe('weekly exam', () => {
   async function examSetup() {
     const s = await setup()
     const exam = kind(s.week, 'exam')
-    await addExamQuestion(s.repo, exam.id, { text: '2 + 2?', options: ['3', '4'], correctIndex: 1 })
-    await addExamQuestion(s.repo, exam.id, { text: 'Capital of Kerala?', options: ['Kochi', 'Thiruvananthapuram'], correctIndex: 1 })
+    await addExamQuestion(s.repo, exam.id, { text: '2 + 2?', options: ['3', '4'], correctIndex: 1 }, TUESDAY)
+    await addExamQuestion(s.repo, exam.id, { text: 'Capital of Kerala?', options: ['Kochi', 'Thiruvananthapuram'], correctIndex: 1 }, TUESDAY)
     return { ...s, exam }
   }
 
@@ -272,7 +287,7 @@ describe('weekly exam', () => {
     const result = await submitTaskExam(repo, exam.id, 'anu', [1, 0], new Date('2026-11-29T06:15:00Z'))
     expect(result).toMatchObject({ correct: 1, wrong: 1, score: 0.67 })
     await expect(submitTaskExam(repo, exam.id, 'anu', [1, 1], clock.now)).rejects.toThrow(TaskConflictError)
-    await expect(addExamQuestion(repo, exam.id, { text: 'More?', options: ['a', 'b'], correctIndex: 0 })).rejects.toThrow(TaskConflictError)
+    await expect(addExamQuestion(repo, exam.id, { text: 'More?', options: ['a', 'b'], correctIndex: 0 }, TUESDAY)).rejects.toThrow(TaskConflictError)
   })
 
   it('does not count answers sent long after the time ran out', async () => {
@@ -289,21 +304,21 @@ describe('weekly exam', () => {
       expect(t.existingTexts).toHaveLength(2)
       return { questions: [{ text: 'Largest district?', options: ['Idukki', 'Palakkad', 'Wayanad', 'Kollam'], correctIndex: 1, explanation: null }], skipped: 0 }
     }
-    await expect(importExamQuestions(repo, exam.id, file('elsewhere/p.pdf'), read)).rejects.toThrow(TaskValidationError)
-    await expect(importExamQuestions(repo, kind(week, 'maths').id, file(`${examPaperFolder(kind(week, 'maths').id)}/p.pdf`), read)).rejects.toThrow(TaskValidationError)
-    expect(await importExamQuestions(repo, exam.id, file(`${examPaperFolder(exam.id)}/p.pdf`), read)).toMatchObject({ added: 1, skipped: 0 })
+    await expect(importExamQuestions(repo, exam.id, file('elsewhere/p.pdf'), read, TUESDAY)).rejects.toThrow(TaskValidationError)
+    await expect(importExamQuestions(repo, kind(week, 'maths').id, file(`${examPaperFolder(kind(week, 'maths').id)}/p.pdf`), read, TUESDAY)).rejects.toThrow(TaskValidationError)
+    expect(await importExamQuestions(repo, exam.id, file(`${examPaperFolder(exam.id)}/p.pdf`), read, TUESDAY)).toMatchObject({ added: 1, skipped: 0 })
 
     clock.now = new Date('2026-11-29T06:00:00Z')
     await startTaskExam(repo, exam.id, 'anu', clock.now)
     await submitTaskExam(repo, exam.id, 'anu', [1, 1, 1], clock.now)
-    await expect(importExamQuestions(repo, exam.id, file(`${examPaperFolder(exam.id)}/q.pdf`), async () => ({ questions: [], skipped: 0 }))).rejects.toThrow(TaskConflictError)
+    await expect(importExamQuestions(repo, exam.id, file(`${examPaperFolder(exam.id)}/q.pdf`), async () => ({ questions: [], skipped: 0 }), TUESDAY)).rejects.toThrow(TaskConflictError)
   })
 
   it('deletes one uploaded paper with its questions and leaves the rest, until someone sits the exam', async () => {
     const { repo, clock, exam } = await examSetup()
     const byHand = (await repo.listQuestions(exam.id)).length
     const upload = (name: string, texts: string[]) =>
-      importExamQuestions(repo, exam.id, { storageKey: `${examPaperFolder(exam.id)}/${name}`, filename: name }, async () => ({ questions: texts.map((text) => ({ text, options: ['a', 'b', 'c', 'd'], correctIndex: 0, explanation: null })), skipped: 0 }))
+      importExamQuestions(repo, exam.id, { storageKey: `${examPaperFolder(exam.id)}/${name}`, filename: name }, async () => ({ questions: texts.map((text) => ({ text, options: ['a', 'b', 'c', 'd'], correctIndex: 0, explanation: null })), skipped: 0 }), TUESDAY)
     await upload('one.pdf', ['P1', 'P2'])
     await upload('two.pdf', ['P3'])
     const [one, two] = await repo.listPapers(exam.id)
@@ -327,7 +342,7 @@ describe('weekly exam', () => {
     importExamQuestions(repo, taskId, file(`${examPaperFolder(taskId)}/p.pdf`), async () => {
       await whileReading?.()
       return { questions: [{ text: 'Largest district?', options: ['Idukki', 'Palakkad'], correctIndex: 1, explanation: null }], skipped: 0 }
-    })
+    }, TUESDAY)
 
   it('opens the moment its paper is uploaded and closes at the end of Sunday', async () => {
     const { repo, week } = await setup()
@@ -361,5 +376,40 @@ describe('weekly exam', () => {
   it('is missed after its day', async () => {
     const { repo, exam } = await examSetup()
     expect((await getStudentExam(repo, exam.id, 'anu', new Date('2026-11-30T06:00:00Z'))).state).toBe('missed')
+  })
+})
+
+describe('an exam without questions', () => {
+  const q = { text: 'Synonym of rapid?', options: ['fast', 'slow'], correctIndex: 0 }
+
+  it('counts for nothing: no one misses an exam that was never held', async () => {
+    const { repo, week } = await setup()
+    const board = (await getStudentBoard(repo, 'anu', '2026-11-30', null))[0]
+    expect(board.cards.at(-1)).toMatchObject({ mark: 'upcoming', counts: false, progress: { status: 'no_questions' } })
+    expect(board.total).toBe(3)
+    expect((await getStaffBoard(repo, '2026-11-30')).weeks[0]).toMatchObject({ handedIn: 0, expected: 6, total: 3 })
+    expect((await getStudentExam(repo, kind(week, 'exam').id, 'anu', new Date('2026-11-30T06:00:00Z'))).state).toBe('not_ready')
+  })
+
+  it('lets a question be corrected until someone starts', async () => {
+    const { repo, week } = await setup()
+    const exam = kind(week, 'exam')
+    const added = await addExamQuestion(repo, exam.id, q, exam.dueOn)
+    await updateExamQuestion(repo, exam.id, added.id, { ...q, correctIndex: 1 })
+    expect((await repo.listQuestions(exam.id))[0].correctIndex).toBe(1)
+    await expect(updateExamQuestion(repo, exam.id, 'nope', q)).rejects.toThrow(/not found/)
+    await repo.startExam(exam.id, 'anu')
+    await expect(updateExamQuestion(repo, exam.id, added.id, q)).rejects.toThrow(/locked/)
+  })
+
+  it('takes no questions after closing, until its closing date is moved', async () => {
+    const { repo, week } = await setup()
+    const exam = kind(week, 'exam')
+    const read = async () => ({ questions: [{ ...q, explanation: null }], skipped: 0 })
+    const paper = file(`${examPaperFolder(exam.id)}/p.pdf`)
+    await expect(addExamQuestion(repo, exam.id, q, '2026-11-30')).rejects.toThrow(/has closed/)
+    await expect(importExamQuestions(repo, exam.id, paper, read, '2026-11-30')).rejects.toThrow(/has closed/)
+    await updateTask(repo, exam.id, { opensOn: exam.opensOn, dueOn: '2026-12-01', durationMinutes: 30 })
+    expect(await importExamQuestions(repo, exam.id, paper, read, '2026-11-30')).toMatchObject({ added: 1 })
   })
 })
