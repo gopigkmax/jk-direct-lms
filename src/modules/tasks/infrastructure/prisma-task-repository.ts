@@ -5,6 +5,9 @@ import { TASK_KINDS, TaskConflictError, examOpensOn, isTaskKind, type TaskAttemp
 
 const fileSelect = { id: true, taskId: true, appUserId: true, filename: true, contentType: true, bytes: true, pageCount: true, createdAt: true } as const
 
+/** A changed question's Malayalam no longer matches it. */
+const NO_SECOND_LANGUAGE = { textMl: null, optionsMl: [], explanationMl: null, mlNote: null }
+
 /** A task's first paper that still has questions: the day it came in is the day the exam opens. */
 const withFirstPaper = { papers: { where: { questions: { some: {} } }, orderBy: { createdAt: 'asc' }, take: 1, select: { createdAt: true } } } as const
 
@@ -139,7 +142,7 @@ export class PrismaTaskRepository implements TaskRepository {
   }
 
   async updateQuestion(taskId: string, questionId: string, { text, options, correctIndex, explanation }: { text: string; options: string[]; correctIndex: number; explanation: string | null }) {
-    const { count } = await prisma.taskQuestion.updateMany({ where: { id: questionId, taskId }, data: { text, options, correctIndex, explanation } })
+    const { count } = await prisma.taskQuestion.updateMany({ where: { id: questionId, taskId }, data: { text, options, correctIndex, explanation, ...NO_SECOND_LANGUAGE } })
     return count > 0
   }
 

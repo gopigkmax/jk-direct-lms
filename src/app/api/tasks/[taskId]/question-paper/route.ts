@@ -1,6 +1,7 @@
-import { NextResponse } from 'next/server'
+import { NextResponse, after } from 'next/server'
 import { actorIds, requirePermission } from '@/modules/access/session'
 import { jsonError } from '@/modules/shared/api'
+import { translateExamsInBackground } from '@/modules/tasks/infrastructure/background-translation'
 import { keepAliveJson } from '@/lib/keep-alive'
 import { getStorage } from '@/modules/storage/application/storage'
 import { confirmUpload } from '@/modules/storage/application/uploads'
@@ -47,6 +48,7 @@ export async function PUT(req: Request, ctx: { params: Promise<{ taskId: string 
     const body = (await req.json()) as { key?: string; filename?: string; questions?: unknown }
     const out = await saveExamPaper(taskRepository, taskId, { storageKey: body.key ?? '', filename: body.filename ?? 'paper' }, body.questions, dateInIst(new Date()))
     await recordActivity(activityRepository, { ...actorIds(session), action: 'task.exam_paper_read', subjectKind: 'weekly_task', subjectId: taskId, summary: `Saved ${out.added} questions from a paper into “${out.task.title}”` })
+    after(() => translateExamsInBackground(session.user?.id ?? null))
     return NextResponse.json({ added: out.added, leftOut: out.leftOut }, { status: 201 })
   } catch (err) {
     return jsonError(err)

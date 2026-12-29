@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { after } from 'next/server'
 import { notFound } from 'next/navigation'
 import { FileText } from 'lucide-react'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
@@ -10,6 +11,8 @@ import { box } from '@/components/advanced-topics/shared'
 import { MonthlyExamManager } from '@/components/monthly-exams/exam-manager'
 import { MaterialUploader, RemoveButton } from '@/components/monthly-exams/staff-forms'
 import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
+import { TRANSLATED_SUBJECTS, mlOf, needsMalayalam } from '@/modules/tasks/application/translate-questions'
+import { translateExamsInBackground } from '@/modules/tasks/infrastructure/background-translation'
 import { getStaffMonthlyExam, listSubjectExams } from '@/modules/tasks/application/monthly-exam'
 import { SUBJECT_NAME, isExamSubject, monthLabel, monthOf } from '@/modules/tasks/domain/monthly-exam'
 import { dateInIst } from '@/modules/tasks/domain/task'
@@ -26,6 +29,9 @@ export default async function ManageMonthlyExamPage({ params, searchParams }: { 
   const exams = await listSubjectExams(monthlyExamRepository, subject, today)
   const chosen = exams.find((e) => e.month === month) ?? exams.find((e) => e.month === monthOf(today)) ?? exams[0]
   const { exam, materials, questions, results } = await getStaffMonthlyExam(monthlyExamRepository, chosen.id)
+  // Anything still in one language is translated behind the page (current affairs only).
+  const oneLanguage = TRANSLATED_SUBJECTS.includes(subject) && exam.closesOn >= today ? questions.filter(needsMalayalam).length : 0
+  if (oneLanguage > 0) after(() => translateExamsInBackground(session.user?.id ?? null))
   const title = `${SUBJECT_NAME[subject]} · ${monthLabel(exam.month)}`
 
   return (
@@ -56,8 +62,9 @@ export default async function ManageMonthlyExamPage({ params, searchParams }: { 
         key={`${exam.id}:${exam.opensOn}:${exam.closesOn}`}
         exam={{ id: exam.id, opensOn: exam.opensOn, closesOn: exam.closesOn, durationMinutes: exam.durationMinutes, published: exam.published }}
         locked={exam.starts > 0}
-        questions={questions.map((q) => ({ id: q.id, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }))}
-        preview={questions.length > 0 && <PreviewExam title={title} minutes={exam.durationMinutes} questions={questions.map((q) => ({ id: q.id, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation }))} />}
+        oneLanguage={oneLanguage}
+        questions={questions.map((q) => ({ id: q.id, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation, mlNote: q.mlNote ?? null }))}
+        preview={questions.length > 0 && <PreviewExam title={title} minutes={exam.durationMinutes} questions={questions.map((q) => ({ id: q.id, text: q.text, options: q.options, correctIndex: q.correctIndex, explanation: q.explanation, ml: mlOf(q) }))} />}
       >
         {results.length > 0 && (
           <section className={box}>

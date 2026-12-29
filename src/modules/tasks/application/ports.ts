@@ -22,7 +22,16 @@ export interface TaskPaperRow {
   createdAt: Date
 }
 
-export interface TaskQuestionRow {
+/** A question's Malayalam, beside its English. */
+export interface SecondLanguage {
+  textMl: string | null
+  optionsMl: string[]
+  explanationMl: string | null
+  /** What the translation check wants a person to look at. */
+  mlNote: string | null
+}
+
+export interface TaskQuestionRow extends Partial<SecondLanguage> {
   id: string
   taskId: string
   /** The uploaded paper it was read from; null when it was added by hand. */

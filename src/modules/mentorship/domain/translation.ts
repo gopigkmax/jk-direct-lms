@@ -26,6 +26,7 @@ const RULES = `Rules, all of them strict:
 - Names of people, places, books, organisations, awards and schemes: use the standard Malayalam spelling used in Kerala textbooks and Kerala PSC papers. Do not translate the meaning of a proper name.
 - Use the usual Kerala PSC Malayalam term for constitutional, historical, scientific and administrative words. Where Malayalam papers normally keep an English abbreviation (ISRO, UNESCO, GST), keep it.
 - Natural, grammatical, formal Malayalam as printed in a PSC question paper, not a word-for-word rendering.
+- A question that tests a language itself (synonym, antonym, spelling, grammar, idiom, one word for, a word's meaning, or translating a word): translate only the instruction. Copy the word, phrase or sentence being tested, and every option, unchanged from the source into both versions, because translating them would give the answer away or make the question wrong.
 - A blank ("_____") stays a blank. "Which of the following is NOT ..." keeps its negation.`
 
 export const TRANSLATE_PROMPT = `You are a professional English and Malayalam translator for Kerala PSC question papers.
