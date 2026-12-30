@@ -1,6 +1,7 @@
 /**
  * Multiple-choice quick-check questions: a question and exactly four options, one of them right. Pure, ZERO I/O.
  */
+import { optionKey } from '@/modules/shared/option-key'
 import { shuffle } from './quiz'
 import { MentorshipValidationError } from './programme'
 
@@ -21,7 +22,6 @@ export interface ChoiceQuestion {
 }
 
 const tidy = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim()
-const same = (s: string) => tidy(s).toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, '')
 
 /**
  * A question as the director or the AI wrote it → the stored shape: a question, four different options that
@@ -34,7 +34,7 @@ export function normalizeChoiceQuestion(input: ChoiceQuestionInput): ChoiceQuest
   const options = (input.options ?? []).map(tidy)
   if (options.length !== OPTIONS_PER_QUESTION || options.some((o) => !o)) throw new MentorshipValidationError(`fill in all ${OPTIONS_PER_QUESTION} options`)
   if (options.some((o) => o.length > 160)) throw new MentorshipValidationError('keep each option to 160 characters or fewer')
-  if (new Set(options.map(same)).size !== options.length) throw new MentorshipValidationError('two options are the same')
+  if (new Set(options.map(optionKey)).size !== options.length) throw new MentorshipValidationError('two options are the same')
   const correctIndex = input.correctIndex
   if (typeof correctIndex !== 'number' || !Number.isInteger(correctIndex) || correctIndex < 0 || correctIndex >= OPTIONS_PER_QUESTION) {
     throw new MentorshipValidationError('pick the right option')

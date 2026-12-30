@@ -177,25 +177,28 @@ export function NotesDesk(props: {
       return
     }
     const r = res.data as { keyFacts: number; questions: number; files: number; source?: string }
+    const short = r.questions > 0 && r.questions < QUESTIONS_PER_DAY ? `Only ${r.questions} of ${QUESTIONS_PER_DAY} questions could be used. Press "Read again", or add the missing ones below.` : null
     setMessage(
       r.source === 'offline'
         ? { tone: 'error', text: 'Only the topic name was set: AI is not set up yet (Azure OpenAI or an OpenAI key), so the handwriting could not be read.' }
-        : { tone: 'ok', text: `Read ${r.files} ${r.files === 1 ? 'file' : 'files'}: ${r.keyFacts} key facts and ${r.questions} questions. Look them over below.` },
+        : short
+          ? { tone: 'error', text: short }
+          : { tone: 'ok', text: `Read ${r.files} ${r.files === 1 ? 'file' : 'files'}: ${r.keyFacts} key facts and ${r.questions} questions. Look them over below.` },
     )
     setDirty(false)
     router.refresh()
     if (r.questions > 0) await translate()
-    if (r.source !== 'offline') await bankPractice(true)
+    if (r.source !== 'offline') await bankPractice(true, short)
   }
 
-  /** The practice questions printed after the notes go to the question bank. `quiet`: say nothing when there are none. */
-  async function bankPractice(quiet = false) {
+  /** The practice questions printed after the notes go to the question bank. `quiet`: say nothing when there are none. `warning`: stays on screen beside the result. */
+  async function bankPractice(quiet = false, warning: string | null = null) {
     setBanking(true)
     const res = await postJson(`/api/smart-topics/programmes/${programmeId}/days/${dayNumber}/practice-questions`, {})
     setBanking(false)
     if (!res.ok) return setMessage({ tone: 'error', text: `The practice questions were not added: ${res.error === NOT_SET_UP ? 'AI is not set up yet.' : res.error}` })
     const { added } = res.data as { added: number }
-    if (added > 0) setMessage({ tone: 'ok', text: `${added} practice questions from the notes are waiting for approval in the question bank.` })
+    if (added > 0) setMessage({ tone: warning ? 'error' : 'ok', text: `${warning ? `${warning} ` : ''}${added} practice questions from the notes are waiting for approval in the question bank.` })
     else if (!quiet) setMessage({ tone: 'ok', text: 'No new practice questions in these notes.' })
     router.refresh()
   }

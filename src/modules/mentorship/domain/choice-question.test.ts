@@ -11,6 +11,14 @@ describe('normalizeChoiceQuestion', () => {
     })
   })
 
+  it('keeps options that differ only by a sign', () => {
+    // Both printed in the Day 17 (Lens) notes, and both dropped before.
+    const power = ['+0.5 D', '+2 D', '+5 D', '-2 D']
+    const formula = ['1/v + 1/u = 1/f', '1/v - 1/u = 1/f', 'v + u = f', 'v x u = f']
+    expect(normalizeChoiceQuestion({ text: 'The power of a lens of focal length +50 cm is', options: power, correctIndex: 1 }).options).toEqual(power)
+    expect(normalizeChoiceQuestion({ text: 'Lens formula is', options: formula, correctIndex: 1 }).options).toEqual(formula)
+  })
+
   it('refuses what a student could not answer fairly', () => {
     const options = ['a', 'b', 'c', 'd']
     expect(() => normalizeChoiceQuestion({ text: ' ', options, correctIndex: 0 })).toThrow(/question is required/)
