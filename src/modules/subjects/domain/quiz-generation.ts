@@ -8,6 +8,7 @@
  * The prompt, the answer shape, the request rules and the cleanup live here.
  */
 import { z } from 'zod'
+import { optionKey } from '@/modules/shared/option-key'
 import { normalizeNewQuestion } from '@/modules/tests/domain/mock-test'
 import { SubjectConflictError, SubjectValidationError } from './subjects'
 
@@ -131,7 +132,7 @@ export function normalizeGeneratedQuestions(raw: z.infer<typeof GeneratedQuizSch
     if (out.length >= max) break
     if (!Array.isArray(q.options) || q.options.length !== 4) continue
     const opts = q.options.map((o) => (o ?? '').trim())
-    if (new Set(opts.map(key)).size !== 4 || opts.some((o) => !o)) continue
+    if (new Set(opts.map(optionKey)).size !== 4 || opts.some((o) => !o)) continue
     if (!Number.isInteger(q.correct_index) || q.correct_index < 0 || q.correct_index > 3) continue
     let clean: GeneratedQuestion
     try {
