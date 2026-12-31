@@ -25,9 +25,12 @@ export async function pageImages(file: LlmFile): Promise<LlmFile[]> {
   if (normalizeFileType(file.contentType, file.fileName) !== 'application/pdf') return [{ ...file, detail: 'original' }]
   const m = await import('mupdf')
   const doc = m.Document.openDocument(file.bytes, 'application/pdf')
+  const count = doc.countPages()
+  // Never read in part: the questions after the last page read would go missing.
+  if (count > MAX_PAGES) throw new QuestionPaperValidationError(`that PDF has ${count} pages, and up to ${MAX_PAGES} can be read at once. Split it into smaller files and upload them one by one`)
   const pages: LlmFile[] = []
   const hideKey = printedKey(await pageTexts(file)).size > 0
-  for (let i = 0; i < Math.min(doc.countPages(), MAX_PAGES); i++) {
+  for (let i = 0; i < count; i++) {
     const page = doc.loadPage(i)
     const [x0, y0, x1] = page.getBounds()
     const scale = PAGE_WIDTH / Math.max(1, x1 - x0)

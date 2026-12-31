@@ -139,7 +139,7 @@ export function normalizeReadQuestions(raw: ReadPaper, options: ReadOptions = {}
     const number = q.number !== null && q.number > 0 ? q.number : null
     const answer = key ? (number === null ? undefined : key.answers.get(number)?.[key.booklet]) : (q.correct_index ?? undefined)
     if (out.length >= room || (answer === undefined && !options.keepOpen)) {
-      leave(q, answer === undefined ? 'no_answer' : 'no_room')
+      leave(q, answer === undefined && !options.keepOpen ? 'no_answer' : 'no_room')
       continue
     }
     const deleted = answer === 'deleted'

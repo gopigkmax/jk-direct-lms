@@ -121,7 +121,7 @@ export async function readAllPages<R extends { questions: Read[] }>(all: Page[],
   const joined = joinPageGroups(read)
   let questions: R['questions'] = joined.flat()
   // The numbering shows what was passed over: look for those once more, on the pages where they must be.
-  const printed = numberedOn(texts)
+  const printed = numberedOn(texts.slice(0, end))
   const missing = missingNumbers(questions, [...key.keys()], [...printed.keys()])
   if (missing.length > 0) {
     const byGroup = new Map<number, number[]>()

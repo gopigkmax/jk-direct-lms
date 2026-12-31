@@ -73,6 +73,22 @@ describe('reading an uploaded question paper', () => {
     expect(asked().filter((a) => a.user.includes('Copy ONLY')).map((a) => [pagesOf(a)[0], /ages: ([\d, ]+)\./.exec(a.user)![1]])).toEqual([[1, '4'], [5, '7']])
   })
 
+  it('never looks for a question on the page of answers', async () => {
+    // Question 7's number is not in the text of its own page; the answer table, one cell a line, carries the run on.
+    mocks.texts = ['1. a\n2. a\n3. a\n4. a\n5. a\n6. a', '', '', '', '', '', '', '', [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `${n}.\nA`).join('\n')]
+    const numbered = (n: number) => ({ ...question(n), text: `question ${n}`, number: n })
+    const reply = (ns: number[]) => ({ data: { questions: ns.map(numbered), duration_minutes: null, paper_code: null, booklet_code: null } })
+    mocks.ask.mockImplementation(async (_d, _m, a: Asked) => (a.user.includes('Copy ONLY') ? reply([7]) : pagesOf(a)[0] === 1 ? reply([1, 2, 3, 4, 5, 6]) : reply([8])))
+    const out = await aiQuestionPaperReader.read({ label: 'x', file }, null)
+    expect(out.questions.map((q) => q.number)).toEqual([1, 2, 3, 4, 5, 6, 7, 8])
+  })
+
+  it('refuses a file with more pages than it reads, instead of dropping the rest', async () => {
+    mocks.texts = Array(61).fill('')
+    await expect(aiQuestionPaperReader.read({ label: 'x', file }, null)).rejects.toThrow('61 pages')
+    expect(mocks.ask).not.toHaveBeenCalled()
+  })
+
   it('keeps the paper when the second look fails', async () => {
     mocks.texts = Array(2).fill('')
     mocks.ask.mockImplementation(async (_d, _m, a: Asked) => {
