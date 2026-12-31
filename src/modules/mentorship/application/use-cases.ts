@@ -33,6 +33,7 @@ import {
   totalPoints,
   type Medal,
   type RankMove,
+  fastestOn,
 } from '../domain/gamification'
 import { isBlankRight } from '../domain/blank-answer'
 import { isApproved, approvedMl, completeMl, fingerprint, mlFieldsOf, type MlFields, type MlText } from '../domain/bilingual'
@@ -61,7 +62,7 @@ import {
 } from '../domain/schedule'
 import { hasQuestions, shownPages } from '../domain/notes-cut'
 import { DAILY, MAX_BANK_PER_TOPIC, dropRepeats, examDayOf, examPlans, examUse, gapFill, planSplit, summarizeBank, type ExamPlan, type Shortfall, type TopicBankSummary } from '../domain/question-split'
-import type { DayContentReader, NewChoiceQuestion, ProgrammeRepository, SplitWrite, StoredFile } from './ports'
+import type { BankQuestionRow, DayContentReader, NewChoiceQuestion, ProgrammeRepository, SplitWrite, StoredFile } from './ports'
 
 // ── director: programme, days, questions, enrolment ─────────────────────────
 
@@ -225,10 +226,10 @@ export async function importNotesQuestions(
   scan: NotesScanner,
   programmeId: string,
   dayNumber: number,
-  read: (file: StoredFile, target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: NewChoiceQuestion[]; skipped: number }>,
-): Promise<{ added: number }> {
+  read: (file: StoredFile, target: BankTarget) => Promise<{ questions: NewChoiceQuestion[]; leftOut?: LeftOut[] }>,
+): Promise<{ added: number; leftOut: LeftOut[] }> {
   const day = await repo.findDay(programmeId, dayNumber)
-  if (!day) return { added: 0 }
+  if (!day) return { added: 0, leftOut: [] }
   const files: StoredFile[] = []
   for (const stored of await repo.teacherFiles(day.id)) files.push(await withNotesEnd(repo, stored, scan))
   const language = files.some((f) => noteLanguage(f.language) === 'en' && hasQuestions(f)) ? 'en' : 'ml'
@@ -236,17 +237,20 @@ export async function importNotesQuestions(
   const otherDone = files.some((f) => f.questionsBankedAt && noteLanguage(f.language) !== language)
   const unread = otherDone ? [] : files.filter((f) => !f.questionsBankedAt && noteLanguage(f.language) === language && hasQuestions(f))
   let added = 0
+  const missed: LeftOut[] = []
   for (const file of unread) {
     const bank = await repo.listBank(programmeId)
     const room = MAX_BANK_PER_TOPIC - bank.filter((q) => q.dayNumber === dayNumber).length
-    if (room <= 0) return { added }
-    const { questions } = await read(file, { label: `Day ${dayNumber}: ${day.title}`, existingTexts: knownTexts(bank), room })
+    if (room <= 0) return { added, leftOut: missed }
+    const { questions, leftOut = [] } = await read(file, { label: `Day ${dayNumber}: ${day.title}`, existing: known(bank), room })
     // The AI is only asked to skip known questions; this is the guarantee.
     added += await repo.addBankQuestions(programmeId, dayNumber, dropRepeats(questions, bank).fresh)
+    // One already in the bank is not lost, so it is not listed.
+    missed.push(...leftOut.filter((q) => q.reason !== 'in_exam' && q.reason !== 'repeat'))
   }
   // A file that could not be opened (no cut yet) is left to be tried again.
   await repo.setQuestionsBanked(files.filter((f) => f.notesEnd != null).map((f) => f.id))
-  return { added }
+  return { added, leftOut: missed }
 }
 
 /** Refile one of the teacher's notes files as English or Malayalam. */
@@ -426,9 +430,8 @@ export async function getJourney(repo: ProgrammeRepository, appUserId: string, t
  * with notes, and every day is open so the director can click into any of them to edit.
  */
 export async function getDirectorJourney(repo: ProgrammeRepository, programmeId: string, directorId: string, today: string): Promise<Journey | null> {
-  const programme = await repo.findProgramme(programmeId)
+  const [programme, written] = await Promise.all([repo.findProgramme(programmeId), repo.listDays(programmeId)])
   if (!programme) return null
-  const written = await repo.listDays(programme.id)
   const latest = Math.max(1, ...written.map((d) => d.dayNumber))
   const enrolment: EnrolmentEntity = { id: 'director-view', programmeId: programme.id, appUserId: directorId, startsOn: addDays(today, -(latest - 1)), status: 'active' }
   return buildJourney(repo, programme, enrolment, directorId, today, true)
@@ -498,7 +501,7 @@ async function buildJourney(
 
   // The current topic as a race: the quickest first-pass times, and yours.
   const focus = days.find((d) => d.state === 'today') ?? (currentDay >= 1 ? days[Math.min(currentDay, PROGRAMME_DAYS) - 1] : null)
-  const fastest = focus ? await repo.listFastest(programme.id, focus.dayNumber, 5) : []
+  const fastest = focus ? fastestOn(passes, focus.dayNumber, 5) : []
   const myCheck = focus ? checks.find((c) => c.dayNumber === focus.dayNumber) : undefined
 
   // The per-day record: the point of the programme. Newest day first.
@@ -682,7 +685,8 @@ const toReview = (q: MlFields & { text: string; answer: string | null; acceptedA
 
 /** The day's quickest list, with each person's streak (from the programme's passes). */
 async function fastestFor(repo: ProgrammeRepository, programmeId: string, dayNumber: number, appUserId: string | null, today: string): Promise<FastRow[]> {
-  const [fastest, passes] = await Promise.all([repo.listFastest(programmeId, dayNumber, 5), repo.listPassesForProgramme(programmeId)])
+  const passes = await repo.listPassesForProgramme(programmeId)
+  const fastest = fastestOn(passes, dayNumber, 5)
   const streak = (id: string) => streakOf(passes.filter((p) => p.appUserId === id && p.passedOn).map((p) => p.passedOn as string), today)
   return rankFastest(fastest).map((f) => ({ name: firstName(f.name), seconds: f.seconds, mine: f.appUserId === appUserId, medal: f.medal, streak: streak(f.appUserId) }))
 }
@@ -1008,7 +1012,7 @@ export async function submitDayCheck(
   const checks = await repo.listDayChecks(enrolment.id)
   let fastestRank: number | null = null
   if (studySeconds !== null && racesForSpeed({ score: marks.correct, total: marks.total })) {
-    const board = await repo.listFastest(enrolment.programmeId, dayNumber, 100)
+    const board = fastestOn(await repo.listPassesForProgramme(enrolment.programmeId), dayNumber, 100)
     const mine = board.find((b) => b.appUserId === appUserId)
     // Ties share a rank: the rank is one more than the number of strictly quicker students.
     fastestRank = mine ? board.filter((b) => b.seconds < mine.seconds).length + 1 : null
@@ -1392,7 +1396,7 @@ export async function readExamPaper(
   programmeId: string,
   examId: string,
   storageKey: string,
-  read: (target: { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: ReadPaperQuestions; skipped: number; leftOut?: LeftOut[] }>,
+  read: (target: { label: string; existing: { text: string; options: string[] }[]; room: number }) => Promise<{ questions: ReadPaperQuestions; skipped: number; leftOut?: LeftOut[] }>,
 ): Promise<{ questions: ReadPaperQuestions; skipped: number; leftOut: LeftOut[]; title: string }> {
   const exam = await repo.findExam(examId)
   if (!exam || exam.programmeId !== programmeId) throw new MentorshipNotFoundError('exam')
@@ -1401,7 +1405,7 @@ export async function readExamPaper(
   if ((await repo.countExamAttempts(examId)) > 0) throw new MentorshipConflictError('students have already sat this exam, so its questions are locked')
   const title = slotForDay(exam.dayNumber)?.title ?? `Exam · day ${exam.dayNumber}`
   const existing = await repo.listQuestions(examId)
-  const { questions, skipped, leftOut = [] } = await read({ label: title, existingTexts: existing.map((q) => q.text), existing, room: MAX_EXAM_QUESTIONS - existing.length })
+  const { questions, skipped, leftOut = [] } = await read({ label: title, existing, room: MAX_EXAM_QUESTIONS - existing.length })
   return { questions, skipped, leftOut, title }
 }
 
@@ -1431,8 +1435,8 @@ export async function importBankQuestions(
   programmeId: string,
   dayNumber: number,
   storageKey: string,
-  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: NewChoiceQuestion[]; skipped: number }>,
-): Promise<{ added: number; skipped: number; total: number }> {
+  read: (target: BankTarget) => Promise<{ questions: NewChoiceQuestion[]; leftOut?: LeftOut[] }>,
+): Promise<{ added: number; leftOut: LeftOut[]; total: number }> {
   if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
   assertTopic(dayNumber)
   if (!storageKey.startsWith(bankFolder(programmeId, dayNumber) + '/')) throw new MentorshipValidationError('that upload does not belong to this topic')
@@ -1442,14 +1446,19 @@ export async function importBankQuestions(
   if (room <= 0) throw new MentorshipValidationError(`this topic already holds ${MAX_BANK_PER_TOPIC} questions`)
   const day = await repo.findDay(programmeId, dayNumber)
   const label = day && !/^Day \d+$/.test(day.title) ? `Day ${dayNumber}: ${day.title}` : `Day ${dayNumber} question bank`
-  const { questions, skipped } = await read({ label, existingTexts: knownTexts(bank), room })
-  const { fresh, repeats } = dropRepeats(questions, bank)
+  const { questions, leftOut = [] } = await read({ label, existing: known(bank), room })
+  const { fresh, repeated } = dropRepeats(questions, bank)
   const added = await repo.addBankQuestions(programmeId, dayNumber, fresh)
-  return { added, skipped: skipped + repeats, total: mine + added }
+  return { added, leftOut: [...leftOut, ...inBank(repeated)], total: mine + added }
 }
 
-/** Every wording the bank already holds, in either language, so a re-upload adds nothing twice. */
-const knownTexts = (bank: { text: string; textMl?: string | null }[]) => bank.flatMap((q) => (q.textMl ? [q.text, q.textMl] : [q.text]))
+type BankTarget = { label: string; existing: { text: string; options: string[] }[]; room: number }
+
+/** Every question the bank already holds, in either language, so a re-upload adds nothing twice. */
+const known = (bank: BankQuestionRow[]) => bank.flatMap((q) => [{ text: q.text, options: q.options }, ...(q.textMl ? [{ text: q.textMl, options: q.optionsMl ?? [] }] : [])])
+
+/** Questions read from the file that the bank already holds, as lines for the person who uploaded it. */
+const inBank = (repeated: { text: string }[]): LeftOut[] => repeated.map((q) => ({ number: null, text: q.text.slice(0, 120), reason: 'in_exam' }))
 
 /** Where uploaded files with questions from several topics live in the bucket. */
 export const mixedBankFolder = (programmeId: string) => `smart-topics/${programmeId}/bank/mixed`
@@ -1462,14 +1471,14 @@ export async function importMixedQuestions(
   repo: ProgrammeRepository,
   programmeId: string,
   storageKey: string,
-  read: (target: { label: string; existingTexts: string[]; room: number }) => Promise<{ questions: NewChoiceQuestion[]; skipped: number }>,
-): Promise<{ added: number; skipped: number }> {
+  read: (target: BankTarget) => Promise<{ questions: NewChoiceQuestion[]; leftOut?: LeftOut[] }>,
+): Promise<{ added: number; leftOut: LeftOut[] }> {
   if (!(await repo.findProgramme(programmeId))) throw new MentorshipNotFoundError('programme')
   if (!storageKey.startsWith(mixedBankFolder(programmeId) + '/')) throw new MentorshipValidationError('that upload does not belong here')
   const bank = await repo.listBank(programmeId)
-  const { questions, skipped } = await read({ label: 'Mixed question bank', existingTexts: knownTexts(bank), room: MAX_BANK_PER_TOPIC })
-  const { fresh, repeats } = dropRepeats(questions, bank)
-  return { added: await repo.addBankQuestions(programmeId, null, fresh), skipped: skipped + repeats }
+  const { questions, leftOut = [] } = await read({ label: 'Mixed question bank', existing: known(bank), room: MAX_BANK_PER_TOPIC })
+  const { fresh, repeated } = dropRepeats(questions, bank)
+  return { added: await repo.addBankQuestions(programmeId, null, fresh), leftOut: [...leftOut, ...inBank(repeated)] }
 }
 
 /** Clear a topic's spare questions (a wrong upload). Questions already in a quick check or an exam stay. */

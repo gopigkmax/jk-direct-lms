@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server'
 import { actorIds, requirePermission } from '@/modules/access/session'
 import { jsonError } from '@/modules/shared/api'
+import { keepAliveJson } from '@/lib/keep-alive'
 import { getStorage } from '@/modules/storage/application/storage'
 import { confirmUpload } from '@/modules/storage/application/uploads'
 import { recordActivity } from '@/modules/activity/application/use-cases'
@@ -24,14 +25,17 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; n:
     const key = body.key ?? ''
     const contentType = body.contentType ?? ''
     const filename = body.filename ?? 'questions'
-    const read = async (target: { label: string; existingTexts: string[]; room: number }) => {
+    const read = async (target: { label: string; existing: { text: string; options: string[] }[]; room: number }) => {
       const { bytes } = await confirmUpload(getStorage(), key, contentType)
       const source = await loadPaperSource({ storageKey: key, contentType, filename, bytes })
       return readQuestionPaper(aiQuestionPaperReader, source, target, session.user?.id ?? null)
     }
-    const out = n === 'mixed' ? await importMixedQuestions(programmeRepository, id, key, read) : await importBankQuestions(programmeRepository, id, dayNumber, key, read)
-    await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.bank_read', subjectKind: 'programme', subjectId: id, summary: `Added ${out.added} questions to the ${n === 'mixed' ? 'mixed' : `day ${dayNumber}`} question bank, waiting for approval` })
-    return NextResponse.json(out, { status: 201 })
+    // Minutes of silence would get the connection cut, so the answer is kept alive while the AI reads.
+    return keepAliveJson(async () => {
+      const out = n === 'mixed' ? await importMixedQuestions(programmeRepository, id, key, read) : await importBankQuestions(programmeRepository, id, dayNumber, key, read)
+      await recordActivity(activityRepository, { ...actorIds(session), action: 'smart_topic.bank_read', subjectKind: 'programme', subjectId: id, summary: `Added ${out.added} questions to the ${n === 'mixed' ? 'mixed' : `day ${dayNumber}`} question bank, waiting for approval` })
+      return NextResponse.json(out, { status: 201 })
+    }, jsonError)
   } catch (err) {
     return jsonError(err)
   }

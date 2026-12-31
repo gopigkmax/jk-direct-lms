@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Loader2, Upload } from 'lucide-react'
+import { ACCEPT_PAGES } from '@/modules/storage/domain/content-type'
+import { lost, sendFile } from '@/modules/storage/client/upload'
 
 /**
  * Pick a photo or PDF, send it straight to the bucket, then attach it to the day.
@@ -38,21 +40,13 @@ export function FileUploader({
     setMessage(null)
     setBusy(true)
     try {
-      const meta = { as, programmeId, dayNumber, filename: file.name, contentType: file.type }
-      const presign = await fetch('/api/smart-topics/files/presign', {
-        method: 'POST',
-        headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...meta, bytes: file.size }),
-      })
-      if (!presign.ok) await fail(presign)
-      const signed = (await presign.json()) as { url: string; key: string; requiredHeaders: Record<string, string> }
-      const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
-      if (!put.ok) throw new Error('The upload did not go through. Try again.')
+      const owner = { as, programmeId, dayNumber }
+      const sent = await sendFile('/api/smart-topics/files/presign', file, owner)
       const done = await fetch('/api/smart-topics/files', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ ...meta, key: signed.key }),
-      })
+        body: JSON.stringify({ ...owner, ...sent }),
+      }).catch(lost)
       if (!done.ok) await fail(done)
       if (as === 'student') setMessage('Notes uploaded. +5 points (first upload each day).')
       router.refresh()
@@ -65,7 +59,7 @@ export function FileUploader({
 
   return (
     <div>
-      <input ref={input} type="file" accept="image/*,application/pdf" onChange={onPick} className="sr-only" aria-label={label} />
+      <input ref={input} type="file" accept={ACCEPT_PAGES} onChange={onPick} className="sr-only" aria-label={label} />
       <button type="button" disabled={busy} onClick={() => input.current?.click()} className="pill-btn disabled:opacity-60">
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
         {busy ? 'Uploading…' : label}

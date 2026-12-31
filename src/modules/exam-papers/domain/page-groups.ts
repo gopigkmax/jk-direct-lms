@@ -10,7 +10,7 @@ type Read = ReadPaper['questions'][number]
 const words = (t: string) => new Set(t.toLowerCase().match(/[\p{L}\p{M}\p{N}]+/gu) ?? [])
 
 /** All four choices are there. */
-export const isWhole = (q: Read): boolean => !!q.text.trim() && q.options.filter((o) => o.trim()).length === 4
+export const isWhole = (q: Pick<Read, 'text' | 'options'>): boolean => !!q.text.trim() && q.options.filter((o) => o.trim()).length === 4
 
 /** The same printed question read twice (the two copies are rarely letter for letter the same). */
 function sameQuestion(a: Read, b: Read): boolean {
@@ -27,7 +27,7 @@ function sameQuestion(a: Read, b: Read): boolean {
  * The groups' questions in page order. A question both neighbours read is kept once, the whole copy first.
  * Only neighbours are compared: a paper's sections may each start again at 1.
  */
-export function joinPageGroups(groups: Read[][]): Read[][] {
+export function joinPageGroups<Q extends Read>(groups: Q[][]): Q[][] {
   const out = groups.map((g) => [...g])
   for (let g = 1; g < out.length; g++) {
     out[g] = out[g].filter((q) => {
@@ -44,7 +44,7 @@ export function joinPageGroups(groups: Read[][]): Read[][] {
  * Printed numbers that were not read, or not read whole. Told from the numbering itself and the answer key;
  * empty when the paper has no single run of numbers (then a gap says nothing).
  */
-export function missingNumbers(questions: Read[], keyNumbers: number[] = []): number[] {
+export function missingNumbers(questions: Read[], keyNumbers: number[] = [], /** The numbers seen in the file's own text. */ printed: number[] = []): number[] {
   const numbers = questions.map((q) => q.number).filter((n): n is number => n !== null && n > 0)
   if (numbers.length < 3 || numbers.length < questions.length * 0.8 || new Set(numbers).size !== numbers.length) return []
   const lowest = Math.min(...numbers)
@@ -53,7 +53,10 @@ export function missingNumbers(questions: Read[], keyNumbers: number[] = []): nu
   // A stray number (a year read as a question number) would make up hundreds of gaps.
   if (last - first + 1 > numbers.length * 1.5 + 5) return []
   const whole = new Set(questions.filter(isWhole).map((q) => q.number))
-  const expected = new Set([...Array.from({ length: last - first + 1 }, (_, i) => first + i), ...keyNumbers])
+  // The file's own text also tells what comes after the last question read; ignored when it does not match what was read.
+  const seen = new Set(printed)
+  const alike = numbers.filter((n) => seen.has(n)).length >= numbers.length * 0.8
+  const expected = new Set([...Array.from({ length: last - first + 1 }, (_, i) => first + i), ...keyNumbers, ...(alike ? printed : [])])
   return [...expected].filter((n) => !whole.has(n)).sort((a, b) => a - b)
 }
 
@@ -68,7 +71,7 @@ export function groupOf(groups: Read[][], number: number): number {
 }
 
 /** Puts re-read questions in: over the broken copy, else after the question printed before them. */
-export function insertFound(questions: Read[], found: Read[], wanted: number[]): Read[] {
+export function insertFound<Q extends Read>(questions: Q[], found: Q[], wanted: number[]): Q[] {
   const out = [...questions]
   for (const q of [...found].sort((a, b) => (a.number ?? 0) - (b.number ?? 0))) {
     if (q.number === null || !wanted.includes(q.number) || !isWhole(q)) continue

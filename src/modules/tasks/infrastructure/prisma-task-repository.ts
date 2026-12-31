@@ -37,12 +37,24 @@ const forUser = (appUserId?: string) => (appUserId ? { appUserId } : {})
 /** The only place in the tasks module that knows about Prisma. */
 export class PrismaTaskRepository implements TaskRepository {
   async listWeeks(opts: { includeDrafts: boolean }) {
-    const rows = await prisma.taskWeek.findMany({
-      where: opts.includeDrafts ? {} : { published: true },
-      orderBy: { startsOn: 'desc' },
-      include: { tasks: { include: withFirstPaper } },
-    })
-    return rows.map(toWeek)
+    // Read side by side, not each after the one before (which is what a nested include does): every board waits for this.
+    const [weeks, tasks, papers] = await Promise.all([
+      prisma.taskWeek.findMany({ where: opts.includeDrafts ? {} : { published: true }, orderBy: { startsOn: 'desc' } }),
+      prisma.weeklyTask.findMany(),
+      prisma.taskPaper.groupBy({ by: ['taskId'], where: { questions: { some: {} } }, _min: { createdAt: true } }),
+    ])
+    const firstPaper = new Map(papers.map((p) => [p.taskId, p._min.createdAt]))
+    return weeks.map((w) =>
+      toWeek({
+        ...w,
+        tasks: tasks
+          .filter((t) => t.weekId === w.id)
+          .map((t) => {
+            const at = firstPaper.get(t.id)
+            return { ...t, papers: at ? [{ createdAt: at }] : [] }
+          }),
+      }),
+    )
   }
 
   async createWeek(startsOn: string, tasks: Omit<WeeklyTaskEntity, 'id' | 'weekId'>[]) {

@@ -115,10 +115,14 @@ export interface ClassProgress {
  * the most students, as on People and the leaderboard.
  */
 export async function getClassProgress(repos: ProgressRepos, today: string, programmeId?: string): Promise<ClassProgress> {
-  const [programmes, tasks] = await Promise.all([listProgrammes(repos.programmes, { canManage: true }), getStaffBoard(repos.tasks, today)])
-  const programme = programmes.find((p) => p.id === programmeId) ?? [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
-  const analyses: StudentAnalysis[] = programme ? await listStudentAnalyses(repos.programmes, programme.id, today) : []
-  const dayTitles = Object.fromEntries((programme ? await repos.programmes.listDays(programme.id) : []).map((d) => [d.dayNumber, d.title]))
+  const forProgramme = async () => {
+    const programmes = await listProgrammes(repos.programmes, { canManage: true })
+    const programme = programmes.find((p) => p.id === programmeId) ?? [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
+    const [analyses, days] = programme ? await Promise.all([listStudentAnalyses(repos.programmes, programme.id, today), repos.programmes.listDays(programme.id)]) : [[] as StudentAnalysis[], []]
+    return { programmes, programme, analyses, days }
+  }
+  const [{ programmes, programme, analyses, days }, tasks] = await Promise.all([forProgramme(), getStaffBoard(repos.tasks, today)])
+  const dayTitles = Object.fromEntries(days.map((d) => [d.dayNumber, d.title]))
   const taskTotal = tasks.weeks.find((w) => w.tag === 'this')?.total ?? 0
 
   const byUser = new Map(analyses.map((a) => [a.appUserId, a]))

@@ -52,9 +52,16 @@ export function keepAliveJson(work: () => Promise<Response>, onError: (err: unkn
 /** The connection was lost before the answer came. The server may still be finishing the work. */
 export class ConnectionLostError extends Error {
   constructor() {
-    super('The connection was lost')
+    super('The connection was lost. Check the internet, then refresh this page: the server may still have finished.')
     this.name = 'ConnectionLostError'
   }
+}
+
+/** Browser side: POST to a kept-alive route. What went wrong is thrown as an Error whose message is for the person. */
+export async function postKept<T>(url: string, body?: unknown, notSetUp = 'Uploads or AI reading are not set up yet.'): Promise<T> {
+  const res = await readKeptAlive<T>(fetch(url, { method: 'POST', headers: body ? { 'content-type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined }))
+  if (!res.ok) throw new Error(res.status === 503 ? notSetUp : (res.body.error ?? 'That did not work. Try again.'))
+  return res.body
 }
 
 /** Browser side: the real status and body, whether the route kept the connection alive or answered plainly. */

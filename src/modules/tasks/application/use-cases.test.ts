@@ -300,8 +300,8 @@ describe('weekly exam', () => {
 
   it('adds questions read from an uploaded paper, only from its own folder and only before anyone sits it', async () => {
     const { repo, clock, exam, week } = await examSetup()
-    const read = async (t: { existingTexts: string[]; room: number }) => {
-      expect(t.existingTexts).toHaveLength(2)
+    const read = async (t: { existing: { text: string }[]; room: number }) => {
+      expect(t.existing).toHaveLength(2)
       return { questions: [{ text: 'Largest district?', options: ['Idukki', 'Palakkad', 'Wayanad', 'Kollam'], correctIndex: 1, explanation: null }], skipped: 0 }
     }
     await expect(importExamQuestions(repo, exam.id, file('elsewhere/p.pdf'), read, TUESDAY)).rejects.toThrow(TaskValidationError)

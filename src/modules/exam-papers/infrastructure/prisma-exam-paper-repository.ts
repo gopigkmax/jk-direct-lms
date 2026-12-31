@@ -37,9 +37,12 @@ export class PrismaExamPaperRepository implements ExamPaperRepository {
   async listPapers(examId: string, includeDrafts: boolean) {
     const rows = await prisma.examPaper.findMany({
       where: includeDrafts ? { examId } : { examId, published: true },
-      select: { ...paperSelect, _count: { select: { questions: { where: asked } } } },
+      select: { ...paperSelect, questions: { select: { deleted: true } } },
     })
-    return rows.map(({ _count, ...p }) => ({ ...p, questionCount: _count.questions }))
+    return rows.map(({ questions, ...p }) => {
+      const questionCount = questions.filter((q) => !q.deleted).length
+      return { ...p, questionCount, cancelledCount: questions.length - questionCount }
+    })
   }
 
   findPaper(id: string) {

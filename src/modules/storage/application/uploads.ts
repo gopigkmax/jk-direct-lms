@@ -46,7 +46,7 @@ export async function requestUpload(
   randomId: () => string = () => crypto.randomUUID(),
 ): Promise<PresignedUpload & { kind: FileKind }> {
   if (!isAllowedContentType(input.contentType)) {
-    throw new UploadValidationError('That kind of file can’t be uploaded here')
+    throw new UploadValidationError('That kind of file can’t be uploaded here. Use a photo, a PDF, or a Word (.docx), Excel (.xlsx) or CSV file')
   }
   const max = maxBytesForContentType(input.contentType)!
   if (!Number.isFinite(input.declaredBytes) || input.declaredBytes <= 0) {

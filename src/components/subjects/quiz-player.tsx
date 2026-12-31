@@ -118,7 +118,7 @@ export function QuizPlayer({
                     role="radio"
                     aria-checked={chosen}
                     onClick={() => setAnswers((a) => a.map((v, i) => (i === qi ? (v === oi ? null : oi) : v)))}
-                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm transition', chosen ? 'border-[#1a1f2b] bg-[#1a1f2b]/[0.04]' : 'border-border hover:border-[#1a1f2b]/40')}
+                    className={cn('flex min-h-11 w-full items-center gap-3 rounded-xl border-2 px-3 py-2 text-left text-sm transition', chosen ? 'border-[#1e3a8a] bg-[#1e3a8a]/[0.04]' : 'border-border hover:border-[#1e3a8a]/40')}
                   >
                     <span className={cn('flex size-7 shrink-0 items-center justify-center rounded-full text-xs font-bold', chosen ? cn(accent, 'text-white') : 'bg-muted')}>{LETTERS[oi]}</span>
                     <span>{opt}</span>

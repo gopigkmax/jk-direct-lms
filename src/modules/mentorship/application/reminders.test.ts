@@ -49,7 +49,7 @@ describe('directorReminders', () => {
 describe('studentReminders', () => {
   it('leads with an open exam, then revision, missed days and the streak, all as full addresses', () => {
     const j = journey({
-      exams: [exam({ state: 'open', daysLeft: 2 })],
+      exams: [exam({ state: 'open', daysLeft: 2, questionCount: 20 })],
       revisionCount: 3,
       streak: 4,
       days: [day(1, { state: 'behind', title: 'Cells' }), day(2, { state: 'read' }), day(3, { state: 'today' })],
@@ -58,6 +58,23 @@ describe('studentReminders', () => {
     const r = studentReminders(j)
     expect(r.map((x) => x.kind)).toEqual(['exam', 'revise', 'missed', 'streak'])
     expect(r.map((x) => x.href)).toEqual(['/smart-topics/exam/ex1', '/smart-topics#revise', '/smart-topics/day/1', '/smart-topics/day/3'])
+  })
+
+  it('says nothing about an open exam that has no questions yet', () => {
+    expect(studentReminders(journey({ exams: [exam({ state: 'open', daysLeft: 2, questionCount: 0 })] }))).toEqual([])
+  })
+
+  it('names the exam after it instead, never an opening day that has passed', () => {
+    const empty = exam({ state: 'open', daysLeft: 2, questionCount: 0 })
+    const later = exam({ examId: 'ex2', opensOn: '2026-12-13' })
+    const [r] = studentReminders(journey({ next: empty, exams: [empty, later] }))
+    expect(r.id).toBe('exam-next:ex2')
+    expect(r.sub).toContain('Opens Sun, 13 Dec')
+  })
+
+  it('tells the director an empty exam has already opened', () => {
+    const [r] = directorReminders(journey({ next: exam({ state: 'open', daysLeft: 2 }) }), 0)
+    expect(r.sub).toBe('No questions yet · opened Tue, 8 Dec')
   })
 
   it('gives a stable id that changes when the count does', () => {

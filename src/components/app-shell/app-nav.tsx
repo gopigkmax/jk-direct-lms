@@ -153,7 +153,7 @@ export function TopBar({ name, email, ...nav }: NavProps & { name: string; email
         <Link href="/settings" onClick={go('/settings')} aria-label="Settings" title="Settings" aria-current={settingsActive ? 'page' : undefined} className="glass-btn glass-btn-gear hidden lg:flex">
           <Sym name="settings" />
         </Link>
-        <NotificationsBell />
+        <NotificationsBell who={`${email} ${nav.allowed.join()}`} />
         <AccountPanel name={name} email={email} />
       </div>
     </header>

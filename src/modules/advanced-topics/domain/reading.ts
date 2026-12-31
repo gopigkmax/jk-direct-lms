@@ -3,7 +3,7 @@
  * names it from the heading printed on the pages and copies every question.
  */
 import { z } from 'zod'
-import { checkedQuestions, normalizeReadQuestions, type ReadQuestion } from '@/modules/exam-papers/domain/paper-reading'
+import { checkedQuestions, normalizeReadQuestions, type LeftOut, type ReadQuestion } from '@/modules/exam-papers/domain/paper-reading'
 import { AdvancedTopicsValidationError, MAX_TOPIC_QUESTIONS } from './advanced-topics'
 
 /** OpenAI strict mode: every field required; nullable rather than optional. */
@@ -12,7 +12,7 @@ export const ReadTopicsSchema = z.object({
     z.object({
       /** The topic's heading as printed; null when these pages carry on the previous topic. */
       title: z.string().nullable(),
-      questions: z.array(z.object({ text: z.string(), options: z.array(z.string()), correct_index: z.number().int().nullable(), answer_printed: z.boolean(), explanation: z.string().nullable() })),
+      questions: z.array(z.object({ text: z.string(), options: z.array(z.string()), correct_index: z.number().int().nullable(), answer_printed: z.boolean(), explanation: z.string().nullable(), /** The number printed beside it. */ number: z.number().int().nullable() })),
     }),
   ),
 })
@@ -23,10 +23,11 @@ export function readTopicsSystemPrompt(existingTitles: string[] = []): string {
 The attachment is a question set, or some pages of one (a PDF or photos; English and/or Malayalam). The whole file is ONE topic: return a single entry, even when there are several section headings.
 "title": the topic's name taken from the main heading printed above the questions (for example "Company Law", "Banking Regulation Act"), always written in ENGLISH (translate a Malayalam heading) and under 60 characters.${existingTitles.length ? ` Topics already made: ${JSON.stringify(existingTitles)}. When a heading means the same subject as one of these, in any language, return that name exactly.` : ''} If the pages have no heading, return null for "title".
 Copy EVERY multiple-choice question in the order printed, exactly as written: keep the original language and wording, fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D).
-Each question has its 4 options in printed order.
+Each question has its 4 options in printed order. If one is missing or cannot be read, still copy the question with the options that are there: never leave a question out for that, and never make an option up.
 "correct_index" (0 to 3): the answer marked on the paper or given in its answer key. If the file marks none, choose the best answer yourself as an expert on Kerala PSC exams, so that no question is left out.
 "answer_printed": true only when the file itself marks or lists that answer; false when you chose it.
 "explanation": one short sentence on why the answer is right, or null.
+"number": the question number printed beside the question, or null.
 Skip anything that is not a multiple-choice question. If the attachment is unreadable or holds no questions, return an empty array. Never invent questions.`
 }
 
@@ -49,17 +50,17 @@ export function titleFromFile(filename: string): string {
 
 /**
  * The model's answers for the page groups of one file, in page order, put together as ONE topic: one upload
- * is one topic, whatever headings are printed inside it. It is named by the first heading found. Malformed
- * questions, questions without a sure answer, and repeats are dropped (counted in `skipped`).
+ * is one topic, whatever headings are printed inside it. It is named by the first heading found. A question
+ * without a sure answer or with a choice missing is kept for the director to complete; repeats go to `leftOut`.
  */
-export function joinReadTopics(parts: ReadTopics[], fallbackTitle: string): { topics: ReadTopic[]; skipped: number } {
+export function joinReadTopics(parts: ReadTopics[], fallbackTitle: string): { topics: ReadTopic[]; skipped: number; leftOut: LeftOut[] } {
   const groups = parts.flatMap((p) => p.topics)
   const title = tidy(groups.map((t) => (t.title ?? '').trim()).find(Boolean)?.slice(0, 60) ?? fallbackTitle)
   const raw = groups.flatMap((t) => t.questions)
   const guessed = new Set(raw.filter((q) => !q.answer_printed).map((q) => key(q.text)))
-  const read = normalizeReadQuestions({ questions: raw.map((q) => ({ ...q, number: null })), duration_minutes: null, paper_code: null, booklet_code: null }, { room: MAX_TOPIC_QUESTIONS })
+  const read = normalizeReadQuestions({ questions: raw, duration_minutes: null, paper_code: null, booklet_code: null }, { room: MAX_TOPIC_QUESTIONS, keepOpen: true })
   const questions = read.questions.map(({ text, options, correctIndex, explanation }) => ({ text, options, correctIndex, explanation, checkAnswer: guessed.has(key(text)) }))
-  return { topics: questions.length > 0 ? [{ title, questions }] : [], skipped: read.skipped }
+  return { topics: questions.length > 0 ? [{ title, questions }] : [], skipped: read.skipped, leftOut: read.leftOut }
 }
 
 /** What the director pressed Save on: it comes back from the browser, so it is checked again. */

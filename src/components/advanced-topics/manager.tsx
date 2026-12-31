@@ -6,6 +6,11 @@ import { CheckCircle2, FileText, FileUp, Loader2, Trash2, TriangleAlert } from '
 import { Err, box, call, dark, field, iconBtn, label, plural } from '@/components/advanced-topics/shared'
 import { DraftQuestions, useKept, type DraftQuestion } from '@/components/exam-papers/draft-questions'
 import { CardTitle, PC } from '@/components/porcelain/ui'
+import { LeftOutList } from '@/components/exam-papers/left-out'
+import { postKept } from '@/lib/keep-alive'
+import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
+import { ACCEPT_QUESTIONS } from '@/modules/storage/domain/content-type'
+import { sendFile } from '@/modules/storage/client/upload'
 import { cn } from '@/lib/utils'
 
 /** The director's switch: shows or hides Advanced Topics for everyone. */
@@ -79,8 +84,6 @@ export function SubtitleForm({ subtitle }: { subtitle: string | null }) {
   )
 }
 
-const ACCEPT = 'application/pdf,image/*,.docx,.xlsx,.csv,.txt'
-
 /** One file's topic, read and waiting for Save. */
 interface TopicDraft {
   id: string
@@ -93,6 +96,7 @@ interface FileState {
   name: string
   status: 'waiting' | 'sending' | 'reading' | 'done' | 'failed'
   note?: string
+  leftOut?: LeftOut[]
 }
 
 const STATUS = { waiting: 'Waiting', sending: 'Sending…', reading: 'Reading…', done: 'Read', failed: 'Failed' } as const
@@ -114,16 +118,12 @@ export function UploadFiles() {
 
   async function one(file: File, i: number) {
     patch(i, { status: 'sending' })
-    const meta = { filename: file.name, contentType: file.type }
-    const signed = (await call('/api/advanced-topics/import/presign', 'POST', { ...meta, bytes: file.size })) as { url: string; key: string; requiredHeaders: Record<string, string> }
-    const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
-    if (!put.ok) throw new Error('The upload did not go through. Try again.')
+    const sent = await sendFile('/api/advanced-topics/import/presign', file)
     patch(i, { status: 'reading' })
-    const out = (await call('/api/advanced-topics/import', 'POST', { ...meta, key: signed.key })) as { topics: { title: string; questions: DraftQuestion[] }[]; skipped: number; unreadPages?: number[] }
-    const unread = out.unreadPages ?? []
-    const read = out.topics.map((t, n) => ({ id: `${signed.key}#${n}`, filename: file.name, title: t.title, questions: t.questions }))
+    const out = await postKept<{ topics: { title: string; questions: DraftQuestion[] }[]; leftOut: LeftOut[] }>('/api/advanced-topics/import', sent)
+    const read = out.topics.map((t, n) => ({ id: `${sent.key}#${n}`, filename: file.name, title: t.title, questions: t.questions }))
     setDrafts((now) => [...(now ?? []), ...read])
-    patch(i, { status: read.length ? 'done' : 'failed', note: [read.length ? 'Check and save the questions on top' : 'No questions could be read', out.skipped ? `${out.skipped} skipped` : '', unread.length ? `Could not read page ${unread.join(', ')}. Check the questions there and add any that are missing by hand` : ''].filter(Boolean).join(' · ') })
+    patch(i, { status: read.length ? 'done' : 'failed', note: read.length ? 'Check and save the questions on top' : 'No questions could be read', leftOut: out.leftOut })
   }
 
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
@@ -177,13 +177,13 @@ export function UploadFiles() {
         </div>
       )}
       <section className={box}>
-        <input ref={input} type="file" multiple accept={ACCEPT} onChange={onPick} className="sr-only" aria-label="Question files" />
+        <input ref={input} type="file" multiple accept={ACCEPT_QUESTIONS} onChange={onPick} className="sr-only" aria-label="Question files" />
         <button type="button" disabled={busy} onClick={() => input.current?.click()} className="flex w-full flex-col items-center gap-1.5 rounded-2xl border-2 border-dashed border-[#1e3a8a]/40 bg-[#f4f6fb] px-4 py-6 text-center transition lg:py-16 hover:border-[#1e3a8a] disabled:opacity-70">
           <span className="flex size-12 items-center justify-center rounded-full bg-[#1e3a8a] text-white">
             {busy ? <Loader2 className="size-6 animate-spin" aria-hidden /> : <FileUp className="size-6" aria-hidden />}
           </span>
           <span className="text-base font-extrabold">{busy ? 'Reading your files. Keep this page open.' : 'Upload question files'}</span>
-          <span className="text-xs font-semibold text-muted-foreground">PDF, photo or Word · English</span>
+          <span className="text-xs font-semibold text-muted-foreground">PDF, photo, Word, Excel or CSV · English</span>
         </button>
 
         <details className="mt-3">
@@ -208,6 +208,7 @@ export function UploadFiles() {
                 <span className="min-w-0 flex-1 [overflow-wrap:anywhere]">
                   <b className="text-[13px]">{f.name}</b>
                   {f.note && <span className="block font-semibold text-muted-foreground">{f.note}</span>}
+                  <LeftOutList leftOut={f.leftOut ?? []} />
                 </span>
                 <span className="shrink-0 font-bold">{STATUS[f.status]}</span>
               </li>

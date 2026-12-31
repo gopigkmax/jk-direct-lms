@@ -29,7 +29,7 @@ export default async function PurchasesAdminPage() {
         title="Orders"
         highlight="Orders"
         action={
-          <Link href="/purchases" className="text-sm font-semibold text-[#2757b8]">
+          <Link href="/purchases" className="inline-flex min-h-9 items-center text-sm font-semibold text-[#2757b8]">
             ← Back to shop
           </Link>
         }

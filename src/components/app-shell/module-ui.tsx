@@ -88,7 +88,7 @@ export function Board({ children, side }: { children: React.ReactNode; side?: Re
   return (
     <div className="flex flex-wrap items-start gap-5">
       <div className="min-w-0 flex-[999_1_560px] space-y-5">{children}</div>
-      <aside className={cn(card, 'min-w-0 flex-[1_1_280px] space-y-5 p-5 sm:p-6 lg:max-w-[360px]')}>{side}</aside>
+      <aside className={cn(card, 'empty:hidden min-w-0 flex-[1_1_280px] space-y-5 p-5 sm:p-6 lg:max-w-[360px]')}>{side}</aside>
     </div>
   )
 }

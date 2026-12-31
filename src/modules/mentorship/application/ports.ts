@@ -181,8 +181,6 @@ export interface ProgrammeRepository {
   addActiveSeconds(enrolmentId: string, dayNumber: number, requestedSeconds: number, now: Date): Promise<number>
   /** One row per student and day where they shared their own notes, with the IST date of the first upload. */
   listUploadsForProgramme(programmeId: string): Promise<{ appUserId: string; dayNumber: number; on: string }[]>
-  /** The quickest first-pass times for a day, fastest first. */
-  listFastest(programmeId: string, dayNumber: number, limit: number): Promise<{ appUserId: string; name: string; seconds: number }[]>
 
   listAttempts(enrolmentId: string): Promise<(AttemptRow & { dayNumber: number })[]>
   findAttempt(examId: string, enrolmentId: string): Promise<AttemptRow | null>

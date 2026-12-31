@@ -167,10 +167,17 @@ describe('one question, one exam — even across rows', () => {
     expect(findRepeats(bank).has('wait')).toBe(true)
   })
 
+  it('a reused stem with other choices is another question', () => {
+    const stem = 'Find the odd one out'
+    const { fresh, repeated } = dropRepeats([{ text: stem, options: ['e', 'f', 'g', 'h'] }, { text: stem, options: ['d', 'c', 'b', 'a'] }], [{ text: stem, options: ['a', 'b', 'c', 'd'] }])
+    expect(fresh.map((q) => q.options![0])).toEqual(['e'])
+    expect(repeated).toHaveLength(1)
+  })
+
   it('drops incoming questions already in the bank or earlier in the same file', () => {
     const known = [{ text: 'Old question?' }]
-    const { fresh, repeats } = dropRepeats([{ text: 'old question' }, { text: 'New one' }, { text: 'NEW ONE!' }], known)
+    const { fresh, repeated } = dropRepeats([{ text: 'old question' }, { text: 'New one' }, { text: 'NEW ONE!' }], known)
     expect(fresh.map((q) => q.text)).toEqual(['New one'])
-    expect(repeats).toBe(2)
+    expect(repeated).toHaveLength(2)
   })
 })

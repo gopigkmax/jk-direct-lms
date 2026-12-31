@@ -143,11 +143,6 @@ function fakeRepo(options: Options = {}) {
       return row.seconds
     },
     listUploadsForProgramme: async () => uploads,
-    listFastest: async (_p: string, n: number) =>
-      [
-        ...checks.filter((c) => c.dayNumber === n && c.passed && c.studySeconds !== null).map((c) => ({ appUserId: 'u1', name: 'Anu Menon', seconds: c.studySeconds as number })),
-        ...others.filter((o) => o.dayNumber === n && o.studySeconds !== null).map((o) => ({ appUserId: o.appUserId, name: o.name, seconds: o.studySeconds as number })),
-      ].sort((a, b) => a.seconds - b.seconds),
     listEnrolments: async () => enrolments.map((e) => ({ ...e, person: { id: e.appUserId, email: 'a@b.com', name: 'Anu Menon' }, daysRead: reads.size, examsTaken: attempts.length })),
     listAttempts: async () => attempts.map((a) => ({ ...a, dayNumber: 5 })),
     findAttempt: async (examId: string, enrolmentId: string) => attempts.find((a) => a.examId === examId && a.enrolmentId === enrolmentId) ?? null,

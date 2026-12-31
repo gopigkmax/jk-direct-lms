@@ -88,7 +88,7 @@ export function MessyCard({ updates }: { updates: MessyUpdate[] }) {
         {count > 1 && (
           <span className="absolute inset-x-4 top-1.5 flex gap-1">
             {updates.map((x, i) => (
-              <button key={x.tag} type="button" aria-label={x.tag} aria-current={i === now} onClick={() => setTurn({ at: i, way: i < now ? -1 : 1 })} className="flex h-3 flex-1 items-center">
+              <button key={x.tag} type="button" aria-label={x.tag} aria-current={i === now} onClick={() => setTurn({ at: i, way: i < now ? -1 : 1 })} className="relative flex h-3 after:absolute after:inset-x-0 after:-inset-y-2.5 flex-1 items-center">
                 <span className="tour-bar block h-1 w-full overflow-hidden rounded-full bg-white/25" style={{ '--tour-ms': `${TURN_MS}ms` } as React.CSSProperties}>
                   {i === now ? <span key={String(held)} className="block h-full origin-left bg-[var(--pc-tan)]" style={held ? { animation: 'none' } : undefined} /> : i < now && <span className="block h-full bg-white/70" style={{ animation: 'none' }} />}
                 </span>

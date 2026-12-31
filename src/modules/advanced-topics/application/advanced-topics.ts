@@ -1,5 +1,6 @@
 /** Use-cases for Advanced Topics: the banner, the topic list, and each topic's exam. */
 import { normalizeNewQuestion, scoreAttempt } from '@/modules/tests/domain/mock-test'
+import { repeatTracker } from '@/modules/mentorship/domain/question-split'
 import { completeMl, type MlText } from '@/modules/mentorship/domain/bilingual'
 import { SUBMIT_GRACE_SECONDS } from '@/modules/tasks/domain/task'
 import { MAX_TICK_SECONDS, tickIncrement } from '@/modules/mentorship/domain/gamification'
@@ -53,8 +54,7 @@ export interface AdvancedBoard {
 }
 
 export async function getBoard(repo: AdvancedTopicsRepository, appUserId: string | null): Promise<AdvancedBoard> {
-  const course = await repo.getCourse()
-  const [topics, attempts] = await Promise.all([repo.listTopics(), appUserId ? repo.listAttempts(appUserId) : Promise.resolve([] as AdvancedAttemptRow[])])
+  const [course, topics, attempts] = await Promise.all([repo.getCourse(), repo.listTopics(), appUserId ? repo.listAttempts(appUserId) : Promise.resolve([] as AdvancedAttemptRow[])])
   const byTopic = new Map(attempts.map((a) => [a.topicId, a]))
   const starts = appUserId ? await Promise.all(topics.map((t) => repo.findStart(t.id, appUserId))) : []
   return {
@@ -100,8 +100,7 @@ function resultOf(questions: AdvancedQuestionRow[], attempt: AdvancedAttemptRow)
 
 /** Questions leave the server only once the student has started, and the answers only after handing in. */
 export async function getTopicExam(repo: AdvancedTopicsRepository, topicId: string, appUserId: string): Promise<AdvancedExamView> {
-  const topic = await mustFindTopic(repo, topicId)
-  const [course, all, start, attempt] = await Promise.all([repo.getCourse(), repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const [topic, course, all, start, attempt] = await Promise.all([mustFindTopic(repo, topicId), repo.getCourse(), repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
   const questions = askedQuestions(all, topic.questionLimit)
   if (attempt) return { state: 'done', topic, result: resultOf(questions, attempt), reattempt: questions.length > 0 && course.enabled }
   if (!course.enabled) return { state: 'closed', topic }
@@ -121,8 +120,7 @@ function toExamQuestion(q: AdvancedQuestionRow) {
  * published, so the first hand-in stays the only result.
  */
 export async function getPracticeExam(repo: AdvancedTopicsRepository, topicId: string, appUserId: string) {
-  const topic = await mustFindTopic(repo, topicId)
-  const [course, all, attempt] = await Promise.all([repo.getCourse(), repo.listQuestions(topicId), repo.findAttempt(topicId, appUserId)])
+  const [topic, course, all, attempt] = await Promise.all([mustFindTopic(repo, topicId), repo.getCourse(), repo.listQuestions(topicId), repo.findAttempt(topicId, appUserId)])
   const questions = askedQuestions(all, topic.questionLimit)
   if (!attempt || !course.enabled || questions.length === 0) return null
   return { topic, questions: questions.map(toExamQuestion) }
@@ -134,8 +132,7 @@ export async function getPracticeExam(repo: AdvancedTopicsRepository, topicId: s
  */
 export async function tickTopicExam(repo: AdvancedTopicsRepository, topicId: string, appUserId: string, seconds: unknown, now: Date): Promise<{ secondsLeft: number }> {
   if (typeof seconds !== 'number' || !Number.isFinite(seconds)) throw new AdvancedTopicsValidationError('seconds must be a number')
-  const topic = await mustFindTopic(repo, topicId)
-  const [course, start, attempt] = await Promise.all([repo.getCourse(), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const [topic, course, start, attempt] = await Promise.all([mustFindTopic(repo, topicId), repo.getCourse(), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
   if (attempt || !start || !course.enabled) return { secondsLeft: 0 }
   return { secondsLeft: secondsLeft(topic.durationMinutes, await repo.addActiveSeconds(topicId, appUserId, seconds, now)) }
 }
@@ -148,8 +145,7 @@ export async function startTopicExam(repo: AdvancedTopicsRepository, topicId: st
 }
 
 export async function submitTopicExam(repo: AdvancedTopicsRepository, topicId: string, appUserId: string, answers: unknown, now: Date): Promise<AdvancedResult> {
-  const topic = await mustFindTopic(repo, topicId)
-  const [all, start, attempt] = await Promise.all([repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
+  const [topic, all, start, attempt] = await Promise.all([mustFindTopic(repo, topicId), repo.listQuestions(topicId), repo.findStart(topicId, appUserId), repo.findAttempt(topicId, appUserId)])
   const questions = askedQuestions(all, topic.questionLimit)
   if (attempt) throw new AdvancedTopicsConflictError('you have already sat this exam')
   if (questions.length === 0) throw new AdvancedTopicsValidationError('this exam has closed')
@@ -308,8 +304,6 @@ export interface ImportResult {
   skipped: number
   /** Questions that were already there, in either language. */
   repeated: number
-  /** Pages of the file the AI could not read; their questions are not in. */
-  unreadPages: number[]
 }
 
 /**
@@ -320,7 +314,7 @@ export interface ImportResult {
 export async function importPapers(
   repo: AdvancedTopicsRepository,
   filename: string,
-  read: () => Promise<{ topics: ReadTopic[]; skipped: number; unreadPages?: number[] }>,
+  read: () => Promise<{ topics: ReadTopic[]; skipped: number }>,
   /** What the director chose at upload, for the topics this file makes. Empty = all questions, about a minute each. */
   choice: { questionLimit?: unknown; durationMinutes?: unknown } = {},
   /** Takes out what the file repeats (the other language, a second copy). */
@@ -328,8 +322,8 @@ export async function importPapers(
 ): Promise<ImportResult> {
   const limit = normalizeQuestionLimit(choice.questionLimit)
   const chosenMinutes = String(choice.durationMinutes ?? '').trim() === '' ? null : normalizeTopic({ title: 'x', durationMinutes: choice.durationMinutes }).durationMinutes
-  const { topics: found, skipped, unreadPages = [] } = await read()
-  const result: ImportResult = { topics: [], skipped, repeated: 0, unreadPages }
+  const { topics: found, skipped } = await read()
+  const result: ImportResult = { topics: [], skipped, repeated: 0 }
   for (const t of found) {
     const existing = (await repo.listTopics()).find((x) => topicKey(x.title) === topicKey(t.title))
     if (existing && existing.starts > 0) {
@@ -339,15 +333,15 @@ export async function importPapers(
     const topic = existing ?? (await repo.createTopic({ title: t.title || titleFromFile(filename), durationMinutes: minutesFor(t.questions.length) }))
     const have = await repo.listQuestions(topic.id)
     const before = new Set(have.map((q) => q.id))
-    const seen = new Set(have.flatMap((q) => [q.text, q.textMl ?? q.text].map(topicKey)))
+    const seen = repeatTracker(have)
     let added = 0
     for (const q of t.questions) {
-      if (have.length + added >= MAX_TOPIC_QUESTIONS || seen.has(topicKey(q.text))) {
+      if (have.length + added >= MAX_TOPIC_QUESTIONS || seen.has(q)) {
         result.skipped += 1
         continue
       }
       await repo.addQuestion(topic.id, { ...q, sourceFile: filename })
-      seen.add(topicKey(q.text))
+      seen.add(q)
       added += 1
     }
     if (repeats && added > 0) {

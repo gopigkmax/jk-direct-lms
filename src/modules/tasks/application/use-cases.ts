@@ -336,9 +336,10 @@ export async function getStaffBoard(
   repo: TaskRepository,
   today: string,
 ): Promise<{ weeks: StaffBoardWeek[]; students: PersonRef[]; /** This week: how many tasks each student (by app_user id) has handed in. */ thisWeekByStudent: Record<string, number> }> {
-  const weeks = await ensureWeeks(repo, today)
-  const ids = weeks.flatMap((w) => w.tasks.map((t) => t.id))
-  const [students, data] = await Promise.all([repo.listStudents(), loadData(repo, ids)])
+  const [students, { weeks, data }] = await Promise.all([
+    repo.listStudents(),
+    ensureWeeks(repo, today).then(async (weeks) => ({ weeks, data: await loadData(repo, weeks.flatMap((w) => w.tasks.map((t) => t.id))) })),
+  ])
   const thisWeek = weeks.find((w) => tagOf(w.startsOn, today) === 'this')
   const thisWeekByStudent = Object.fromEntries(students.map((s) => [s.id, thisWeek ? thisWeek.tasks.filter((t) => isHandedIn(progressOf(t, s.id, data, today).status)).length : 0]))
   return {
@@ -505,7 +506,7 @@ export const MAX_EXAM_QUESTIONS = 150
 export const examPaperFolder = (taskId: string) => `tasks/${taskId}/question-paper`
 
 type ReadPaperQuestions = { text: string; options: string[]; correctIndex: number; explanation: string | null }[]
-type PaperTarget = { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }
+type PaperTarget = { label: string; existing: { text: string; options: string[] }[]; room: number }
 
 /**
  * The director uploaded a question paper for the weekly exam: `read` turns it into MCQs (the AI, behind a
@@ -523,7 +524,7 @@ export async function readExamPaper(
   assertNotClosed(task, today)
   await assertQuestionsUnlocked(repo, task.id)
   const existing = await repo.listQuestions(task.id)
-  const { questions, skipped, leftOut = [] } = await read({ label: task.title, existingTexts: existing.map((q) => q.text), existing: bothWordings(existing), room: MAX_EXAM_QUESTIONS - existing.length })
+  const { questions, skipped, leftOut = [] } = await read({ label: task.title, existing: bothWordings(existing), room: MAX_EXAM_QUESTIONS - existing.length })
   return { task, questions, skipped, leftOut }
 }
 

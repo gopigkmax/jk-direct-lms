@@ -6,6 +6,7 @@ import { accessRoleRepository } from '@/modules/access/infrastructure/prisma-acc
 import { listUsers } from '@/modules/access/application/use-cases'
 import { listRoles } from '@/modules/access/application/role-use-cases'
 import { isSuperAdminRole } from '@/modules/access/domain/access-role'
+import { SessionKeeper } from '@/components/session-keeper'
 import { ViewAsBar } from '@/components/view-as-bar'
 import { Dock, TopBar } from '@/components/app-shell/app-nav'
 import { INTELLIGENCE_IN_MENU, MODULES } from '@/components/app-shell/modules'
@@ -55,7 +56,8 @@ export default async function DashboardLayout({
 
   return (
     // `--view-as-h` reserves room for the "view as" band; anything sticky offsets by it (and by `--bar-h`, the top bar).
-    <div className="app-shell min-h-screen" style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
+    <div className="app-shell min-h-screen pt-[var(--view-as-h)]" style={{ '--view-as-h': viewAs ? '2.75rem' : '0px' } as React.CSSProperties}>
+      <SessionKeeper />
       {viewAs && <ViewAsBar {...viewAs} />}
       <TopBar {...nav} name={session.user?.name ?? ''} email={session.email ?? ''} />
       {/* Below lg the dock floats at the bottom: leave room so it never covers the last thing on a page. */}

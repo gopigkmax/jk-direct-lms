@@ -4,6 +4,7 @@ import { useState } from 'react'
 import Link from 'next/link'
 import { CaretDown, CaretUp, MagnifyingGlass } from '@phosphor-icons/react/dist/ssr'
 import { cn } from '@/lib/utils'
+import { onColour } from '@/lib/readable'
 import { card, tint } from '@/components/porcelain/ui'
 import type { PerformanceBand } from '@/modules/mentorship/domain/analysis'
 import { BAND_LOOK } from './band-look'
@@ -51,7 +52,7 @@ export function StudentSheet({ columns, rows }: { columns: SheetColumn[]; rows: 
           const n = rows.filter((r) => r.band === b).length
           const { label, colour } = BAND_LOOK[b]
           return (
-            <button key={b} type="button" aria-pressed={on} onClick={() => setBand(on ? null : b)} className={cn('flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left text-white transition', band && !on && 'opacity-45')} style={{ background: colour }}>
+            <button key={b} type="button" aria-pressed={on} onClick={() => setBand(on ? null : b)} className={cn('flex items-center justify-between gap-2 rounded-2xl px-3.5 py-2.5 text-left transition', band && !on && 'opacity-45')} style={{ background: colour, color: onColour(colour) }}>
               <span className="min-w-0">
                 <span className="block truncate text-[13px] leading-tight font-extrabold">{label}</span>
                 <span className="block text-[11px] font-semibold opacity-85">{RANGE[b]}</span>

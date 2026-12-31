@@ -12,7 +12,7 @@ import { readExamPaper, saveExamPaper } from '@/modules/tasks/application/use-ca
 import { dateInIst } from '@/modules/tasks/domain/task'
 import { readQuestionPaper } from '@/modules/exam-papers/application/question-paper'
 import { aiQuestionPaperReader } from '@/modules/exam-papers/infrastructure/ai-paper-reader'
-import { loadLlmFile } from '@/modules/mentorship/infrastructure/notes-files'
+import { loadPaperSource } from '@/modules/mentorship/infrastructure/notes-files'
 
 // Reading a long paper can take a minute or two.
 export const maxDuration = 300
@@ -30,8 +30,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ taskId: string
     return keepAliveJson(async () => {
       const out = await readExamPaper(taskRepository, taskId, key, async (target) => {
         const { bytes } = await confirmUpload(getStorage(), key, contentType)
-        const file = await loadLlmFile({ storageKey: key, contentType, filename: filename, bytes })
-        return readQuestionPaper(aiQuestionPaperReader, file, target, session.user?.id ?? null)
+        const source = await loadPaperSource({ storageKey: key, contentType, filename: filename, bytes })
+        return readQuestionPaper(aiQuestionPaperReader, source, { ...target, keepOpen: true }, session.user?.id ?? null)
       }, dateInIst(new Date()))
       return NextResponse.json({ questions: out.questions, skipped: out.skipped, leftOut: out.leftOut })
     }, jsonError)

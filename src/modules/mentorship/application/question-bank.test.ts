@@ -119,16 +119,16 @@ describe('the bank upload', () => {
     const { repo, bank } = fakeRepo({ topics: [3], bankPerTopic: 2 })
     let seen: string[] = []
     const out = await importBankQuestions(repo, 'p1', 7, `${bankFolder('p1', 7)}/x.pdf`, async (t) => {
-      seen = t.existingTexts
-      return { questions: [q('New one')], skipped: 1 }
+      seen = t.existing.map((e) => e.text)
+      return { questions: [q('New one')], leftOut: [{ number: 4, text: '', reason: 'not_read' as const }] }
     })
     expect(seen).toEqual(['T3 Q0', 'T3 Q1'])
-    expect(out).toEqual({ added: 1, skipped: 1, total: 1 })
+    expect(out).toEqual({ added: 1, leftOut: [{ number: 4, text: '', reason: 'not_read' }], total: 1 })
     expect(bank.at(-1)).toMatchObject({ dayNumber: 7, use: null, text: 'New one' })
   })
 
   it('refuses an upload from another topic folder', async () => {
-    await expect(importBankQuestions(fakeRepo().repo, 'p1', 7, `${bankFolder('p1', 8)}/x.pdf`, async () => ({ questions: [], skipped: 0 }))).rejects.toThrow(/does not belong/)
+    await expect(importBankQuestions(fakeRepo().repo, 'p1', 7, `${bankFolder('p1', 8)}/x.pdf`, async () => ({ questions: [] }))).rejects.toThrow(/does not belong/)
   })
 
   it('clearing a topic removes only its spares', async () => {

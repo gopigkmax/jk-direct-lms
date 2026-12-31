@@ -4,6 +4,7 @@ import { useMemo, useState } from 'react'
 import Link from 'next/link'
 import { FileText, ListChecks, Search } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { inkOf } from '@/lib/readable'
 import { SUBJECT_GROUPS, type SubjectGroup } from '@/modules/subjects/domain/subjects'
 import type { SubjectCard } from '@/modules/subjects/application/use-cases'
 import { GROUP_LOOK, SUBJECT_ICONS, SubjectWatermark, pillarBackground } from './look'
@@ -30,7 +31,7 @@ function Pillar({ s, index, staff }: { s: SubjectCard; index: number; staff: boo
           <span className="flex size-11 items-center justify-center rounded-2xl bg-white/[0.16] ring-1 ring-white/25 backdrop-blur-sm">
             <SubjectIconGlyph icon={s.icon} />
           </span>
-          {s.bestAvg !== null && !staff && <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold" style={{ color: look.hex }}>{s.bestAvg}%</span>}
+          {s.bestAvg !== null && !staff && <span className="rounded-full bg-surface px-2 py-0.5 text-[11px] font-semibold" style={{ color: inkOf(look.hex) }}>{s.bestAvg}%</span>}
         </span>
         <span className="mt-auto">
           <span className={cn('display block text-[17px] leading-[1.1] font-bold drop-shadow-sm sm:text-lg', s.key === 'malayalam' && 'ml text-[20px] tracking-normal')}>{s.name}</span>
@@ -56,7 +57,7 @@ function Pillar({ s, index, staff }: { s: SubjectCard; index: number; staff: boo
         <Link href={`/subjects/${s.key}?tab=notes`} className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-white/[0.16] text-[12px] font-bold ring-1 ring-white/20 backdrop-blur-sm transition hover:bg-white/25" aria-label={`${s.name} notes`}>
           <FileText className="size-3.5" aria-hidden /> Notes
         </Link>
-        <Link href={`/subjects/${s.key}?tab=quizzes`} className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-surface text-[12px] font-bold transition hover:brightness-95" style={{ color: look.hex }} aria-label={`${s.name} quizzes`}>
+        <Link href={`/subjects/${s.key}?tab=quizzes`} className="inline-flex h-9 items-center justify-center gap-1 rounded-xl bg-surface text-[12px] font-bold transition hover:brightness-95" style={{ color: inkOf(look.hex) }} aria-label={`${s.name} quizzes`}>
           <ListChecks className="size-3.5" aria-hidden /> Quiz
         </Link>
       </div>

@@ -21,7 +21,7 @@ const examName = (e: ExamPoint) => (e.kind === 'final' ? 'Final' : e.kind === 'm
 function Figure({ icon: Icon, label, value, detail, color }: { icon: React.ElementType; label: string; value: React.ReactNode; detail: string; color: string }) {
   return (
     <li className="min-w-0 rounded-2xl px-3 py-3 max-sm:px-0.5 max-sm:py-2 max-sm:text-center" style={{ background: tint(color, 10) }}>
-      <span className="flex items-center gap-1.5 text-xs font-bold text-fg-2 max-sm:justify-center max-sm:text-[9.5px] max-sm:tracking-tight">
+      <span className="flex items-center gap-1.5 text-xs font-bold text-fg-2 max-sm:justify-center max-sm:text-[10.5px] max-sm:tracking-tight">
         <Icon className="size-[18px] shrink-0 max-sm:hidden" style={{ color }} weight="fill" aria-hidden />
         <span className="truncate">{label}</span>
       </span>
@@ -55,7 +55,7 @@ function DayMap({ a }: { a: Analysis }) {
               title={`Day ${n} · ${state}`}
               aria-label={`Day ${n}, ${state}`}
               className={cn(
-                'flex h-6 items-center justify-center rounded-md text-[9px] font-bold tabular-nums sm:h-8 sm:rounded-lg sm:text-[11px]',
+                'flex h-6 items-center justify-center rounded-md text-[10px] font-bold tabular-nums sm:h-8 sm:rounded-lg sm:text-[11px]',
                 state === 'done' && 'bg-[#1e3a8a] text-white',
                 state === 'missed' && 'bg-[#dc2f2f] text-white',
                 state === 'today' && 'ring-2 ring-[#f2b705] ring-inset',

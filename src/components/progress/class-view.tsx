@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { CalendarCheck, ChartLineUp, CheckSquareOffset, Gauge, UsersThree } from '@phosphor-icons/react/dist/ssr'
 import { cn } from '@/lib/utils'
+import { inkOf, onColour } from '@/lib/readable'
 import { Donut } from '@/components/porcelain/ui'
 import { TaskArt } from '@/components/tasks/task-art'
 import { bandFor, type PerformanceBand } from '@/modules/mentorship/domain/analysis'
@@ -115,7 +116,7 @@ function Average({ data, picked }: { data: ClassProgress; picked: string }) {
           <span className="block text-[11px] font-semibold text-fg-2">of 100</span>
         </Donut>
         {band && (
-          <span className="rounded-full px-3 py-1 text-[13px] font-bold text-white" style={{ background: band.colour }}>
+          <span className="rounded-full px-3 py-1 text-[13px] font-bold" style={{ background: band.colour, color: onColour(band.colour) }}>
             {band.label}
           </span>
         )}
@@ -143,7 +144,7 @@ function Average({ data, picked }: { data: ClassProgress; picked: string }) {
           <Link href={`/progress?tab=students${picked}`} className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             {BANDS.map((b) => (
               <span key={b} className="flex flex-col items-center rounded-2xl py-3" style={{ background: `${BAND_LOOK[b].colour}17` }}>
-                <b className="text-2xl leading-none font-extrabold tabular-nums" style={{ color: BAND_LOOK[b].colour }}>
+                <b className="text-2xl leading-none font-extrabold tabular-nums" style={{ color: inkOf(BAND_LOOK[b].colour) }}>
                   {cls.bands[b]}
                 </b>
                 <span className="mt-1 text-[12px] font-bold">{BAND_LOOK[b].label}</span>

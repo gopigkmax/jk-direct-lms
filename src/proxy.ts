@@ -1,4 +1,6 @@
+import { NextResponse } from 'next/server'
 import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
+import { SIGNED_OUT_HEADER } from '@/lib/session-fetch'
 
 /**
  * Clerk, run as the Next 16 proxy (the file formerly called `middleware.ts`):
@@ -15,8 +17,8 @@ import { clerkMiddleware, createRouteMatcher } from '@clerk/nextjs/server'
  *   /api/integrations/news-gather          the news timer, Bearer NEWS_GATHER_SECRET
  *   /api/integrations/reminders            the reminder timer, Bearer REMINDER_SECRET
  * `/manifest.webmanifest`, `/sw.js` and icons are static files, skipped by the
- * matcher below. Note `auth.protect()` answers an unlisted machine route with
- * a 404, not a 401 — if a webhook "doesn't exist", check this list first.
+ * matcher below. An unlisted /api route answers 401 to anyone not signed in — if a
+ * webhook is turned away, check this list first.
  */
 const isPublicRoute = createRouteMatcher([
   '/',
@@ -38,9 +40,15 @@ const isPublicRoute = createRouteMatcher([
 ])
 
 export default clerkMiddleware(async (auth, req) => {
-  if (!isPublicRoute(req)) {
-    await auth.protect()
+  if (isPublicRoute(req)) return
+  // Never the sign-in page: to a screen saving an upload or an exam answer, that page looks like success.
+  // SessionKeeper renews an expired session on this answer and sends the request again.
+  if (req.nextUrl.pathname.startsWith('/api/')) {
+    const { userId } = await auth()
+    if (!userId) return NextResponse.json({ error: 'You are signed out. Refresh the page and sign in again.' }, { status: 401, headers: { [SIGNED_OUT_HEADER]: '1' } })
+    return
   }
+  await auth.protect()
 })
 
 export const config = {
