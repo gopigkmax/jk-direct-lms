@@ -34,12 +34,13 @@ export function directorReminders(journey: Journey, needsAttention: number, pref
   if (needsAttention) out.push({ id: `students:${id}:${needsAttention}`, kind: 'students', href: `${configure}?tab=students`, title: `${prefix}${plural(needsAttention, 'student needs', 'students need')} attention`, sub: 'Missed 3+ of the last 7 days', tone: 'gold' })
   const next = journey.next
   if (next) {
+    const opens = `${next.state === 'locked' ? 'opens' : 'opened'} ${opensOn(next.opensOn)}`
     out.push({
       id: `exam:${next.examId}:${next.questionCount}`,
       kind: 'exam',
       href: `/smart-topics/${id}/exam/${next.examId}?from=configure`,
       title: `${prefix}${examName(next.slot.kind)} after day ${next.slot.dayNumber}`,
-      sub: next.questionCount === 0 ? `No questions yet · opens ${opensOn(next.opensOn)}` : `${plural(next.questionCount, 'question', 'questions')} ready · opens ${opensOn(next.opensOn)}`,
+      sub: next.questionCount === 0 ? `No questions yet · ${opens}` : `${plural(next.questionCount, 'question', 'questions')} ready · ${opens}`,
       tone: next.questionCount === 0 ? 'rose' : 'blue',
     })
   }
@@ -48,9 +49,12 @@ export function directorReminders(journey: Journey, needsAttention: number, pref
 
 /** A student's reminders, from their own journey. */
 export function studentReminders(journey: Journey): Reminder[] {
-  const { exams, next, revisionCount, streak, currentDay, links } = journey
+  const { exams, revisionCount, streak, currentDay, links } = journey
   const out: Reminder[] = []
-  const openExam = exams.find((e) => e.state === 'open')
+  // An exam nobody has put questions in yet cannot be taken: say nothing until it can.
+  const openExam = exams.find((e) => e.state === 'open' && e.questionCount > 0)
+  // Only one still to come: `journey.next` can be that same empty exam, whose opening day has passed.
+  const next = journey.next?.state === 'locked' ? journey.next : exams.find((e) => e.state === 'locked')
   if (openExam) {
     out.push({ id: `exam-open:${openExam.examId}`, kind: 'exam', href: `${links.examBase}/${openExam.examId}`, title: `${examName(openExam.slot.kind)} is open`, sub: `${plural(openExam.daysLeft, 'day', 'days')} left to take it`, tone: 'gold' })
   } else if (next) {

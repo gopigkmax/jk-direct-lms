@@ -10,6 +10,13 @@ import { taskRepository } from '@/modules/tasks/infrastructure/prisma-task-repos
 import { getStaffBoard } from '@/modules/tasks/application/use-cases'
 import { dateInIst } from '@/modules/tasks/domain/task'
 
+/** The programme the class is in (the published one with the most students), and how each student is doing on it. */
+async function classProgramme(today: string) {
+  const programmes = await listProgrammes(programmeRepository, { canManage: true })
+  const programme = [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
+  return { programme, analyses: programme ? await listStudentAnalyses(programmeRepository, programme.id, today) : [] }
+}
+
 /**
  * People: the class, one row per student — did they log today's Smart Topic, how many of this week's
  * tasks they handed in, and how they are doing — with filters for who is behind, and the class's
@@ -19,12 +26,9 @@ export default async function PeoplePage() {
   const session = await getAccessSession()
   if (!session || !sessionCan(session, 'people:view')) return <NotInYourRole what="students" />
   const today = dateInIst(new Date())
-  const [tasks, programmes] = await Promise.all([getStaffBoard(taskRepository, today), listProgrammes(programmeRepository, { canManage: true })])
+  const [tasks, { programme, analyses }] = await Promise.all([getStaffBoard(taskRepository, today), classProgramme(today)])
   const week = tasks.weeks.find((w) => w.tag === 'this')
   const taskCount = week?.total ?? 0
-  // The programme the class is in: the published one with the most students.
-  const programme = [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
-  const analyses = programme ? await listStudentAnalyses(programmeRepository, programme.id, today) : []
   const cls = classSummary(analyses)
 
   const byUser = new Map(analyses.map((x) => [x.appUserId, x]))

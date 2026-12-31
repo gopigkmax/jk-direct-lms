@@ -11,7 +11,7 @@ import { readMonthlyPaper, saveMonthlyPaper } from '@/modules/tasks/application/
 import { SUBJECT_NAME, monthLabel } from '@/modules/tasks/domain/monthly-exam'
 import { readQuestionPaper } from '@/modules/exam-papers/application/question-paper'
 import { aiQuestionPaperReader } from '@/modules/exam-papers/infrastructure/ai-paper-reader'
-import { loadLlmFile } from '@/modules/mentorship/infrastructure/notes-files'
+import { loadPaperSource } from '@/modules/mentorship/infrastructure/notes-files'
 import { monthlyExamRepository } from '@/modules/tasks/infrastructure/prisma-monthly-exam-repository'
 
 // Reading a long paper can take a minute or two.
@@ -29,8 +29,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string }> 
     return keepAliveJson(async () => {
       const out = await readMonthlyPaper(monthlyExamRepository, id, key, async (target) => {
         const { bytes } = await confirmUpload(getStorage(), key, contentType)
-        const file = await loadLlmFile({ storageKey: key, contentType, filename: body.filename ?? 'paper', bytes })
-        return readQuestionPaper(aiQuestionPaperReader, file, target, session.user?.id ?? null)
+        const source = await loadPaperSource({ storageKey: key, contentType, filename: body.filename ?? 'paper', bytes })
+        return readQuestionPaper(aiQuestionPaperReader, source, { ...target, keepOpen: true }, session.user?.id ?? null)
       })
       return NextResponse.json({ questions: out.questions, skipped: out.skipped, leftOut: out.leftOut })
     }, jsonError)

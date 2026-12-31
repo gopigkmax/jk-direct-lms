@@ -44,7 +44,7 @@ function fakeRepo() {
       return e
     },
     async listPapers(examId, includeDrafts) {
-      return papers.filter((p) => p.examId === examId && (includeDrafts || p.published)).map((p) => ({ ...p, questionCount: questions.filter((q) => q.paperId === p.id && !q.deleted).length }))
+      return papers.filter((p) => p.examId === examId && (includeDrafts || p.published)).map((p) => ({ ...p, questionCount: questions.filter((q) => q.paperId === p.id && !q.deleted).length, cancelledCount: 0 }))
     },
     async findPaper(pid) {
       return papers.find((p) => p.id === pid) ?? null

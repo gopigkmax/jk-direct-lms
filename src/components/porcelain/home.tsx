@@ -69,7 +69,7 @@ export function PorcelainHome({ data, children, promo }: { data: HomeData; /** T
             <div className="flex min-h-0 flex-1 items-center justify-center">
               <Donut pct={ring.total ? (ring.value / ring.total) * 100 : 0} color={PC.em} className="h-full max-h-40 min-h-24 max-sm:h-20 max-sm:min-h-20">
                 <span className="block text-3xl font-extrabold tabular-nums">{ring.value}</span>
-                <span className="block text-[11px] font-semibold text-fg-2 max-sm:text-[9px]">{ring.caption}</span>
+                <span className="block text-[11px] font-semibold text-fg-2 max-sm:text-[10px]">{ring.caption}</span>
               </Donut>
             </div>
             <Link href={ring.action.href} className={cn(btnSoft, 'min-h-9 px-3 text-[13px]')} style={{ background: tint(PC.em, 12) }}>

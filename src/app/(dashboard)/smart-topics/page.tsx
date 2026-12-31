@@ -39,7 +39,7 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
     return (
       <div className="space-y-3">
         {notes}
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="relative flex flex-wrap items-center gap-2">
           {programmes.map((x) => (
             <Link
               key={x.id}
@@ -51,11 +51,11 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
               {!x.published && <span className="ml-2 text-xs font-medium opacity-70">draft</span>}
             </Link>
           ))}
-          <details className="group relative">
+          <details className="group sm:relative">
             <summary className="flex h-10 cursor-pointer list-none items-center gap-1.5 rounded-full border border-dashed border-border px-4 text-sm font-bold text-muted-foreground hover:bg-muted [&::-webkit-details-marker]:hidden">
               <Plus className="size-4" aria-hidden /> New programme
             </summary>
-            <div className="absolute top-12 left-0 z-20 w-80 max-w-[85vw]">
+            <div className="absolute inset-x-0 z-20 mt-2 sm:right-auto sm:w-80">
               <CreateProgrammeForm />
             </div>
           </details>
@@ -63,7 +63,7 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
 
         {selected && journey ? (
           // Setting the session up (configure, notes) lives in Settings; this is the same board students see.
-          <HomeBoard journey={journey} studentAnalyses={studentAnalyses} setup={setup} />
+          <HomeBoard journey={journey} studentAnalyses={studentAnalyses} setup={setup} classProgress={sessionCan(session, 'progress:view-class')} />
         ) : (
           <section className="mx-auto max-w-lg rounded-3xl bg-surface p-5 shadow-soft sm:p-7">
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">Set up your first programme</h1>
@@ -84,9 +84,8 @@ export default async function SmartTopicsPage({ searchParams }: { searchParams: 
     )
   }
 
-  const journey = session.user ? await getJourney(programmeRepository, session.user.id, today) : null
+  const [journey, revision] = session.user ? await Promise.all([getJourney(programmeRepository, session.user.id, today), getRevision(programmeRepository, session.user.id)]) : [null, undefined]
   if (journey && session.user) {
-    const revision = await getRevision(programmeRepository, session.user.id)
     const todayNumber = journey.today?.dayNumber ?? null
     const start =
       todayNumber && !journey.doneToday

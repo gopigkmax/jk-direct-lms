@@ -17,7 +17,7 @@ vi.mock('mupdf', () => ({
       loadPage: (i: number) => ({
         getBounds: () => [0, 0, 100, 100],
         toPixmap: () => ({ asPNG: () => new Uint8Array([i + 1]) }),
-        toStructuredText: () => ({ asText: () => mocks.texts[i] }),
+        toStructuredText: () => ({ asText: () => mocks.texts[i], asJSON: () => '{"blocks":[]}' }),
       }),
     }),
   },
@@ -52,11 +52,14 @@ describe('reading an uploaded question paper', () => {
     expect(asked()[2].user).not.toContain('do not copy')
   })
 
-  it('tells every group a key it could copy out', async () => {
+  it('applies a key it could copy out by number, and never sends it to the AI', async () => {
     mocks.texts = ['', '', '', '', '1. A\n2. B\n3. C\n4. D\n5. A']
-    await aiQuestionPaperReader.read({ label: 'x', file }, null)
-    expect(asked().map(pagesOf)).toEqual([[1, 2, 3, 4, 5], [5]])
-    expect(asked().every((a) => a.user.includes('1-A 2-B 3-C 4-D 5-A'))).toBe(true)
+    mocks.ask.mockResolvedValue({ data: { questions: [1, 2, 3, 4, 5].map((n) => ({ ...question(n), text: `question ${n}`, number: n, correct_index: null })), duration_minutes: null, paper_code: null, booklet_code: null } })
+    const out = await aiQuestionPaperReader.read({ label: 'x', file }, null)
+    expect(out.questions.map((q) => q.correct_index)).toEqual([0, 1, 2, 3, 0])
+    // The page of answers is left out too.
+    expect(asked().map(pagesOf)).toEqual([[1, 2, 3, 4]])
+    expect(asked()[0].user).not.toMatch(/1\W+A/)
   })
 
   it('looks again for a number that was passed over, and says when it still is not there', async () => {
@@ -81,12 +84,20 @@ describe('reading an uploaded question paper', () => {
     expect(out.notRead).toEqual([3])
   })
 
-  it('names a page that could not be read at all', async () => {
+  it('keeps the rest and names a page that could not be read at all', async () => {
     mocks.texts = ['', '', '']
     mocks.ask.mockImplementation(async (_d, _m, a: Asked) => {
       if (pagesOf(a).includes(2)) throw new LlmIncompleteError('paper', 'max_output_tokens')
       return answer(a)
     })
-    await expect(aiQuestionPaperReader.read({ label: 'x', file }, null)).rejects.toThrow(/could not read page 2/)
+    const out = await aiQuestionPaperReader.read({ label: 'x', file }, null)
+    expect(out.questions.length).toBeGreaterThan(0)
+    expect(out.unread).toEqual([2])
+  })
+
+  it('fails only when no page could be read', async () => {
+    mocks.texts = ['', '']
+    mocks.ask.mockRejectedValue(new LlmIncompleteError('paper', 'max_output_tokens'))
+    await expect(aiQuestionPaperReader.read({ label: 'x', file }, null)).rejects.toThrow(/could not read/)
   })
 })

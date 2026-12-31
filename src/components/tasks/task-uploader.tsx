@@ -1,8 +1,10 @@
 'use client'
 
-import { useRef, useState } from 'react'
+import { useRef, useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
 import { Camera, Loader2, Upload } from 'lucide-react'
+import { ACCEPT_PAGES } from '@/modules/storage/domain/content-type'
+import { lost, sendEach, sendFile } from '@/modules/storage/client/upload'
 
 /**
  * Hand in pages: pick one or more photos (or a PDF), each goes straight to the bucket and is
@@ -12,6 +14,8 @@ export function TaskUploader({ taskId, label = 'Upload pages', buttonClassName, 
   const input = useRef<HTMLInputElement>(null)
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const [error, setError] = useState<string | null>(null)
+  /** Sent, and the page is being read again: still busy, so nobody sees "nothing uploaded" and sends it twice. */
+  const [showing, startShowing] = useTransition()
   const router = useRouter()
 
   async function fail(res: Response): Promise<never> {
@@ -20,21 +24,12 @@ export function TaskUploader({ taskId, label = 'Upload pages', buttonClassName, 
   }
 
   async function uploadOne(file: File) {
-    const meta = { filename: file.name, contentType: file.type }
-    const presign = await fetch(`/api/tasks/${taskId}/files/presign`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...meta, bytes: file.size }),
-    })
-    if (!presign.ok) await fail(presign)
-    const signed = (await presign.json()) as { url: string; key: string; requiredHeaders: Record<string, string> }
-    const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
-    if (!put.ok) throw new Error('The upload did not go through. Try again.')
+    const sent = await sendFile(`/api/tasks/${taskId}/files/presign`, file)
     const done = await fetch(`/api/tasks/${taskId}/files`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ ...meta, key: signed.key }),
-    })
+      body: JSON.stringify(sent),
+    }).catch(lost)
     if (!done.ok) await fail(done)
   }
 
@@ -44,23 +39,15 @@ export function TaskUploader({ taskId, label = 'Upload pages', buttonClassName, 
     if (files.length === 0) return
     setError(null)
     setProgress({ done: 0, total: files.length })
-    try {
-      for (const [i, f] of files.entries()) {
-        await uploadOne(f)
-        setProgress({ done: i + 1, total: files.length })
-      }
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed')
-    } finally {
-      setProgress(null)
-      router.refresh()
-    }
+    setError(await sendEach(files, uploadOne, (done) => setProgress({ done, total: files.length })))
+    setProgress(null)
+    startShowing(() => router.refresh())
   }
 
-  const busy = progress !== null
+  const busy = progress !== null || showing
   return (
     <div className={iconOnly ? "relative" : undefined}>
-      <input ref={input} type="file" multiple accept="image/*,application/pdf" onChange={onPick} className="sr-only" aria-label={label} />
+      <input ref={input} type="file" multiple accept={ACCEPT_PAGES} onChange={onPick} className="sr-only" aria-label={label} />
       <button
         type="button"
         disabled={busy}
@@ -70,7 +57,7 @@ export function TaskUploader({ taskId, label = 'Upload pages', buttonClassName, 
         className={buttonClassName ?? 'pill-btn h-11 w-full justify-center disabled:opacity-60 sm:w-auto'}
       >
         {busy ? <Loader2 className="size-4 animate-spin" aria-hidden /> : iconOnly || label.startsWith('Upload') ? <Upload className="size-4" aria-hidden /> : <Camera className="size-4" aria-hidden />}
-        {iconOnly ? null : busy ? `${progress.done + 1} of ${progress.total}…` : label}
+        {iconOnly ? null : progress ? `${Math.min(progress.done + 1, progress.total)} of ${progress.total}…` : showing ? 'Saving…' : label}
       </button>
       {error && (
         <p role="alert" className={iconOnly ? 'absolute top-full right-0 z-10 mt-1 w-56 rounded-lg bg-surface p-2 text-xs text-red-600 shadow-lg ring-1 ring-border' : 'mt-2 text-sm text-red-600'}>

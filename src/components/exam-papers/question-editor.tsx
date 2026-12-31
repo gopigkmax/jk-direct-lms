@@ -39,6 +39,7 @@ export function QuestionDialog({ question, onSave, onClose }: { question: Edited
     setError(null)
     try {
       const options = q.options.map((o) => o.trim())
+      if (q.correctIndex < 0) throw new Error('Mark the right option.')
       if (!options[q.correctIndex]) throw new Error('The option marked right is empty.')
       // Empty options go, so the right one is counted among those left.
       await onSave({ text: q.text.trim(), options: options.filter(Boolean), correctIndex: options.slice(0, q.correctIndex).filter(Boolean).length, explanation: q.explanation.trim() || null })

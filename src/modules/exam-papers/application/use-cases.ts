@@ -23,6 +23,7 @@ import {
   sortPapers,
   type PaperQuestion,
 } from '../domain/exam-papers'
+import { lostQuestions } from './question-paper'
 import { normalizePaperCode, parseAnswerKey } from '../domain/answer-key'
 import { bookletOf, normalizeReadQuestions, type ReadOptions, type ReadPaper } from '../domain/paper-reading'
 import type { ExamPaperRepository, KeyTextLoader, PaperFileLoader, PaperReader, PaperStart, StoredPaper } from './ports'
@@ -90,6 +91,7 @@ export async function getExamPage(repo: ExamPaperRepository, key: string, who: V
         published: p.published,
         hasFile: !!p.storageKey,
         questionCount: p.questionCount,
+        cancelledCount: p.cancelledCount,
         best: mine.length ? Math.max(...mine.map((a) => pct(a.score, a.total))) : null,
         tries: mine.length,
       }
@@ -340,8 +342,8 @@ export async function readQuestionsFromFile(repo: ExamPaperRepository, reader: P
   if (paper.keyStorageKey && !keyText) throw new ExamPaperValidationError('the answer key file could not be opened: upload it again')
   const existing = await repo.listQuestions(paper.id)
   const raw = await reader.read({ examName: exam?.name ?? paper.title, year: paper.year, file }, actorId)
-  const { questions, skipped } = normalizeReadQuestions(raw, {
-    existing: existing.map((q) => q.text),
+  const { questions, leftOut } = normalizeReadQuestions(raw, {
+    existingQuestions: existing,
     existingNumbers: existing.flatMap((q) => (q.number === null ? [] : [q.number])),
     room: MAX_PAPER_QUESTIONS - existing.length,
     key: keyText ? keyFor(keyText, raw, paper) : undefined,
@@ -350,7 +352,8 @@ export async function readQuestionsFromFile(repo: ExamPaperRepository, reader: P
   // The time on the cover, unless staff already set one.
   const minutes = raw.duration_minutes
   if (added && paper.durationMinutes === null && minutes !== null && minutes >= 1 && minutes <= 300) await repo.updatePaper(paper.id, { durationMinutes: minutes })
-  return { paper, added, skipped }
+  const missed = [...leftOut, ...lostQuestions(raw)]
+  return { paper, added, skipped: missed.length, leftOut: missed }
 }
 
 /** The bucket key of a paper's file, for a download. Students only get published papers. */

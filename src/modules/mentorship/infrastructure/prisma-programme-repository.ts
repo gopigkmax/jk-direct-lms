@@ -1,15 +1,24 @@
 import { prisma } from '@/lib/db'
-import { deactivatedPersonIds } from '@/lib/deactivated-people'
+import { batched } from '@/lib/batch'
 import type { ProgrammeRepository, SplitWrite, NewChoiceQuestion, QuestionPatch } from '../application/ports'
 import { Prisma } from '@/generated/prisma/client'
 import { readSavedAnswers, type AttemptRow, type SavedAnswer } from '../domain/programme'
-import { racesForSpeed, tickIncrement } from '../domain/gamification'
+import { tickIncrement } from '../domain/gamification'
 import { examSlots, todayInAppZone } from '../domain/schedule'
 
 type AttemptDb = Omit<AttemptRow, 'answers'> & { answers: unknown }
 const toAttempt = (r: AttemptDb): AttemptRow => ({ ...r, answers: (Array.isArray(r.answers) ? r.answers : []) as (number | null)[] })
 
 const fileSelect = { id: true, dayId: true, appUserId: true, filename: true, contentType: true, bytes: true, pageCount: true, notesEnd: true, questionsBankedAt: true, language: true, createdAt: true } as const
+
+type Person = { id: string; name: string | null; email: string; status: string }
+const readEveryone = batched(
+  () => prisma.appUser.findMany({ select: { id: true, name: true, email: true, status: true } }),
+  () => 'all',
+  (rows: Person[]) => new Map(rows.map((p) => [p.id, p])),
+)
+/** Everyone's name and whether they are deactivated. Read beside a list, not after it, and once for lists asked for together. */
+const everyone = () => readEveryone('all')
 
 /** The only place in the mentorship module that knows about Prisma. */
 export class PrismaProgrammeRepository implements ProgrammeRepository {
@@ -175,10 +184,11 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     return rows.map(({ day, ...q }) => ({ ...q, dayNumber: day.dayNumber }))
   }
 
-  async listDayChecks(enrolmentId: string) {
-    const rows = await prisma.dayCheck.findMany({ where: { enrolmentId } })
-    return rows.map((r) => ({ ...r, savedAnswers: readSavedAnswers(r.savedAnswers) }))
-  }
+  listDayChecks = batched(
+    (ids) => prisma.dayCheck.findMany({ where: { enrolmentId: { in: ids } } }),
+    (r) => r.enrolmentId,
+    (rows) => rows.map((r) => ({ ...r, savedAnswers: readSavedAnswers(r.savedAnswers) })),
+  )
 
   async findDayCheck(enrolmentId: string, dayNumber: number) {
     const r = await prisma.dayCheck.findUnique({ where: { enrolmentId_dayNumber: { enrolmentId, dayNumber } } })
@@ -196,15 +206,21 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   }
 
   async listPassesForProgramme(programmeId: string) {
-    const gone = await deactivatedPersonIds()
-    const rows = await prisma.dayCheck.findMany({
-      where: { passed: true, enrolment: { programmeId, status: 'active', appUserId: { notIn: gone } } },
-      select: { dayNumber: true, score: true, total: true, passedOn: true, studySeconds: true, enrolment: { select: { appUserId: true } } },
+    const [rows, enrolled, people] = await Promise.all([
+      prisma.dayCheck.findMany({
+        where: { passed: true, enrolment: { programmeId, status: 'active' } },
+        select: { enrolmentId: true, dayNumber: true, score: true, total: true, passedOn: true, studySeconds: true },
+      }),
+      prisma.enrolment.findMany({ where: { programmeId, status: 'active' }, select: { id: true, appUserId: true } }),
+      everyone(),
+    ])
+    const whose = new Map(enrolled.map((e) => [e.id, e.appUserId]))
+    return rows.flatMap(({ enrolmentId, ...r }) => {
+      const appUserId = whose.get(enrolmentId)
+      const person = appUserId ? people.get(appUserId) : undefined
+      if (!appUserId || person?.status === 'deactivated') return []
+      return [{ appUserId, name: person ? person.name?.trim() || person.email.split('@')[0] : 'Student', ...r }]
     })
-    const ids = [...new Set(rows.map((r) => r.enrolment.appUserId))]
-    const people = await prisma.appUser.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })
-    const nameOf = new Map(people.map((p) => [p.id, p.name?.trim() || p.email.split('@')[0]]))
-    return rows.map((r) => ({ appUserId: r.enrolment.appUserId, name: nameOf.get(r.enrolment.appUserId) ?? 'Student', dayNumber: r.dayNumber, passedOn: r.passedOn, score: r.score, total: r.total, studySeconds: r.studySeconds }))
   }
 
   async recordDayStart(enrolmentId: string, dayNumber: number) {
@@ -242,31 +258,24 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   }
 
   async listUploadsForProgramme(programmeId: string) {
-    const gone = await deactivatedPersonIds()
-    const rows = await prisma.programmeFile.findMany({
-      where: { appUserId: { not: null, notIn: gone }, day: { programmeId } },
-      orderBy: { createdAt: 'asc' },
-      select: { appUserId: true, createdAt: true, day: { select: { dayNumber: true } } },
-    })
+    const [rows, days, people] = await Promise.all([
+      prisma.programmeFile.findMany({
+        where: { appUserId: { not: null }, day: { programmeId } },
+        orderBy: { createdAt: 'asc' },
+        select: { appUserId: true, createdAt: true, dayId: true },
+      }),
+      prisma.programmeDay.findMany({ where: { programmeId }, select: { id: true, dayNumber: true } }),
+      everyone(),
+    ])
+    const numberOf = new Map(days.map((d) => [d.id, d.dayNumber]))
     const first = new Map<string, { appUserId: string; dayNumber: number; on: string }>()
     for (const r of rows) {
-      const key = r.appUserId + ':' + r.day.dayNumber
-      if (!first.has(key)) first.set(key, { appUserId: r.appUserId as string, dayNumber: r.day.dayNumber, on: todayInAppZone(r.createdAt) })
+      const dayNumber = numberOf.get(r.dayId)
+      if (!r.appUserId || dayNumber === undefined || people.get(r.appUserId)?.status === 'deactivated') continue
+      const key = r.appUserId + ':' + dayNumber
+      if (!first.has(key)) first.set(key, { appUserId: r.appUserId, dayNumber, on: todayInAppZone(r.createdAt) })
     }
     return [...first.values()]
-  }
-
-  async listFastest(programmeId: string, dayNumber: number, limit: number) {
-    const gone = await deactivatedPersonIds()
-    const rows = await prisma.dayCheck.findMany({
-      where: { dayNumber, passed: true, studySeconds: { not: null }, enrolment: { programmeId, status: 'active', appUserId: { notIn: gone } } },
-      orderBy: { studySeconds: 'asc' },
-      select: { studySeconds: true, score: true, total: true, enrolment: { select: { appUserId: true } } },
-    }).then((all) => all.filter(racesForSpeed).slice(0, limit))
-    const ids = rows.map((r) => r.enrolment.appUserId)
-    const people = await prisma.appUser.findMany({ where: { id: { in: ids } }, select: { id: true, name: true, email: true } })
-    const nameOf = new Map(people.map((p) => [p.id, p.name?.trim() || p.email.split('@')[0]]))
-    return rows.map((r) => ({ appUserId: r.enrolment.appUserId, name: nameOf.get(r.enrolment.appUserId) ?? 'Student', seconds: r.studySeconds as number }))
   }
 
   async countExamAttempts(examId: string) {
@@ -382,24 +391,25 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
   }
 
   async listEnrolments(programmeId: string) {
-    const gone = await deactivatedPersonIds()
-    const rows = await prisma.enrolment.findMany({
-      where: { programmeId, status: 'active', appUserId: { notIn: gone } },
-      orderBy: { createdAt: 'desc' },
-      include: { _count: { select: { reads: true, attempts: true } } },
+    const [rows, people] = await Promise.all([
+      prisma.enrolment.findMany({
+        where: { programmeId, status: 'active' },
+        orderBy: { createdAt: 'desc' },
+        include: { _count: { select: { reads: true, attempts: true } } },
+      }),
+      everyone(),
+    ])
+    return rows.flatMap(({ _count, ...e }) => {
+      const p = people.get(e.appUserId)
+      return p?.status === 'deactivated' ? [] : [{ ...e, person: p ? { id: p.id, email: p.email, name: p.name } : null, daysRead: _count.reads, examsTaken: _count.attempts }]
     })
-    const people = await prisma.appUser.findMany({
-      where: { id: { in: rows.map((r) => r.appUserId) } },
-      select: { id: true, email: true, name: true },
-    })
-    const byId = new Map(people.map((p) => [p.id, p]))
-    return rows.map(({ _count, ...e }) => ({ ...e, person: byId.get(e.appUserId) ?? null, daysRead: _count.reads, examsTaken: _count.attempts }))
   }
 
-  async listReadDays(enrolmentId: string) {
-    const rows = await prisma.dayRead.findMany({ where: { enrolmentId }, select: { dayNumber: true } })
-    return rows.map((r) => r.dayNumber)
-  }
+  listReadDays = batched(
+    (ids) => prisma.dayRead.findMany({ where: { enrolmentId: { in: ids } }, select: { enrolmentId: true, dayNumber: true } }),
+    (r) => r.enrolmentId,
+    (rows) => rows.map((r) => r.dayNumber),
+  )
 
   async markRead(enrolmentId: string, dayNumber: number) {
     await prisma.dayRead.upsert({
@@ -409,10 +419,11 @@ export class PrismaProgrammeRepository implements ProgrammeRepository {
     })
   }
 
-  async listAttempts(enrolmentId: string) {
-    const rows = await prisma.examAttempt.findMany({ where: { enrolmentId }, include: { exam: { select: { dayNumber: true } } } })
-    return rows.map(({ exam, ...a }) => ({ ...toAttempt(a), dayNumber: exam.dayNumber }))
-  }
+  listAttempts = batched(
+    (ids) => prisma.examAttempt.findMany({ where: { enrolmentId: { in: ids } }, include: { exam: { select: { dayNumber: true } } } }),
+    (r) => r.enrolmentId,
+    (rows) => rows.map(({ exam, ...a }) => ({ ...toAttempt(a), dayNumber: exam.dayNumber })),
+  )
 
   async findAttempt(examId: string, enrolmentId: string) {
     const a = await prisma.examAttempt.findUnique({ where: { examId_enrolmentId: { examId, enrolmentId } } })

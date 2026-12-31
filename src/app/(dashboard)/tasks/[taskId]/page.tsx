@@ -2,6 +2,7 @@ import Link from 'next/link'
 import { after } from 'next/server'
 import { ArrowLeft, ArrowRight, CalendarDays, Camera, CheckCircle2, Upload, ChevronRight, Clock, FileText, Hourglass, Inbox, ListChecks, Lock, PenLine, RotateCcw, Trophy, Users } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { onColour } from '@/lib/readable'
 import { getAccessSession, sessionCan } from '@/modules/access/session'
 import { AgentNotes } from '@/components/intel/agent-notes'
 import { NotInYourRole } from '@/components/app-shell/not-in-your-role'
@@ -179,7 +180,7 @@ async function StudentTask({ taskId, me, today }: { taskId: string; me: string; 
               {(exam.state === 'upcoming' || exam.state === 'missed' || exam.state === 'not_ready') && (
                 <EmptyState
                   className="bg-surface"
-                  art={<span className="flex size-12 items-center justify-center rounded-2xl text-white" style={{ background: exam.state === 'missed' ? '#999fab' : hex }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
+                  art={<span className="flex size-12 items-center justify-center rounded-2xl" style={{ background: exam.state === 'missed' ? '#999fab' : hex, color: exam.state === 'missed' ? '#fff' : onColour(hex) }}>{exam.state === 'missed' ? <Lock className="size-6" aria-hidden /> : <Hourglass className="size-6" aria-hidden />}</span>}
                   title={exam.state === 'upcoming' ? whenLabel(task, today) : exam.state === 'missed' ? 'This exam has closed' : daysLeft < 0 ? 'This exam was not held' : 'Questions coming soon'}
                   sub={exam.state === 'upcoming' ? `${task.durationMinutes ?? 30} minutes, one attempt` : undefined}
                 />
@@ -353,15 +354,15 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
       {next && (
         <Link
           href={`${base}?student=${next.id}`}
-          className="group flex items-center gap-3 rounded-2xl p-3.5 text-white transition hover:brightness-110"
-          style={{ background: hex }}
+          className="group flex items-center gap-3 rounded-2xl p-3.5 transition hover:brightness-110"
+          style={{ background: hex, color: onColour(hex) }}
         >
           <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-white/15">
             <Inbox className="size-5" aria-hidden />
           </span>
           <span className="min-w-0 flex-1">
             <span className="block text-sm font-semibold">Check next paper</span>
-            <span className="block text-xs text-white/75">
+            <span className="block text-xs opacity-80">
               {counts.to_check} waiting · {rows.find((r) => r.person.id === next.id)?.person.name ?? 'next student'}
             </span>
           </span>
@@ -466,7 +467,7 @@ async function StaffTask({ taskId, today, filter }: { taskId: string; today: str
                         </span>
                         {progress.score && <ScorePill pct={pctOf(progress)} />}
                         {toCheck ? (
-                          <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold text-white" style={{ background: hex }}>
+                          <span className="inline-flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-xs font-semibold" style={{ background: hex, color: onColour(hex) }}>
                             Check <ArrowRight className="size-3.5" aria-hidden />
                           </span>
                         ) : (

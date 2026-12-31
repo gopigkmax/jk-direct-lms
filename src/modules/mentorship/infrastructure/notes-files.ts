@@ -3,6 +3,7 @@ import sharp from 'sharp'
 import { getStorage } from '@/modules/storage/application/storage'
 import { MAX_FILE_BYTES, normalizeFileType, type LlmFile } from '@/modules/ai/domain/files'
 import type { StoredFile } from '../application/ports'
+import { contentTypeOf } from '@/modules/storage/domain/content-type'
 import { notesEnd, type PageText } from '../domain/notes-cut'
 
 /**
@@ -42,15 +43,37 @@ export async function fetchObjectBytes(key: string): Promise<Uint8Array | null> 
 
 const isPdf = (contentType: string, filename: string) => normalizeFileType(contentType, filename) === 'application/pdf'
 
-/** How many pages a file shows: a PDF's page count, 1 for a photo. */
+/** A file that arrived but shows nothing: damaged, cut short, or locked. The sender is told, so nobody hands in a blank page. */
+export class FileUnreadableValidationError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'FileUnreadableValidationError'
+  }
+}
+
+/** How many pages a file shows: a PDF's page count, 1 for a photo. Throws when it cannot be opened at all. */
 export async function countPages(bytes: Uint8Array, contentType: string, filename: string): Promise<number> {
-  if (!isPdf(contentType, filename)) return 1
+  if (!isPdf(contentType, filename)) {
+    try {
+      await renderPage(bytes, contentType, filename, 0)
+      return 1
+    } catch {
+      throw new FileUnreadableValidationError('This photo could not be opened. Please take it again or pick another one.')
+    }
+  }
+  let count = 0
+  let locked = false
   try {
     const m = await loadMuPdf()
-    return Math.max(1, m.Document.openDocument(bytes, 'application/pdf').countPages())
+    const doc = m.Document.openDocument(bytes, 'application/pdf')
+    locked = doc.needsPassword()
+    count = locked ? 0 : doc.countPages()
   } catch {
-    return 1
+    count = 0
   }
+  if (locked) throw new FileUnreadableValidationError('This PDF has a password. Please remove it and upload again.')
+  if (count < 1) throw new FileUnreadableValidationError('This PDF could not be opened. Please save it again and upload it.')
+  return count
 }
 
 /** How many pages of a file are notes (see domain/notes-cut). Null when it can't be told right now: try again later. */
@@ -75,11 +98,35 @@ export async function findNotesEnd(file: { storageKey: string; contentType: stri
   }
 }
 
+/** Phones often leave harmless warnings in a photo: only a real fault stops it. */
+const LENIENT = { failOn: 'error' } as const
+
+/** The pixels of any photo type we accept, upright. An iPhone's HEIC and a BMP need their own readers. */
+async function openPhoto(bytes: Uint8Array, contentType: string, filename: string) {
+  const type = contentTypeOf({ name: filename, type: contentType })
+  if (type === 'image/heic' || type === 'image/heif') {
+    try {
+      const { default: decode } = await import('heic-decode')
+      const { width, height, data } = await decode({ buffer: bytes })
+      // Turned upright by the decoder already.
+      return sharp(Buffer.from(data.buffer, data.byteOffset, data.byteLength), { raw: { width, height, channels: 4 } }).flatten({ background: '#fff' })
+    } catch {
+      // Some files are only named .heic: read them as what they are.
+      return sharp(bytes, LENIENT).rotate()
+    }
+  }
+  if (type === 'image/bmp') {
+    const m = await loadMuPdf()
+    return sharp(Buffer.from(new m.Image(bytes).toPixmap().asPNG()))
+  }
+  return sharp(bytes, LENIENT).rotate().flatten({ background: '#fff' })
+}
+
 /** One page as a JPEG, about 1400px wide. `keep` below 1 shows only that much of it, from the top. */
 export async function renderPage(bytes: Uint8Array, contentType: string, filename: string, index: number, keep = 1): Promise<Buffer | null> {
   if (!isPdf(contentType, filename)) {
     if (index !== 0) return null
-    return sharp(bytes).rotate().resize({ width: 1400, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()
+    return (await openPhoto(bytes, contentType, filename)).resize({ width: 1400, withoutEnlargement: true }).jpeg({ quality: 82 }).toBuffer()
   }
   const m = await loadMuPdf()
   const doc = m.Document.openDocument(bytes, 'application/pdf')
@@ -131,17 +178,34 @@ export async function renderStoredPage(file: { storageKey: string; contentType: 
   }
 }
 
-/** The file as the AI model wants it, or null if it can't be read (too big, HEIC, …). */
+/** The file as the AI model wants it (a PDF, or an upright photo), or null if it can't be read. */
 export async function loadLlmFile(file: Pick<StoredFile, 'storageKey' | 'contentType' | 'filename' | 'bytes'>): Promise<LlmFile | null> {
-  const type = normalizeFileType(file.contentType, file.filename)
-  if (file.bytes > MAX_FILE_BYTES || !(type === 'application/pdf' || type === 'image/jpeg' || type === 'image/png' || type === 'image/webp')) return null
+  const type = contentTypeOf({ name: file.filename, type: file.contentType })
+  const pdf = type === 'application/pdf'
+  if (!pdf && !type.startsWith('image/')) return null
+  // A photo is made smaller below, so only a PDF has to fit as it is.
+  if (pdf && file.bytes > MAX_FILE_BYTES) return null
   const bytes = await fetchObjectBytes(file.storageKey)
-  return bytes ? { bytes, contentType: type, fileName: file.filename } : null
+  if (!bytes) return null
+  if (pdf) return { bytes, contentType: type, fileName: file.filename }
+  try {
+    // Upright, and no larger than a page image needs to be: phone photos are 4000px and more.
+    const image = (await openPhoto(bytes, type, file.filename)).resize({ width: 2600, height: 2600, fit: 'inside', withoutEnlargement: true })
+    return { bytes: await image.jpeg({ quality: 90 }).toBuffer(), contentType: 'image/jpeg', fileName: file.filename.replace(/\.[a-z0-9]+$/i, '') + '.jpg' }
+  } catch (err) {
+    console.error('[files] a photo could not be opened', file.filename, err)
+    return null
+  }
 }
 
 const DOCX = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
 const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
-const OFFICE_BY_EXT: Record<string, string> = { docx: DOCX, xlsx: XLSX, csv: 'text/csv', txt: 'text/plain' }
+
+/** Excel saves "Unicode text" as UTF-16, and Notepad can too; everything else is UTF-8. */
+function decodeText(bytes: Uint8Array): string {
+  const utf16 = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8'
+  return new TextDecoder(utf16).decode(bytes)
+}
 
 /** Most text one Word / Excel / CSV file may hand the AI (about 400 questions' worth). */
 const MAX_PAPER_TEXT = 200_000
@@ -152,13 +216,12 @@ const MAX_PAPER_TEXT = 200_000
  * can't be read (an old .doc, too big, missing).
  */
 export async function loadPaperSource(file: Pick<StoredFile, 'storageKey' | 'contentType' | 'filename' | 'bytes'>): Promise<LlmFile | { text: string } | null> {
-  const ext = file.filename.toLowerCase().split('.').pop() ?? ''
-  const type = OFFICE_BY_EXT[ext] ?? normalizeFileType(file.contentType, file.filename)
+  const type = contentTypeOf({ name: file.filename, type: file.contentType })
   if (type !== DOCX && type !== XLSX && type !== 'text/csv' && type !== 'text/plain') return loadLlmFile(file)
   if (file.bytes > MAX_FILE_BYTES) return null
   const bytes = await fetchObjectBytes(file.storageKey)
   if (!bytes) return null
-  if (type === 'text/csv' || type === 'text/plain') return { text: new TextDecoder().decode(bytes).slice(0, MAX_PAPER_TEXT) }
+  if (type === 'text/csv' || type === 'text/plain') return { text: decodeText(bytes).slice(0, MAX_PAPER_TEXT) }
   try {
     const m = await loadMuPdf()
     const doc = m.Document.openDocument(bytes, type)

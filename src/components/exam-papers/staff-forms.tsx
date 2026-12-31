@@ -3,6 +3,12 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Download, Eye, EyeOff, FileUp, KeyRound, Loader2, Plus, Sparkles, Trash2 } from 'lucide-react'
+import { LeftOutList } from '@/components/exam-papers/left-out'
+import { plural } from '@/components/advanced-topics/shared'
+import { postKept } from '@/lib/keep-alive'
+import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
+import { ACCEPT_PAGES } from '@/modules/storage/domain/content-type'
+import { lost, sendFile } from '@/modules/storage/client/upload'
 import { cn } from '@/lib/utils'
 
 const field = 'h-11 w-full min-w-0 rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
@@ -123,6 +129,7 @@ export function PaperFileTools({ paperId, hasFile, hasKey }: { paperId: string; 
   const [progress, setProgress] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [note, setNote] = useState<string | null>(null)
+  const [leftOut, setLeftOut] = useState<LeftOut[]>([])
   const router = useRouter()
 
   async function upload(file: File, kind?: 'key') {
@@ -130,13 +137,8 @@ export function PaperFileTools({ paperId, hasFile, hasKey }: { paperId: string; 
     setNote(null)
     try {
       setProgress('Uploading…')
-      const meta = { filename: file.name, contentType: file.type }
-      const pre = await send('POST', `/api/exam-papers/${paperId}/presign`, { ...meta, bytes: file.size })
-      if (!pre.ok) throw new Error(String(pre.data.error ?? 'Upload failed'))
-      const signed = pre.data as { url: string; key: string; requiredHeaders: Record<string, string> }
-      const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
-      if (!put.ok) throw new Error('The upload did not go through. Try again.')
-      const done = await send('POST', `/api/exam-papers/${paperId}/file`, { ...meta, key: signed.key, kind })
+      const sent = await sendFile(`/api/exam-papers/${paperId}/presign`, file)
+      const done = await send('POST', `/api/exam-papers/${paperId}/file`, { ...sent, kind }).catch(lost)
       if (!done.ok) throw new Error(String(done.data.error ?? 'Upload failed'))
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Upload failed')
@@ -149,20 +151,24 @@ export function PaperFileTools({ paperId, hasFile, hasKey }: { paperId: string; 
   async function read() {
     setError(null)
     setNote(null)
+    setLeftOut([])
     setProgress('Reading the paper… a full paper takes a few minutes')
-    const r = await send('POST', `/api/exam-papers/${paperId}/read-questions`)
+    try {
+      const out = await postKept<{ added: number; leftOut: LeftOut[] }>(`/api/exam-papers/${paperId}/read-questions`, undefined, 'AI reading is not set up yet.')
+      // Read a second time, the questions already on the paper are not news.
+      setLeftOut(out.leftOut.filter((q) => q.reason !== 'in_exam'))
+      setNote(out.added ? `Added ${plural(out.added, 'question')}. Check them below.` : 'No new questions found in the file.')
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not read the paper')
+    }
     setProgress(null)
-    if (!r.ok) return setError(String(r.data.error ?? 'Could not read the paper'))
-    const added = Number(r.data.added ?? 0)
-    const skipped = Number(r.data.skipped ?? 0)
-    setNote(added ? `Added ${added} questions${skipped ? ` · ${skipped} left out (no answer for them, a repeat, or not 4 choices)` : ''}. Check them below.` : 'No new questions found in the file.')
     router.refresh()
   }
 
   return (
     <div className="space-y-2">
       <div className="flex flex-wrap gap-2">
-        <input ref={input} type="file" accept="application/pdf,image/*" className="sr-only" aria-label="Upload the paper" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
+        <input ref={input} type="file" accept={ACCEPT_PAGES} className="sr-only" aria-label="Upload the paper" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void upload(f) }} />
         <button type="button" disabled={!!progress} onClick={() => input.current?.click()} className={hasFile ? ghostBtn : navyBtn}>
           <FileUp className="size-4" aria-hidden /> {hasFile ? 'Replace file' : 'Upload PDF or photo'}
         </button>
@@ -182,6 +188,7 @@ export function PaperFileTools({ paperId, hasFile, hasKey }: { paperId: string; 
         </p>
       )}
       {note && <p className="text-sm font-medium text-emerald-700">{note}</p>}
+      <LeftOutList leftOut={leftOut} />
       <Err e={error} />
     </div>
   )
@@ -231,13 +238,14 @@ export function PscImportButton() {
     setBusy(true)
     setNote(null)
     setError(null)
-    const r = await send('POST', '/api/exam-papers/import')
+    try {
+      const { imported, failed } = await postKept<{ imported: { title: string; questions: number }[]; failed: { title: string; reason: string }[] }>('/api/exam-papers/import', undefined, 'AI reading is not set up yet.')
+      setNote(imported.length ? imported.map((p) => `Added draft “${p.title}” with ${p.questions} questions.`).join(' ') : failed.length ? null : 'No new papers at Kerala PSC.')
+      if (failed.length) setError(failed.map((p) => `${p.title}: ${p.reason}`).join(' · '))
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not reach Kerala PSC')
+    }
     setBusy(false)
-    if (!r.ok) return setError(String(r.data.error ?? 'Could not reach Kerala PSC'))
-    const imported = (r.data.imported ?? []) as { title: string; questions: number }[]
-    const failed = (r.data.failed ?? []) as { title: string; reason: string }[]
-    setNote(imported.length ? imported.map((p) => `Added draft “${p.title}” with ${p.questions} questions.`).join(' ') : failed.length ? null : 'No new papers at Kerala PSC.')
-    if (failed.length) setError(failed.map((p) => `${p.title}: ${p.reason}`).join(' · '))
     router.refresh()
   }
   return (

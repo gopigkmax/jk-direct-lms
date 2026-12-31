@@ -8,6 +8,9 @@ import { cn } from '@/lib/utils'
 
 export type DraftQuestion = EditedQuestion & { /** The file did not mark the answer, so the AI chose it. */ checkAnswer?: boolean }
 
+/** Not ready to save: a choice is empty, or no choice is marked right. */
+export const isOpen = (q: DraftQuestion) => q.options.some((o) => !o.trim()) || !q.options[q.correctIndex]
+
 /** State kept in this browser tab, so a reload does not lose questions that were read but not saved yet. */
 export function useKept<T>(key: string): [T | null, (next: T | null | ((now: T | null) => T | null)) => void] {
   const [value, setValue] = useState<T | null>(null)
@@ -60,7 +63,15 @@ export function DraftQuestions({ name, questions, onChange, onSave, onDiscard, c
     return () => window.removeEventListener('beforeunload', warn)
   }, [])
 
+  const open = questions.flatMap((q, i) => (isOpen(q) ? [i] : []))
+  const list = useRef<HTMLOListElement>(null)
+  const show = (i: number) => list.current?.children[i]?.scrollIntoView({ block: 'center', behavior: 'smooth' })
+
   async function save() {
+    if (open.length > 0) {
+      setError(`Complete ${open.length === 1 ? 'question' : 'questions'} ${open.map((i) => i + 1).join(', ')} first, or remove ${open.length === 1 ? 'it' : 'them'}.`)
+      return show(open[0])
+    }
     setSaving(true)
     setError(null)
     try {
@@ -94,8 +105,14 @@ export function DraftQuestions({ name, questions, onChange, onSave, onDiscard, c
         </div>
         {children}
         <Err error={error} />
+        {!error && open.length > 0 && (
+          <button type="button" onClick={() => show(open[0])} className="block w-full rounded-xl bg-white px-3 py-2 text-left text-sm font-bold text-[#0a1a3f] ring-1 ring-[#f2b705]">
+            {plural(open.length, 'question')} to complete: {open.slice(0, 15).map((i) => i + 1).join(', ')}
+            {open.length > 15 && '…'}
+          </button>
+        )}
       </div>
-      <ol className="max-h-[60dvh] divide-y divide-[#ebeef4] overflow-y-auto">
+      <ol ref={list} className="max-h-[60dvh] divide-y divide-[#ebeef4] overflow-y-auto">
         {questions.map((q, i) => (
           <li key={i} className="flex items-start gap-3 p-3">
             <span className="mt-0.5 flex h-7 min-w-7 shrink-0 items-center justify-center rounded-lg bg-[#1e3a8a] px-1 text-xs font-extrabold text-white tabular-nums">{i + 1}</span>
@@ -104,12 +121,14 @@ export function DraftQuestions({ name, questions, onChange, onSave, onDiscard, c
               <ul className="mt-1.5 grid gap-1 text-xs sm:grid-cols-2">
                 {q.options.map((o, oi) => (
                   <li key={oi} className={cn('flex items-start gap-1 rounded-md px-2 py-1', oi === q.correctIndex ? 'bg-emerald-50 font-bold text-emerald-800' : 'bg-[#f4f6fb]')}>
-                    {'ABCDEF'[oi]}. {o}
+                    {'ABCDEF'[oi]}. {o || <span className="text-red-700">empty</span>}
                     {oi === q.correctIndex && <Check className="ml-auto size-3.5 shrink-0" aria-label="Right answer" />}
                   </li>
                 ))}
               </ul>
-              {q.checkAnswer && <span className="mt-1.5 inline-block rounded-full bg-[#fff1bf] px-2 py-0.5 text-[11px] font-bold text-[#0a1a3f]">Please check: the AI chose this answer</span>}
+              {isOpen(q) ? (
+                <span className="mt-1.5 inline-block rounded-full bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700">{q.options.some((o) => !o.trim()) ? 'Fill in the four choices' : 'Mark the right answer'}</span>
+              ) : q.checkAnswer && <span className="mt-1.5 inline-block rounded-full bg-[#fff1bf] px-2 py-0.5 text-[11px] font-bold text-[#0a1a3f]">Please check: the AI chose this answer</span>}
             </div>
             <span className="flex shrink-0 max-sm:flex-col">
               <button type="button" disabled={saving} onClick={() => setEditing(i)} className={editIconBtn} aria-label={`Edit question ${i + 1}`}>

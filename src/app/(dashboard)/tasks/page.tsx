@@ -39,13 +39,15 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
   const notes = <AgentNotes place="tasks" label="Tasks" permission="task:view" />
 
   if (sessionCan(session, 'task:manage')) {
-    const board = await getStaffBoard(taskRepository, today)
-    const exams = (await monthlyExamRepository.list()).filter((e) => e.month === monthOf(today))
+    const [board, everyExam] = await Promise.all([getStaffBoard(taskRepository, today), monthlyExamRepository.list()])
+    const exams = everyExam.filter((e) => e.month === monthOf(today))
     const studentId = student && board.students.some((s) => s.id === student) ? student : null
     // The student's own join date, so staff see exactly what the student sees (no tasks from before they joined).
-    const studentWeeks = studentId ? await getStudentBoard(taskRepository, studentId, today, await joinedOn(taskRepository, studentId)) : null
-    const studentExams = studentId ? await getMonthlyCards(monthlyExamRepository, studentId, today) : {}
-    const studentMissed = studentId && sessionCan(session, 'smart-topic:manage') ? await getMissedDays(programmeRepository, studentId, today) : null
+    const [studentWeeks, studentExams, studentMissed] = await Promise.all([
+      studentId ? joinedOn(taskRepository, studentId).then((joined) => getStudentBoard(taskRepository, studentId, today, joined)) : null,
+      studentId ? getMonthlyCards(monthlyExamRepository, studentId, today) : ({} as Awaited<ReturnType<typeof getMonthlyCards>>),
+      studentId && sessionCan(session, 'smart-topic:manage') ? getMissedDays(programmeRepository, studentId, today) : null,
+    ])
     const selected = board.weeks.find((w) => w.week.id === weekId) ?? board.weeks.find((w) => w.tag === 'this') ?? board.weeks[0]
     const studentWeek = studentWeeks?.find((w) => w.week.id === selected.week.id) ?? null
     const q = (wid: string) => `/tasks?week=${wid}${studentId ? `&student=${studentId}` : ''}`
@@ -106,9 +108,11 @@ export default async function TasksPage({ searchParams }: { searchParams: Promis
 
   const me = session.user?.id
   if (!me) return <NotInYourRole what="weekly tasks" />
-  const weeks = await getStudentBoard(taskRepository, me, today, await joinedOn(taskRepository, me))
-  const monthly = await getMonthlyCards(monthlyExamRepository, me, today)
-  const myMissed = sessionCan(session, 'smart-topic:view') ? await getMissedDays(programmeRepository, me, today) : null
+  const [weeks, monthly, myMissed] = await Promise.all([
+    joinedOn(taskRepository, me).then((joined) => getStudentBoard(taskRepository, me, today, joined)),
+    getMonthlyCards(monthlyExamRepository, me, today),
+    sessionCan(session, 'smart-topic:view') ? getMissedDays(programmeRepository, me, today) : null,
+  ])
   const selected = weeks.find((w) => w.week.id === weekId) ?? weeks.find((w) => w.tag === 'this') ?? weeks[weeks.length - 1]
 
   const thisWeek = weeks.find((w) => w.tag === 'this') ?? selected

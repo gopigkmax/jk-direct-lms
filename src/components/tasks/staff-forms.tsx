@@ -164,7 +164,7 @@ export function QuestionForm({ taskId, endpoint }: { taskId?: string; endpoint?:
         <legend className={label}>Choices · tick the right one</legend>
         {q.options.map((o, i) => (
           <div key={i} className="flex items-center gap-2">
-            <input type="radio" name="correct" checked={q.correctIndex === i} onChange={() => setQ({ ...q, correctIndex: i })} className="size-5 accent-[#1a1f2b]" aria-label={`Choice ${i + 1} is correct`} />
+            <input type="radio" name="correct" checked={q.correctIndex === i} onChange={() => setQ({ ...q, correctIndex: i })} className="size-5 accent-[#1e3a8a]" aria-label={`Choice ${i + 1} is correct`} />
             <input value={o} onChange={(e) => setQ({ ...q, options: q.options.map((x, j) => (j === i ? e.target.value : x)) })} placeholder={`Choice ${String.fromCharCode(65 + i)}`} className={field} />
           </div>
         ))}

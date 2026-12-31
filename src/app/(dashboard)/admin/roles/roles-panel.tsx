@@ -260,7 +260,7 @@ function CreateRoleForm({
   )
 }
 
-const ACTION_WORD: Record<string, string> = { view: 'see', manage: 'change', approve: 'approve', issue: 'issue', report: 'record', create: 'create' }
+const ACTION_WORD: Record<string, string> = { view: 'see', 'view-class': 'see the class', practice: 'practise', manage: 'change', approve: 'approve', issue: 'issue', report: 'record', create: 'create' }
 
 /** "BOQs: see, change · Bills & payments: see" — what a role adds up to, ticked plus included keys. */
 function roleSummary(groups: PermissionGroup[], keys: string[]): { group: string; words: string }[] {

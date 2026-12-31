@@ -3,6 +3,8 @@
 import { useRef, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { Eye, EyeOff, Loader2, PenLine, Plus, Trash2, Upload } from 'lucide-react'
+import { ACCEPT_PAGES } from '@/modules/storage/domain/content-type'
+import { lost, sendEach, sendFile } from '@/modules/storage/client/upload'
 import { cn } from '@/lib/utils'
 
 const field = 'h-11 w-full min-w-0 rounded-xl border-[1.5px] border-[#14153b]/30 bg-surface px-3 text-sm outline-none focus-visible:border-[#14153b] focus-visible:ring-2 focus-visible:ring-[#2757b8]/30'
@@ -33,30 +35,22 @@ export function AddNotes({ subjectKey }: { subjectKey: string }) {
 
   async function upload(files: File[]) {
     setError(null)
-    try {
-      for (const [i, file] of files.entries()) {
-        setProgress(`Uploading ${i + 1} of ${files.length}…`)
-        const meta = { filename: file.name, contentType: file.type }
-        const pre = await send('POST', `/api/subjects/${subjectKey}/notes/presign`, { ...meta, bytes: file.size })
-        if (!pre.ok) throw new Error(String(pre.data.error ?? 'Upload failed'))
-        const signed = pre.data as { url: string; key: string; requiredHeaders: Record<string, string> }
-        const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
-        if (!put.ok) throw new Error('The upload did not go through. Try again.')
-        const done = await send('POST', `/api/subjects/${subjectKey}/notes/files`, { ...meta, key: signed.key })
-        if (!done.ok) throw new Error(String(done.data.error ?? 'Upload failed'))
-      }
-    } catch (e) {
-      setError(e instanceof Error ? e.message : 'Upload failed')
-    } finally {
-      setProgress(null)
-      router.refresh()
+    const step = (done: number) => setProgress(`Uploading ${Math.min(done + 1, files.length)} of ${files.length}…`)
+    step(0)
+    const one = async (file: File) => {
+      const sent = await sendFile(`/api/subjects/${subjectKey}/notes/presign`, file)
+      const done = await send('POST', `/api/subjects/${subjectKey}/notes/files`, sent).catch(lost)
+      if (!done.ok) throw new Error(String(done.data.error ?? 'Upload failed'))
     }
+    setError(await sendEach(files, one, step))
+    setProgress(null)
+    router.refresh()
   }
 
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
-        <input ref={input} type="file" multiple accept="application/pdf,image/*" className="sr-only" aria-label="Upload notes" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void upload(f) }} />
+        <input ref={input} type="file" multiple accept={ACCEPT_PAGES} className="sr-only" aria-label="Upload notes" onChange={(e) => { const f = [...(e.target.files ?? [])]; e.target.value = ''; if (f.length) void upload(f) }} />
         <button type="button" disabled={!!progress} onClick={() => input.current?.click()} className="inline-flex h-10 items-center gap-2 rounded-full bg-night px-4 text-sm font-semibold text-on-night disabled:opacity-60">
           {progress ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <Upload className="size-4" aria-hidden />}
           {progress ?? 'Upload PDF or photos'}

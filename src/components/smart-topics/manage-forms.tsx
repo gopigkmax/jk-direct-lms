@@ -203,7 +203,7 @@ export function QuestionForm({ examId, url, explainHint }: { examId?: string; ur
       <textarea className={cn(field, 'ml')} rows={2} value={text} onChange={(e) => setText(e.target.value)} placeholder="Question" aria-label="Question" />
       {options.map((o, i) => (
         <div key={i} className="flex items-center gap-2">
-          <input type="radio" name="correct" checked={correct === i} onChange={() => setCorrect(i)} aria-label={`Choice ${LETTERS[i]} is correct`} className="size-4 shrink-0 accent-[#14153b]" />
+          <input type="radio" name="correct" checked={correct === i} onChange={() => setCorrect(i)} aria-label={`Choice ${LETTERS[i]} is correct`} className="size-4 shrink-0 accent-[#1e3a8a]" />
           <input className={cn(field, 'ml')} value={o} onChange={(e) => setOptions((all) => all.map((v, j) => (j === i ? e.target.value : v)))} placeholder={`Choice ${LETTERS[i]}`} aria-label={`Choice ${LETTERS[i]}`} />
         </div>
       ))}

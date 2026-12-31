@@ -7,24 +7,21 @@ import { FileUp, Library, Loader2, Shuffle, Trash2 } from 'lucide-react'
 import { cn } from '@/lib/utils'
 import type { BankListItem, BankOverview, SplitResult } from '@/modules/mentorship/application/use-cases'
 import type { TopicBankSummary } from '@/modules/mentorship/domain/question-split'
+import { LeftOutList } from '@/components/exam-papers/left-out'
+import { postKept } from '@/lib/keep-alive'
+import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
+import { ACCEPT_QUESTIONS } from '@/modules/storage/domain/content-type'
+import { sendFile } from '@/modules/storage/client/upload'
 import { QuestionReview } from './question-review'
 
-/** Phones and Windows often send a spreadsheet or CSV with a generic or odd type: go by the extension. */
-const TYPE_BY_EXT: Record<string, string> = {
-  pdf: 'application/pdf',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  png: 'image/png',
-  webp: 'image/webp',
-  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  csv: 'text/csv',
-}
-const contentTypeOf = (file: File) => TYPE_BY_EXT[file.name.toLowerCase().split('.').pop() ?? ''] ?? file.type
+const NOT_SET_UP = 'Uploads or AI reading are not set up yet.'
+
+/** "question 4, question 9, Page 3", for a short line. */
+const missedNames = (leftOut: LeftOut[]) => leftOut.map((q) => (q.number ? `question ${q.number}` : q.text.slice(0, 40))).slice(0, 8).join(', ')
 
 async function errorOf(res: Response): Promise<string> {
   const body = (await res.json().catch(() => ({}))) as { error?: string }
-  return res.status === 503 ? 'Uploads or AI reading are not set up yet.' : (body.error ?? 'That did not work. Try again.')
+  return res.status === 503 ? NOT_SET_UP : (body.error ?? 'That did not work. Try again.')
 }
 
 /**
@@ -57,14 +54,13 @@ export function BankDesk({ programmeId, overview, noteDays }: { programmeId: str
     for (const [i, day] of noteDays.entries()) {
       setCollecting(`Day ${day} · ${i + 1}/${noteDays.length}`)
       try {
-        const res = await fetch(`/api/smart-topics/programmes/${programmeId}/days/${day}/practice-questions`, { method: 'POST' })
-        if (res.ok) added += ((await res.json()) as { added: number }).added
-        else {
-          failed.push(`Day ${day}: ${await errorOf(res)}`)
-          if (res.status === 503) break
-        }
-      } catch {
-        failed.push(`Day ${day}: no answer from the server`)
+        const out = await postKept<{ added: number; leftOut: LeftOut[] }>(`/api/smart-topics/programmes/${programmeId}/days/${day}/practice-questions`, undefined, NOT_SET_UP)
+        added += out.added
+        if (out.leftOut.length > 0) failed.push(`Day ${day}: ${out.leftOut.length} could not be used (${missedNames(out.leftOut)})`)
+      } catch (err) {
+        const reason = err instanceof Error ? err.message : 'That did not work. Try again.'
+        failed.push(`Day ${day}: ${reason}`)
+        if (reason === NOT_SET_UP) break
       }
     }
     setCollecting(null)
@@ -103,7 +99,7 @@ export function BankDesk({ programmeId, overview, noteDays }: { programmeId: str
           summary={{ total: overview.total, topics: overview.topicsWithBank, waiting: overview.pending, ready: overview.ready, toSort: overview.toSort }}
         />
 
-        <input ref={picker} type="file" multiple accept={ACCEPT} className="sr-only" aria-label="Upload a mixed question file" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void mixed.upload(f) }} />
+        <input ref={picker} type="file" multiple accept={ACCEPT_QUESTIONS} className="sr-only" aria-label="Upload a mixed question file" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void mixed.upload(f) }} />
         <div className="grid gap-2 sm:grid-cols-2">
           <button
             type="button"
@@ -128,6 +124,7 @@ export function BankDesk({ programmeId, overview, noteDays }: { programmeId: str
             {mixed.note.text}
           </p>
         )}
+        <LeftOutList leftOut={mixed.leftOut} />
         {collected && (
           <div role="status" className="text-sm font-semibold">
             <p className="text-emerald-700">{collected.added} added from notes.</p>
@@ -252,41 +249,36 @@ function useBankUpload(programmeId: string, dayNumber: number | 'mixed') {
   const router = useRouter()
   const [step, setStep] = useState<'idle' | 'uploading' | 'reading' | 'clearing'>('idle')
   const [note, setNote] = useState<{ ok: boolean; text: string } | null>(null)
+  /** What the reading could not add. */
+  const [leftOut, setLeftOut] = useState<LeftOut[]>([])
   const endpoint = `/api/smart-topics/programmes/${programmeId}/bank/${dayNumber}`
-
-  async function uploadOne(file: File): Promise<{ added: number; skipped: number }> {
-    const meta = { filename: file.name, contentType: contentTypeOf(file) }
-    setStep('uploading')
-    const presign = await fetch(`${endpoint}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, bytes: file.size }) })
-    if (!presign.ok) throw new Error(await errorOf(presign))
-    const signed = (await presign.json()) as { url: string; key: string; requiredHeaders: Record<string, string> }
-    const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file })
-    if (!put.ok) throw new Error('The upload did not go through. Try again.')
-    setStep('reading')
-    const read = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, key: signed.key }) })
-    if (!read.ok) throw new Error(await errorOf(read))
-    return (await read.json()) as { added: number; skipped: number }
-  }
 
   async function upload(files: File[]) {
     if (files.length === 0) return
     setNote(null)
+    setLeftOut([])
     let added = 0
-    let skipped = 0
-    try {
-      for (const file of files) {
-        const out = await uploadOne(file)
+    let repeats = 0
+    const failed: string[] = []
+    for (const file of files) {
+      // One bad file does not stop the rest.
+      try {
+        setStep('uploading')
+        const sent = await sendFile(`${endpoint}/presign`, file)
+        setStep('reading')
+        const out = await postKept<{ added: number; leftOut: LeftOut[] }>(endpoint, sent)
         added += out.added
-        skipped += out.skipped
+        const isRepeat = (q: LeftOut) => q.reason === 'in_exam' || q.reason === 'repeat'
+        repeats += out.leftOut.filter(isRepeat).length
+        setLeftOut((all) => [...all, ...out.leftOut.filter((q) => !isRepeat(q))])
+      } catch (err) {
+        failed.push(`${files.length > 1 ? `${file.name}: ` : ''}${err instanceof Error ? err.message : 'That did not work. Try again.'}`)
       }
-      setNote({ ok: true, text: `${added} added, waiting for your approval ${dayNumber === 'mixed' ? 'below' : 'on the Questions tab'}${skipped ? ` · ${skipped} skipped (no sure answer, not 4 options, or a repeat)` : ''}` })
-    } catch (err) {
-      const msg = err instanceof Error ? err.message : 'That did not work. Try again.'
-      setNote({ ok: false, text: added ? `${added} added, then: ${msg}` : msg })
-    } finally {
-      setStep('idle')
-      router.refresh()
     }
+    const done = `${added} added, waiting for your approval ${dayNumber === 'mixed' ? 'below' : 'on the Questions tab'}${repeats ? ` · ${repeats} already in the bank` : ''}`
+    setNote(failed.length ? { ok: false, text: [...(added ? [`${added} added`] : []), ...failed].join(' · ') } : { ok: true, text: done })
+    setStep('idle')
+    router.refresh()
   }
 
   async function clear(spare: number) {
@@ -304,16 +296,14 @@ function useBankUpload(programmeId: string, dayNumber: number | 'mixed') {
     }
   }
 
-  return { step, busy: step !== 'idle', note, upload, clear }
+  return { step, busy: step !== 'idle', note, leftOut, upload, clear }
 }
-
-const ACCEPT = 'image/*,application/pdf,.docx,.xlsx,.csv'
 
 /** One topic in numbers: how many it has of what its exams need, and where they went. Opens to its questions. */
 function TopicRow({ programmeId, topic: t, questions, exams }: { programmeId: string; topic: BankOverview['topics'][number]; questions: BankListItem[]; exams: { day: number; n: number }[] }) {
   const [open, setOpen] = useState(false)
   const input = useRef<HTMLInputElement>(null)
-  const { step, busy, note, upload, clear } = useBankUpload(programmeId, t.dayNumber)
+  const { step, busy, note, leftOut, upload, clear } = useBankUpload(programmeId, t.dayNumber)
   const has = t.total + t.waiting
 
   return (
@@ -336,7 +326,7 @@ function TopicRow({ programmeId, topic: t, questions, exams }: { programmeId: st
         <span className={cn('st-num shrink-0 rounded-full px-2.5 py-1 text-xs font-bold', has >= t.need ? 'bg-emerald-600 text-white' : has > 0 ? 'bg-[#f2b705] text-[#14153b]' : 'bg-canvas text-fg-2')} title={`${has} questions, ${t.need} needed`}>
           {has >= t.need ? `${has} ✓` : `${has}/${t.need}`}
         </span>
-        <input ref={input} type="file" multiple accept={ACCEPT} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} className="sr-only" aria-label={`Question bank file for day ${t.dayNumber}`} />
+        <input ref={input} type="file" multiple accept={ACCEPT_QUESTIONS} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} className="sr-only" aria-label={`Question bank file for day ${t.dayNumber}`} />
         <button type="button" disabled={busy} onClick={() => input.current?.click()} aria-label={`Upload questions for day ${t.dayNumber}`} className="flex size-9 shrink-0 items-center justify-center rounded-full bg-night text-on-night disabled:opacity-60">
           {step === 'uploading' || step === 'reading' ? <Loader2 className="size-4 animate-spin" aria-hidden /> : <FileUp className="size-4" aria-hidden />}
         </button>
@@ -365,6 +355,7 @@ function TopicRow({ programmeId, topic: t, questions, exams }: { programmeId: st
           {note.text}
         </p>
       )}
+      <LeftOutList leftOut={leftOut} />
     </li>
   )
 }
@@ -376,7 +367,7 @@ function TopicRow({ programmeId, topic: t, questions, exams }: { programmeId: st
 export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; topic: TopicBankSummary }) {
   const input = useRef<HTMLInputElement>(null)
   const [dragging, setDragging] = useState(false)
-  const { step, busy, note, upload, clear } = useBankUpload(programmeId, t.dayNumber)
+  const { step, busy, note, leftOut, upload, clear } = useBankUpload(programmeId, t.dayNumber)
   const short = t.total > 0 && t.total < t.need
 
   return (
@@ -406,7 +397,7 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
         {short && <p className="text-xs font-semibold text-[#9a6b00]">This topic needs {t.need} to fill every exam.</p>}
         {t.waiting > 0 && <p className="text-xs font-semibold text-[#5f6178]">{t.waiting} more waiting for approval on the Questions tab.</p>}
 
-        <input ref={input} type="file" multiple accept={ACCEPT} className="sr-only" aria-label={`Question bank files for day ${t.dayNumber}`} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} />
+        <input ref={input} type="file" multiple accept={ACCEPT_QUESTIONS} className="sr-only" aria-label={`Question bank files for day ${t.dayNumber}`} onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void upload(f) }} />
         <button
           type="button"
           disabled={busy}
@@ -435,6 +426,7 @@ export function DayBankPanel({ programmeId, topic: t }: { programmeId: string; t
             {note.text}
           </p>
         )}
+        <LeftOutList leftOut={leftOut} />
       </div>
     </section>
   )

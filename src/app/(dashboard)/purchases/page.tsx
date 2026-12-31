@@ -51,7 +51,7 @@ export default async function PurchasesPage() {
           session.isSuperAdmin ? (
             <Link
               href="/purchases/admin"
-              className="inline-flex h-10 items-center rounded-full bg-[#d98a00] px-4 text-sm font-bold text-white shadow-[0_6px_14px_-8px_rgba(217,138,0,.8)] hover:brightness-105"
+              className="inline-flex h-10 items-center rounded-full bg-[#f2b705] px-4 text-sm font-bold text-[color:var(--pc-on-color)] shadow-[0_6px_14px_-8px_rgba(217,138,0,.8)] hover:brightness-105"
             >
               Orders &amp; revenue →
             </Link>

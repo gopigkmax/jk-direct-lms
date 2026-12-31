@@ -16,10 +16,11 @@
  * students meet them. Uploads nobody has approved yet are left alone.
  *
  * ONE QUESTION, ONE EXAM — even across rows. The bank upload and the questions pulled from the notes can hold the
- * same question twice (different rows). A question's wording is its identity (`questionKey`): the split never gives
- * two questions with the same wording a use, in this topic or any other, so no exam repeats a question another exam
+ * same question twice (different rows). A question's wording and choices are its identity (`repeatTracker`): the split never gives
+ * two copies of one question a use, in this topic or any other, so no exam repeats a question another exam
  * already has. The extra copy stays spare and is shown to staff as a duplicate.
  */
+import { textKey } from '@/modules/exam-papers/domain/paper-reading'
 import { PROGRAMME_DAYS, examSlots, type ExamKind } from './schedule'
 
 export const WINDOW_PER_TOPIC = 5
@@ -89,30 +90,57 @@ export function examPaperSize(examDay: number): number {
  * of any script are kept — Malayalam vowel signs are marks). Two rows with the same key are the same question.
  */
 export function questionKey(text: string | null | undefined): string {
-  return (text ?? '')
-    .normalize('NFC')
-    .toLowerCase()
-    .replace(/^\s*(?:q(?:uestion)?\s*)?\(?\d{1,3}\s*[).:-]\s+/u, '')
-    .replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ')
-    .trim()
+  return textKey((text ?? '').normalize('NFC').replace(/^\s*(?:q(?:uestion)?\s*)?\(?\d{1,3}\s*[).:-]\s+/iu, ''))
 }
 
-/** Every key a bank question can be recognised by: its English and its Malayalam wording. */
-export function questionKeys(q: { text: string; textMl?: string | null }): string[] {
-  return [questionKey(q.text), questionKey(q.textMl)].filter((k) => k !== '')
+interface Worded {
+  text?: string
+  textMl?: string | null
+  options?: readonly string[]
+  optionsMl?: readonly string[] | null
 }
 
-/** Keep only the questions whose wording is new: not in `known`, and not earlier in the same list. */
-export function dropRepeats<T extends { text: string; textMl?: string | null }>(items: readonly T[], known: readonly { text: string; textMl?: string | null }[]): { fresh: T[]; repeats: number } {
-  const seen = new Set(known.flatMap(questionKeys))
+/** Signs are kept: "-5" is not "5". */
+const optionKey = (o: string) => o.normalize('NFC').toLowerCase().replace(/\s+/g, ' ').trim().replace(/[.,;]+$/, '')
+
+/**
+ * Remembers questions and tells whether another is one of them, in English or in Malayalam: the same wording AND
+ * (all but one of) the same choices. Papers reuse a stem ("Find the odd one out"), so the wording alone is only
+ * enough when the choices are not known.
+ */
+export function repeatTracker(known: readonly Worded[] = []) {
+  const seen = new Map<string, (Set<string> | null)[]>()
+  const sides = (q: Worded) =>
+    ([[q.text, q.options], [q.textMl, q.optionsMl]] as const)
+      .map(([text, options]) => ({ key: questionKey(text), options: options?.length ? new Set(options.map(optionKey)) : null }))
+      .filter((s) => s.key !== '')
+  const tracker = {
+    has: (q: Worded) =>
+      sides(q).some(({ key, options }) =>
+        seen.get(key)?.some((o) => !o || !options || [...options].filter((x) => o.has(x)).length >= Math.min(o.size, options.size) - 1),
+      ),
+    add: (q: Worded) => {
+      for (const { key, options } of sides(q)) seen.set(key, [...(seen.get(key) ?? []), options])
+    },
+  }
+  for (const q of known) tracker.add(q)
+  return tracker
+}
+
+/** Keep only the new questions: not in `known`, and not earlier in the same list. */
+export function dropRepeats<T extends Worded & { text: string }>(items: readonly T[], known: readonly Worded[]): { fresh: T[]; repeated: T[] } {
+  const seen = repeatTracker(known)
   const fresh: T[] = []
+  const repeated: T[] = []
   for (const q of items) {
-    const keys = questionKeys(q)
-    if (keys.length === 0 || keys.some((k) => seen.has(k))) continue
-    for (const k of keys) seen.add(k)
+    if (!questionKey(q.text) || seen.has(q)) {
+      repeated.push(q)
+      continue
+    }
+    seen.add(q)
     fresh.push(q)
   }
-  return { fresh, repeats: items.length - fresh.length }
+  return { fresh, repeated }
 }
 
 export interface BankItem {
@@ -122,28 +150,28 @@ export interface BankItem {
   /** null = spare. */
   use: string | null
   pendingReview?: boolean
-  /** Wording, for spotting the same question twice. Without it a row is treated as unique. */
+  /** Wording and choices, for spotting the same question twice. Without the wording a row is treated as unique. */
   text?: string
   textMl?: string | null
+  options?: readonly string[]
+  optionsMl?: readonly string[] | null
 }
 
 /**
  * Spare questions that repeat another one: a question that already has a use (or an earlier spare, or an unapproved
- * upload that was approved first) with the same wording. They are never placed. The first of each wording is kept.
+ * upload that was approved first) with the same wording and choices. They are never placed. The first of each is kept.
  */
 export function findRepeats(bank: readonly BankItem[]): Set<string> {
   const repeats = new Set<string>()
-  const seen = new Set<string>()
-  const keysOf = (q: BankItem) => (q.text === undefined ? [] : questionKeys({ text: q.text, textMl: q.textMl }))
+  const seen = repeatTracker()
   // Questions already in use claim their wording first, then approved spares in order, then the ones awaiting approval.
   const order = [...bank.filter((q) => q.use !== null), ...bank.filter((q) => q.use === null && !q.pendingReview), ...bank.filter((q) => q.use === null && q.pendingReview)]
   for (const q of order) {
-    const keys = keysOf(q)
-    if (keys.some((k) => seen.has(k))) {
+    if (seen.has(q)) {
       if (q.use === null) repeats.add(q.id)
       continue
     }
-    for (const k of keys) seen.add(k)
+    seen.add(q)
   }
   return repeats
 }
@@ -181,9 +209,8 @@ export function planSplit(bank: readonly BankItem[], opts: { locked?: ReadonlySe
   const assign: SplitPlan['assign'] = []
   const short: Shortfall[] = []
   const repeats = findRepeats(bank)
-  // Wordings already placed in this run: two spares with the same wording must not both be given a use.
-  const placed = new Set<string>()
-  const keysOf = (q: BankItem) => (q.text === undefined ? [] : questionKeys({ text: q.text, textMl: q.textMl }))
+  // Already placed in this run: two spares that are the same question must not both be given a use.
+  const placed = repeatTracker()
   for (let topic = 1; topic <= PROGRAMME_DAYS; topic++) {
     const mine = bank.filter((q) => q.dayNumber === topic && !q.pendingReview)
     if (mine.length === 0) continue
@@ -197,9 +224,8 @@ export function planSplit(bank: readonly BankItem[], opts: { locked?: ReadonlySe
       let need = Math.max(0, count - have)
       while (need > 0 && spare.length > 0) {
         const next = spare.shift()!
-        const keys = keysOf(next)
-        if (keys.some((k) => placed.has(k))) continue
-        for (const k of keys) placed.add(k)
+        if (placed.has(next)) continue
+        placed.add(next)
         assign.push({ id: next.id, dayNumber: topic, use })
         need -= 1
       }

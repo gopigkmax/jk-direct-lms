@@ -197,7 +197,7 @@ export async function clearMonthlyQuestions(repo: MonthlyExamRepository, id: str
   return { exam, removed: await repo.clearQuestions(id) }
 }
 
-type PaperTarget = { label: string; existingTexts: string[]; existing: { text: string; options: string[] }[]; room: number }
+type PaperTarget = { label: string; existing: { text: string; options: string[] }[]; room: number }
 
 /**
  * A question paper was uploaded: `read` turns it into MCQs (the AI, behind a port). Nothing is saved: they are
@@ -212,7 +212,7 @@ export async function readMonthlyPaper(
   const exam = await unlocked(repo, id)
   if (!storageKey.startsWith(monthlyPaperFolder(id) + '/')) throw new TaskValidationError('that upload does not belong to this exam')
   const existing = await repo.listQuestions(id)
-  const { questions, skipped, leftOut = [] } = await read({ label: `Monthly ${SUBJECT_NAME[exam.subject].toLowerCase()} exam`, existingTexts: existing.map((q) => q.text), existing: bothWordings(existing), room: MONTHLY_QUESTIONS - existing.length })
+  const { questions, skipped, leftOut = [] } = await read({ label: `Monthly ${SUBJECT_NAME[exam.subject].toLowerCase()} exam`, existing: bothWordings(existing), room: MONTHLY_QUESTIONS - existing.length })
   return { exam, questions, skipped, leftOut }
 }
 

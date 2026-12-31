@@ -8,7 +8,7 @@ import { recordActivity } from '@/modules/activity/application/use-cases'
 import { activityRepository } from '@/modules/activity/infrastructure/prisma-activity-repository'
 import { programmeRepository } from '@/modules/mentorship/infrastructure/prisma-programme-repository'
 import { readExamPaper, saveExamPaper } from '@/modules/mentorship/application/use-cases'
-import { loadLlmFile } from '@/modules/mentorship/infrastructure/notes-files'
+import { loadPaperSource } from '@/modules/mentorship/infrastructure/notes-files'
 import { readQuestionPaper } from '@/modules/exam-papers/application/question-paper'
 import { aiQuestionPaperReader } from '@/modules/exam-papers/infrastructure/ai-paper-reader'
 
@@ -28,8 +28,8 @@ export async function POST(req: Request, ctx: { params: Promise<{ id: string; ex
     return keepAliveJson(async () => {
       const out = await readExamPaper(programmeRepository, id, examId, key, async (target) => {
         const { bytes } = await confirmUpload(getStorage(), key, contentType)
-        const file = await loadLlmFile({ storageKey: key, contentType, filename: filename, bytes })
-        return readQuestionPaper(aiQuestionPaperReader, file, target, session.user?.id ?? null)
+        const source = await loadPaperSource({ storageKey: key, contentType, filename: filename, bytes })
+        return readQuestionPaper(aiQuestionPaperReader, source, { ...target, keepOpen: true }, session.user?.id ?? null)
       })
       return NextResponse.json({ questions: out.questions, skipped: out.skipped, leftOut: out.leftOut })
     }, jsonError)

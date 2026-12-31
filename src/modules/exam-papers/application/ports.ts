@@ -46,7 +46,7 @@ export interface ExamPaperRepository {
   /** The exam with this key, made if it does not exist yet. */
   upsertExam(key: string, name: string): Promise<PscExamEntity>
 
-  listPapers(examId: string, includeDrafts: boolean): Promise<(StoredPaper & { questionCount: number })[]>
+  listPapers(examId: string, includeDrafts: boolean): Promise<(StoredPaper & { /** The ones asked. */ questionCount: number; /** Kept, but PSC cancelled them in its final key. */ cancelledCount: number })[]>
   findPaper(id: string): Promise<StoredPaper | null>
   addPaper(data: { examId: string; year: number; title: string; source: string | null; createdById: string | null; pscCode?: string; durationMinutes?: number | null }): Promise<ExamPaperEntity>
   updatePaper(id: string, data: Partial<{ year: number; title: string; source: string | null; published: boolean; durationMinutes: number | null }>): Promise<void>
@@ -84,7 +84,7 @@ export interface ExamPaperRepository {
 
 /** Copies a paper's questions out of its file (the AI, in production; a fake in tests). */
 export interface PaperReader {
-  read(input: { examName: string; year: number; file: LlmFile }, actorId: string | null): Promise<ReadPaper>
+  read(input: { examName: string; year: number; file: LlmFile }, actorId: string | null): Promise<ReadPaper & { /** Printed numbers that were seen to be missing and could not be found. */ notRead?: number[]; unread?: number[] }>
 }
 
 /** A paper's file as the model reads it; null when it can't be read. */

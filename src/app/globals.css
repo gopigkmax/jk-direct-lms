@@ -151,7 +151,9 @@ body:has(.app-shell) {
   --jk-butter: #fff2cc;
   --jk-peri: #dcedfa;
   --jk-blush: #fde1e8;
-  --jk-night: #1a1f2b;
+  /* The day number on today's (navy in light, pale in dark) cell. */
+  --jk-today: #f2b705;
+  --jk-night: #1e3a8a;
   --jk-on-night: #ffffff;
   --jk-sub: #49505d;
   --jk-glass: rgb(255 255 255 / 0.7);
@@ -198,6 +200,7 @@ body:has(.app-shell) {
   --jk-butter: #43331a;
   --jk-peri: #163247;
   --jk-blush: #45222e;
+  --jk-today: #8a6500;
   --jk-night: #ecf0f9;
   --jk-on-night: #0e1219;
   --jk-sub: #c8cedb;
@@ -283,6 +286,16 @@ body:has(.app-shell) {
 @layer base {
   * {
     border-color: var(--color-border);
+  }
+  /* Strips and lists that scroll inside a card: a slim bar, not the browser's grey one with arrows. */
+  .overflow-x-auto,
+  .overflow-y-auto {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-foreground) 22%, transparent) transparent;
+  }
+  /* Tick boxes and round choices in the app's navy instead of the browser's blue. */
+  .app-shell :is(input[type='checkbox'], input[type='radio']) {
+    accent-color: #1e3a8a;
   }
   body {
     background-color: var(--color-background);
@@ -682,7 +695,7 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
   .nav-tab[aria-current='page'] {
     font-weight: 700;
     color: #fff;
-    background: var(--pc-deep);
+    background: #1e3a8a;
   }
   @media (width >= 80rem) {
     .nav-tab {
@@ -704,7 +717,7 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
       width 0.38s cubic-bezier(0.22, 1, 0.36, 1);
   }
   .nav-pill-tab {
-    background: var(--pc-deep);
+    background: #1e3a8a;
   }
   .nav-pill-dock {
     background: var(--jk-night);
@@ -941,6 +954,8 @@ body:has([data-splash]) [data-metabuilder-chat-root] {
 .dark .st-stage .pill-btn {
   background: #2a2d6b;
   border-color: #2a2d6b;
+  color: #fff;
+  color: #fff;
 }
 .dark .pill-btn-yellow,
 .dark .st-stage .pill-btn-yellow {

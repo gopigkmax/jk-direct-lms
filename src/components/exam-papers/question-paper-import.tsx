@@ -6,19 +6,13 @@ import { FileUp, Loader2 } from 'lucide-react'
 import { DraftQuestions, useKept, type DraftQuestion } from '@/components/exam-papers/draft-questions'
 import { call } from '@/components/advanced-topics/shared'
 import type { LeftOut } from '@/modules/exam-papers/domain/paper-reading'
-import { ConnectionLostError, readKeptAlive } from '@/lib/keep-alive'
-
-const REASON: Record<LeftOut['reason'], string> = {
-  no_answer: 'no sure answer found',
-  incomplete: 'the four choices could not be read',
-  repeat: 'the same question is already in this paper',
-  in_exam: 'already in this exam',
-  no_room: 'this exam is full',
-  not_read: 'could not be read',
-}
+import { LeftOutList } from '@/components/exam-papers/left-out'
+import { ConnectionLostError, postKept } from '@/lib/keep-alive'
+import { ACCEPT_QUESTIONS } from '@/modules/storage/domain/content-type'
+import { sendFile } from '@/modules/storage/client/upload'
 
 /**
- * Director: upload a question paper (PDF or photos of an MCQ paper) and the AI copies its questions out.
+ * Director: upload a question paper (a PDF, photo, Word, Excel or CSV file of an MCQ paper) and the AI copies its questions out.
  * They wait on screen, to correct or take out, until Save puts them into the exam. `endpoint` is the exam's question-paper route; `${endpoint}/presign` signs the upload.
  * Students then sit the questions in the app's exam screen.
  */
@@ -31,10 +25,6 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
   const [draft, setDraft] = useKept<{ key: string; filename: string; questions: DraftQuestion[] }>(`paper-draft:${endpoint}`)
   const router = useRouter()
 
-  function fail(status: number, body: { error?: string }): never {
-    throw new Error(status === 503 ? 'Uploads or AI reading are not set up yet.' : (body.error ?? 'That did not work. Try again.'))
-  }
-
   async function onPick(e: React.ChangeEvent<HTMLInputElement>) {
     const file = e.target.files?.[0]
     e.target.value = ''
@@ -44,24 +34,12 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
     setLeftOut([])
     setStep('uploading')
     try {
-      const meta = { filename: file.name, contentType: file.type }
-      const lost = () => {
-        throw new Error('The upload did not go through. Check the internet connection and try again.')
-      }
-      const presign = await fetch(`${endpoint}/presign`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, bytes: file.size }) }).catch(lost)
-      if (!presign.ok) fail(presign.status, await presign.json().catch(() => ({})))
-      const signed = (await presign.json()) as { url: string; key: string; requiredHeaders: Record<string, string> }
-      const put = await fetch(signed.url, { method: 'PUT', headers: signed.requiredHeaders, body: file }).catch(lost)
-      if (!put.ok) throw new Error('The upload did not go through. Try again.')
+      const sent = await sendFile(`${endpoint}/presign`, file)
       setStep('reading')
-      const read = await readKeptAlive<{ questions: DraftQuestion[]; skipped: number; leftOut: LeftOut[] }>(
-        fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...meta, key: signed.key }) }),
-      )
-      if (!read.ok) fail(read.status, read.body)
-      const out = read.body
+      const out = await postKept<{ questions: DraftQuestion[]; leftOut: LeftOut[] }>(endpoint, sent)
       const known = out.leftOut.filter((q) => q.reason === 'in_exam').length
       setLeftOut(out.leftOut.filter((q) => q.reason !== 'in_exam'))
-      if (out.questions.length > 0) setDraft({ key: signed.key, filename: file.name, questions: out.questions })
+      if (out.questions.length > 0) setDraft({ key: sent.key, filename: file.name, questions: out.questions })
       else setMessage(known ? 'Every question on this paper is already in this exam.' : 'No questions could be added from this paper.')
     } catch (err) {
       if (err instanceof ConnectionLostError) setError('The connection was lost while the paper was being read. Nothing was saved. Upload it again.')
@@ -89,8 +67,8 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
       )}
       <div className="rounded-xl border border-dashed border-border p-4">
         <p className="text-sm font-bold">Upload a question paper</p>
-        <p className="mt-0.5 text-xs text-muted-foreground">A PDF or photo of an MCQ paper (4 options each). The questions are read out for you to check and save.</p>
-        <input ref={input} type="file" accept="image/*,application/pdf" onChange={onPick} className="sr-only" aria-label="Question paper" />
+        <p className="mt-0.5 text-xs text-muted-foreground">A PDF, photo, Word, Excel or CSV file of an MCQ paper (4 options each). The questions are read out for you to check and save.</p>
+        <input ref={input} type="file" accept={ACCEPT_QUESTIONS} onChange={onPick} className="sr-only" aria-label="Question paper" />
         <button
           type="button"
           disabled={busy || disabled || !!draft}
@@ -107,22 +85,7 @@ export function QuestionPaperImport({ endpoint, disabled, disabledReason }: { en
             {message}
           </p>
         )}
-        {leftOut.length > 0 && (
-          <div role="status" className="mt-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950 ring-1 ring-amber-200">
-            <p className="font-bold">
-              {leftOut.length} {leftOut.length === 1 ? 'question was' : 'questions were'} not added
-            </p>
-            <ul className="mt-1.5 space-y-1.5">
-              {leftOut.map((q, i) => (
-                <li key={i} className="break-words">
-                  <span className="font-semibold">{q.number ? `Question ${q.number}` : 'A question'}</span>: {REASON[q.reason]}
-                  {q.text && <span className="block truncate text-xs opacity-80">{q.text}</span>}
-                </li>
-              ))}
-            </ul>
-            <p className="mt-2 text-xs">Add {leftOut.length === 1 ? 'it' : 'them'} by hand if needed.</p>
-          </div>
-        )}
+        <LeftOutList leftOut={leftOut} />
         {error && (
           <p role="alert" className="mt-2 text-sm text-red-600">
             {error}

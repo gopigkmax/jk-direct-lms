@@ -97,6 +97,7 @@ export function HomeBoard({
   setup,
   revision = [],
   studentAnalyses,
+  classProgress = false,
 }: {
   /** Staff: the next thing to fill in. */
   setup?: SetupTask
@@ -104,6 +105,8 @@ export function HomeBoard({
   revision?: RevisionQuestion[]
   /** Director only: every student's analysis, picked one at a time. */
   studentAnalyses?: StudentAnalysis[]
+  /** Director only: may open the class's Progress; without it, links go to this programme's own student list. */
+  classProgress?: boolean
 }) {
   const { links, currentDay, today, streak, ranking, exams, next, readCount, weekDone, revisionCount, speedRun, dayLog, director } = journey
   const startsOn = journey.enrolment.startsOn
@@ -135,11 +138,11 @@ export function HomeBoard({
   const todayDate = dateOfDay(startsOn, Math.max(1, currentDay))
   const dateLine = new Intl.DateTimeFormat('en-IN', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' }).format(new Date(`${todayDate}T00:00:00Z`))
   // Links into Progress keep the programme picked here.
-  const inProgress = (tab: 'students' | 'smart') => `/progress?tab=${tab}&p=${encodeURIComponent(journey.programme.id)}`
+  const inProgress = (tab: 'students' | 'smart') => (classProgress ? `/progress?tab=${tab}&p=${encodeURIComponent(journey.programme.id)}` : `/smart-topics/${journey.programme.id}/configure?tab=students`)
   // What Messy holds up today: one board per update, most urgent first.
   const updates: MessyUpdate[] = []
   const dayHref = focusDay ? `${links.dayBase}/${focusDay.dayNumber}` : '#plan'
-  const examUpdate: MessyUpdate | null = !director && next
+  const examUpdate: MessyUpdate | null = !director && next && (next.state !== 'open' || next.questionCount > 0)
     ? {
         tag: next.state === 'open' ? 'Exam is open' : 'Next exam',
         big: next.state === 'open' ? `${next.daysLeft} ${next.daysLeft === 1 ? 'day' : 'days'} left` : `In ${next.daysUntil} ${next.daysUntil === 1 ? 'day' : 'days'}`,
@@ -167,7 +170,7 @@ export function HomeBoard({
     if (cls?.started) updates.push({ tag: 'Today', big: left > 0 ? `${left} to go` : 'All done!', line: `${cls.doneToday} of ${cls.started} finished`, href: inProgress('smart'), label: 'See who', party: left <= 0 })
     if (setupUpdate) updates.push(setupUpdate)
     if (cls?.needsAttention) updates.push({ tag: 'Reminder', big: `${cls.needsAttention} slipping`, line: 'They need a nudge', href: inProgress('students'), label: 'Students' })
-    if (star) updates.push({ tag: 'Star student', big: star.name, line: `${star.standing!.points} points`, href: `/progress/leaderboard?p=${encodeURIComponent(journey.programme.id)}`, label: 'Ranking', party: true })
+    if (star) updates.push({ tag: 'Star student', big: star.name, line: `${star.standing!.points} points`, href: classProgress ? `/progress/leaderboard?p=${encodeURIComponent(journey.programme.id)}` : inProgress('students'), label: 'Ranking', party: true })
   } else {
     if (today && today.state !== 'read') updates.push({ tag: 'Today', big: `Day ${today.dayNumber}`, line: 'Your topic is waiting', href: dayHref, label: 'Start' })
     if (missedDays.length > 0) updates.push({ tag: 'Reminder', big: `${missedDays.length} to catch up`, line: `Start with day ${missedDays[0].dayNumber}`, href: `${links.dayBase}/${missedDays[0].dayNumber}`, label: 'Open' })

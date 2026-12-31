@@ -31,13 +31,13 @@ export function readPaperSystemPrompt(examName: string, year: number): string {
 The paper is attached (a PDF, photos, or its pages as images; English and/or Malayalam).
 Copy EVERY multiple-choice question in the order printed, letter for letter: keep the original language, wording and spelling (write Malayalam in normal Unicode Malayalam, exactly as it looks on the page — never paraphrase or fill in from memory), fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D) from the texts.
 "number": the question number printed beside the question.
-Each question has its 4 options in printed order.
+Each question has its 4 options in printed order. If one is missing or cannot be read, still copy the question with the options that are there: never leave a question out for that, and never make an option up.
 "correct_index" (0 to 3): ONLY the answer marked on the paper or given in an answer key inside the attachment. A PSC question paper has no key: then return null. NEVER work the answer out yourself.
 "explanation": null unless the attachment itself gives one.
 "duration_minutes": the time allowed, as printed on the cover (for example "Time: 90 minutes" or "സമയം: 90 മിനിറ്റ്"); null if not printed or these pages do not include the cover.
 "paper_code": the question paper code as printed (for example "85/26-M"); null if not seen.
 "booklet_code": the question booklet alpha code of this paper (A, B, C or D); null if not seen.
-Skip anything that is not a 4-option multiple-choice question. If the attachment is unreadable or not a question paper, return an empty array. Never invent questions.`
+Skip anything that is not a multiple-choice question. If the attachment is unreadable or not a question paper, return an empty array. Never invent questions.`
 }
 
 /**
@@ -62,6 +62,7 @@ export function joinReadParts(parts: ReadPaper[]): ReadPaper {
 export interface ReadQuestion {
   text: string
   options: string[]
+  /** -1 while no answer is known: only on a question waiting for staff to complete it (`keepOpen`), never saved. */
   correctIndex: number
   explanation: string | null
 }
@@ -72,10 +73,10 @@ export interface ReadPaperQuestion extends ReadQuestion {
 }
 
 // Signs that change what a question asks are kept: "5 + 3" is not "5 - 3".
-const textKey = (t: string) => t.toLowerCase().replace(/[‐-―−]/g, '-').replace(/[^\p{L}\p{M}\p{N}+\-×÷*/=<>%^√]+/gu, ' ').trim()
+export const textKey = (t: string) => t.toLowerCase().replace(/[‐-―−]/g, '-').replace(/[^\p{L}\p{M}\p{N}+\-×÷*/=<>%^√|]+/gu, ' ').trim()
 
 /** Why a question on the paper was not added. */
-export type LeftOutReason = 'no_answer' | 'incomplete' | 'repeat' | 'in_exam' | 'no_room' | 'not_read'
+export type LeftOutReason = 'no_answer' | 'incomplete' | 'repeat' | 'in_exam' | 'no_room' | 'not_read' | 'page_unread'
 export interface LeftOut {
   number: number | null
   text: string
@@ -107,6 +108,19 @@ export interface ReadOptions {
   room?: number
   /** PSC's final answer key: the answers then come from it alone, matched by printed number. */
   key?: { answers: AnswerKey['answers']; booklet: Booklet }
+  /**
+   * The questions go on a screen where staff complete them: one without a sure answer, or with a choice missing, is
+   * kept in its place (answer -1, missing choices empty) instead of being left out.
+   */
+  keepOpen?: boolean
+}
+
+/** What was read of a question that is not complete, laid out as four choices to fill in. */
+function openQuestion(q: ReadPaper['questions'][number]): ReadQuestion | null {
+  const text = q.text.trim()
+  if (!text) return null
+  const options = [...q.options.map((o) => o.trim()), '', '', '', ''].slice(0, Math.max(4, q.options.length))
+  return { text, options, correctIndex: q.correct_index !== null && options[q.correct_index] ? q.correct_index : -1, explanation: q.explanation?.trim() || null }
 }
 
 /**
@@ -115,6 +129,7 @@ export interface ReadOptions {
  */
 export function normalizeReadQuestions(raw: ReadPaper, options: ReadOptions = {}): { questions: ReadPaperQuestion[]; skipped: number; leftOut: LeftOut[] } {
   const { key, room = MAX_PAPER_QUESTIONS } = options
+  const existing = options.existingQuestions ?? []
   const seenTexts = new Set((options.existing ?? []).map(textKey))
   const seenNumbers = new Set(options.existingNumbers ?? [])
   const out: ReadPaperQuestion[] = []
@@ -123,21 +138,25 @@ export function normalizeReadQuestions(raw: ReadPaper, options: ReadOptions = {}
   for (const q of raw.questions) {
     const number = q.number !== null && q.number > 0 ? q.number : null
     const answer = key ? (number === null ? undefined : key.answers.get(number)?.[key.booklet]) : (q.correct_index ?? undefined)
-    if (out.length >= room || answer === undefined) {
+    if (out.length >= room || (answer === undefined && !options.keepOpen)) {
       leave(q, answer === undefined ? 'no_answer' : 'no_room')
       continue
     }
     const deleted = answer === 'deleted'
     let clean: ReadQuestion
     try {
-      clean = normalizePaperQuestion({ text: q.text, options: q.options, correctIndex: answer === 'deleted' ? 0 : answer, explanation: q.explanation })
+      clean = normalizePaperQuestion({ text: q.text, options: q.options, correctIndex: answer === 'deleted' ? 0 : (answer ?? -1), explanation: q.explanation })
     } catch {
-      leave(q, 'incomplete')
-      continue
+      const open = options.keepOpen ? openQuestion(q) : null
+      if (!open) {
+        leave(q, 'incomplete')
+        continue
+      }
+      clean = open
     }
     const t = textKey(clean.text)
     // With a key the printed number tells questions apart (PSC repeats stems like "Find the odd one").
-    const known = key ? seenNumbers.has(number!) : seenTexts.has(t) || (options.existingQuestions ?? []).some((e) => repeats(e, clean))
+    const known = key ? seenNumbers.has(number!) : seenTexts.has(t) || existing.some((e) => repeats(e, clean))
     if (!t || known || (!key && out.some((o) => repeats(o, clean)))) {
       leave(q, !t ? 'incomplete' : known ? 'in_exam' : 'repeat')
       continue
@@ -156,11 +175,11 @@ export function readQuestionPaperSystemPrompt(label: string): string {
   return `You are copying a question paper ("${label}") into an online multiple-choice exam for Kerala PSC aspirants.
 The paper is attached (a PDF or photos; English and/or Malayalam; it may be handwritten).
 Copy EVERY multiple-choice question in the order printed, exactly as written: keep the original language and wording, fix only obvious line-break or spacing damage. Leave out the question numbers and the option letters (A/B/C/D).
-Each question has its 4 options in printed order.
+Each question has its 4 options in printed order. If one is missing or cannot be read, still copy the question with the options that are there: never leave a question out for that, and never make an option up.
 "correct_index" (0 to 3): the answer marked on the paper or given in its answer key, if there is one. If not, give the answer you are certain of as an expert on Kerala PSC exams; if you are not certain, return null.
 "explanation": one short sentence on why the answer is right, in the same language as the question, or null.
 "number": the question number printed beside the question, or null. "duration_minutes", "paper_code" and "booklet_code": null.
-Skip anything that is not a 4-option multiple-choice question. If the attachment is unreadable or not a question paper, return an empty array. Never invent questions.`
+Skip anything that is not a multiple-choice question. If the attachment is unreadable or not a question paper, return an empty array. Never invent questions.`
 }
 
 const MAX_CHECKED = 1000

@@ -106,7 +106,7 @@ describe('importPapers', () => {
   it('skips repeats and topics students have started', async () => {
     const { repo, state } = fake()
     await addQuestion(repo, 't1', Q)
-    const out = await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Law', questions: [{ ...rq(Q.text) }, rq('new')] }], skipped: 0 }))
+    const out = await importPapers(repo, 'f.pdf', async () => ({ topics: [{ title: 'Law', questions: [{ ...rq(Q.text), options: Q.options }, rq('new')] }], skipped: 0 }))
     expect(out.topics[0]).toMatchObject({ added: 1 })
     expect(out.skipped).toBe(1)
     await startTopicExam(repo, 't1', 'u1')

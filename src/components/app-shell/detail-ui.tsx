@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { ArrowLeft, Check } from 'lucide-react'
 import { cn } from '@/lib/utils'
+import { inkOf, onColour } from '@/lib/readable'
 import { card } from './module-ui'
 
 /*
@@ -87,7 +88,7 @@ export function HeroChip({ icon: Icon, tone = 'plain', children }: { icon?: Reac
         'inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-bold',
         tone === 'plain' && 'bg-[#e9eefa] text-[#1a1f2b]',
         tone === 'live' && 'bg-emerald-100 text-emerald-800',
-        tone === 'draft' && 'bg-[#f2b705]/30 text-[#7a5d00]',
+        tone === 'draft' && 'bg-[#ffe9a8] text-[#6b4f00]',
         tone === 'bad' && 'bg-red-100 text-red-700',
       )}
     >
@@ -151,11 +152,11 @@ export function StatTile({
         </span>
       )}
       <div className="min-w-0 flex-1">
-        <p className="flex items-baseline gap-2">
+        <p className="flex flex-wrap items-baseline gap-x-2">
           <span className="text-2xl leading-tight font-extrabold tabular-nums max-sm:text-lg">{value}</span>
-          <span className="truncate text-[13px] font-bold max-sm:text-xs">{label}</span>
+          <span className="text-[13px] font-bold max-sm:text-xs">{label}</span>
         </p>
-        {sub && <p className="truncate text-xs font-semibold text-[#606774]">{sub}</p>}
+        {sub && <p className="text-xs leading-snug font-semibold text-[#606774]">{sub}</p>}
         {fraction !== undefined && (
           <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-[#ebeef4]">
             <span className="block h-full rounded-full" style={{ width: `${Math.round(clamp(fraction) * 100)}%`, background: hex }} />
@@ -205,7 +206,7 @@ export function Countdown({ days, label, hex }: { days: number; label: React.Rea
   const n = Math.abs(days)
   return (
     <div className="flex items-center gap-3 rounded-3xl bg-surface py-2 pr-4 pl-2 text-fg shadow-soft backdrop-blur max-sm:gap-2 max-sm:py-1 max-sm:pr-3">
-      <span className="flex size-14 max-sm:size-10 flex-col items-center justify-center rounded-xl text-white shadow-[0_8px_16px_-10px_rgba(27,34,51,.6)]" style={{ background: past ? '#999fab' : hex }}>
+      <span className="flex size-14 max-sm:size-10 flex-col items-center justify-center rounded-xl shadow-[0_8px_16px_-10px_rgba(27,34,51,.6)]" style={{ background: past ? '#999fab' : hex, color: past ? '#fff' : onColour(hex) }}>
         {days === 0 ? (
           <b className="text-sm leading-none font-semibold">TODAY</b>
         ) : (
@@ -231,7 +232,7 @@ export function DateTrack({ start, end, fraction, todayLabel, hex }: { start: { 
       <div className="relative mx-2 mt-8 h-2 rounded-full bg-[#ebeef4]">
         <span className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${pct}%`, background: hex }} />
         <span className="absolute top-1/2 size-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-white shadow" style={{ left: `${pct}%`, background: hex }} />
-        <span className="absolute -top-8 -translate-x-1/2 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap text-white" style={{ left: `${Math.min(80, Math.max(20, pct))}%`, background: hex }}>
+        <span className="absolute -top-8 -translate-x-1/2 rounded-full px-2 py-0.5 text-[11px] font-semibold whitespace-nowrap" style={{ left: `${Math.min(80, Math.max(20, pct))}%`, background: hex, color: onColour(hex) }}>
           {todayLabel}
         </span>
       </div>
@@ -263,10 +264,9 @@ export function Steps({ steps, hex }: { steps: { label: string; sub?: React.Reac
               'relative flex size-7 shrink-0 items-center justify-center rounded-full text-[11px] font-semibold',
               s.state === 'todo' && 'bg-[#ebeef4] text-[#999fab]',
               s.state === 'bad' && 'bg-red-500 text-white',
-              s.state === 'done' && 'text-white',
               s.state === 'now' && 'bg-surface',
             )}
-            style={s.state === 'done' ? { background: hex } : s.state === 'now' ? { color: hex, boxShadow: `inset 0 0 0 2.5px ${hex}` } : undefined}
+            style={s.state === 'done' ? { background: hex, color: onColour(hex) } : s.state === 'now' ? { color: hex, boxShadow: `inset 0 0 0 2.5px ${hex}` } : undefined}
           >
             {s.state === 'done' ? <Check className="size-4" strokeWidth={3} aria-hidden /> : s.state === 'bad' ? '!' : i + 1}
           </span>
@@ -291,7 +291,7 @@ export function FilterTabs({ items, hex }: { items: { href: string; label: strin
           scroll={false}
           aria-current={t.active ? 'true' : undefined}
           className={cn('inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full px-3.5 text-sm font-bold transition', t.active ? 'text-white shadow-sm' : 'bg-[#e9eefa] text-[#606774] hover:text-[#1a1f2b]')}
-          style={t.active ? { background: hex } : undefined}
+          style={t.active ? { background: hex, color: onColour(hex) } : undefined}
         >
           {t.label}
           {t.count !== undefined && <span className={cn('rounded-full px-1.5 text-[11px] tabular-nums', t.active ? 'bg-white/20' : 'bg-surface')}>{t.count}</span>}
@@ -365,8 +365,8 @@ export function SideBlock({ title, right, children, className }: { title: React.
 export function Avatar({ name, hex, size = 'md' }: { name: string; hex: string; size?: 'md' | 'lg' }) {
   return (
     <span
-      className={cn('flex shrink-0 items-center justify-center rounded-full font-semibold', size === 'lg' ? 'size-12 text-lg text-white shadow-[0_8px_16px_-10px_rgba(27,34,51,.6)]' : 'size-9 text-sm')}
-      style={size === 'lg' ? { background: hex } : { background: `${hex}1f`, color: hex }}
+      className={cn('flex shrink-0 items-center justify-center rounded-full font-semibold', size === 'lg' ? 'size-12 text-lg shadow-[0_8px_16px_-10px_rgba(27,34,51,.6)]' : 'size-9 text-sm')}
+      style={size === 'lg' ? { background: hex, color: onColour(hex) } : { background: `${hex}1f`, color: inkOf(hex) }}
       aria-hidden
     >
       {name.trim()[0]?.toUpperCase() ?? '?'}

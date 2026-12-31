@@ -177,7 +177,7 @@ export function Podium({ people }: { people: PodiumPerson[] }) {
 
 export function TextLink({ href, color, children }: { href: string; color: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="shrink-0 text-xs font-extrabold hover:underline" style={{ color }}>
+    <Link href={href} className="-my-2 shrink-0 py-2 text-xs font-extrabold hover:underline" style={{ color }}>
       {children}
     </Link>
   )

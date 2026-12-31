@@ -1,4 +1,5 @@
 import { prisma } from '@/lib/db'
+import { batched } from '@/lib/batch'
 import { tickIncrement } from '@/modules/mentorship/domain/gamification'
 import { COURSE_ID, AdvancedTopicsConflictError } from '../domain/advanced-topics'
 import type { AdvancedTopicsRepository, AdvancedTopicRow } from '../application/ports'
@@ -12,7 +13,9 @@ const attemptOf = (r: { topicId: string; score: number; total: number; correct: 
 /** Prisma side of Advanced Topics. */
 export const advancedTopicsRepository: AdvancedTopicsRepository = {
   async getCourse() {
-    return prisma.advancedSettings.upsert({ where: { id: COURSE_ID }, create: { id: COURSE_ID }, update: {}, select: { enabled: true, subtitle: true } })
+    const select = { enabled: true, subtitle: true } as const
+    // Read on every page that shows the strip: written only the very first time.
+    return (await prisma.advancedSettings.findUnique({ where: { id: COURSE_ID }, select })) ?? prisma.advancedSettings.upsert({ where: { id: COURSE_ID }, create: { id: COURSE_ID }, update: {}, select })
   },
 
   async saveSettings(data) {
@@ -41,9 +44,11 @@ export const advancedTopicsRepository: AdvancedTopicsRepository = {
     await prisma.advancedTopic.delete({ where: { id } })
   },
 
-  listQuestions(topicId) {
-    return prisma.advancedQuestion.findMany({ where: { topicId }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] })
-  },
+  listQuestions: batched(
+    (ids) => prisma.advancedQuestion.findMany({ where: { topicId: { in: ids } }, orderBy: [{ position: 'asc' }, { createdAt: 'asc' }] }),
+    (q) => q.topicId,
+    (rows) => rows,
+  ),
 
   async reorderTopics(ids) {
     await prisma.$transaction(ids.map((id, position) => prisma.advancedTopic.updateMany({ where: { id }, data: { position } })))

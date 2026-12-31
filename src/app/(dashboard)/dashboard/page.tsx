@@ -57,7 +57,16 @@ export default async function HomePage() {
   const fetchNews = (urgent = false) => gatherNews(gatherDeps, new Date(), { manual: urgent }).catch((e) => console.error('[news-gather] home', e))
   const fetchExams = (urgent = false) => syncExamProgramme(programmeDeps, today, new Date(), { force: urgent }).catch((e) => console.error('[exam-programme] home', e))
 
-  let updates = await getHomeUpdates(updatesRepository, today)
+  // Everything Home shows is read side by side: none of it waits for another part.
+  const greeting = `Good ${partOfDay(now)}, ${name} · ${fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}`
+  const [firstUpdates, board, monthlyCards, advanced] = await Promise.all([
+    getHomeUpdates(updatesRepository, today),
+    isStaff ? staffBoard(today, greeting, { topics: sessionCan(session, 'smart-topic:manage'), tasks: sessionCan(session, 'task:manage'), classProgress: sessionCan(session, 'progress:view-class') }) : studentBoard(session.user?.id ?? null, today, greeting),
+    sessionCan(session, 'task:view') ? getMonthlyCards(monthlyExamRepository, session.user?.id ?? null, today) : null,
+    // The Advanced Topics strip, for those who may see it, while the director has it on.
+    sessionCan(session, 'advanced-topic:view') ? getBanner(advancedTopicsRepository).catch(() => null) : null,
+  ])
+  let updates = firstUpdates
   const emptyNews = !updates.affairs.length || !updates.psc.length
   const emptyExam = !nextExam(updates.exams, today)
   if (emptyNews || emptyExam) {
@@ -77,19 +86,14 @@ export default async function HomePage() {
 
   const upcoming = nextExam(updates.exams, today)
   const canPapers = sessionCan(session, 'exam-paper:view')
-  const greeting = `Good ${partOfDay(now)}, ${name} · ${fmt(today, { weekday: 'long', day: 'numeric', month: 'long' })}`
-  const board = isStaff ? await staffBoard(today, greeting, sessionCan(session, 'smart-topic:manage')) : await studentBoard(session.user?.id ?? null, today, greeting)
 
   // The monthly exams live on Tasks; Home only says when one is near, the one closing first.
-  const monthly = sessionCan(session, 'task:view') ? Object.values(await getMonthlyCards(monthlyExamRepository, session.user?.id ?? null, today)) : []
+  const monthly = Object.values(monthlyCards ?? {})
   const near = monthly
     .map(({ exam, status }) => ({ exam, label: examSoonLabel(exam, today, { submitted: status === 'done', questions: exam.questions }) }))
     .filter((x) => x.label)
     .sort((a, b) => a.exam.closesOn.localeCompare(b.exam.closesOn))[0]
   const soon = near?.label
-
-  // The Advanced Topics strip, for those who may see it, while the director has it on.
-  const advanced = sessionCan(session, 'advanced-topic:view') ? await getBanner(advancedTopicsRepository).catch(() => null) : null
 
   const data: HomeData = {
     ...board,
@@ -195,18 +199,29 @@ async function studentBoard(me: string | null, today: string, greeting: string):
 
 /* ── staff: the class's topic, papers and ranks ───────────────────────────── */
 
-async function staffBoard(today: string, greeting: string, canEdit: boolean): Promise<Board> {
-  const [tasks, programmes] = await Promise.all([getStaffBoard(taskRepository, today), listProgrammes(programmeRepository, { canManage: true })])
+async function staffBoard(today: string, greeting: string, can: { topics: boolean; tasks: boolean; classProgress: boolean }): Promise<Board> {
+  const forClass = async () => {
+    const programmes = await listProgrammes(programmeRepository, { canManage: true })
+    // The programme the class is in: the published one with the most students.
+    const programme = [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
+    if (!programme) return { programme, analyses: [], row: null, questions: [], notes: [] }
+    const [analyses, latest] = await Promise.all([
+      listStudentAnalyses(programmeRepository, programme.id, today),
+      programmeRepository.listDays(programme.id).then(async (days) => {
+        // The latest day written is where the class is (the same rule as the director's Smart Topics board).
+        const row = days.reduce<(typeof days)[number] | null>((a, d) => (a && a.dayNumber >= d.dayNumber ? a : d), null)
+        const [questions, notes] = row ? await Promise.all([programmeRepository.listDayQuestions(row.id), programmeRepository.teacherFiles(row.id)]) : [[], []]
+        return { row, questions, notes }
+      }),
+    ])
+    return { programme, analyses, ...latest }
+  }
+  const [tasks, { programme, analyses, row, questions, notes }] = await Promise.all([getStaffBoard(taskRepository, today), forClass()])
   const week = tasks.weeks.find((w) => w.tag === 'this')
-  // The programme the class is in: the published one with the most students.
-  const programme = [...programmes].sort((a, b) => Number(b.published) - Number(a.published) || b.students - a.students)[0] ?? null
-  const [analyses, days] = programme ? await Promise.all([listStudentAnalyses(programmeRepository, programme.id, today), programmeRepository.listDays(programme.id)]) : [[], []]
   const cls = classSummary(analyses)
-
-  // The latest day written is where the class is (the same rule as the director's Smart Topics board).
-  const row = days.reduce<(typeof days)[number] | null>((a, d) => (a && a.dayNumber >= d.dayNumber ? a : d), null)
+  // Never a way to a screen the person's role does not have.
+  const elsewhere = can.topics ? { href: '/smart-topics', label: 'Open Smart Topics' } : can.tasks ? { href: '/tasks', label: 'Open Tasks' } : { href: '/updates', label: 'Post an update' }
   const day = row ? Math.min(row.dayNumber, PROGRAMME_DAYS) : null
-  const [questions, notes] = row ? await Promise.all([programmeRepository.listDayQuestions(row.id), programmeRepository.teacherFiles(row.id)]) : [[], []]
 
   const banner: Board['banner'] =
     programme && row && day
@@ -218,16 +233,16 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
             { icon: <Sym name="quiz" />, text: `${questions.length} ${questions.length === 1 ? 'question' : 'questions'}` },
             ...(cls.avgAttendance !== null ? [{ icon: <Sym name="military_tech" />, text: `Attendance ${cls.avgAttendance}%` }] : []),
           ],
-          primary: { href: `/smart-topics/${programme.id}/day/${day}`, label: 'Open the latest day' },
-          secondary: canEdit ? { href: `/smart-topics/${programme.id}/day/${day}/edit`, label: 'Edit notes and quiz' } : undefined,
+          primary: can.topics ? { href: `/smart-topics/${programme.id}/day/${day}`, label: 'Open the latest day' } : elsewhere,
+          secondary: can.topics ? { href: `/smart-topics/${programme.id}/day/${day}/edit`, label: 'Edit notes and quiz' } : undefined,
         }
       : {
           eyebrow: greeting,
           title: programme ? 'The programme has not started yet' : 'Create your first programme',
-          primary: { href: '/smart-topics', label: 'Open Smart Topics' },
+          primary: elsewhere,
         }
 
-  const tiles: PaperTileData[] = (week?.summaries ?? []).map((s) => {
+  const tiles: PaperTileData[] = (can.tasks ? (week?.summaries ?? []) : []).map((s) => {
     const exam = TASK_KIND_INFO[s.task.kind].mode === 'exam'
     return {
       kind: s.task.kind,
@@ -241,8 +256,8 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
     }
   })
 
-  // The class figures here are this programme's: Progress opens on the same one.
-  const classHref = `/progress?tab=smart${programme ? `&p=${encodeURIComponent(programme.id)}` : ''}`
+  // The class figures here are this programme's: Progress opens on the same one, for those who may see it.
+  const classLink = can.classProgress ? { href: `/progress?tab=smart${programme ? `&p=${encodeURIComponent(programme.id)}` : ''}`, label: 'Class analysis' } : elsewhere
   const top = analyses
     .filter((x) => x.analysis.score !== null)
     .sort((a, b) => (b.analysis.score ?? 0) - (a.analysis.score ?? 0))
@@ -258,7 +273,7 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
       value: cls.doneToday,
       total: cls.started,
       caption: `of ${cls.started}`,
-      action: { href: classHref, label: 'Class analysis' },
+      action: classLink,
     },
     tiles,
     noTiles: 'No tasks set this week yet.',
@@ -273,7 +288,7 @@ async function staffBoard(today: string, greeting: string, canEdit: boolean): Pr
     podium: {
       title: 'Top students',
       people: top.map((x) => ({ name: x.name.split(' ')[0], value: `${Math.round(x.analysis.score ?? 0)}` })),
-      href: classHref,
+      href: classLink.href,
       empty: 'Scores appear once students start.',
     },
   }

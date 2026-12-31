@@ -38,9 +38,10 @@ export default async function SettingsPage() {
     ...(session.isSuperAdmin ? [{ href: '/admin', icon: ShieldCheck, t: 'People & roles', d: 'Add people, create roles, set access', tone: 'blue' as const }] : []),
   ]
   // Smart Topics sessions are set up here, not on the Smart Topics board.
-  const programmes = sessionCan(session, 'smart-topic:manage') ? await listProgrammes(programmeRepository, { canManage: true }) : []
-
-  const advanced = sessionCan(session, 'advanced-topic:manage') ? await advancedTopicsRepository.getCourse() : null
+  const [programmes, advanced] = await Promise.all([
+    sessionCan(session, 'smart-topic:manage') ? listProgrammes(programmeRepository, { canManage: true }) : [],
+    sessionCan(session, 'advanced-topic:manage') ? advancedTopicsRepository.getCourse() : null,
+  ])
 
   return (
     <div>

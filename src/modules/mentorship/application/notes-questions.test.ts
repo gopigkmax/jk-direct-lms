@@ -34,15 +34,15 @@ describe('withNotesEnd', () => {
 })
 
 describe('importNotesQuestions', () => {
-  const read = () => vi.fn<(f: StoredFile, t: { existingTexts: string[] }) => Promise<{ questions: (typeof question)[]; skipped: number }>>(async () => ({ questions: [question], skipped: 0 }))
+  const read = () => vi.fn<(f: StoredFile, t: { existing: { text: string }[] }) => Promise<{ questions: (typeof question)[] }>>(async () => ({ questions: [question] }))
 
   it('reads one set, English when it has questions, only files that have them', async () => {
     const { repo, spies } = fakeRepo([file('en-q', 'en', 3), file('en-plain', 'en', 5), file('ml-q', 'ml', 3)])
     const reader = read()
-    expect(await importNotesQuestions(repo, async () => null, 'p1', 1, reader)).toEqual({ added: 1 })
+    expect(await importNotesQuestions(repo, async () => null, 'p1', 1, reader)).toEqual({ added: 1, leftOut: [] })
     expect(reader.mock.calls.map(([f]) => f.id)).toEqual(['en-q'])
     // What the AI quiz asks does not keep a printed question out of the bank.
-    expect(reader.mock.calls[0][1].existingTexts).not.toContain('Already in the quiz')
+    expect(reader.mock.calls[0][1].existing.map((q) => q.text)).not.toContain('Already in the quiz')
     expect(spies.setQuestionsBanked).toHaveBeenCalledWith(['en-q', 'en-plain', 'ml-q'])
   })
 
@@ -59,7 +59,7 @@ describe('importNotesQuestions', () => {
   it('adds nothing when the topic’s bank is full', async () => {
     const { repo } = fakeRepo([file('en-q', 'en', 3)], 300)
     const reader = read()
-    expect(await importNotesQuestions(repo, async () => null, 'p1', 1, reader)).toEqual({ added: 0 })
+    expect(await importNotesQuestions(repo, async () => null, 'p1', 1, reader)).toEqual({ added: 0, leftOut: [] })
     expect(reader).not.toHaveBeenCalled()
   })
 })

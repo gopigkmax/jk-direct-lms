@@ -1,6 +1,7 @@
 import { NextResponse, after } from 'next/server'
 import { actorIds, requirePermission } from '@/modules/access/session'
 import { jsonError } from '@/modules/shared/api'
+import { keepAliveJson } from '@/lib/keep-alive'
 import { recordActivity } from '@/modules/activity/application/use-cases'
 import { activityRepository } from '@/modules/activity/infrastructure/prisma-activity-repository'
 import { getStorage } from '@/modules/storage/application/storage'
@@ -25,15 +26,18 @@ export async function POST(req: Request) {
     const filename = body.filename ?? 'file'
     const contentType = body.contentType ?? ''
     if (!key.startsWith(`${ADVANCED_UPLOAD_FOLDER}/`)) throw new AdvancedTopicsValidationError('that upload does not belong here')
-    try {
-      const { bytes } = await confirmUpload(getStorage(), key, contentType)
-      const source = await loadPaperSource({ storageKey: key, contentType, filename, bytes })
-      const titles = (await advancedTopicsRepository.listTopics()).map((t) => t.title)
-      return NextResponse.json(await readTopicsFromFile(source, filename, session.user?.id ?? null, titles))
-    } finally {
-      // The questions are on the director's screen; the file is no longer needed.
-      await getStorage().deleteObject(key).catch(() => undefined)
-    }
+    // Minutes of silence would get the connection cut, so the answer is kept alive while the AI reads.
+    return keepAliveJson(async () => {
+      try {
+        const { bytes } = await confirmUpload(getStorage(), key, contentType)
+        const source = await loadPaperSource({ storageKey: key, contentType, filename, bytes })
+        const titles = (await advancedTopicsRepository.listTopics()).map((t) => t.title)
+        return NextResponse.json(await readTopicsFromFile(source, filename, session.user?.id ?? null, titles))
+      } finally {
+        // The questions are on the director's screen; the file is no longer needed.
+        await getStorage().deleteObject(key).catch(() => undefined)
+      }
+    }, jsonError)
   } catch (err) {
     return jsonError(err)
   }

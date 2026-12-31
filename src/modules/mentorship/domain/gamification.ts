@@ -96,6 +96,14 @@ export function racesForSpeed(t: { score?: number; total?: number }): boolean {
   return t.score === undefined || t.total === undefined || (t.total > 0 && t.score >= t.total)
 }
 
+/** One day's quickest full-mark passes, fastest first. */
+export function fastestOn<T extends { appUserId: string; name: string; dayNumber: number; studySeconds: number | null; score?: number; total?: number }>(passes: T[], dayNumber: number, limit: number): { appUserId: string; name: string; seconds: number }[] {
+  return passes
+    .flatMap((p) => (p.dayNumber === dayNumber && p.studySeconds !== null && racesForSpeed(p) ? [{ appUserId: p.appUserId, name: p.name, seconds: p.studySeconds }] : []))
+    .sort((a, b) => a.seconds - b.seconds)
+    .slice(0, limit)
+}
+
 const key = (dayNumber: number, appUserId: string) => `${dayNumber}:${appUserId}`
 
 /** Each student's rank on each day by reading time (1 = quickest); ties share a rank. Keyed `day:student`. */

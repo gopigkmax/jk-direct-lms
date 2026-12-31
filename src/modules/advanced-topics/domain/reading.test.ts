@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { joinReadTopics, minutesFor, readInPieces, titleFromFile } from './reading'
 
-const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, answer_printed: true, explanation: null })
+const q = (text: string, correct: number | null = 1) => ({ text, options: ['a', 'b', 'c', 'd'], correct_index: correct, answer_printed: true, explanation: null, number: null })
 
 describe('joinReadTopics', () => {
   it('makes one topic of a file, however many headings it holds, in page order', () => {
@@ -19,14 +19,14 @@ describe('joinReadTopics', () => {
   it('tidies a heading printed in capitals', () => {
     expect(joinReadTopics([{ topics: [{ title: 'BANKING REGULATION', questions: [q('one')] }] }], 'f').topics[0].title).toBe('Banking Regulation')
   })
-  it('names a headingless file after the file, and drops questions with no sure answer', () => {
+  it('names a headingless file after the file, and keeps a question with no sure answer for the director to mark', () => {
     const r = joinReadTopics([{ topics: [{ title: null, questions: [q('one'), q('two', null)] }] }], 'Banking set 1')
     expect(r.topics[0].title).toBe('Banking set 1')
-    expect(r.topics[0].questions).toHaveLength(1)
-    expect(r.skipped).toBe(1)
+    expect(r.topics[0].questions.map((x) => x.correctIndex)).toEqual([1, -1])
+    expect(r.leftOut).toEqual([])
   })
-  it('leaves out a topic whose questions were all dropped', () => {
-    expect(joinReadTopics([{ topics: [{ title: 'X', questions: [q('one', null)] }] }], 'f').topics).toEqual([])
+  it('leaves out a topic with no questions', () => {
+    expect(joinReadTopics([{ topics: [{ title: 'X', questions: [] }] }], 'f').topics).toEqual([])
   })
 })
 

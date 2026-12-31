@@ -70,7 +70,7 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
 
   let foot: React.ReactNode = null
   if (links.director && !locked) {
-    foot = <span className={day.hasNotes ? 'text-[#888e9b]' : 'font-bold text-[#1a2d66]'}>{day.hasNotes ? 'Notes ready' : 'No notes yet'}</span>
+    foot = <span className={day.hasNotes ? (isToday ? 'opacity-75' : 'text-[#888e9b]') : 'font-bold text-[#1a2d66]'}>{day.hasNotes ? 'Notes ready' : 'No notes yet'}</span>
   } else if (day.state === 'read' && record) {
     foot = (
       <span className="flex items-center gap-2 text-[#888e9b]">
@@ -108,7 +108,7 @@ function DayCard({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
   const body = (
     <>
       <span className="flex items-center justify-between gap-1">
-        <span className={cn('st-num text-[18px] leading-none font-semibold sm:text-[21px]', isToday && 'text-[#f2b705]', locked && 'text-[#c8ceda]')}>{pad(day.dayNumber)}</span>
+        <span className={cn('st-num text-[18px] leading-none font-semibold sm:text-[21px]', isToday && 'text-[color:var(--jk-today)]', locked && 'text-[#c8ceda]')}>{pad(day.dayNumber)}</span>
         {badge}
       </span>
       <span className={cn('mt-1 line-clamp-1 text-[12.5px] leading-snug [overflow-wrap:anywhere] sm:text-[13.5px]', locked ? 'font-medium' : 'font-bold')} title={title}>
@@ -210,7 +210,7 @@ function DayTile({ day, startsOn, links, record }: { day: JourneyDay; startsOn: 
   )
   const body = (
     <>
-      <span className={cn('st-num text-[17px] leading-none font-semibold', isToday && 'text-[#f2b705]', locked && 'text-[#c8ceda]')}>{day.dayNumber}</span>
+      <span className={cn('st-num text-[17px] leading-none font-semibold', isToday && 'text-[color:var(--jk-today)]', locked && 'text-[#c8ceda]')}>{day.dayNumber}</span>
       <span className={cn('st-num flex h-3 items-center text-[11px] leading-none font-bold', behind && 'text-[#b3263a]', links.director && day.hasNotes && !isToday && 'text-[#1e3a8a]')}>{word}</span>
     </>
   )

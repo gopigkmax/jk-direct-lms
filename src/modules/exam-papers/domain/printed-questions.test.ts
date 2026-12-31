@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { askAroundRefusals } from '@/modules/ai/domain/pieces'
-import { printedKey, printedKeyNote, printedQuestions } from './printed-questions'
+import { keyLines, numberedOn, printedKey, printedQuestions, textPieces } from './printed-questions'
 
 const page = (body: string, n: number) => `JK Direct - Law\n\n${body}\n\nJK Direct | Coaching\nPage ${n} / 3\n`
 const pages = [
@@ -27,15 +27,57 @@ describe('copying questions from a PDF’s own text', () => {
     expect(printedQuestions([''], 1).complete).toBe(false)
   })
 
+  it('keeps choices that look alike once their numbers are taken out, though they sit where a header would', () => {
+    const numbers = (n: number, first: number) => `${n}. How many?\nA) ${first}\nB) ${first + 1}\nC) ${first + 2}\nD) ${first + 3}`
+    const all = [numbers(1, 10), numbers(2, 20), numbers(3, 30)]
+    expect(printedQuestions(all, 2).questions[0]).toMatchObject({ number: 2, options: ['20', '21', '22', '23'] })
+  })
+
+  it('does not run a question with a lost choice into the next one', () => {
+    const out = printedQuestions(['1. One?\nA) a\nB) b\n2. Two?\nA) a\nB) b\nC) c\nD) d'], 1)
+    expect(out.questions.map((q) => q.text)).toEqual(['Two?'])
+    expect(out.complete).toBe(false)
+  })
+
+  it('finishes a question that runs over onto the next page, once', () => {
+    const all = ['1. One?\nA) a\nB) b\nC) c\nD) d\n2. Two\nA) e', 'B) f\nC) g\nD) h\n3. Three?\nA) i\nB) j\nC) k\nD) l']
+    expect(printedQuestions(all, 1)).toMatchObject({ questions: [{ number: 1 }, { number: 2, options: ['e', 'f', 'g', 'h'] }], complete: true })
+    expect(printedQuestions(all, 2)).toMatchObject({ questions: [{ number: 3 }], complete: true })
+  })
+
+  it('reads choices written "A." beside an answer key on the same page', () => {
+    const page2 = '9. You are coming, ____?\nA. is not it\nB. do you\nC. are not you\nD. are you\n10. Good ___ maths.\nA. in\nB. at\nC. on\nD. with\nAnswer key\n1-B   2-C   3-A   9-C   10-B'
+    const out = printedQuestions([page2], 1)
+    expect(out.complete).toBe(true)
+    expect(out.questions.map((q) => [q.number, q.options.length, q.correct_index])).toEqual([[9, 4, 2], [10, 4, 1]])
+    expect([...keyLines(page2.split('\n'))]).toEqual([11])
+  })
+
+  it('knows which page each number is printed on, whatever lists the questions hold', () => {
+    const at = numberedOn(['1. First\nA) x\n2. Match\n1. one\n2. two\n3. three', 'Q4) Fourth\n5. Fifth', '6. Sixth'])
+    expect([...at]).toEqual([[1, 1], [2, 1], [3, 1], [4, 2], [5, 2], [6, 3]])
+  })
+
+  it('cuts a long document only where a question starts', () => {
+    const text = Array.from({ length: 60 }, (_, i) => `${i + 1}. ${'word '.repeat(40)}\nA) a\nB) b\nC) c\nD) d`).join('\n')
+    const pieces = textPieces(text)
+    expect(pieces.length).toBeGreaterThan(1)
+    expect(pieces.join('\n')).toBe(text)
+    expect(pieces.every((p) => /^\d+\. /.test(p))).toBe(true)
+  })
+
   it('reads answers only from a table of answers', () => {
     expect(printedKey(pages).get(12)).toBe(2)
     expect(printedKey(['1. A']).size).toBe(0)
   })
 
   it('writes the key out for the AI, but not one where a number has two answers', () => {
-    expect(printedKeyNote(pages)).toContain('10-B 11-A 12-C 13-D 14-A')
-    expect(printedKeyNote(['no key here'])).toBe('')
-    expect(printedKeyNote(['1. A\n2. B\n3. C\n1. D\n2. B\n3. C'])).toBe('')
+    const five = [[1, 0], [2, 1], [3, 2], [4, 3], [5, 0]]
+    expect([...printedKey(['1. A\n2. B\n3. C\n4. D\n5. A'])]).toEqual(five)
+    expect([...printedKey(['ANSWERS\n1-A 2-B 3-C\n4-D, 5-A'])]).toEqual(five)
+    expect([...printedKey(['1\nA\n2\nB\n3\nC\n4\nD\n5\nA'])]).toEqual(five)
+    // Two sections that each start at 1: the numbers do not say which question is meant.
+    expect(printedKey(['1. A\n2. B\n3. C\n1. D\n2. B\n3. C']).size).toBe(0)
   })
 
   it('never saves what an old Malayalam font copies out as', () => {

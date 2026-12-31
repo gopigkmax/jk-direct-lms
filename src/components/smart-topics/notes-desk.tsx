@@ -4,6 +4,9 @@ import { useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowLeftRight, Check, ChevronLeft, ChevronRight, Eye, FileText, Image as ImageIcon, Languages, Loader2, Pencil, Plus, RotateCw, Sparkles, Trash2, UploadCloud, X } from 'lucide-react'
+import { ConnectionLostError, readKeptAlive } from '@/lib/keep-alive'
+import { ACCEPT_PAGES } from '@/modules/storage/domain/content-type'
+import { sendFile } from '@/modules/storage/client/upload'
 import { cn } from '@/lib/utils'
 import { LocalTime } from '@/components/local-time'
 import { OPTIONS_PER_QUESTION } from '@/modules/mentorship/domain/choice-question'
@@ -51,11 +54,15 @@ const NOT_SET_UP = 'not-set-up'
 const mb = (b: number) => (b >= 1_000_000 ? `${(b / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1000))} KB`)
 const mmss = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
 
-async function postJson(url: string, body: unknown, method = 'POST'): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
-  const res = await fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
-  const data = (await res.json().catch(() => ({}))) as Record<string, unknown>
-  if (res.ok) return { ok: true, data }
-  return { ok: false, error: res.status === 503 ? NOT_SET_UP : String(data.error ?? 'Something went wrong') }
+async function postJson(url: string, body: unknown, method = 'POST', /** The route keeps its connection alive (keepAliveJson). */ kept = false): Promise<{ ok: true; data: Record<string, unknown> } | { ok: false; error: string }> {
+  const request = fetch(url, { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+  try {
+    const { ok, status, body: data } = kept ? await readKeptAlive<Record<string, unknown>>(request) : await request.then(async (res) => ({ ok: res.ok, status: res.status, body: (await res.json().catch(() => ({}))) as Record<string, unknown> }))
+    if (ok) return { ok: true, data }
+    return { ok: false, error: status === 503 ? NOT_SET_UP : String(data.error ?? 'Something went wrong') }
+  } catch (err) {
+    return { ok: false, error: err instanceof ConnectionLostError ? err.message : 'No answer from the server. Check the internet connection and try again.' }
+  }
 }
 
 /** A window panel: a header bar with a numbered step, then its body. */
@@ -170,7 +177,7 @@ export function NotesDesk(props: {
     setReading(true)
     setElapsed(0)
     setMessage(null)
-    const res = await postJson(`/api/smart-topics/programmes/${programmeId}/days/${dayNumber}/generate`, {})
+    const res = await postJson(`/api/smart-topics/programmes/${programmeId}/days/${dayNumber}/generate`, {}, 'POST', true)
     setReading(false)
     if (!res.ok) {
       setMessage({ tone: 'error', text: res.error === NOT_SET_UP ? 'AI is not set up yet (no Azure OpenAI or OpenAI key is configured).' : res.error })
@@ -194,7 +201,7 @@ export function NotesDesk(props: {
   /** The practice questions printed after the notes go to the question bank. `quiet`: say nothing when there are none. `warning`: stays on screen beside the result. */
   async function bankPractice(quiet = false, warning: string | null = null) {
     setBanking(true)
-    const res = await postJson(`/api/smart-topics/programmes/${programmeId}/days/${dayNumber}/practice-questions`, {})
+    const res = await postJson(`/api/smart-topics/programmes/${programmeId}/days/${dayNumber}/practice-questions`, {}, 'POST', true)
     setBanking(false)
     if (!res.ok) return setMessage({ tone: 'error', text: `The practice questions were not added: ${res.error === NOT_SET_UP ? 'AI is not set up yet.' : res.error}` })
     const { added } = res.data as { added: number }
@@ -236,13 +243,9 @@ export function NotesDesk(props: {
       const patch = (p: Partial<Upload>) => setUploads((all) => all.map((u) => (u.key === key ? { ...u, ...p } : u)))
       patch({ state: 'uploading' })
       try {
-        const meta = { as: 'teacher', programmeId, dayNumber, filename: file.name, contentType: file.type, language }
-        const presign = await postJson('/api/smart-topics/files/presign', { ...meta, bytes: file.size })
-        if (!presign.ok) throw new Error(presign.error === NOT_SET_UP ? 'File storage is not set up yet.' : presign.error)
-        const { url, key: storageKey, requiredHeaders } = presign.data as { url: string; key: string; requiredHeaders: Record<string, string> }
-        const put = await fetch(url, { method: 'PUT', headers: requiredHeaders, body: file })
-        if (!put.ok) throw new Error('The upload did not go through.')
-        const done = await postJson('/api/smart-topics/files', { ...meta, key: storageKey })
+        const owner = { as: 'teacher', programmeId, dayNumber }
+        const sent = await sendFile('/api/smart-topics/files/presign', file, owner)
+        const done = await postJson('/api/smart-topics/files', { ...owner, ...sent, language })
         if (!done.ok) throw new Error(done.error === NOT_SET_UP ? 'File storage is not set up yet.' : done.error)
         patch({ state: 'done' })
         ok++
@@ -431,7 +434,7 @@ export function NotesDesk(props: {
         )}
 
         {!locked && <>
-        <input ref={input} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" aria-label="Add notes for this day" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(f, picking.current) }} />
+        <input ref={input} type="file" multiple accept={ACCEPT_PAGES} className="sr-only" aria-label="Add notes for this day" onChange={(e) => { const f = Array.from(e.target.files ?? []); e.target.value = ''; void addFiles(f, picking.current) }} />
         <div className="grid gap-2 sm:grid-cols-2">
           {NOTE_LANGUAGES.map((l) => {
             const count = files.filter((f) => noteLanguage(f.language) === l).length
@@ -485,7 +488,7 @@ export function NotesDesk(props: {
             </span>
             <div className="min-w-0 flex-1">
               <p className="text-sm font-semibold">
-                Reading {readFiles.length} {readFiles.length === 1 ? 'file' : 'files'}, then checking the draft against them
+                Reading {readFiles.length === 0 ? 'the notes' : `${readFiles.length} ${readFiles.length === 1 ? 'file' : 'files'}`}, then checking the draft against them
               </p>
               <p className="st-num mt-0.5 text-xs text-[#5f6178]">{mmss(elapsed)} · usually 2–5 minutes · keep this page open</p>
               <span className="mt-2 block h-1.5 overflow-hidden rounded-full bg-[#EEF0F5]">

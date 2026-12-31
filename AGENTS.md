@@ -84,7 +84,7 @@ infrastructure → API → UI). It exists to be copied, then deleted.
    16's name for middleware; because the app uses a `src/` directory it MUST live
    there, or `clerkMiddleware()` never runs and every `auth()` throws). A route
    that must answer before sign-in (a webhook, `/api/version`) is added to its
-   public list — an unlisted machine route gets a **404**, not a 401.
+   public list — an unlisted /api route answers **401** (never the sign-in page).
 2. The **access module** decides "may this person use the app, and do what?" —
    below. **Never** trust the client for authz; always re-check on the server.
 

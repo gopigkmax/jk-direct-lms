@@ -57,15 +57,15 @@ export default async function ConfigurePapersPage() {
                         <span className="serif text-lg leading-none font-bold text-[#14153b]">{p.year}</span>
                       </span>
                       <span className="min-w-0 flex-1">
-                        <span className="block truncate font-bold">{p.title}</span>
+                        <span className="line-clamp-2 font-bold">{p.title}</span>
                         <span className="mt-1 flex flex-wrap gap-1.5">
                           <Chip tone={p.published ? 'live' : 'draft'}>{p.published ? 'Live' : 'Draft'}</Chip>
-                          <Chip>{p.questionCount} questions</Chip>
+                          <Chip>{p.questionCount} questions{p.cancelledCount > 0 && ` · ${p.cancelledCount} cancelled by PSC`}</Chip>
                           {p.hasFile && <Chip>PDF</Chip>}
                         </span>
                       </span>
-                      <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-semibold">
-                        <PencilSimple className="size-4" aria-hidden /> Edit
+                      <span className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-full border border-border bg-surface px-3.5 text-sm font-semibold max-sm:w-9 max-sm:justify-center max-sm:px-0">
+                        <PencilSimple className="size-4" aria-hidden /> <span className="max-sm:sr-only">Edit</span>
                       </span>
                     </Link>
                   </li>

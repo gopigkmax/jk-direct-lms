@@ -37,7 +37,7 @@ export function DayPicker({ base, selected, status }: { base: string; selected: 
                 >
                   {n}
                   {s === 'notes' && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-[#f2b705]" aria-hidden />}
-                  {exam && <span className={cn('absolute inset-x-2 bottom-1 h-[3px] rounded-full', exam.kind === 'window' ? 'bg-[#1a1f2b]/30' : 'bg-[#f2b705]')} aria-hidden />}
+                  {exam && <span className={cn('absolute inset-x-2 bottom-1 h-[3px] rounded-full', exam.kind === 'window' ? 'bg-[#1e3a8a]/30' : 'bg-[#f2b705]')} aria-hidden />}
                 </Link>
               )
             })}

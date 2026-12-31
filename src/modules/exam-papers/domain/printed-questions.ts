@@ -8,6 +8,15 @@ import type { ReadPaper } from './paper-reading'
 
 export type PrintedQuestion = ReadPaper['questions'][number] & { number: number }
 
+const QUESTION = /^(\d{1,3})\s*[.)]\s+(.+)$/
+const CHOICE = /^\(?([A-D])\)\s*(.*)$/
+/**
+ * How a page writes its choices: "A)", else "A." (a name can start that way too), else in small letters. The first
+ * style found is the only one: on a page with "A)" choices, "a." is a list inside a question.
+ */
+const CHOICE_STYLES = [CHOICE, /^([A-D])\.\s+(.*)$/, /^\(?([a-d])\)\s*(.*)$/, /^([a-d])\.\s+(.*)$/]
+const choiceOn = (page: string[]) => CHOICE_STYLES.find((style) => page.some((l) => /^b$/i.test(style.exec(l)?.[1] ?? ''))) ?? CHOICE
+
 const lines = (text: string) => text.split('\n').map((l) => l.trim()).filter(Boolean)
 const shape = (l: string) => l.replace(/\d+/g, '#')
 
@@ -17,35 +26,108 @@ function furniture(pages: string[]): Set<string> {
   const seen = new Map<string, number>()
   for (const p of pages) {
     const all = lines(p)
-    for (const l of new Set([...all.slice(0, 4), ...all.slice(-4)].map(shape))) seen.set(l, (seen.get(l) ?? 0) + 1)
+    // A choice or a question is never one, however alike they look with their numbers taken out ("A) 17").
+    const edge = [...all.slice(0, 4), ...all.slice(-4)].filter((l) => !/^\(?[A-Da-d][.)]|^\d{1,3}\s*[.)]\s+\S/.test(l))
+    for (const l of new Set(edge.map(shape))) seen.set(l, (seen.get(l) ?? 0) + 1)
   }
   return new Set([...seen].filter(([, n]) => n > pages.length / 2).map(([l]) => l))
 }
 
-const KEY_LINE = /^(\d{1,3})\s*[.):-]\s*\(?([A-D])\)?$/
+/** One or more "12. B" and nothing else on the line. */
+const KEY_LINE = /^(?:\d{1,3}\s*[.):-]\s*\(?[A-D]\)?[\s,;|]*)+$/i
+const KEY_PAIR = /(\d{1,3})\s*[.):-]\s*\(?([A-D])\)?/gi
 
-/** Every "12. B" of every page that is a table of answers, as [question number, 0…3], in printed order. */
-function keyEntries(pages: string[]): [number, number][] {
-  return pages.flatMap((p) => {
-    const found = lines(p).map((l) => KEY_LINE.exec(l)).filter((m) => m !== null)
-    return found.length < 5 ? [] : found.map((m): [number, number] => [Number(m[1]), m[2].charCodeAt(0) - 65])
+/** One page's table of answers: each entry as [question number, 0…3], and which of the lines hold it. */
+function keyOn(all: string[]): { entries: [number, number][]; at: Set<number> } {
+  const entries: [number, number][] = []
+  const at = new Set<number>()
+  const entry = (n: string, letter: string) => entries.push([Number(n), letter.toUpperCase().charCodeAt(0) - 65])
+  all.forEach((l, i) => {
+    if (KEY_LINE.test(l)) {
+      for (const m of l.matchAll(KEY_PAIR)) entry(m[1], m[2])
+      at.add(i)
+      return
+    }
+    // A table can copy out one cell a line: the number, then its letter.
+    const letter = /^\d{1,3}\.?$/.test(l) ? /^(?:\(([A-D])\)|([A-D]))$/i.exec(all[i + 1] ?? '') : null
+    if (!letter) return
+    entry(l, letter[1] ?? letter[2])
+    at.add(i).add(i + 1)
   })
+  // A few such lines are something else (a list inside a question).
+  return entries.length < 5 ? { entries: [], at: new Set() } : { entries, at }
 }
 
-/** Question number → 0…3, from any page that is a table of answers. */
-export const printedKey = (pages: string[]): Map<number, number> => new Map(keyEntries(pages))
+/** Every "12. B" of every page that is a table of answers, in printed order. */
+const keyEntries = (pages: string[]) => pages.flatMap((p) => keyOn(lines(p)).entries)
+
+/** Which of a page's lines (as given) are its table of answers, to hide them from the AI. */
+export const keyLines = (all: string[]): Set<number> => keyOn(all.map((l) => l.trim())).at
+
+/** A page's text without its table of answers. */
+export const withoutKey = (page: string): string => {
+  const all = page.split('\n').filter((l) => l.trim())
+  const hide = keyLines(all)
+  return hide.size === 0 ? page : all.filter((_, i) => !hide.has(i)).join('\n')
+}
 
 /**
- * The file's answer key as a line for the AI: pages are read in groups, and the key is usually on the last
- * page. Empty when there is none, or when a number has two answers (sections that each start again at 1).
+ * Question number → 0…3, from any page that is a table of answers. Empty when there is none, or when a number has
+ * two answers (sections that each start again at 1). The key is matched here and never sent to the AI: its safety
+ * filter refuses a request that lists a paper's answers.
  */
-export function printedKeyNote(pages: string[]): string {
+export function printedKey(pages: string[]): Map<number, number> {
   const entries = keyEntries(pages)
   const key = new Map(entries)
-  if (key.size === 0 || entries.some(([n, i]) => key.get(n) !== i)) return ''
-  const list = [...key].sort((x, y) => x[0] - y[0]).map(([n, i]) => `${n}-${'ABCD'[i]}`)
-  return `This file's answer key, by printed question number (it is the answer to use, and counts as printed): ${list.join(' ')}\n\n`
+  return entries.some(([n, i]) => key.get(n) !== i) ? new Map() : key
 }
+
+/**
+ * The question numbers printed in a file's own text, each with its page (from 1): the run 1, 2, 3… A numbered list
+ * inside a question does not disturb it, as only the next number in the run counts. Empty for a scan or a photo.
+ */
+export function numberedOn(pages: string[]): Map<number, number> {
+  const out = new Map<number, number>()
+  let next: number | null = null
+  pages.forEach((p, i) => {
+    for (const l of lines(p)) {
+      if (KEY_LINE.test(l)) continue
+      const m = /^"?(?:q(?:uestion)?\s*\.?\s*(\d{1,3})\s*[.):-]?|(\d{1,3})\s*[.)])(?:\s|$)/i.exec(l)
+      if (!m) continue
+      const n = Number(m[1] ?? m[2])
+      if (n > 0 && (next === null || n === next)) {
+        out.set(n, i + 1)
+        next = n + 1
+      }
+    }
+  })
+  return out
+}
+
+/** About this much text goes into one piece: 25–30 questions. */
+const PIECE = 5000
+
+/** A document's text cut into pieces the size of a few pages, each starting where a question starts when one can be told. */
+export function textPieces(text: string, most = PIECE): string[] {
+  const out: string[] = []
+  let piece: string[] = []
+  let size = 0
+  for (const line of text.split(/\r?\n/)) {
+    const starts = /^\s*"?(?:q(?:uestion)?\s*\.?\s*)?\d{1,3}"?(?:\s*[.):,;\t]|\s|$)/i.test(line)
+    if (size > 0 && ((size > most && starts) || size > most * 1.5)) {
+      out.push(piece.join('\n'))
+      piece = []
+      size = 0
+    }
+    piece.push(line)
+    size += line.length + 1
+  }
+  if (piece.join('').trim()) out.push(piece.join('\n'))
+  return out
+}
+
+/** A page that is a table of answers and nothing else. */
+export const answersOnly = (page: string): boolean => keyEntries([page]).length > 0 && !lines(page).some((l) => choiceOn(lines(page)).test(l))
 
 /** Pre-Unicode Malayalam fonts copy out as accented Latin letters; such text is not what the page says. */
 const GARBLED = /[\u0080-\u024F\uFFFD]/
@@ -63,49 +145,70 @@ function matching(stem: string[], options: string[]): { stem: string[]; options:
 }
 
 /**
- * The questions on one page (numbered "12." with choices "A)" … "D)"). `complete` is false when something
- * on the page could not be copied whole, so the page is still reported to the person.
+ * The questions that begin on one page (numbered "12." with choices "A)" … "D)"); one that runs over is finished from
+ * the next page. `complete` is false when something on the page could not be copied whole, so the page is still
+ * reported to the person.
  */
 export function printedQuestions(pages: string[], page: number): { questions: PrintedQuestion[]; complete: boolean } {
   const skip = furniture(pages)
   const key = printedKey(pages)
-  const questions: PrintedQuestion[] = []
-  let complete = true
-  let current: { number: number; stem: string[]; options: string[][] } | null = null
-
-  const finish = () => {
-    if (!current) return
-    const read = matching(current.stem, current.options.map((o) => o.join(' ').trim()))
-    const text = join(read.stem)
-    // Malayalam (old fonts above all) does not survive copying from a PDF's text; never save a garbled question.
-    if (read.options.length === 4 && read.options.every(Boolean) && text && !hasMalayalamScript(text + read.options.join('')) && !GARBLED.test(text + read.options.join(''))) {
-      questions.push({ number: current.number, text, options: read.options, correct_index: key.get(current.number) ?? null, explanation: null })
-    } else complete = false
-    current = null
-  }
-
-  const body = lines(pages[page - 1] ?? '').filter((l) => !skip.has(shape(l)))
   // Choices printed side by side can come out on one line.
-  for (const line of body.flatMap((l) => l.split(/\s{2,}(?=[B-D]\))/))) {
-    if (KEY_LINE.test(line)) continue
-    const start = /^(\d{1,3})\s*[.)]\s+(.+)$/.exec(line)
-    if (start && (!current || current.options.length === 4)) {
+  const body = (n: number) =>
+    lines(pages[n - 1] ?? '')
+      .filter((l) => !skip.has(shape(l)))
+      .flatMap((l) => l.split(/\s{2,}(?=\(?[B-Db-d][.)]\s)|\s{2,}(?=\(?[B-D]\))/))
+
+  const read = (n: number) => {
+    const choices = choiceOn([...body(n), ...body(n + 1)])
+    const questions: PrintedQuestion[] = []
+    let complete = true
+    /** Choices came before any question: it began on the page before. */
+    let leadIn = false
+    let current: { number: number; stem: string[]; options: string[][] } | null = null
+
+    const finish = () => {
+      if (!current) return
+      const q = matching(current.stem, current.options.map((o) => o.join(' ').trim()))
+      const text = join(q.stem)
+      // Malayalam (old fonts above all) does not survive copying from a PDF's text; never save a garbled question.
+      if (q.options.length === 4 && q.options.every(Boolean) && text && !hasMalayalamScript(text + q.options.join('')) && !GARBLED.test(text + q.options.join(''))) {
+        questions.push({ number: current.number, text, options: q.options, correct_index: key.get(current.number) ?? null, explanation: null })
+      } else complete = false
+      current = null
+    }
+    /** Takes one line; false when it begins the next question. */
+    const add = (line: string, now: NonNullable<typeof current>): boolean => {
+      const start = QUESTION.exec(line)
+      const count = now.options.length
+      // The next question begins before this one's choices are done: this one is broken, never run them together.
+      if (start && (count === 4 || (count > 0 && Number(start[1]) === now.number + 1))) return false
+      const choice = choices.exec(line)
+      if (choice && choice[1].toUpperCase().charCodeAt(0) - 65 === count) now.options.push(choice[2] ? [choice[2]] : [])
+      else if (count > 0) now.options[count - 1].push(line)
+      else now.stem.push(line)
+      return true
+    }
+
+    for (const line of body(n)) {
+      if (KEY_LINE.test(line)) continue
+      if (current && add(line, current)) continue
       finish()
-      current = { number: Number(start[1]), stem: [start[2]], options: [] }
-      continue
+      const start = QUESTION.exec(line)
+      if (start) current = { number: Number(start[1]), stem: [start[2]], options: [] }
+      else if (choices.test(line)) leadIn = true
     }
-    const choice = /^\(?([A-D])\)\s*(.*)$/.exec(line)
-    if (!current) {
-      // Choices with no question: it began on the page before.
-      if (choice) complete = false
-      continue
+    const open = current as { number: number; stem: string[]; options: string[][] } | null
+    const runsOver = open !== null && open.options.length < 4
+    if (open && runsOver) {
+      for (const line of body(n + 1)) if (KEY_LINE.test(line) || !add(line, open)) break
     }
-    if (choice && choice[1].charCodeAt(0) - 65 === current.options.length) current.options.push(choice[2] ? [choice[2]] : [])
-    else if (current.options.length > 0) current.options[current.options.length - 1].push(line)
-    else current.stem.push(line)
+    finish()
+    return { questions, complete, leadIn, runsOver }
   }
-  finish()
+
+  const own = read(page)
+  // Choices at the top belong to the page before, which finished its question with them.
+  const complete = own.complete && (!own.leadIn || (page > 1 && read(page - 1).runsOver))
   // A page of answers holds no questions to miss. A page with no text (a scan) is never taken as read.
-  const answersOnly = body.filter((l) => KEY_LINE.test(l)).length >= 5 && !body.some((l) => /^\(?[A-D]\)/.test(l))
-  return { questions, complete: complete && (questions.length > 0 || answersOnly) }
+  return { questions: own.questions, complete: complete && (own.questions.length > 0 || answersOnly(pages[page - 1] ?? '')) }
 }

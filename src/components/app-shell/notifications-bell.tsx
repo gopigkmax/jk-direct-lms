@@ -17,6 +17,7 @@ let items: Reminder[] = []
 let seen = new Set<string>()
 let loadedFor: string | null = null
 let loadedAt = 0
+let loadedAs: string | null = null
 /** A director's reminders read every programme's students: refresh at most this often while moving between pages. */
 const REFRESH_MS = 30_000
 const listeners = new Set<() => void>()
@@ -35,7 +36,16 @@ const EMPTY = { items: [] as Reminder[], seen: new Set<string>() }
  * Fetch on a new page (pathname), at most every REFRESH_MS: after a change elsewhere (notes uploaded,
  * a day finished) the counts follow on the next page without a query on every click.
  */
-function load(pathname: string) {
+function load(pathname: string, who: string) {
+  if (loadedAs !== who) {
+    // Someone else now (a super admin viewing as a student, or back): their reminders, not the last person's.
+    if (loadedAs !== null) {
+      items = []
+      emit()
+    }
+    loadedAs = who
+    loadedFor = null
+  }
   if (loadedFor === pathname || (loadedFor !== null && Date.now() - loadedAt < REFRESH_MS)) return
   loadedFor = pathname
   loadedAt = Date.now()
@@ -49,6 +59,7 @@ function load(pathname: string) {
   fetch('/api/notifications', { cache: 'no-store' })
     .then((r) => (r.ok ? r.json() : { items: [] }))
     .then((d: { items?: Reminder[] }) => {
+      if (loadedAs !== who) return
       items = d.items ?? []
       emit()
     })
@@ -73,7 +84,7 @@ const KICKER_TONE = { blue: 'text-[#3c4a9e]', rose: 'text-[#b3263a]', gold: 'tex
  * bar, full width on phones and tablets, a card at the right from lg. The badge counts reminders not seen yet, and those
  * carry a dot in the list; each one opens its screen.
  */
-export function NotificationsBell() {
+export function NotificationsBell({ who }: { /** Whose reminders these are: another person or role loads its own. */ who: string }) {
   const pathname = usePathname()
   const feed = useSyncExternalStore(subscribe, () => snapshot, () => EMPTY)
   const [open, setOpen] = useState(false)
@@ -87,7 +98,7 @@ export function NotificationsBell() {
     setOpen(false)
   }
 
-  useEffect(() => load(pathname), [pathname])
+  useEffect(() => load(pathname, who), [pathname, who])
 
   const close = useCallback(() => setOpen(false), [])
   useEffect(() => {

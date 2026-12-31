@@ -23,6 +23,10 @@ const ALLOWED: Record<string, ContentTypeRule> = {
   'image/webp': { kind: 'image', maxBytes: 25 * MB },
   'image/heic': { kind: 'image', maxBytes: 40 * MB },
   'image/heif': { kind: 'image', maxBytes: 40 * MB },
+  'image/avif': { kind: 'image', maxBytes: 25 * MB },
+  'image/gif': { kind: 'image', maxBytes: 25 * MB },
+  'image/tiff': { kind: 'image', maxBytes: 40 * MB },
+  'image/bmp': { kind: 'image', maxBytes: 40 * MB },
   'audio/mpeg': { kind: 'audio', maxBytes: 60 * MB },
   'audio/mp4': { kind: 'audio', maxBytes: 60 * MB },
   'audio/aac': { kind: 'audio', maxBytes: 60 * MB },
@@ -32,9 +36,44 @@ const ALLOWED: Record<string, ContentTypeRule> = {
   'video/quicktime': { kind: 'video', maxBytes: 200 * MB },
   'application/pdf': { kind: 'document', maxBytes: 30 * MB },
   'text/csv': { kind: 'document', maxBytes: 10 * MB },
+  'text/plain': { kind: 'document', maxBytes: 10 * MB },
   'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': { kind: 'document', maxBytes: 30 * MB },
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': { kind: 'document', maxBytes: 30 * MB },
 }
+
+const BY_EXTENSION: Record<string, string> = {
+  pdf: 'application/pdf',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  jfif: 'image/jpeg',
+  png: 'image/png',
+  webp: 'image/webp',
+  heic: 'image/heic',
+  heif: 'image/heif',
+  avif: 'image/avif',
+  gif: 'image/gif',
+  tif: 'image/tiff',
+  tiff: 'image/tiff',
+  bmp: 'image/bmp',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+  csv: 'text/csv',
+  txt: 'text/plain',
+}
+
+/**
+ * A picked file's type. The name's ending wins: Windows calls a CSV an Excel file, and phones and PCs send Word,
+ * HEIC and shared files with no type at all.
+ */
+export function contentTypeOf(file: { name: string; type: string }): string {
+  const ext = file.name.toLowerCase().split('.').pop() ?? ''
+  return Object.hasOwn(BY_EXTENSION, ext) ? BY_EXTENSION[ext] : file.type.toLowerCase().split(';')[0].trim()
+}
+
+/** For a file picker's `accept`: every photo type (Windows hides HEIC under `image/*`), and PDFs. */
+export const ACCEPT_PAGES = 'image/*,.heic,.heif,application/pdf'
+/** Anything questions can be read from. */
+export const ACCEPT_QUESTIONS = `${ACCEPT_PAGES},.docx,.xlsx,.csv,.txt`
 
 export function isAllowedContentType(contentType: string): boolean {
   return Object.hasOwn(ALLOWED, contentType)
